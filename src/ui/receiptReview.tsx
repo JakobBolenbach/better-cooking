@@ -1,7 +1,7 @@
 // The review screen (ADR 0014 "Review screen and sum check"): the lines as the parser read them, each cell correctable, the chain, date and printed total, one
 // status band at the top (the sum check and the duplicate warning), the price-book parts only when the price book is in use (ADR 0020), the box "Keep the original" and Save. Nothing is written before Save. No
 // receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { readAnswerDate } from "../receipts/dateForms";
 import { todayIso } from "../parse";
 import { decimalSeparator, tr } from "../i18n";
@@ -19,6 +19,7 @@ import { ReviewAiOffer } from "./receiptAiBox";
 import { StatusBand } from "./receiptBand";
 import { ReviewFooter } from "./receiptFooter";
 import { ReviewLine } from "./receiptLine";
+import type { ReviewLeave } from "./useReviewLeave";
 import { useReview } from "./receiptReviewState";
 import type { ReceiptsApi } from "./receiptsUi";
 
@@ -80,20 +81,14 @@ export function ReceiptReview(p: {
   draft: ReceiptDraft;
   api: ReceiptsApi;
   onSaved: (r: Extract<SaveOutcome, { ok: true }>) => void;
-  /** The corrected receipt, each time it changes (the page decides whether Back and Discard ask first). */
-  onEdited: (r: Receipt) => void;
-  /** The question "discard your corrections?" is shown in the footer. */
-  asking: boolean;
-  onDiscard: () => void;
-  onKeep: () => void;
-  onConfirmDiscard: () => void;
+  /** Back, Esc and Discard: the page decides whether they ask first (src/ui/useReviewLeave.ts). */
+  leave: ReviewLeave;
   /** The AI read of the same file replaces this draft (the offer after a general read with a difference). */
   onReplace: (d: ReceiptDraft) => void;
 }) {
   const v = useReview(p.draft, p.api);
   const r = v.receipt;
-  const edited = p.onEdited;
-  useEffect(() => edited(r), [r]);
+  p.leave.edit(r);
   // The price comparison is experimental and off by default (ADR 0020): without it the review shows no pack, kind, mark or price book box; item stays (it drives the history).
   const on = p.api.priceBook === true;
   const book = usePriceBook(p.api, r.chain);
@@ -102,8 +97,10 @@ export function ReceiptReview(p: {
   const [message, setMessage] = useState("");
   const save = async () => {
     setBusy(true);
+    p.leave.busy(true);
     setMessage("");
     const out = await p.api.save(p.draft, r, keep && !!p.draft.original, book.feed);
+    p.leave.busy(false);
     setBusy(false);
     if (out.ok) p.onSaved(out);
     else setMessage(out.message);
@@ -154,11 +151,12 @@ export function ReceiptReview(p: {
         notice={notice}
         saveLabel={difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}
         saveDisabled={problems(r).length > 0 || busy}
-        asking={p.asking}
-        onDiscard={p.onDiscard}
+        busy={busy}
+        asking={p.leave.asking}
+        onDiscard={p.leave.discard}
         onSave={() => void save()}
-        onKeep={p.onKeep}
-        onConfirmDiscard={p.onConfirmDiscard}
+        onKeep={p.leave.keep}
+        onConfirmDiscard={p.leave.confirm}
       />
     </div>
   );

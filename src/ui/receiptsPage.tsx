@@ -5,8 +5,6 @@ import { tr } from "../i18n";
 import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
-import { receiptChanged } from "../receiptEdit";
-import type { Receipt } from "../receipts/types";
 import { pickedOf } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
 import { visionBlock } from "../receiptsAi";
@@ -14,6 +12,7 @@ import { ReceiptAiBox } from "./receiptAiBox";
 import { SavedStep } from "./receiptSaved";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
+import { useReviewLeave } from "./useReviewLeave";
 import { useImportRead } from "./useImportRead";
 
 type Step =
@@ -162,25 +161,24 @@ export function ReceiptsPage(p: {
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
   /** Gives the file dropped on the purchase history once, then nothing. */ takeDropped?: () => PickedFile | undefined;
   /** Opens the purchase history, offered once a receipt is saved (unset: no button). */ onHistory?: () => void;
+  /** Gives the App the way back for Esc while a review is open (null: none). */
+  registerBack?: (back: (() => void) | null) => void;
 }) {
   const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
-  // Back and Discard in the review lead to the import step; after corrections they ask first (#513).
-  const [asking, setAsking] = useState(false);
-  const edited = useRef<Receipt | undefined>(undefined);
-  const toImport = () => {
-    setAsking(false);
-    setStep({ kind: "import" });
-  };
-  const leaveReview = () => {
-    if (step.kind === "review" && edited.current && receiptChanged(step.draft.receipt, edited.current)) setAsking(true);
-    else toImport();
-  };
+  // Back, Esc and Discard in the review lead to the import step; after corrections they ask first (#513).
+  const toImport = () => setStep({ kind: "import" });
+  const out = useReviewLeave({
+    read: step.kind === "review" ? step.draft.receipt : undefined,
+    n: step.kind === "review" ? step.n : -1,
+    toImport,
+    register: p.registerBack,
+  });
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
   return (
     <div class={`rz-uebersicht rz-seite-schmal rz-bon-seite${step.kind === "review" ? " rz-bon-pruefung" : ""}`}>
       <PageTitle
         title={title}
-        onBack={step.kind === "review" ? leaveReview : p.onBack}
+        onBack={step.kind === "review" ? out.leave : p.onBack}
         backLabel={step.kind === "review" ? tr("pageReceipts") : p.backLabel}
       />
       {step.kind === "import" && (
@@ -195,15 +193,11 @@ export function ReceiptsPage(p: {
           key={step.n}
           draft={step.draft}
           api={p.api}
-          onSaved={(saved) => setStep({ kind: "saved", saved })}
-          onEdited={(r) => void (edited.current = r)}
-          asking={asking}
-          onDiscard={leaveReview}
-          onKeep={() => setAsking(false)}
-          onConfirmDiscard={toImport}
+          onSaved={(saved) => out.accept(step.n) && setStep({ kind: "saved", saved })}
+          leave={out.leaveProps}
           // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.
           onReplace={(draft) => {
-            setAsking(false);
+            out.reset();
             setStep({ kind: "review", draft, n: step.n + 1 });
           }}
         />

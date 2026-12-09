@@ -7,7 +7,7 @@ import { ReceiptsPage } from "../src/ui/receiptsPage";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import { GENERIC_PARSER } from "../src/receipts/genericLayout";
-import type { ReceiptDraft } from "../src/receiptsService";
+import type { ReceiptDraft, SaveOutcome } from "../src/receiptsService";
 import { useGuide } from "./setupHarness";
 import { LIDL_LIKE_BON, REWE_BON, UNKNOWN_STORE_BON } from "./receipts/fixtures";
 
@@ -411,11 +411,19 @@ describe("review", () => {
     const a = api();
     await toReview(a);
     await tap(g.root.querySelector('button[aria-label="Remove line KIWI GOLD"]'));
-    await tap(byLabel("Discard"));
+    const first = byLabel("Discard");
+    await tap(first);
+    // The question has buttons of its own: the click that opened it never lands on the answer (the safe one is left, as in the recipe editor).
+    expect(first?.isConnected).toBe(false);
+    expect([...g.root.querySelectorAll(".rz-bon-fuss button")].map((b) => b.textContent?.trim())).toEqual([
+      "Keep reviewing",
+      "Discard",
+    ]);
     expect(g.root.querySelector(".rz-bon-fuss-frage")?.textContent).toContain("Discard your corrections?");
     expect(g.root.querySelector(".rz-bon-import")).toBeNull();
     await tap(byLabel("Keep reviewing"));
     expect(g.root.querySelector(".rz-bon-fuss-frage")).toBeNull();
+    expect(document.activeElement?.textContent?.trim()).toBe("Discard");
     await tap(byLabel("Discard"));
     await tap(byLabel("Discard"));
     expect(g.root.querySelector(".rz-bon-import")).not.toBeNull();
@@ -441,6 +449,42 @@ describe("review", () => {
     await tap(byLabel("Discard"));
     expect(g.root.querySelector(".rz-bon-import")).not.toBeNull();
     expect(left).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaving the review by Esc and while saving", () => {
+  it("gives Esc the way back: it asks after a correction, answers the question with keep reviewing, and is gone on the import step", async () => {
+    const back = vi.fn<(b: (() => void) | null) => void>();
+    g.root.classList.add("rz-app");
+    await act(() => render(h(ReceiptsPage, { api: api(), onBack: () => undefined, registerBack: back }), g.root));
+    const last = () => back.mock.calls[back.mock.calls.length - 1][0];
+    expect(last()).toBeNull();
+    await type(await area(), REWE_BON);
+    await tap(byLabel("Read text"));
+    expect(last()).toBeTypeOf("function");
+    await tap(g.root.querySelector('button[aria-label="Remove line KIWI GOLD"]'));
+    await act(() => last()!());
+    expect(g.root.querySelector(".rz-bon-fuss-frage")).not.toBeNull();
+    await act(() => last()!());
+    expect(g.root.querySelector(".rz-bon-fuss-frage")).toBeNull();
+    await act(() => last()!());
+    await tap(byLabel("Discard"));
+    expect(g.root.querySelector(".rz-bon-import")).not.toBeNull();
+    expect(last()).toBeNull();
+  });
+
+  it("does not leave while a save is on its way", async () => {
+    let done: (v: SaveOutcome) => void = () => undefined;
+    const a = api({ save: vi.fn(() => new Promise<SaveOutcome>((r) => (done = r))) });
+    await toReview(a);
+    await tap(byLabel("Save"));
+    expect(byLabel("Discard")?.disabled).toBe(true);
+    await tap(g.root.querySelector(".rz-ue-titelzeile button"));
+    expect(g.root.querySelector(".rz-bon-fuss")).not.toBeNull();
+    await act(async () =>
+      done({ ok: true, path: "x.md", folder: "f", chain: "REWE", date: "2026-12-04", totalCents: 935 }),
+    );
+    expect(g.root.textContent).toContain("Receipt saved");
   });
 });
 

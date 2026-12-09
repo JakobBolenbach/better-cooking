@@ -5554,8 +5554,10 @@ settings:
   margin: 0 0 9px;
   accent-color: var(--k-akzent);
 }
-/* The sticky footer of the review (#513): the material of the cooking mode footer (.rz-koch-fuss), pinned to the bottom of the view. The page keeps its own bottom
-   padding for bars of Obsidian; the footer lies inside it and sits above the bottom inset, so no line hides under it (the list ends with a spacer of the footer's height). */
+/* The sticky footer of the review (#513): the material of the cooking mode footer (.rz-koch-fuss), pinned to the bottom of the view above the keyboard.
+   Its own bottom padding keeps the buttons above the bars of Obsidian (--rz-unten). The page below it keeps no padding of its own except room for the
+   keyboard and the timer bubble, so the footer rests directly under the last line at the end of the page. The timer bubble keeps clear of it
+   (src/ui/useBubblePlace.ts), and a field that gets the focus scrolls to above it (scroll-margin below). */
 .rz-bon-fuss {
   position: sticky;
   bottom: var(--rz-tastatur);
@@ -5577,7 +5579,10 @@ settings:
   }
 }
 .rz-bon-seite.rz-bon-pruefung {
-  padding-bottom: var(--rz-tastatur);
+  padding-bottom: calc(var(--rz-tastatur) + var(--rz-kugel));
+}
+.rz-bon-pruefung :is(input, select, textarea, button) {
+  scroll-margin-bottom: calc(120px + var(--rz-unten));
 }
 .rz-bon-fuss .rz-hinweis,
 .rz-bon-fuss-frage {

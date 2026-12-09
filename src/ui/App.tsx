@@ -106,6 +106,7 @@ export function App(p: AppProps) {
   // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
   const [settingsCat, setSettingsCat] = useState<SettingsStart | undefined>(p.settingsStart);
   const [settingsBack, setSettingsBack] = useState<(() => void) | null>(null);
+  const [receiptsBack, setReceiptsBack] = useState<(() => void) | null>(null);
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
   }, [page]);
@@ -133,6 +134,7 @@ export function App(p: AppProps) {
   const dialogKind = openRecipe ? dialogFor(dialog, openPath) : null;
   useAppKeyboard({
     settingsBack,
+    receiptsBack,
     root: rootRef,
     searchRef,
     page,
@@ -231,6 +233,7 @@ export function App(p: AppProps) {
             setup={setup.page}
             settingsStart={settingsCat}
             registerSettingsBack={(back) => setSettingsBack(() => back)}
+            registerReceiptsBack={(back) => setReceiptsBack(() => back)}
           />
         ) : (
           <AppOverview

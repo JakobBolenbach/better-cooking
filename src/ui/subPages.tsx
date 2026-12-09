@@ -46,6 +46,8 @@ export interface SubPageProps {
   priceComparison?: boolean;
   /** Esc on the page Settings goes back one level; the page tells the App how. */
   registerSettingsBack?: (back: (() => void) | null) => void;
+  /** Esc in the review of a receipt goes back to the import step; the page tells the App how. */
+  registerReceiptsBack?: (back: (() => void) | null) => void;
   /** Text of the Stores note ("" without one) and what the page "Stores & prices" changes in it (src/storesEdit.ts). */
   stores: string;
   /** Text of the fetched-prices note per chain id (the shopping plan reads them, src/fetchedRows.ts). */
@@ -231,6 +233,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
       <ReceiptsPage
         api={p.receipts}
         start={p.receiptsStart}
+        registerBack={p.registerReceiptsBack}
         onBack={p.onLeave}
         onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
         takeDropped={() => {

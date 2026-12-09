@@ -88,4 +88,12 @@ describe("receiptChanged", () => {
     expect(receiptChanged(r, removeLine(r, 0))).toBe(true);
     expect(receiptChanged(r, { ...r, chain: "Other" })).toBe(true);
   });
+
+  it("does not depend on the order of the keys, and takes a missing field and an empty text as the same", () => {
+    const r = bon();
+    const shuffled = Object.fromEntries(Object.entries(r).reverse()) as Receipt;
+    expect(receiptChanged(r, shuffled)).toBe(false);
+    expect(receiptChanged({ ...r, time: undefined }, { ...r, time: "" })).toBe(false);
+    expect(receiptChanged({ ...r, time: undefined }, { ...r, time: "12:00" })).toBe(true);
+  });
 });
