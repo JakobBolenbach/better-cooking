@@ -39,7 +39,7 @@ export interface LineProps {
   /** The pack size an earlier receipt had; shown as a suggestion, never filled in. */
   packHint: string;
   selected: boolean;
-  /** The price book is in use (ADR 0020): only then the box to mark the line and the cells item, pack and kind are shown. */
+  /** The price book is in use (ADR 0020): only then the box to mark the line and the cells pack and kind are shown (item always). */
   priceBook: boolean;
   /** The line goes into the price book on Save (the box is on and the line qualifies). */
   fed?: boolean;
@@ -48,6 +48,44 @@ export interface LineProps {
   onSelect: (on: boolean) => void;
   onPatch: (patch: Partial<ReceiptLine>) => void;
   onRemove: () => void;
+}
+
+/** The cells of a line that only the price book needs (pack and kind); shown only with the price comparison on (ADR 0020). The item cell is always there: it drives the history categories. */
+function PriceBookCells(p: Pick<LineProps, "packHint" | "rev" | "onPatch"> & { line: ReceiptLine }) {
+  const { line: l } = p;
+  return (
+    <>
+      <Cell
+        key={`pack${p.rev}`}
+        label={tr("receiptsLinePack")}
+        value={l.pack}
+        onValue={(t) => (p.onPatch({ pack: t }), true)}
+      >
+        {!l.pack && p.packHint && (
+          <button
+            type="button"
+            class="rz-knopf rz-knopf-klein"
+            title={tr("receiptsLinePackSuggestedHint")}
+            onClick={() => p.onPatch({ pack: p.packHint })}
+          >
+            {tr("receiptsLinePackSuggested", { pack: p.packHint })}
+          </button>
+        )}
+      </Cell>
+      <label class="rz-feld rz-bon-zelle">
+        <span class="rz-feld-name">{tr("receiptsLineKind")}</span>
+        <select
+          class="dropdown"
+          value={l.kind}
+          onChange={(e) => p.onPatch({ kind: kindOf((e.target as HTMLSelectElement).value) })}
+        >
+          <option value="">{tr("receiptsKindNone")}</option>
+          <option value="regular">{tr("receiptsKindRegular")}</option>
+          <option value="offer">{tr("receiptsKindOffer")}</option>
+        </select>
+      </label>
+    </>
+  );
 }
 
 export function ReviewLine(p: LineProps) {
@@ -118,44 +156,12 @@ export function ReviewLine(p: LineProps) {
                 </span>
               )}
             </Cell>
-            {p.priceBook && (
-              <>
-                <Cell label={tr("receiptsLineItem")} value={l.item} onValue={(t) => (p.onPatch({ item: t }), true)} />
-                <Cell
-                  key={`pack${p.rev}`}
-                  label={tr("receiptsLinePack")}
-                  value={l.pack}
-                  onValue={(t) => (p.onPatch({ pack: t }), true)}
-                >
-                  {!l.pack && p.packHint && (
-                    <button
-                      type="button"
-                      class="rz-knopf rz-knopf-klein"
-                      title={tr("receiptsLinePackSuggestedHint")}
-                      onClick={() => p.onPatch({ pack: p.packHint })}
-                    >
-                      {tr("receiptsLinePackSuggested", { pack: p.packHint })}
-                    </button>
-                  )}
-                </Cell>
-                <label class="rz-feld rz-bon-zelle">
-                  <span class="rz-feld-name">{tr("receiptsLineKind")}</span>
-                  <select
-                    class="dropdown"
-                    value={l.kind}
-                    onChange={(e) => p.onPatch({ kind: kindOf((e.target as HTMLSelectElement).value) })}
-                  >
-                    <option value="">{tr("receiptsKindNone")}</option>
-                    <option value="regular">{tr("receiptsKindRegular")}</option>
-                    <option value="offer">{tr("receiptsKindOffer")}</option>
-                  </select>
-                </label>
-              </>
-            )}
+            <Cell label={tr("receiptsLineItem")} value={l.item} onValue={(t) => (p.onPatch({ item: t }), true)} />
+            {p.priceBook && <PriceBookCells line={l} packHint={p.packHint} rev={p.rev} onPatch={p.onPatch} />}
           </>
         )}
       </div>
-      {p.priceBook && p.fed && <p class="rz-leise rz-bon-preisbuch">{tr("receiptsLineFed")}</p>}
+      {p.fed && <p class="rz-leise rz-bon-preisbuch">{tr("receiptsLineFed")}</p>}
     </li>
   );
 }

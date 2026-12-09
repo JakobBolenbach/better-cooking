@@ -5453,6 +5453,14 @@ settings:
   align-items: flex-start;
   gap: 8px;
 }
+.rz-bon-ki-frage {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--k-tinte-weich);
+}
 /* The cells of the header and of a line: as many columns as fit, one on a phone. */
 .rz-bon-felder {
   display: grid;

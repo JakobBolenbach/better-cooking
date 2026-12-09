@@ -183,7 +183,7 @@ describe("review", () => {
     expect(byLabel("Suggested 500 g")).toBeUndefined();
   });
 
-  it("shows the price-book parts only when the price book is in use", async () => {
+  it("shows pack, kind, the mark and the price book box only when the price book is in use, the item always", async () => {
     const parts = () => ({
       cells: ["Item", "Pack", "Price kind"].map((l) => !!cell(l, 0)),
       marks: g.root.querySelectorAll(".rz-bon-haken").length,
@@ -192,7 +192,7 @@ describe("review", () => {
     });
     await toReview(api());
     let p = parts();
-    expect(p.cells).toEqual([false, false, false]);
+    expect(p.cells).toEqual([true, false, false]);
     expect([p.marks, p.confirm]).toEqual([0, false]);
     expect(p.text).not.toContain("regular price");
     expect(p.text).not.toContain("price book");
@@ -208,27 +208,48 @@ describe("review", () => {
     expect(p.text).toContain("price book");
   });
 
-  it("saves no item, pack or kind when the price book is off", async () => {
-    const a = api({ hints: ["500 g"] });
+  it("keeps the item and the kind the reader found when the price book is off", async () => {
+    const a = api();
     await toReview(a);
+    await type(cell("Item", 1), "Haferdrink");
     await tap(byLabel("Save"));
     const lines = a.save.mock.calls[0][1].lines;
-    expect(lines.every((l) => l.item === "" && l.pack === "" && l.kind === "")).toBe(true);
+    expect(lines.find((l) => l.name === "HAFERDRINK")).toMatchObject({ item: "Haferdrink", kind: "offer" });
   });
 
-  it("puts the sum check and the duplicate warning into one band under the head", async () => {
+  it("saves the item and the kind too when the price book is on", async () => {
+    const a = api(priceBookOn);
+    await toReview(a);
+    await type(cell("Item", 1), "Haferdrink");
+    await tap(byLabel("Save"));
+    const lines = a.save.mock.calls[0][1].lines;
+    expect(lines.find((l) => l.name === "HAFERDRINK")).toMatchObject({ item: "Haferdrink", kind: "offer" });
+  });
+
+  it("puts hints, the duplicate warning and the sum check into one band under the head, the warning first", async () => {
     const a = api({ duplicate: vi.fn(async () => "Privat/Kassenbons/2026/old.md") });
     await toReview(a);
     await flush();
     const bands = g.root.querySelectorAll(".rz-bon-band");
     expect(bands).toHaveLength(1);
     expect(bands[0].classList.contains("rz-hinweis-warn")).toBe(true);
-    expect(bands[0].textContent).toContain("Total matches: €9.35");
-    expect(bands[0].textContent).toContain("already saved: Privat/Kassenbons/2026/old.md");
-    expect(g.root.querySelectorAll(".rz-hinweis-warn").length).toBe(1);
-    // Directly under the head: before the first line.
+    expect(bands[0].getAttribute("role")).toBeNull();
+    const text = bands[0].textContent ?? "";
+    expect(text).toContain("already saved: Privat/Kassenbons/2026/old.md");
+    expect(text).toContain("Total €9.35 matches the lines");
+    expect(text).not.toContain("Total matches");
+    expect(text.indexOf("already saved")).toBeLessThan(text.indexOf("matches the lines"));
+    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("This receipt is already saved.");
     const kids = [...g.root.querySelector(".rz-bon")!.children];
     expect(kids.indexOf(bands[0])).toBeLessThan(kids.indexOf(g.root.querySelector(".rz-bon-liste")!));
+  });
+
+  it("names a tax table that does not match the lines in the band", async () => {
+    await toReview(api());
+    expect(band()?.textContent).not.toContain("tax table");
+    await type(cell("Total", 0), "4,00");
+    expect(band()?.textContent).toContain("tax table does not match the lines of class");
   });
 
   it("shows a matching total as a success band and a difference as the amount", async () => {
@@ -405,7 +426,8 @@ describe("review of a receipt the general reader read", () => {
     await toGeneric(a, LIDL_LIKE_BON);
     expect(g.root.textContent).toContain("General reader: please check");
     expect(g.root.textContent).toContain("Store read from the head: Lidl");
-    expect(g.root.querySelectorAll(".rz-hinweis:not(.rz-bon-band)").length).toBe(1);
+    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(band()?.textContent).toContain("General reader: please check");
     expect(g.root.textContent).not.toContain("does not know this store");
     expect(saveButton().disabled).toBe(false);
     await tap(byLabel("Save"));
@@ -438,7 +460,8 @@ describe("review of a receipt the general reader read", () => {
     const text = REWE_BON.replace("Datum:   04.12.2026\nUhrzeit: 12:34:56 Uhr", "Bondatum: 04.12.2026 12:34");
     await toGeneric(api(), text);
     expect(g.root.textContent).toContain("The REWE reader could not read this receipt");
-    expect(g.root.querySelectorAll(".rz-hinweis:not(.rz-bon-band)").length).toBe(1);
+    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(band()?.textContent).toContain("The REWE reader could not read this receipt");
   });
 
   it("does not say it for a REWE bon", async () => {

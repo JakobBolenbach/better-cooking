@@ -21,12 +21,6 @@ export function patchLine(r: Receipt, i: number, patch: Partial<ReceiptLine>): R
   return { ...r, lines };
 }
 
-/** The receipt without the cells only the price book uses (item, pack, kind): what is saved when the review did not show them (ADR 0020). */
-export const withoutPriceBookCells = (r: Receipt): Receipt => ({
-  ...r,
-  lines: r.lines.map((l) => ({ ...l, item: "", pack: "", kind: "" })),
-});
-
 /** The line without the keys that are set to undefined (a patch takes a value away that way). */
 const clean = (l: ReceiptLine): ReceiptLine => {
   const out: ReceiptLine = { ...l };

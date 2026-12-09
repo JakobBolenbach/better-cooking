@@ -4,20 +4,19 @@
 import { useState } from "preact/hooks";
 import { readAnswerDate } from "../receipts/dateForms";
 import { todayIso } from "../parse";
-import { decimalSeparator, locale, tr } from "../i18n";
-import { moneyCell, withoutPriceBookCells } from "../receiptEdit";
-import { formatEuro } from "../storesView";
-import { chainKnown, problems, safeChain, validDate } from "../receiptNote";
+import { decimalSeparator, tr } from "../i18n";
+import { moneyCell } from "../receiptEdit";
+import { problems, validDate } from "../receiptNote";
 import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { formatCents } from "../receipts/amounts";
-import { COMMON_CHAINS, isCommonChain } from "../receipts/chainNames";
-import { GENERIC_PARSER } from "../receipts/genericLayout";
-import { difference, linesSum, vatMismatches } from "../receipts/sumCheck";
+import { COMMON_CHAINS } from "../receipts/chainNames";
+import { difference } from "../receipts/sumCheck";
 import type { Receipt } from "../receipts/types";
 import { Icon } from "./icons";
 import { feedRowOf } from "../receiptFeed";
-import { PriceBookBox, usePriceBook } from "./receiptFeedBox";
+import { PriceBookBar, PriceBookBox, usePriceBook } from "./receiptFeedBox";
 import { ReviewAiOffer } from "./receiptAiBox";
+import { StatusBand } from "./receiptBand";
 import { ReviewLine } from "./receiptLine";
 import { useReview } from "./receiptReviewState";
 import type { ReceiptsApi } from "./receiptsUi";
@@ -76,66 +75,6 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   );
 }
 
-/** What the user must do or know before Save: the store and that the lines are to be checked (general reader, AI picture), and the date for every source. */
-function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] }) {
-  const { r } = p;
-  const chain = safeChain(r.chain);
-  const generic = r.parser === GENERIC_PARSER;
-  // One box for all of it; the store line is the guess until the user changes the field.
-  const lines = generic
-    ? [
-        tr("receiptsGenericNote"),
-        ...(r.fallbackFrom ? [tr("receiptsFallbackNote", { chain: r.fallbackFrom })] : []),
-        ...(!chain
-          ? [tr("receiptsChainAsk")]
-          : chain === safeChain(p.read.chain)
-            ? [tr("receiptsChainGuessed", { chain })]
-            : []),
-      ]
-    : chain && !chainKnown(chain) && !isCommonChain(chain)
-      ? [tr("receiptsChainUnknown")]
-      : [];
-  // A picture read by the user's own AI: the lines are the model's, and where the strips meet a line may be doubled or missing (said first when the sum is off).
-  const ai =
-    p.source === "ai-photo" ? [tr("receiptsAiCheck"), ...(difference(r) !== 0 ? [tr("receiptsAiEdge")] : [])] : [];
-  // The date hint is for every source: a missing date blocks Save wherever the receipt came from.
-  const all = [...ai, ...lines, ...(!validDate(r.date) ? [tr("receiptsDateAsk")] : [])];
-  return all.length ? <p class="rz-hinweis rz-hinweis-warn">{all.join(" ")}</p> : null;
-}
-
-/** The one status band under the head: the sum check (green when the lines add up to the printed total, otherwise the difference) and the duplicate warning, in one place. */
-function StatusBand(p: { r: Receipt; duplicate: string | undefined }) {
-  const { r } = p;
-  const diff = difference(r);
-  const mismatch = vatMismatches(r);
-  const bad = diff !== 0 || !!p.duplicate;
-  const euro = (cents: number) => formatEuro(cents / 100, locale());
-  return (
-    <div class={`rz-hinweis ${bad ? "rz-hinweis-warn" : "rz-hinweis-ok"} rz-bon-band`} role="status">
-      <Icon n={bad ? "warnung" : "haken"} large={16} />
-      <div class="rz-bon-band-text">
-        {diff === 0 ? (
-          <p>{tr("receiptsSumOk", { total: euro(r.totalCents) })}</p>
-        ) : (
-          <p>
-            {tr("receiptsSumOff", {
-              diff: euro(Math.abs(diff)),
-              sum: euro(linesSum(r.lines)),
-              total: euro(r.totalCents),
-            })}
-          </p>
-        )}
-        {mismatch.length > 0 && <p>{tr("receiptsVatMismatch", { classes: mismatch.join(", ") })}</p>}
-        {p.duplicate && (
-          <p>
-            {tr("receiptsDuplicate", { path: p.duplicate })} {!r.time && tr("receiptsDuplicateWeak")}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function ReceiptReview(p: {
   draft: ReceiptDraft;
   api: ReceiptsApi;
@@ -146,7 +85,7 @@ export function ReceiptReview(p: {
 }) {
   const v = useReview(p.draft, p.api);
   const r = v.receipt;
-  // The price comparison is experimental and off by default (ADR 0020): without it the review shows no price-book part and writes none.
+  // The price comparison is experimental and off by default (ADR 0020): without it the review shows no pack, kind, mark or price book box; item stays (it drives the history).
   const on = p.api.priceBook === true;
   const book = usePriceBook(p.api, r.chain);
   const [keep, setKeep] = useState(p.api.keepOriginalPreset && !!p.draft.original);
@@ -155,7 +94,7 @@ export function ReceiptReview(p: {
   const save = async () => {
     setBusy(true);
     setMessage("");
-    const out = await p.api.save(p.draft, on ? r : withoutPriceBookCells(r), keep && !!p.draft.original, book.feed);
+    const out = await p.api.save(p.draft, r, keep && !!p.draft.original, book.feed);
     setBusy(false);
     if (out.ok) p.onSaved(out);
     else setMessage(out.message);
@@ -164,24 +103,9 @@ export function ReceiptReview(p: {
     <div class="rz-bon">
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
       <Header r={r} onChange={v.setReceipt} />
-      <StatusBand r={r} duplicate={v.duplicate} />
-      <Hints r={r} read={p.draft.receipt} source={p.draft.source} />
+      <StatusBand r={r} read={p.draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
       <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} />
-      {on && (
-        <>
-          <p class="rz-leise">{tr("receiptsKindNote")}</p>
-          <div>
-            <button
-              type="button"
-              class="rz-knopf rz-knopf-klein"
-              disabled={v.selected.size === 0}
-              onClick={v.markRegular}
-            >
-              {tr("receiptsMarkRegular")}
-            </button>
-          </div>
-        </>
-      )}
+      {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
       <ul class="rz-bon-liste">
         {r.lines.map((l, i) => (
           <ReviewLine
@@ -192,7 +116,7 @@ export function ReceiptReview(p: {
             selected={v.selected.has(i)}
             priceBook={on}
             fed={book.feed && !!feedRowOf(l)}
-            onSelect={(on) => v.select(i, on)}
+            onSelect={(ticked) => v.select(i, ticked)}
             onPatch={(patch) => v.patch(i, patch)}
             onRemove={() => v.remove(i)}
           />
