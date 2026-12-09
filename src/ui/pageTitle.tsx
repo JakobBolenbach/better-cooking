@@ -19,11 +19,11 @@ export function PageTitle(p: {
         {label ? (
           <button
             type="button"
-            class="rz-zurueck rz-zurueck-seite"
-            aria-label={`${tr("back")} – ${label}`}
+            class="rz-symbol rz-zurueck-seite"
+            aria-label={tr("backTo", { name: label })}
             onClick={p.onBack}
           >
-            <Icon n="links" large={20} />
+            <Icon n="links" large={22} />
             <span>{label}</span>
           </button>
         ) : (

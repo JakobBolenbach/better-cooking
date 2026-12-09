@@ -119,6 +119,7 @@ export function CardFields(p: { form: CardForm; api: CardsApi; onEnter: (e: Keyb
       <label class="rz-feld">
         <span class="rz-feld-name">{tr("cardType")}</span>
         <select
+          class="dropdown"
           value={card.type}
           onChange={(e) => form.set({ type: (e.target as HTMLSelectElement).value as Card["type"] })}
         >

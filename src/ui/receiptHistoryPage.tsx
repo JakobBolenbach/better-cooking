@@ -4,7 +4,10 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { locale, tr } from "../i18n";
 import { summarize, yearsOf, type HistoryNotes } from "../receiptHistory";
+import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
+import { DropOverlay, useDrop } from "./receiptDropArea";
+import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { Bars, Notices, euro, type BarRow } from "./receiptHistoryParts";
 import type { ReceiptHistoryApi } from "./receiptHistoryUi";
 import { AISLE_LABEL } from "./shoppingAisles";
@@ -56,10 +59,19 @@ export function ReceiptHistoryPage(p: {
   /** Name of the page Back leads to. */
   backLabel?: string;
   /** Opens the page "Receipts", for the empty state. */
-  onImport?: () => void;
+  onImport?: (file?: PickedFile) => void;
+  /** Desktop only: a receipt file dropped on this page opens the import with it (the same `drop` as of the import step). */
+  drop?: ReceiptsApi["drop"];
   /** The year to start on (the preview only). */ startYear?: number;
 }) {
   const { notes, tables, progress } = useHistory(p.api);
+  const [dropMessage, setDropMessage] = useState("");
+  const { onImport } = p;
+  const drop = useDrop(onImport ? p.drop : undefined, false, (f) => onImport?.(f), setDropMessage);
+  // A message of an earlier drop goes with the next drag.
+  useEffect(() => {
+    if (drop.over) setDropMessage("");
+  }, [drop.over]);
   const lang = locale();
   const years = useMemo(() => (notes ? yearsOf(notes.receipts) : []), [notes]);
   const [picked, setPicked] = useState<number | undefined>(p.startYear);
@@ -82,8 +94,15 @@ export function ReceiptHistoryPage(p: {
     cents: c.cents,
   }));
   return (
-    <div class="rz-uebersicht rz-seite-schmal rz-bon-seite">
+    <div class="rz-uebersicht rz-seite-schmal rz-bon-seite rz-bon-ziel" ref={drop.ref} {...drop.handlers}>
+      {drop.over && <DropOverlay />}
       <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
+      {dropMessage && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {dropMessage}
+        </p>
+      )}
       <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
       {!notes && (
         <p class="rz-leise" role="status">
@@ -95,7 +114,7 @@ export function ReceiptHistoryPage(p: {
           <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>
           {p.onImport && (
             <div>
-              <button type="button" class="rz-knopf rz-knopf-haupt" onClick={p.onImport}>
+              <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => onImport?.()}>
                 {tr("receiptHistoryImport")}
               </button>
             </div>
@@ -106,7 +125,11 @@ export function ReceiptHistoryPage(p: {
         <>
           <label class="rz-bon-zelle rz-vl-jahr">
             <span class="rz-feld-name">{tr("receiptHistoryYear")}</span>
-            <select value={String(sum.year)} onChange={(e) => setPicked(Number((e.target as HTMLSelectElement).value))}>
+            <select
+              class="dropdown"
+              value={String(sum.year)}
+              onChange={(e) => setPicked(Number((e.target as HTMLSelectElement).value))}
+            >
               {years.map((y) => (
                 <option key={y} value={String(y)}>
                   {y}

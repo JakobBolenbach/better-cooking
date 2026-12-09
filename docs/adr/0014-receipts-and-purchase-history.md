@@ -1,6 +1,6 @@
 # 0014: Receipts and purchase history
 
-- Status: Accepted (owner decision E3 of 06.12.2026)
+- Status: Accepted (owner decision E3 of 06.12.2026), amended by 0022
 - Date: 2026-12-04 (revised 2026-12-06; accepted 2026-12-06)
 - Decided by: Jakob Bolenbach (the owner decisions of 05.12., 06.12. and 09.12.2026 are recorded below; what remains open is listed at the end)
 

@@ -1,5 +1,6 @@
 // The pages besides the overview and what the host gives them (shopping list, meal plan, what can I cook). App renders `SubPage` for
 // them, so a new page adds its props here and a branch in `SubPage`, not in App.
+import { useRef } from "preact/hooks";
 import type { ListFile } from "../listNoteResolve";
 import type { PlanEdit } from "../planEdit";
 import type { ShoppingEdit } from "../shoppingEdit";
@@ -31,7 +32,7 @@ import type { MigrateApi } from "../migrateService";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
 import { ReceiptsPage } from "./receiptsPage";
-import type { ReceiptsApi } from "./receiptsUi";
+import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { ReceiptHistoryPage } from "./receiptHistoryPage";
 import type { ReceiptHistoryApi } from "./receiptHistoryUi";
 import type { ReceiptDraft } from "../receiptsService";
@@ -113,7 +114,7 @@ export interface SubPageState {
   storesUi: StoresUi;
   shopPlanUi: ShopPlanUi;
   /** Shows another page. */
-  onPage: (page: Page) => void;
+  onPage: (page: Page) => boolean;
   /** Opens the page "Settings" on the category "shopping" (the hint of the shopping plan). */
   onSettings: () => void;
   cardsUi: CardsUi;
@@ -131,6 +132,9 @@ export interface SubPageState {
 export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
   const key = pageLabelKey(p.leaveTo);
   const backLabel = key ? tr(key) : undefined;
+  /** The file dropped on the purchase history, on its way to the import step. */
+  const dropped = useRef<PickedFile | undefined>();
+  if (p.page !== "receipts") dropped.current = undefined;
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "settings")
     return p.setup && p.settings ? (
@@ -210,14 +214,32 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
       <ReceiptHistoryPage
         api={p.receiptHistory}
         startYear={p.receiptHistoryYear}
-        onImport={p.receipts ? () => p.onPage("receipts") : undefined}
+        drop={p.receipts?.drop}
+        onImport={
+          p.receipts
+            ? (file) => {
+                // Only a navigation that was done takes the file along; one that was refused leaves nothing behind.
+                if (p.onPage("receipts")) dropped.current = file;
+              }
+            : undefined
+        }
         onBack={p.onLeave}
         backLabel={backLabel}
       />
     ) : null;
   if (p.page === "receipts")
     return p.receipts ? (
-      <ReceiptsPage api={p.receipts} start={p.receiptsStart} onBack={p.onLeave} backLabel={backLabel} />
+      <ReceiptsPage
+        api={p.receipts}
+        start={p.receiptsStart}
+        onBack={p.onLeave}
+        takeDropped={() => {
+          const file = dropped.current;
+          dropped.current = undefined;
+          return file;
+        }}
+        backLabel={backLabel}
+      />
     ) : null;
   if (p.page === "cook")
     return (

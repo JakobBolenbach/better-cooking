@@ -2,77 +2,44 @@
 // Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { AiSource, FeedOutcome, ReadOutcome, ReceiptDraft } from "../receiptsService";
+import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { pickedOf } from "../receiptDrop";
-import { DropOverlay, useDrop } from "./receiptDropArea";
+import { DropZone, useDrop } from "./receiptDropArea";
 import { ReceiptAiBox } from "./receiptAiBox";
 import { fedMessage } from "./receiptFeedBox";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
+import { useImportRead } from "./useImportRead";
 
 type Step =
   | { kind: "import" }
   | { kind: "review"; draft: ReceiptDraft; n: number }
   | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
 
-function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+function ImportStep(p: {
+  api: ReceiptsApi;
+  onDraft: (d: ReceiptDraft) => void;
+  /** The file dropped on the purchase history, once (see `useDrop`); handled like a drop here. */
+  takeDropped?: () => PickedFile | undefined;
+}) {
   const [text, setText] = useState("");
-  /** What the AI route would read, from the file just handled; set only when the file could not be read without the AI. */
-  const [pending, setPending] = useState<AiSource | undefined>();
+  const { busy, message, pending, run, readPicked, openFile, readWithAi, refuse } = useImportRead(
+    p.api,
+    p.onDraft,
+    p.takeDropped,
+  );
   const file = useRef<HTMLInputElement>(null);
-  const run = async (read: () => Promise<ReadOutcome | undefined>) => {
-    setBusy(true);
-    setMessage("");
-    setPending(undefined);
-    try {
-      const out = await read();
-      if (out?.ok) p.onDraft(out.draft);
-      else if (out) {
-        setMessage(out.message);
-        setPending(out.aiSource);
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-  /** The one way a picked file is handled (the vault, the device and a drop): see ReceiptsApi.readFile. */
-  const openFile = (picked: PickedFile) => run(() => readPicked(picked));
-  /** A file that cannot be read (a folder, a file deleted or locked since it was chosen or dragged) is a message, not an error. */
-  const readPicked = async (picked: PickedFile): Promise<ReadOutcome> => {
-    try {
-      return await p.api.readFile(picked);
-    } catch {
-      return { ok: false, message: tr("receiptsErrRead") };
-    }
-  };
-  /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
-  const readWithAi = async (source: AiSource) => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const out = await p.api.readWithAi(source);
-      if (out.ok) p.onDraft(out.draft);
-      else setMessage(out.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const drop = useDrop(p.api, busy, openFile, (m) => {
-    setPending(undefined);
-    setMessage(m);
-  });
+  const drop = useDrop(p.api.drop, busy, openFile, refuse);
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
-      {drop.over && <DropOverlay />}
       <p class="rz-ue-info">{tr("receiptsIntro")}</p>
       <p class="rz-hinweis rz-hinweis-warn">
         <Icon n="warnung" large={16} />
         {tr("receiptsWarn")}
       </p>
+      {p.api.drop && <DropZone over={drop.over} />}
       <div class="rz-bon-wahl">
         <button
           type="button"
@@ -144,6 +111,7 @@ export function ReceiptsPage(p: {
   /** Name of the page Back leads to. */
   backLabel?: string;
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
+  /** Gives the file dropped on the purchase history once, then nothing. */ takeDropped?: () => PickedFile | undefined;
 }) {
   const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
@@ -151,7 +119,11 @@ export function ReceiptsPage(p: {
     <div class="rz-uebersicht rz-seite-schmal rz-bon-seite">
       <PageTitle title={title} onBack={p.onBack} backLabel={p.backLabel} />
       {step.kind === "import" && (
-        <ImportStep api={p.api} onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })} />
+        <ImportStep
+          api={p.api}
+          takeDropped={p.takeDropped}
+          onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })}
+        />
       )}
       {step.kind === "review" && (
         <ReceiptReview

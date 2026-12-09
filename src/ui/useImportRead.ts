@@ -1,0 +1,64 @@
+// The read path of the import step of the receipts (issues #495, #503): what a picked, dropped or pasted source becomes (a draft, or a message and maybe the offer
+// of the own AI), the click on "Read with my AI", and the file handed over from the purchase history. Part of src/ui/receiptsPage.tsx.
+import { useEffect, useState } from "preact/hooks";
+import { tr } from "../i18n";
+import type { AiSource, ReadOutcome, ReceiptDraft } from "../receiptsService";
+import type { PickedFile, ReceiptsApi } from "./receiptsUi";
+
+export function useImportRead(
+  api: ReceiptsApi,
+  onDraft: (d: ReceiptDraft) => void,
+  /** The file dropped on the purchase history, once; handled like a drop on this step. */
+  takeDropped?: () => PickedFile | undefined,
+) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  /** What the AI route would read, from the file just handled; set only when the file could not be read without the AI. */
+  const [pending, setPending] = useState<AiSource | undefined>();
+  const run = async (read: () => Promise<ReadOutcome | undefined>) => {
+    setBusy(true);
+    setMessage("");
+    setPending(undefined);
+    try {
+      const out = await read();
+      if (out?.ok) onDraft(out.draft);
+      else if (out) {
+        setMessage(out.message);
+        setPending(out.aiSource);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** A file that cannot be read (a folder, a file deleted or locked since it was chosen or dragged) is a message, not an error. */
+  const readPicked = async (picked: PickedFile): Promise<ReadOutcome> => {
+    try {
+      return await api.readFile(picked);
+    } catch {
+      return { ok: false, message: tr("receiptsErrRead") };
+    }
+  };
+  /** The one way a picked file is handled (the vault, the device and a drop): see ReceiptsApi.readFile. */
+  const openFile = (picked: PickedFile) => run(() => readPicked(picked));
+  /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
+  const readWithAi = async (source: AiSource) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const out = await api.readWithAi(source);
+      if (out.ok) onDraft(out.draft);
+      else setMessage(out.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const refuse = (m: string) => {
+    setPending(undefined);
+    setMessage(m);
+  };
+  useEffect(() => {
+    const dropped = takeDropped?.();
+    if (dropped) void openFile(dropped);
+  }, []);
+  return { busy, message, pending, run, readPicked, openFile, readWithAi, refuse };
+}

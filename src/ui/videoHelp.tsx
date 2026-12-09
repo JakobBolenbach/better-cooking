@@ -4,10 +4,10 @@ import { VIDEO_HELP } from "../videoHelp";
 import { tr } from "../i18n";
 import { PageTitle } from "./pageTitle";
 
-export function VideoHelpPage(p: { onBack: () => void }) {
+export function VideoHelpPage(p: { onBack: () => void; backLabel?: string }) {
   return (
     <div class="rz-uebersicht rz-seite-schmal rz-setup rz-setup-aendern rz-video-hilfe">
-      <PageTitle title={tr("videoHelpTitle")} onBack={p.onBack} backAlways />
+      <PageTitle title={tr("videoHelpTitle")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
       <p class="rz-ue-info">{tr("videoHelpIntro")}</p>
       {VIDEO_HELP.map((s) => (
         <section key={s.heading} aria-labelledby={`rz-vh-${s.heading}`}>

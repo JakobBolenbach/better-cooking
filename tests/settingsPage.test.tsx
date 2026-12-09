@@ -75,7 +75,7 @@ describe("navigation", () => {
     expect(title()).toBe("Look and language");
     expect(document.activeElement?.id).toBe("rz-titel");
     const back = g.root.querySelector<HTMLButtonElement>(".rz-ue-titelzeile button")!;
-    expect(back.getAttribute("aria-label")).toBe("Back");
+    expect(back.getAttribute("aria-label")).toBe("Back to Settings");
     expect(back.classList.contains("rz-nur-schmal")).toBe(false);
     await act(() => void back.click());
     expect(title()).toBe("Settings");

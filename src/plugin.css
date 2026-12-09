@@ -208,6 +208,39 @@ settings:
   color-scheme: light;
 }
 
+/* Obsidian's checkbox ignores accent-color and draws its own colors from these variables; set them from the plugin's accent,
+   scoped to the plugin's root so Obsidian and other plugins keep theirs (#509). */
+.rz-root {
+  --checkbox-color: var(--k-akzent);
+  --checkbox-color-hover: var(--k-akzent-hover);
+  /* The border of an unticked box is a non-text part of the control: --k-leise gives 5.3:1 to 6.1:1 on the field color in kitchen and calm,
+     light and dark, --k-tinte-weich on hover 8.7:1 to 10.4:1 (WCAG 1.4.11 asks for 3:1; the line colors reach only 1.6:1). */
+  --checkbox-border-color: var(--k-leise);
+  --checkbox-border-color-hover: var(--k-tinte-weich);
+  --checkbox-marker-color: var(--k-auf-akzent);
+}
+
+/* Select boxes carry Obsidian's class "dropdown" (it alone draws the arrow). The plugin's mode can differ from Obsidian's theme,
+   so the arrow is drawn here, in the colour of the plugin's mode, instead of Obsidian's black or white one. Pages set only what differs. */
+.rz-root select.dropdown {
+  width: 100%;
+  padding-inline-end: 36px;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: 12px;
+  background-color: var(--k-flaeche);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236f6056' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-size: 18px 18px;
+  background-repeat: no-repeat;
+  color: var(--k-tinte);
+  font: inherit;
+  font-size: 16px;
+  box-shadow: none;
+}
+.rz-root select.dropdown:dir(rtl) {
+  background-position: left 10px center;
+}
+
 /* ---------- Palette "Obsidian": the colors and fonts of the active Obsidian theme (setting "Colors", #14) ---------- */
 /* The extra [data-rz-theme] raises the specificity above the kitchen dark block below, so the palette wins in light and dark
    regardless of the order of the blocks (#43). */
@@ -247,6 +280,9 @@ settings:
   --k-gefahr-tinte: color-mix(in srgb, var(--color-red) 55%, var(--text-normal));
   --k-schatten: var(--shadow-s);
   --k-schatten-hoch: var(--shadow-l);
+  /* Obsidian's own border colors of a checkbox, the theme decides (the accent already follows it). */
+  --checkbox-border-color: var(--text-faint);
+  --checkbox-border-color-hover: var(--text-muted);
 }
 
 .rz-root[data-rz-theme="dunkel"] {
@@ -279,6 +315,11 @@ settings:
   --k-schatten: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.28);
   --k-schatten-hoch: 0 18px 48px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
+}
+
+/* The arrow of a select box in the plugin's dark mode (the light one is in the rule of select.dropdown above). */
+.rz-root[data-rz-theme="dunkel"] select.dropdown {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23ab9d90' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
 }
 
 /* ---------- Palette "Calm" (setting "Colors", #14): muted off-white and sage instead of terracotta on cream ---------- */
@@ -422,6 +463,7 @@ settings:
     .rz-knopf-gross,
     .rz-chip,
     .rz-zurueck,
+    .rz-zurueck-seite,
     .rz-zutat,
     .rz-zeit,
     .rz-kugel,
@@ -458,6 +500,7 @@ settings:
 .rz-root button:focus-visible,
 .rz-root a:focus-visible,
 .rz-root input:focus-visible,
+.rz-root select:focus-visible,
 .rz-root textarea:focus-visible {
   outline: 2px solid var(--k-akzent);
   outline-offset: 2px;
@@ -822,7 +865,7 @@ settings:
 .rz-root .rz-link:hover {
   text-decoration: underline;
 }
-.rz-root .rz-einkauf {
+.rz-root .rz-link.rz-einkauf {
   margin-top: 14px;
 }
 
@@ -3113,7 +3156,6 @@ settings:
   overflow-wrap: anywhere;
 }
 
-/* ---------- Shopping list page (issue #64) ---------- */
 /* ---------- Page frame of every sub-page (#508, docs/design-guide.md) ----------
    The root of a sub-page carries rz-seite-schmal (one column, at most 760 px); PageTitle builds the title row
    (rz-seite-titelzeile: back, title growing, note button), so no page can put its title elsewhere. */
@@ -3133,13 +3175,34 @@ settings:
     font-size: 34px;
   }
 }
-/* Back with its target: the name next to the arrow, only the arrow on a phone. */
-.rz-root .rz-zurueck-seite {
-  flex: none;
+/* Back is a 44 px arrow beside the title; with its target named, a container of 560 px and more puts it on a row of its own above the title (large-title pattern), arrow and name. */
+.rz-seite-titelzeile > .rz-symbol {
+  width: 44px;
+  height: 44px;
 }
-@container rz (max-width: 559px) {
-  .rz-root .rz-zurueck-seite span {
-    display: none;
+.rz-seite-titelzeile .rz-zurueck-seite span {
+  display: none;
+}
+@container rz (min-width: 560px) {
+  .rz-seite-titelzeile {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .rz-root .rz-seite-titelzeile > .rz-zurueck-seite {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    margin: 0 100% 0 -6px;
+    --rz-pad: 0 12px 0 4px;
+    color: var(--k-akzent-tinte);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .rz-seite-titelzeile .rz-zurueck-seite span {
+    display: inline;
   }
 }
 /* On the narrow layout the secondary button is only the icon. */
@@ -3482,9 +3545,6 @@ settings:
 }
 
 /* ---------- Meal plan page (issue #65) ---------- */
-.rz-uebersicht.rz-plan {
-  max-width: 900px;
-}
 .rz-plan-woche-kopf {
   display: flex;
   align-items: center;
@@ -4014,7 +4074,7 @@ settings:
 }
 
 /* ---------- First-start guide (#195) ---------- */
-.rz-setup .rz-ue-kopf {
+.rz-setup:not(.rz-setup-aendern) .rz-ue-kopf {
   gap: 8px;
 }
 .rz-setup .rz-setup-titel {
@@ -4072,20 +4132,24 @@ settings:
   font-size: 13px;
   line-height: 1.45;
 }
-.rz-root .rz-setup .rz-feld select,
+.rz-root .rz-setup .rz-feld select.dropdown {
+  min-height: 44px;
+  padding-block: 10px;
+  padding-inline-start: 12px;
+}
 .rz-root .rz-setup .rz-feld input[type="password"] {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
+  background-color: var(--k-flaeche);
   color: var(--k-tinte);
   font: inherit;
   font-size: 16px;
   box-shadow: none;
 }
-.rz-root .rz-setup .rz-feld select:focus,
+.rz-root .rz-setup .rz-feld select.dropdown:focus,
 .rz-root .rz-setup .rz-feld input[type="password"]:focus {
   border-color: var(--k-akzent);
   box-shadow: 0 0 0 3px var(--k-akzent-zart);
@@ -4539,18 +4603,12 @@ settings:
   min-width: 0;
 }
 .rz-root .rz-la-feld input[type="text"],
-.rz-root .rz-la-feld select {
+.rz-root .rz-la-feld select.dropdown {
   min-height: 44px;
 }
-.rz-root .rz-la-feld select {
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
-  color: var(--k-tinte);
-  font: inherit;
-  font-size: 16px;
+.rz-root .rz-la-feld select.dropdown {
+  padding-block: 8px;
+  padding-inline-start: 12px;
 }
 .rz-la-paar {
   display: grid;
@@ -4661,16 +4719,10 @@ settings:
   flex-direction: column;
   gap: 14px;
 }
-.rz-root .rz-kk-felder .rz-feld select {
-  width: 100%;
+.rz-root .rz-kk-felder .rz-feld select.dropdown {
   min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
-  color: var(--k-tinte);
-  font: inherit;
-  font-size: 16px;
+  padding-block: 8px;
+  padding-inline-start: 12px;
 }
 .rz-root .rz-kk-felder .rz-feld input[type="text"] {
   min-height: 44px;
@@ -5440,16 +5492,10 @@ settings:
 .rz-root .rz-bon-zelle input[type="text"] {
   min-height: 40px;
 }
-.rz-root .rz-bon-zelle select {
-  width: 100%;
+.rz-root .rz-bon-zelle select.dropdown {
   min-height: 40px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  border: 1px solid var(--k-linie-stark);
-  background: var(--k-flaeche);
-  color: var(--k-tinte);
-  font: inherit;
-  font-size: 16px;
+  padding-block: 6px;
+  padding-inline-start: 10px;
 }
 .rz-root .rz-bon-zelle input.rz-bon-falsch {
   border-color: var(--k-gefahr);
@@ -5602,21 +5648,58 @@ settings:
   overflow-wrap: anywhere;
   text-align: left;
 }
-/* The import step of the receipts while a file is dragged over it (desktop): a dashed area with the text; the buttons stay as they are. */
-.rz-bon-import {
+/* The drop zone of the import step (desktop, always there) and the overlay of the purchase history while a file is dragged over it. */
+.rz-bon-import,
+.rz-bon-ziel {
   position: relative;
 }
+.rz-bon-import {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rz-bon-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px 16px;
+  border: 2px dashed var(--k-linie-stark);
+  border-radius: var(--k-r-m);
+  color: var(--k-tinte-weich);
+  font-weight: 600;
+  text-align: center;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.rz-bon-zone-an {
+  border-color: var(--k-akzent);
+  background: var(--k-akzent-zart);
+  color: var(--k-tinte);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz-bon-zone {
+    transition: none;
+  }
+}
+/* The sign over a page without a zone (the purchase history). The page can be taller than the window: the text sticks in the visible part. */
 .rz-bon-ablage {
   position: absolute;
   inset: 0;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px dashed var(--interactive-accent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--background-primary) 88%, var(--interactive-accent));
-  color: var(--text-normal);
+  padding-top: 20vh;
+  border: 2px dashed var(--k-akzent);
+  border-radius: var(--k-r-m);
+  background: var(--k-akzent-zart);
+  color: var(--k-tinte);
   font-weight: 600;
+  text-align: center;
   pointer-events: none;
+}
+.rz-bon-ablage span {
+  display: block;
+  position: sticky;
+  top: 40%;
 }

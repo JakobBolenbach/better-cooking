@@ -284,6 +284,54 @@ async function addReweStop(page) {
   });
 }
 
+/** #509: in the real Obsidian a ticked box is in the plugin's accent (Obsidian's own checkbox ignores accent-color) and a select box shows an arrow, also in the plugin's other mode. */
+async function checkFormControls({ page, shot, view }) {
+  const read = () =>
+    page.evaluate((v) => {
+      const host = document.querySelector(v);
+      const root = host.closest(".rz-root") ?? host.querySelector(".rz-root") ?? host;
+      const probe = document.createElement("span");
+      probe.style.color = getComputedStyle(root).getPropertyValue("--k-akzent");
+      root.appendChild(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      const box = host.querySelector(".rz-haken-zeile input:checked");
+      const sel = host.querySelector("select.dropdown");
+      return {
+        theme: root.getAttribute("data-rz-theme"),
+        accent,
+        box: box ? getComputedStyle(box).backgroundColor : null,
+        arrow: sel ? getComputedStyle(sel).backgroundImage : null,
+        selects: host.querySelectorAll("select").length,
+        plain: host.querySelectorAll("select:not(.dropdown)").length,
+      };
+    }, view);
+  const a = await read();
+  if (!a.box || a.box !== a.accent) throw new Error(`a ticked box is not in the accent: ${JSON.stringify(a)}`);
+  if (!a.arrow || a.arrow === "none" || !a.selects || a.plain)
+    throw new Error(`a select box has no arrow or lacks the dropdown class: ${JSON.stringify(a)}`);
+  // The plugin's mode against Obsidian's theme: the arrow is the plugin's own, so it follows the plugin's mode.
+  const other = a.theme === "dunkel" ? "hell" : "dunkel";
+  await page.evaluate(
+    ([v, t]) => {
+      const host = document.querySelector(v);
+      (host.closest(".rz-root") ?? host.querySelector(".rz-root") ?? host).setAttribute("data-rz-theme", t);
+    },
+    [view, other],
+  );
+  const b = await read();
+  if (!b.arrow || b.arrow === "none" || b.arrow === a.arrow)
+    throw new Error(`the arrow does not follow the plugin's mode: ${a.theme} / ${b.theme}`);
+  await shot(`receipts-review-mixed-${b.theme}`);
+  await page.evaluate(
+    ([v, t]) => {
+      const host = document.querySelector(v);
+      (host.closest(".rz-root") ?? host.querySelector(".rz-root") ?? host).setAttribute("data-rz-theme", t);
+    },
+    [view, a.theme],
+  );
+}
+
 /** The price book feed: the Kiwi line gets an item and a pack and is confirmed as regular price; after Save the Stores note has its row with the link and every other line is as it was. */
 async function feedPriceBook({ page, shot, view }, before) {
   const line = page.locator(`${view} .rz-bon-zeile`).first();
@@ -326,6 +374,7 @@ async function readReceiptText(ctx) {
     .click();
   await page.locator(`${view} .rz-bon-zeile`).first().waitFor({ timeout: 10000 });
   await shot("receipts-review");
+  await checkFormControls(ctx);
   await feedPriceBook(ctx, before);
   const files = await page.evaluate(() => app.vault.getMarkdownFiles().map((f) => f.path));
   const note = files.find((f) => /\/2026\/2026-12-04 REWE [0-9a-f]{6}\.md$/.test(f));

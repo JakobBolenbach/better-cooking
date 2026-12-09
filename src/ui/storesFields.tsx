@@ -110,6 +110,7 @@ export function SourceSelect(p: { value: string; note?: string; onChange: (v: st
         {tr("priceSource")}
       </label>
       <select
+        class="dropdown"
         id="rz-pr-source"
         aria-describedby={p.note && p.value === "receipt" ? "rz-pr-source-h" : undefined}
         value={p.value}

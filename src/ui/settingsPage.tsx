@@ -121,7 +121,7 @@ function CategoryPage(
   const more = specsIn(p.category).filter((s) => s.more && drawnInView(s, p.store));
   return (
     <div class="rz-uebersicht rz-seite-schmal rz-setup rz-setup-aendern">
-      <PageTitle title={tr(c.name)} onBack={p.onBack} backAlways />
+      <PageTitle title={tr(c.name)} onBack={p.onBack} backAlways backLabel={tr("settingsTitle")} />
       <p class="rz-ue-info">{tr(c.desc)}</p>
       <p class="rz-setup-ergebnis ok" aria-hidden="true">
         {p.saved ? tr("setupChangeSaved") : ""}
@@ -295,7 +295,10 @@ export function SettingsPage(p: SettingsPageProps) {
           only={{ step: row.step, title: tr(row.label), leave: nav.leaveStep }}
         />
       ) : nav.video ? (
-        <VideoHelpPage onBack={nav.back} />
+        <VideoHelpPage
+          onBack={nav.back}
+          backLabel={tr(CATEGORIES.find((x) => x.id === (nav.category ?? "ai"))!.name)}
+        />
       ) : nav.category ? (
         <CategoryPage
           {...p}
