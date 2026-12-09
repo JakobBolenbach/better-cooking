@@ -4304,12 +4304,29 @@ settings:
   font-weight: 600;
   color: var(--k-tinte);
 }
-.rz-set-weitere > summary::before {
-  content: "\25B8";
-  margin-right: 8px;
+/* The summary of a Disclosure (src/ui/disclosure.tsx): a chevron before the label that turns while it is open. */
+.rz-root summary.rz-aufklapp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
 }
-.rz-set-weitere[open] > summary::before {
-  content: "\25BE";
+.rz-root summary.rz-aufklapp::-webkit-details-marker {
+  display: none;
+}
+.rz-aufklapp .rz-icon {
+  flex: none;
+  transition: transform 0.15s;
+  transform: rotate(-90deg);
+}
+.rz-aufklapp .rz-icon.auf {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz-aufklapp .rz-icon {
+    transition: none;
+  }
 }
 .rz-set-mehr p {
   margin: 4px 0 0;

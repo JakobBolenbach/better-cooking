@@ -68,5 +68,6 @@ export const editEn: Record<keyof typeof editDe, string> = {
   editUndoGone: "The note no longer exists, so Undo is not possible.",
   editGroupN: "Group {n}",
   editShowNew: "Show the new version",
+  editHideNew: "Hide the new version",
   editRestoreMine: "Restore my version",
 };
