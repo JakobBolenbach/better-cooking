@@ -4,19 +4,19 @@ export const receiptsDe = {
   receiptsCommand: "Kassenbon importieren",
   receiptsImportButton: "Kassenbon importieren",
   receiptsIntro:
-    "Lies einen digitalen Kassenbon (PDF mit Text, zum Beispiel der eBon von REWE, Penny oder Kaufland) oder eingefügten Text. Ein Foto, einen Screenshot oder ein PDF ohne Text liest nur deine eigene KI, und erst nach deinem Klick. Du prüfst die Zeilen und korrigierst einzelne Felder. Erst wenn du speicherst, entsteht eine Notiz im Vault. Eingefügter Text und ein PDF mit Text werden auf deinem Gerät gelesen. Kann ein PDF so nicht gelesen werden, oder für ein Bild, kann es deine eigene KI lesen, nur nach deinem Klick.",
-  receiptsWarn:
-    "Die Notizen enthalten, was du gekauft hast, und liegen im Ordner Privat, der nicht verschlüsselt ist. Liegt dein Vault in einem öffentlichen Git Repository oder einem geteilten Ordner, sehen andere die Einkäufe. Kartennummern, Zahlungsdaten und TSE Daten übernimmt das Plugin nie in die Notiz.",
-  receiptsFromVault: "Datei aus dem Vault wählen",
-  receiptsFromDevice: "Datei vom Gerät wählen",
-  receiptsPaste: "Oder Text des Kassenbons einfügen",
+    "Lies deinen Kassenbon aus einem PDF oder einem Bild; ein Bild geht erst nach deinem Klick an deine KI. Gespeichert wird erst, wenn du ihn geprüft hast.",
+  receiptsIntroNoAi:
+    "Lies deinen Kassenbon aus einem PDF mit Text. Fotos und Screenshots brauchen deine eigene KI (Einstellungen). Gespeichert wird erst, wenn du ihn geprüft hast.",
+  receiptsSaveWarn:
+    "Kassenbon-Notizen sind nicht verschlüsselt: Wer deinen Kassenbon-Ordner sehen kann, zum Beispiel in einem geteilten oder synchronisierten Ordner, liest mit, was du gekauft hast.",
+  receiptsFromVault: "Aus Obsidian wählen",
+  receiptsFromDevice: "Vom Gerät wählen",
+  receiptsPaste: "Text stattdessen einfügen",
   receiptsPastePlaceholder: "Text des Kassenbons hier einfügen",
   receiptsPasteRead: "Text lesen",
   receiptsReading: "Wird gelesen",
-  receiptsPickPlaceholder: "PDF oder Bild im Vault suchen",
-  receiptsNoPdfInVault: "Im Vault liegt kein PDF und kein Bild.",
-  receiptsLimit:
-    "Ohne eigene KI mit Bildeingabe lassen sich nur Kassenbons als PDF mit Text lesen. Fotos, Screenshots und PDFs ohne Text liest nur deine eigene KI.",
+  receiptsPickPlaceholder: "PDF oder Bild in deinen Notizen suchen",
+  receiptsNoPdfInVault: "In deinen Notizen liegt kein PDF und kein Bild.",
   receiptsErrSize: "Die Datei ist größer als 5 MB. Ein Kassenbon ist kleiner.",
   receiptsErrPages: "Das PDF hat mehr als 10 Seiten. Ein Kassenbon hat eine oder zwei.",
   receiptsErrItems: "Das PDF enthält zu viel Text für einen Kassenbon.",
@@ -31,7 +31,7 @@ export const receiptsDe = {
     "Der allgemeine Leser fand vor der Summe keine Artikelzeilen (Name und Betrag), es gibt nichts zu lesen.",
   receiptsReviewTitle: "Kassenbon prüfen",
   receiptsReviewIntro:
-    "Das Plugin hat diese Zeilen gelesen. Korrigiere, was falsch gelesen wurde. Es wird erst gespeichert, wenn du auf Speichern tippst.",
+    "Diese Zeilen hat Better Cooking gelesen. Korrigiere, was falsch gelesen wurde. Es wird erst gespeichert, wenn du auf Speichern tippst.",
   receiptsChain: "Laden",
   receiptsChainAsk: "Laden fehlt, bitte eintragen.",
   receiptsChainGuessed: "Laden aus dem Kopf gelesen: {chain}, bitte prüfen.",
@@ -39,7 +39,7 @@ export const receiptsDe = {
   receiptsGenericNote: "Allgemeiner Leser: Zeilen und Summe bitte prüfen.",
   receiptsFallbackNote:
     "Der {chain}-Leser konnte diesen Bon nicht lesen, der allgemeine Leser hat ihn gelesen. Bitte prüfen.",
-  receiptsChainUnknown: "Diesen Laden kennt das Plugin nicht. Bitte bestätige den Namen.",
+  receiptsChainUnknown: "Diesen Laden kennt Better Cooking nicht. Bitte bestätige den Namen.",
   receiptsDate: "Datum",
   receiptsTime: "Uhrzeit",
   receiptsTotal: "Summe laut Bon",
@@ -65,7 +65,7 @@ export const receiptsDe = {
   receiptsKindRegular: "Normalpreis",
   receiptsKindOffer: "Angebot",
   receiptsKindNote:
-    "Das Plugin kann an einem Bon nicht erkennen, ob ein Preis ein Normalpreis oder ein Angebot ist. Normalpreis ist nur, was du bestätigst.",
+    "Better Cooking kann an einem Bon nicht erkennen, ob ein Preis ein Normalpreis oder ein Angebot ist. Normalpreis ist nur, was du bestätigst.",
   receiptsMarkRegular: "Markierte als Normalpreis bestätigen",
   receiptsSelect: "{name} markieren",
   receiptsRemoveLine: "Zeile {name} entfernen",
@@ -106,7 +106,7 @@ export const receiptsDe = {
   briefReceiptsFolder:
     "Der Ordner der Kassenbon Notizen, in einem Unterordner je Jahr. Leer: automatisch, im Ordner Privat.",
   setReceiptsFolderDesc:
-    "Leer lässt das Plugin den Ort wählen (Better Cooking/Privat/Kassenbons oder Privat/Kassenbons neben deiner Einkaufsliste). Ein Pfad hier gilt immer.",
+    "Leer lässt Better Cooking den Ort wählen (Better Cooking/Privat/Kassenbons oder Privat/Kassenbons neben deiner Einkaufsliste). Ein Pfad hier gilt immer.",
   setKeepReceipt: "Original von Kassenbons aufbewahren",
   briefKeepReceipt: "Voreinstellung für das Feld im Prüfbildschirm. Aus ist die Voreinstellung.",
   setKeepReceiptDesc:

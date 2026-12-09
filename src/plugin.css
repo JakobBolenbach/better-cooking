@@ -5664,6 +5664,15 @@ settings:
   flex-direction: column;
   gap: 14px;
 }
+.rz-bon-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rz-bon-text textarea {
+  width: 100%;
+}
 .rz-bon-zone {
   display: flex;
   align-items: center;
