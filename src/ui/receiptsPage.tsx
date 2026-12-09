@@ -1,15 +1,18 @@
 // The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
 // A picture can also be pasted (Ctrl/Cmd+V, or the button on a phone, src/ui/receiptPasteArea.tsx). Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
-import { applyChoice, pickedOf, type DropChoice } from "../receiptDrop";
+import { applyChoice, type DropChoice } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
 import { visionBlock } from "../receiptsAi";
-import { PastePictureButton, usePaste } from "./receiptPasteArea";
+import { usePaste } from "./receiptPasteArea";
+import { PickRow } from "./receiptPick";
 import { ReceiptAiBox } from "./receiptAiBox";
+import { ChosenFile, chosenName, type Chosen } from "./receiptChosen";
 import { SavedStep } from "./receiptSaved";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
@@ -77,6 +80,17 @@ function PasteText(p: {
   );
 }
 
+/** After "Remove" the focus goes to the first way to a file again (the drop zone, else the first button), so that the keyboard is not left on a vanished card. */
+function useFocusAfterRemove(box: RefObject<HTMLElement>, chosen: boolean) {
+  const removed = useRef(false);
+  useEffect(() => {
+    if (chosen || !removed.current) return;
+    removed.current = false;
+    box.current?.querySelector<HTMLElement>(".rz-bon-zone, .rz-bon-wahl button")?.focus();
+  }, [chosen]);
+  return () => void (removed.current = true);
+}
+
 function ImportStep(p: {
   api: ReceiptsApi;
   onDraft: (d: ReceiptDraft) => void;
@@ -84,19 +98,18 @@ function ImportStep(p: {
   takeDropped?: () => PickedFile | undefined;
 }) {
   const [text, setText] = useState("");
-  const { busy, message, pending, run, readPicked, openFile, readWithAi, refuse } = useImportRead(
-    p.api,
-    p.onDraft,
-    p.takeDropped,
-  );
+  const read = useImportRead(p.api, p.onDraft, p.takeDropped);
+  const { busy, message, note, pending, pasted, run, readPicked, openFile, readWithAi } = read;
   const file = useRef<HTMLInputElement>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const ai = p.api.aiInfo();
   // One main button at a time: the offer of the own AI, else "Read text" once text is in the open field, else the file.
   const aiPrimary = !!pending && !visionBlock(ai);
   const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
-  const drop = useDrop(p.api.drop, busy, openFile, refuse);
-  const choose = (c: DropChoice) => applyChoice(c, openFile, refuse);
+  const drop = useDrop(p.api.drop, busy, openFile, read.refuse);
+  const choose = (c: DropChoice) => applyChoice(c, (f) => openFile(f, true), read.refuse);
+  const chosen: Chosen | undefined = pending ? { source: pending, pasted } : undefined;
+  const removed = useFocusAfterRemove(drop.ref, !!chosen);
   usePaste(drop.ref, busy, choose, (t) => {
     setText(t);
     setPasteOpen(true);
@@ -104,51 +117,57 @@ function ImportStep(p: {
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
       <p class="rz-ue-info">{tr(ai.state === "ready" ? "receiptsIntro" : "receiptsIntroNoAi")}</p>
-      {p.api.drop && <DropZone over={drop.over} pasteKey={p.api.drop.pasteKey} />}
-      <div class="rz-bon-wahl">
-        <button
-          type="button"
-          class={aiPrimary || readPrimary ? "rz-knopf" : "rz-knopf rz-knopf-haupt"}
-          disabled={busy}
-          onClick={() =>
-            void run(async () => {
-              const picked = await p.api.pickFromVault();
-              return picked ? readPicked(picked) : undefined;
+      <p class="rz-sr" role="status">
+        {chosen
+          ? tr(chosen.source.kind === "pdf" ? "receiptsChosenPdf" : "receiptsChosenPicture", {
+              name: chosenName(chosen),
             })
-          }
-        >
-          <Icon n="notiz" large={16} />
-          {tr("receiptsFromVault")}
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif"
-          class="rz-kk-datei"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(e) => {
-            const el = e.target as HTMLInputElement;
-            const picked = el.files?.[0];
-            el.value = "";
-            if (picked) void openFile(pickedOf(picked));
-          }}
-        />
-        <button type="button" class="rz-knopf" disabled={busy} onClick={() => file.current?.click()}>
-          <Icon n="bild" large={16} />
-          {tr("receiptsFromDevice")}
-        </button>
-        {!p.api.drop && <PastePictureButton busy={busy} onChoice={choose} />}
-      </div>
-      <PasteText
-        open={pasteOpen}
-        onOpen={setPasteOpen}
-        text={text}
-        onText={setText}
-        busy={busy}
-        primary={readPrimary}
-        onRead={() => void run(() => p.api.readText(text))}
-      />
+          : ""}
+      </p>
+      {chosen ? (
+        <>
+          <ChosenFile
+            chosen={chosen}
+            busy={busy}
+            over={drop.over}
+            onRemove={() => {
+              removed();
+              read.clear();
+            }}
+          />
+          {note && <p class="rz-leise rz-bon-gewaehlt-hinweis">{note}</p>}
+        </>
+      ) : (
+        <>
+          {p.api.drop && (
+            <DropZone
+              over={drop.over}
+              pasteKey={p.api.drop.pasteKey}
+              busy={busy}
+              onChoose={() => file.current?.click()}
+            />
+          )}
+          <PickRow
+            api={p.api}
+            busy={busy}
+            quiet={aiPrimary || readPrimary}
+            file={file}
+            run={run}
+            readPicked={readPicked}
+            openFile={openFile}
+            onPasted={choose}
+          />
+          <PasteText
+            open={pasteOpen}
+            onOpen={setPasteOpen}
+            text={text}
+            onText={setText}
+            busy={busy}
+            primary={readPrimary}
+            onRead={() => void run(() => p.api.readText(text))}
+          />
+        </>
+      )}
       {message && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />

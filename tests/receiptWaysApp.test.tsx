@@ -79,7 +79,7 @@ describe("the chip to the purchase history", () => {
     expect(title()).toBe("Receipts");
     await act(async () => {
       [...g.root.querySelectorAll<HTMLButtonElement>("button")]
-        .find((b) => b.textContent?.trim() === "Paste the text instead")!
+        .find((b) => b.textContent?.trim() === "Paste the text of the receipt")!
         .click();
       await Promise.resolve();
     });

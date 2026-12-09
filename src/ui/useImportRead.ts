@@ -1,4 +1,4 @@
-// The read path of the import step of the receipts (issues #495, #503): what a picked, dropped or pasted source becomes (a draft, or a message and maybe the offer
+// The read path of the import step of the receipts (issues #495, #503, #537): what a picked, dropped or pasted source becomes (a draft, or a message and maybe the offer
 // of the own AI), the click on "Read with my AI", and the file handed over from the purchase history. Part of src/ui/receiptsPage.tsx.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
@@ -17,19 +17,29 @@ export function useImportRead(
   const [pending, setPending] = useState<AiSource | undefined>();
   /** One read at a time, also between two events before the page shows that it is busy (a key held down repeats a paste). */
   const going = useRef(false);
+  /** What was said about the chosen file that the AI could read when that is no error ("no reader of our own"): calm text under its card, not a warning. */
+  const [note, setNote] = useState("");
+  /** Whether the chosen file was pasted: the card says "Pasted picture" for one without a name of its own. `next` is the one being read, set when its read ends. */
+  const [pasted, setPasted] = useState(false);
+  const next = useRef(false);
   const run = async (read: () => Promise<ReadOutcome | undefined>) => {
     if (going.current) return;
     going.current = true;
     setBusy(true);
-    setMessage("");
-    setPending(undefined);
     try {
       const out = await read();
-      if (out?.ok) onDraft(out.draft);
-      else if (out) {
-        setMessage(out.message);
-        setPending(out.aiSource);
+      // A cancelled pick (nothing read) leaves what was chosen as it is; a new file replaces it, a failed one keeps it with its message.
+      if (out) {
+        setMessage("");
+        setNote("");
       }
+      if (out?.ok) onDraft(out.draft);
+      else if (out?.aiSource) {
+        setPending(out.aiSource);
+        setPasted(next.current);
+        if (out.quiet) setNote(out.message);
+        else setMessage(out.message);
+      } else if (out) setMessage(out.message);
     } catch {
       // A read that fails for a reason of its own (not a message) must not leave the page on "Reading".
       setMessage(tr("receiptsErrRead"));
@@ -39,7 +49,8 @@ export function useImportRead(
     }
   };
   /** A file that cannot be read (a folder, a file deleted or locked since it was chosen or dragged) is a message, not an error. */
-  const readPicked = async (picked: PickedFile): Promise<ReadOutcome> => {
+  const readPicked = async (picked: PickedFile, fromPaste = false): Promise<ReadOutcome> => {
+    next.current = fromPaste;
     try {
       return await api.readFile(picked);
     } catch {
@@ -47,7 +58,7 @@ export function useImportRead(
     }
   };
   /** The one way a picked file is handled (the vault, the device and a drop): see ReceiptsApi.readFile. */
-  const openFile = (picked: PickedFile) => run(() => readPicked(picked));
+  const openFile = (picked: PickedFile, fromPaste = false) => run(() => readPicked(picked, fromPaste));
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
   const readWithAi = async (source: AiSource) => {
     if (going.current) return;
@@ -65,13 +76,18 @@ export function useImportRead(
       setBusy(false);
     }
   };
-  const refuse = (m: string) => {
+  /** "Remove" on the card of the chosen file: the choice and what was said about it go, the drop zone is back. */
+  const clear = () => {
     setPending(undefined);
+    setMessage("");
+    setNote("");
+  };
+  const refuse = (m: string) => {
     setMessage(m);
   };
   useEffect(() => {
     const dropped = takeDropped?.();
     if (dropped) void openFile(dropped);
   }, []);
-  return { busy, message, pending, run, readPicked, openFile, readWithAi, refuse };
+  return { busy, message, note, pending, pasted, clear, run, readPicked, openFile, readWithAi, refuse };
 }

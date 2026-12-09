@@ -57,6 +57,7 @@ describe("readFile", () => {
     const r = await s.service.readFile("bon.png", 8, async () => PNG());
     expect(!r.ok && r.aiSource).toMatchObject({ name: "bon.png", kind: "image", fileKind: "png" });
     expect(!r.ok && r.message).toContain("This is a picture");
+    expect(!r.ok && r.quiet).toBe(true);
     expect(vision.strips).not.toHaveBeenCalled();
     expect(vision.ask).not.toHaveBeenCalled();
     expect([...s.texts.keys()]).toEqual([]);
@@ -103,6 +104,8 @@ describe("a PDF that cannot be read", () => {
       const r = await s.service.readPdf("bon.pdf", 8, async () => data);
       expect(!r.ok && r.aiSource).toMatchObject({ name: "bon.pdf", kind: "pdf", fileKind: "pdf" });
       expect(!r.ok && r.aiSource?.data.byteLength).toBe(data.byteLength);
+      // Only the plain fact "no reader of our own" is a quiet note; the reader errors of a text PDF stay warnings (#537).
+      expect(!r.ok && r.quiet).toBe(reason === "scan");
     },
   );
   it.each(["size", "pages", "items", "failed", "empty"])("does not offer it for the reason %s", async (reason) => {
