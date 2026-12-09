@@ -3,12 +3,13 @@
 import { useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
+import type { Receipt } from "../receipts/types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { pickedOf } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
 import { ReceiptAiBox } from "./receiptAiBox";
-import { fedMessage } from "./receiptFeedBox";
+import { SavedStep } from "./receiptSaved";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { useImportRead } from "./useImportRead";
@@ -16,7 +17,7 @@ import { useImportRead } from "./useImportRead";
 type Step =
   | { kind: "import" }
   | { kind: "review"; draft: ReceiptDraft; n: number }
-  | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
+  | { kind: "saved"; receipt: Receipt; path: string; fed?: FeedOutcome };
 
 function ImportStep(p: {
   api: ReceiptsApi;
@@ -110,6 +111,7 @@ export function ReceiptsPage(p: {
   onBack: () => void;
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
   /** Gives the file dropped on the purchase history once, then nothing. */ takeDropped?: () => PickedFile | undefined;
+  /** Opens the purchase history, offered once a receipt is saved (unset: no button). */ onHistory?: () => void;
 }) {
   const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
@@ -128,32 +130,21 @@ export function ReceiptsPage(p: {
           key={step.n}
           draft={step.draft}
           api={p.api}
-          onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder, fed: r.fed })}
+          onSaved={(r, receipt) => setStep({ kind: "saved", receipt, path: r.path, fed: r.fed })}
           onCancel={() => setStep({ kind: "import" })}
           // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.
           onReplace={(draft) => setStep({ kind: "review", draft, n: step.n + 1 })}
         />
       )}
       {step.kind === "saved" && (
-        <>
-          <p class="rz-hinweis rz-hinweis-ok" role="status">
-            <Icon n="haken" large={16} />
-            {tr("receiptsSaved", { path: step.path })}
-          </p>
-          {step.fed && (
-            <p class="rz-leise" role="status">
-              {fedMessage(step.fed)}
-            </p>
-          )}
-          <div class="rz-bon-wahl">
-            <button type="button" class="rz-knopf" onClick={() => p.api.openNote(step.path)}>
-              {tr("receiptsOpenNote")}
-            </button>
-            <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => setStep({ kind: "import" })}>
-              {tr("receiptsAnother")}
-            </button>
-          </div>
-        </>
+        <SavedStep
+          receipt={step.receipt}
+          path={step.path}
+          fed={step.fed}
+          onOpenNote={p.api.openNote}
+          onAnother={() => setStep({ kind: "import" })}
+          onHistory={p.onHistory}
+        />
       )}
     </div>
   );

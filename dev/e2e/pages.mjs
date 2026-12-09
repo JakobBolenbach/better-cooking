@@ -408,6 +408,12 @@ async function checkReceiptHistory({ page, shot, view }) {
   if (month.join() !== store.join()) throw new Error(`month ${month} and store ${store} differ`);
   console.log("history:", seen, month.join(" "));
   await shot("receipt-history");
+  // The list "Purchases" has one row per purchase of the year (all receipts of this run are of 2026), newest first.
+  const rows = page.locator(`${view} button.rz-vl-bon`);
+  if ((await rows.count()) !== marked)
+    throw new Error(`the list shows ${await rows.count()} purchases, the vault holds ${marked}`);
+  await rows.last().scrollIntoViewIfNeeded();
+  await shot("receipt-history-list");
 }
 
 export function pagesFor(lang) {
