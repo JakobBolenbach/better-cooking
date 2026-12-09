@@ -6,7 +6,16 @@ import { Disclosure } from "./disclosure";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import { commitSetting, secretState, settingDesc, settingValue, drawnInView, type SettingSpec } from "../settingsSpec";
+import {
+  assertNever,
+  buttonKind,
+  commitSetting,
+  secretState,
+  settingDesc,
+  settingValue,
+  drawnInView,
+  type SettingSpec,
+} from "../settingsSpec";
 import type { SettingsStore } from "../settingsStore";
 
 export interface FieldProps {
@@ -18,6 +27,8 @@ export interface FieldProps {
   onSetup: () => void;
   /** The button "Open Stores & prices". */
   onStores: () => void;
+  /** The button "Show what's new". */
+  onNews: () => void;
 }
 
 type Of<T extends SettingSpec["type"]> = FieldProps & { spec: SettingSpec & { type: T } };
@@ -312,6 +323,23 @@ function Secret(p: Of<"secret">) {
   );
 }
 
+/** What a button of the settings does when tapped. */
+function press(p: Of<"button">) {
+  const kind = buttonKind(p.spec);
+  switch (kind) {
+    case "setup":
+      return p.onSetup();
+    case "stores":
+      return p.onStores();
+    case "news":
+      return p.onNews();
+    case "run":
+      return void Promise.resolve(p.spec.run?.(p.store)).then(p.onSaved);
+    default:
+      return assertNever(kind);
+  }
+}
+
 function Action(p: Of<"button">) {
   const spec = p.spec;
   return (
@@ -323,13 +351,7 @@ function Action(p: Of<"button">) {
           id={idOf(spec)}
           class="rz-knopf rz-knopf-klein"
           aria-describedby={describedBy(idOf(spec), true)}
-          onClick={() =>
-            spec.ui === "setup"
-              ? p.onSetup()
-              : spec.ui === "stores"
-                ? p.onStores()
-                : void Promise.resolve(spec.run?.(p.store)).then(p.onSaved)
-          }
+          onClick={() => press(p)}
         >
           {tr(spec.label)}
         </button>
