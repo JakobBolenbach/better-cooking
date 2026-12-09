@@ -5596,3 +5596,21 @@ settings:
   overflow-wrap: anywhere;
   text-align: left;
 }
+/* The import step of the receipts while a file is dragged over it (desktop): a dashed area with the text; the buttons stay as they are. */
+.rz-bon-import {
+  position: relative;
+}
+.rz-bon-ablage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--interactive-accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--background-primary) 88%, var(--interactive-accent));
+  color: var(--text-normal);
+  font-weight: 600;
+  pointer-events: none;
+}

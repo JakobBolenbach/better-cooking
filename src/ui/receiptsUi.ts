@@ -20,6 +20,8 @@ export interface ReceiptsApi {
   pickFromVault: () => Promise<PickedFile | undefined>;
   /** Handles a picked file (from the vault or the device; a later drop handler hands over the same way): a PDF is read; a picture, or a PDF whose text cannot be read, comes back with `aiSource`. A file over the cap is refused by its size, before its bytes are read. Sends nothing. */
   readFile: (file: PickedFile) => Promise<ReadOutcome>;
+  /** Present on a desktop only: a receipt file dropped onto the page is handled like a picked one (issue #495). `vaultFile` is the vault file Obsidian's explorer is dragging, if any. */
+  drop?: { vaultFile: () => PickedFile | undefined };
   /** The user's own AI as the page names it before the click: provider, model, and whether the click can do anything. */
   aiInfo: () => VisionInfo;
   /** The AI route, only on the user's click: one request, the answer checked, a draft for the review. */
