@@ -21,8 +21,8 @@ Where a rule names a class or token, it exists in `src/plugin.css` or `src/ui/` 
 ## Page frame and title
 
 - This applies to sub-pages (everything the sidebar or the overview leads to). The recipe page (`rz-detail-leiste`) and cooking mode have their own frames and are exceptions; the overview is the root.
-- A sub-page is a `rz-uebersicht` plus one shared narrow-page class. Target (#508): `rz-seite-schmal`, a column of at most 760 px, title row left-aligned, title taking the free width. Today these rules sit in `plugin.css` as `:is(.rz-einkauf, .rz-da)` ("Shopping list page") and reach only two pages; do not copy them again, use the shared class once it exists.
-- The title row is `PageTitle` (`src/ui/pageTitle.tsx`): back, title, and for a page kept in a note the button that opens the note. No page builds its own title row or puts the title right-aligned or centred.
+- A sub-page is a `rz-uebersicht rz-seite-schmal`: one column of at most 760 px (`.rz-uebersicht.rz-seite-schmal` in `plugin.css`, section "Page frame of every sub-page"). Every sub-page has the class on its root, including the settings pages and the first-start guide; a page does not set its own `max-width`.
+- The title row is `PageTitle` (`src/ui/pageTitle.tsx`): back, title, and for a page kept in a note the button that opens the note. It builds the row as `rz-ue-titelzeile rz-seite-titelzeile` (left-aligned, the title takes the free width, 30 px, 34 px from 860 px container width), so no page can deviate. No page builds its own title row or puts the title right-aligned or centred. Exceptions: the overview, the recipe page's own bar, and the first-start guide (`setupPage.tsx`), which has its own title row with the skip button instead of Back.
 - The page is a column with `gap`, not a stack of paragraphs with margins.
 - No text line wider than the page column.
 
@@ -58,7 +58,7 @@ Four steps instead of one size per component:
 | Group   | Label of a group in a list        | `rz-raster-titel`: 12.5 px, capitals, quiet colour |
 | Text    | Body 15 to 16 px, side text 13 px | quiet colour with `rz-leise`                       |
 
-- 30 px for the title on a narrow screen exists only through `rz-ek-titel` on two sub-pages; making it the rule for all sub-pages is part of #508.
+- The title is 30 px on a narrow screen and 34 px from 860 px container width on every sub-page (`rz-seite-titelzeile`, see "Page frame and title").
 - No new font size and no new heading style for one page. If none of the four fits, change the design, not the scale.
 - Amounts and counts use `font-variant-numeric: tabular-nums`.
 
@@ -91,7 +91,7 @@ Obsidian styles `input` and `select` itself. The preview does not show that; onl
 
 ## Header, back and navigation
 
-- Back leads to a named place. Target (#508): on wide screens show the target as text ("Shopping list"), as the recipe page does; `PageTitle` shows only an arrow today, and only on narrow layouts unless `backAlways` is set (a page inside a page).
+- Back leads to a named place. Every page opened from another page gives `PageTitle` a `backLabel`: the name of the page Back leads to (`pageLabelKey` in `src/ui/pages.ts`; which page that is comes from `backTarget` and `enterPage`, which record where each of Stores & prices, Shopping plan, Cards, Receipts and Purchase history was opened from, by a button, the sidebar, a command or the settings tab, and take the price comparison being off into account; settings category and video help name "Settings" and the category). The button is the arrow (`rz-symbol`, 44 px) beside the title on a phone; from 560 px container width (`@container rz`, not the recipe bar's 430 px media query) it sits on a row of its own above the title as arrow plus name (`rz-zurueck-seite`, accent colour), so every title starts at the content column. The accessible name is "Back to {name}" (`backTo`). Loyalty cards, a sidebar page, is labelled too. Only the pages the sidebar leads back from (shopping list, meal plan, "What can I cook?", settings list) have no label: Back is the plain arrow, on narrow layouts only.
 - A page the user is meant to use has an entry in the navigation (`PageNav` in `src/ui/sidebar.tsx`) or a chip on its parent page (`rz-ek-links`, `rz-knopf-klein` with icon), not a loose button in the content.
 - A step in a flow (import, review) goes back one step, not out of the page, and asks first if work would be lost.
 - Related pages link to each other; no dead ends.

@@ -253,6 +253,7 @@ export const en: Record<Key, string> = {
   inThisStep: "In this step",
   cookingFor: "for {amount}",
   back: "Back",
+  backTo: "Back to {name}",
   next: "Next",
   tapZonesHint: "Tap left or right to change steps",
   resume: "Resume",

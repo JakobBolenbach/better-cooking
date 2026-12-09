@@ -2,7 +2,16 @@
 // and "/" from a page to the search.
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { CLOSED_BY_PAGE_CHANGE, canonicalPage, pendingGoTo, type GoTo, type Page } from "./pages";
+import {
+  CLOSED_BY_PAGE_CHANGE,
+  backTarget,
+  canonicalPage,
+  enterPage,
+  pendingGoTo,
+  type GoTo,
+  type Origins,
+  type Page,
+} from "./pages";
 import { pageAllowed } from "../priceSwitch";
 import type { EscapeLayer } from "./keyboard";
 import { tr } from "../i18n";
@@ -31,11 +40,17 @@ export function usePageNav(o: {
   const wantSearch = useRef(false);
 
   /** The one way to change the page: everything that lies above a page closes (see CLOSED_BY_PAGE_CHANGE). */
-  const goPage = (pg: Page): boolean => {
+  const shown = useRef(page);
+  shown.current = page;
+  const origins = useRef<Origins>({});
+  /** `back`: a way back to a page, which records nothing (the page keeps where it was opened from). */
+  const goPage = (pg: Page, o2?: { back?: boolean }): boolean => {
     if (o.blocked()) {
       o.onHint(tr("closeDialogFirst"));
       return false;
     }
+    if (!o2?.back) origins.current = enterPage(origins.current, shown.current, pg);
+    shown.current = canonicalPage(pg);
     setPage(canonicalPage(pg));
     for (const layer of CLOSED_BY_PAGE_CHANGE) o.close[layer]?.();
     return true;
@@ -61,6 +76,8 @@ export function usePageNav(o: {
   return {
     page,
     goPage,
+    /** The page Back leads to from the page shown. */
+    backTarget: () => backTarget(origins.current, page, o.priceOn),
     /** "/" was pressed: go to the overview and focus its search once it is there. */
     slash: () => {
       if (page !== "overview") wantSearch.current = true;
