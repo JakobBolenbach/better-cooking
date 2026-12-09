@@ -132,7 +132,7 @@ export class ListFiles {
   }
 
   /** The folder of the old layout where the Stores and cards notes lie: next to the shopping list's SETTING (never to where a list was found). */
-  private besideDir(): string {
+  besideDir(): string {
     const own = this.plugin.settings.shoppingList.trim();
     return own ? normalizePath(withExtension(own)).replace(/\/?[^/]*$/, "") : "";
   }

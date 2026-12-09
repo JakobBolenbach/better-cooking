@@ -12,13 +12,16 @@ export const ATTACHMENTS_FOLDER: Record<NoteLang, string> = { en: "Attachments",
 
 const LANGS: readonly NoteLang[] = ["de", "en"];
 
-/** The automatic receipts folder of a layout in one note language: `Better Cooking/Privat/Kassenbons` in the tree, `Privat/Kassenbons` at the top (old). */
-export const autoPlace = (layout: Layout, lang: NoteLang): string =>
-  joinPath(layout === "tree" ? TREE_FOLDER : "", joinPath(PRIVATE_FOLDER[lang], RECEIPTS_FOLDER[lang]));
+/**
+ * The automatic receipts folder of a layout in one note language: `Better Cooking/Privat/Kassenbons` in the tree; in the old layout `Privat/Kassenbons`
+ * inside `base`, the folder of the shopping list note ("" at the top of the vault; owner decision of 09.12.2026, ADR 0015 point 7).
+ */
+export const autoPlace = (layout: Layout, lang: NoteLang, base = ""): string =>
+  joinPath(layout === "tree" ? TREE_FOLDER : cleanPath(base), joinPath(PRIVATE_FOLDER[lang], RECEIPTS_FOLDER[lang]));
 
 /** The same place in both note languages, `lang` first. */
-export const autoPlaces = (layout: Layout, lang: NoteLang): string[] =>
-  [lang, ...LANGS.filter((l) => l !== lang)].map((l) => autoPlace(layout, l));
+export const autoPlaces = (layout: Layout, lang: NoteLang, base = ""): string[] =>
+  [lang, ...LANGS.filter((l) => l !== lang)].map((l) => autoPlace(layout, l, base));
 
 const cleanPath = (p: string): string =>
   p
@@ -47,9 +50,17 @@ export function dropNested(places: readonly string[]): string[] {
   return all.filter((p, i) => !all.some((q, j) => j !== i && inside(p, q) && (!inside(q, p) || j < i)));
 }
 
-/** The places the four readers read: the setting (if set) and both automatic places in both languages, whatever the layout is now. */
-export function placeSet(explicit: string, lang: NoteLang): string[] {
-  return dropNested([explicit, ...autoPlaces("tree", lang), ...autoPlaces("old", lang)]);
+/**
+ * The places the four readers read: the setting (if set) and the automatic places in both languages, whatever the layout is now: the tree's, the old
+ * one beside the shopping list (`base`) and the old one at the top, where a beta saved receipts (only read there, see `writeFolder`).
+ */
+export function placeSet(explicit: string, lang: NoteLang, base = ""): string[] {
+  return dropNested([
+    explicit,
+    ...autoPlaces("tree", lang),
+    ...autoPlaces("old", lang, base),
+    ...autoPlaces("old", lang),
+  ]);
 }
 
 /** The top-level folders whose marked notes make the layout old (ADR 0015 candidate (d)). */
@@ -60,6 +71,8 @@ export interface FolderFacts {
   explicit: string;
   layout: Layout;
   lang: NoteLang;
+  /** The folder of the shopping list note ("" at the top): the old layout's place lies inside it. */
+  base: string;
   /** The folder exists in the vault. */
   exists: (path: string) => boolean;
   /** The folder holds a note with the marker; a note whose head is not read yet counts as marked. */
@@ -69,13 +82,14 @@ export interface FolderFacts {
 /**
  * The folder a new receipt goes to. An explicit path always wins. Otherwise the layout's place, unless it holds no marked receipt and the other
  * layout's place does (then that one, never pinned); a folder is created at the layout's place only when neither holds one. In each place the
- * spelling that holds a receipt wins, then one that exists, then the note language's.
+ * spelling that holds a receipt wins, then one that exists, then the note language's. The old place at the top of the vault is never written to when
+ * the list lies in a subfolder, even if only that one holds receipts.
  */
 export function writeFolder(f: FolderFacts): string {
   const explicit = cleanPath(f.explicit);
   if (explicit) return explicit;
   const spell = (layout: Layout): { path: string; holds: boolean } => {
-    const names = autoPlaces(layout, f.lang);
+    const names = autoPlaces(layout, f.lang, f.base);
     const holding = names.find((n) => f.holds(n));
     return { path: holding ?? names.find((n) => f.exists(n)) ?? names[0], holds: holding !== undefined };
   };
@@ -86,14 +100,17 @@ export function writeFolder(f: FolderFacts): string {
 }
 
 /**
- * The folder of kept originals. At an automatic place (`.../Privat/Kassenbons`, either language, either layout) `Anhänge`/`Attachments` lies beside
- * the receipts folder, in the language of its name. A folder the user named gets it inside, in the note language: its parent may be the vault's
+ * The folder of kept originals. At an automatic place (`.../Privat/Kassenbons`, either language, the tree's or the old one beside the shopping list
+ * `base` or at the top) `Anhänge`/`Attachments` lies beside the receipts folder, in the language of its name. A folder the user named gets it inside, in the note language: its parent may be the vault's
  * own attachments folder or hold other notes, and the originals (card digits, TSE data) belong where the user excludes the receipts from sync.
  */
-export function attachmentsFolder(receiptsFolder: string, lang: NoteLang): string {
+export function attachmentsFolder(receiptsFolder: string, lang: NoteLang, base = ""): string {
   const clean = cleanPath(receiptsFolder);
   const key = nameKey(clean);
-  const auto = (["tree", "old"] as const).some((layout) => LANGS.some((l) => nameKey(autoPlace(layout, l)) === key));
+  const bases = [base, ""];
+  const auto = LANGS.some(
+    (l) => nameKey(autoPlace("tree", l)) === key || bases.some((b) => nameKey(autoPlace("old", l, b)) === key),
+  );
   if (!auto) return joinPath(clean, ATTACHMENTS_FOLDER[lang]);
   const cut = clean.lastIndexOf("/");
   const own = LANGS.find((l) => nameKey(RECEIPTS_FOLDER[l]) === nameKey(clean.slice(cut + 1)));

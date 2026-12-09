@@ -63,6 +63,7 @@ const facts = (o: Partial<FolderFacts> & { holding?: string[]; existing?: string
   explicit: "",
   layout: "tree",
   lang: "de",
+  base: "",
   exists: (p) => (o.existing ?? []).includes(p),
   holds: (p) => (o.holding ?? []).includes(p),
   ...o,
@@ -72,6 +73,28 @@ describe("the folder a new receipt is written to", () => {
   it("is the layout's place when nothing holds a receipt (created there)", () => {
     expect(writeFolder(facts())).toBe("Better Cooking/Privat/Kassenbons");
     expect(writeFolder(facts({ layout: "old", lang: "en" }))).toBe("Private/Receipts");
+  });
+
+  it("lies beside the shopping list in the old layout, and at the top when the list lies there", () => {
+    const base = "Sammlung/Rezepte";
+    expect(writeFolder(facts({ layout: "old", base }))).toBe("Sammlung/Rezepte/Privat/Kassenbons");
+    expect(writeFolder(facts({ layout: "old", lang: "en", base }))).toBe("Sammlung/Rezepte/Private/Receipts");
+    expect(writeFolder(facts({ layout: "old", base: "" }))).toBe("Privat/Kassenbons");
+    expect(autoPlace("old", "de", "Sammlung/Rezepte")).toBe("Sammlung/Rezepte/Privat/Kassenbons");
+    expect(autoPlace("tree", "de", "Sammlung/Rezepte")).toBe("Better Cooking/Privat/Kassenbons");
+  });
+
+  it("never writes to the previous top place when the list lies in a subfolder, even if only that one holds receipts", () => {
+    const base = "Sammlung/Rezepte";
+    expect(writeFolder(facts({ layout: "old", base, holding: ["Privat/Kassenbons"] }))).toBe(
+      "Sammlung/Rezepte/Privat/Kassenbons",
+    );
+    expect(writeFolder(facts({ layout: "tree", base, holding: ["Privat/Kassenbons"] }))).toBe(
+      "Better Cooking/Privat/Kassenbons",
+    );
+    expect(writeFolder(facts({ layout: "old", base, holding: ["Sammlung/Rezepte/Private/Receipts"] }))).toBe(
+      "Sammlung/Rezepte/Private/Receipts",
+    );
   });
 
   it("is an explicit path before everything else", () => {
@@ -107,5 +130,29 @@ describe("the path the user types", () => {
     expect(cleanReceiptsPath("../../etc/./x")).toBe("etc/x");
     expect(cleanReceiptsPath("/")).toBe("");
     expect(cleanReceiptsPath("")).toBe("");
+  });
+});
+
+describe("the places read and the originals beside the list", () => {
+  it("reads the new place, the tree's and the previous top place", () => {
+    const set = placeSet("", "de", "Sammlung/Rezepte");
+    expect(set).toContain("Sammlung/Rezepte/Privat/Kassenbons");
+    expect(set).toContain("Sammlung/Rezepte/Private/Receipts");
+    expect(set).toContain("Privat/Kassenbons");
+    expect(set).toContain("Private/Receipts");
+    expect(set).toContain("Better Cooking/Privat/Kassenbons");
+    expect(placeSet("", "de")).toHaveLength(4);
+  });
+
+  it("puts the originals beside the receipts folder at the new place, and inside a path the user named", () => {
+    const base = "Sammlung/Rezepte";
+    expect(attachmentsFolder("Sammlung/Rezepte/Privat/Kassenbons", "de", base)).toBe("Sammlung/Rezepte/Privat/Anhänge");
+    expect(attachmentsFolder("Sammlung/Rezepte/Private/Receipts", "de", base)).toBe(
+      "Sammlung/Rezepte/Private/Attachments",
+    );
+    expect(attachmentsFolder("Privat/Kassenbons", "de", base)).toBe("Privat/Anhänge");
+    expect(attachmentsFolder("Sammlung/Rezepte/Privat/Kassenbons", "de")).toBe(
+      "Sammlung/Rezepte/Privat/Kassenbons/Anhänge",
+    );
   });
 });
