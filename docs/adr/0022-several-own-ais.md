@@ -1,8 +1,8 @@
 # 0022: Several own AIs, chosen at each AI action
 
-- Status: Proposed
+- Status: Accepted (09.12.2026)
 - Date: 2026-12-09
-- Decided by: Jakob Bolenbach (owner decision 09.12.2026, issue #519, for the principle); the choices of the Engineer in the sections below are proposals and wait for the owner
+- Decided by: Jakob Bolenbach (owner decisions of 09.12.2026, issue #519: the principle, the release 1.4.0 and the choice remembered per action kind on the device); the other choices below are the Engineer's, taken as recommended where the owner was not asked (the cover picture uses the AI of the recipe text, at most 5 profiles)
 
 ## Context
 
@@ -110,9 +110,8 @@ Nothing new is sent. A request goes to the address of the chosen profile with th
 
 Then #505 in 1.5.0.
 
-## Open questions for the owner
+## Decided on 09.12.2026
 
-1. Pictures from another AI than the text: today the cover uses the same address and key as the text request. A separate "picture AI" would change ADR 0013. Proposed: no, not now.
-2. Is 5 profiles the right limit? Proposed: yes.
-3. Is the picker's choice remembered per kind on the device (proposed) or only the default (simpler, no memory)?
-4. Which release: 1.3.0 as the issue says (all five pull requests, a late and large change) or 1.4.0 (proposed if the ADR is not accepted this week)?
+- **Owner:** the release is 1.4.0, not 1.3.0 (milestone of #519 and of the pull requests of the plan).
+- **Owner:** the choice at an action is remembered per kind of action on the device (decision 2).
+- **Engineer choices, not put to the owner:** the cover picture of a saved idea uses the same AI as the recipe text of that click, with no separate picture AI (decisions 1 and 2; ADR 0013 stays as it is); at most 5 profiles (decision 3).

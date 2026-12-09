@@ -40,4 +40,4 @@ Template:
 | [0018](0018-rewe-prices-from-stationary-search.md)    | REWE prices from the stationary product search     | Accepted                                                             |
 | [0019](0019-own-stores-and-imported-flyers.md)        | Own stores and imported flyers                     | Proposed                                                             |
 | [0020](0020-price-comparison-is-experimental.md)      | The price comparison is experimental               | Accepted                                                             |
-| [0022](0022-several-own-ais.md)                       | Several own AIs, chosen at each AI action          | Proposed                                                             |
+| [0022](0022-several-own-ais.md)                       | Several own AIs, chosen at each AI action          | Accepted                                                             |
