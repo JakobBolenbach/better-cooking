@@ -5624,21 +5624,58 @@ settings:
   overflow-wrap: anywhere;
   text-align: left;
 }
-/* The import step of the receipts while a file is dragged over it (desktop): a dashed area with the text; the buttons stay as they are. */
-.rz-bon-import {
+/* The drop zone of the import step (desktop, always there) and the overlay of the purchase history while a file is dragged over it. */
+.rz-bon-import,
+.rz-bon-ziel {
   position: relative;
 }
+.rz-bon-import {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rz-bon-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px 16px;
+  border: 2px dashed var(--k-linie-stark);
+  border-radius: var(--k-r-m);
+  color: var(--k-tinte-weich);
+  font-weight: 600;
+  text-align: center;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.rz-bon-zone-an {
+  border-color: var(--k-akzent);
+  background: var(--k-akzent-zart);
+  color: var(--k-tinte);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz-bon-zone {
+    transition: none;
+  }
+}
+/* The sign over a page without a zone (the purchase history). The page can be taller than the window: the text sticks in the visible part. */
 .rz-bon-ablage {
   position: absolute;
   inset: 0;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px dashed var(--interactive-accent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--background-primary) 88%, var(--interactive-accent));
-  color: var(--text-normal);
+  padding-top: 20vh;
+  border: 2px dashed var(--k-akzent);
+  border-radius: var(--k-r-m);
+  background: var(--k-akzent-zart);
+  color: var(--k-tinte);
   font-weight: 600;
+  text-align: center;
   pointer-events: none;
+}
+.rz-bon-ablage span {
+  display: block;
+  position: sticky;
+  top: 40%;
 }
