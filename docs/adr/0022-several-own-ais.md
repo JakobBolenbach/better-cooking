@@ -1,4 +1,4 @@
-# 0021: Several own AIs, chosen at each AI action
+# 0022: Several own AIs, chosen at each AI action
 
 - Status: Proposed
 - Date: 2026-12-09
