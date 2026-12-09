@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { CHANGE_STEPS, changeFacts, changeLine, type ChangeStep } from "../setupChange";
 import { CATEGORIES, GUIDED, type Category, type SettingsStart } from "../settingsCategories";
 import { specsIn } from "../settingsSpecs";
-import { settingVisible, type SettingSpec } from "../settingsSpec";
+import { drawnInView, type SettingSpec } from "../settingsSpec";
 import type { SettingsStore } from "../settingsStore";
 import { tr } from "../i18n";
 import { Icon, type IconName } from "./icons";
@@ -118,6 +118,7 @@ function CategoryPage(
       onStores={p.onStores}
     />
   );
+  const more = specsIn(p.category).filter((s) => s.more && drawnInView(s, p.store));
   return (
     <div class="rz-uebersicht rz-setup rz-setup-aendern">
       <PageTitle title={tr(c.name)} onBack={p.onBack} backAlways />
@@ -132,14 +133,10 @@ function CategoryPage(
           .filter((s) => !s.more)
           .map(field)}
       </div>
-      {specsIn(p.category).some((s) => s.more && settingVisible(s, p.store)) && (
+      {more.length > 0 && (
         <details class="rz-set-weitere">
           <summary aria-label={tr("settingsMoreGroup")}>{tr("settingsMoreGroup")}</summary>
-          <div class="rz-set-felder">
-            {specsIn(p.category)
-              .filter((s) => s.more)
-              .map(field)}
-          </div>
+          <div class="rz-set-felder">{more.map(field)}</div>
         </details>
       )}
       {p.category === "shopping" && (p.onCards || p.onReceipts || p.onHistory) && (

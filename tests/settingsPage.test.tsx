@@ -221,8 +221,11 @@ describe("one store with the settings tab", () => {
   it("shows no More group in Shopping while every setting in it is hidden, and shows it with the switch on", async () => {
     await mount(fakeStore({ shopExperimental: false }), { page: "settings" }, { settingsStart: "shopping" });
     expect(g.root.querySelector(".rz-set-weitere")).toBeNull();
-    await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
+    const box = () => field("shopExperimental") as HTMLInputElement;
+    await act(async () => void box().click());
     expect(g.root.querySelector(".rz-set-weitere")).not.toBeNull();
+    await act(async () => void box().click());
+    expect(g.root.querySelector(".rz-set-weitere")).toBeNull();
   });
 
   it("a change from another device (the store) is shown when the page draws again", async () => {
