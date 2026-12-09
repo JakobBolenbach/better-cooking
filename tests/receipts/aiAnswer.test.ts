@@ -49,7 +49,8 @@ describe("a good answer", () => {
       item: "",
       kind: "",
     });
-    expect(r.lines[1]).toMatchObject({ discountCents: -40, vat: "B" });
+    // the total is the amount after the discount, like on a bill (2 x 1.29 less 0.40)
+    expect(r.lines[1]).toMatchObject({ discountCents: -40, totalCents: 218, vat: "B" });
     expect(r.lines[2]).toMatchObject({ depositCents: 25 });
     expect(r.vatTable).toEqual([]);
   });

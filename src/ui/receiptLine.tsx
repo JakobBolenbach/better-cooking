@@ -1,4 +1,4 @@
-// One line of the review (ADR 0014): the printed name, quantity, unit price, total, item, pack and kind as cells the user can correct, and a box to select the
+// The open form of one line of the review (ADR 0014; the reading row around it is src/ui/receiptLineRow.tsx): the printed name, quantity, unit price, total, item, pack and kind as cells the user can correct, and a box to select the
 // line. A cell that does not read as an amount is marked and changes nothing. Rows without a price of their own (a deposit) show only what they have.
 // Part of the UI from src/ui/receiptReview.tsx, without Obsidian.
 import { useState } from "preact/hooks";
@@ -101,24 +101,15 @@ export function ReviewLine(p: LineProps) {
     return true;
   };
   return (
-    <li class="rz-bon-zeile">
+    <div class="rz-bon-form">
       <div class="rz-bon-kopf">
-        {p.priceBook && (
-          <input
-            type="checkbox"
-            class="rz-bon-haken"
-            checked={p.selected}
-            aria-label={tr("receiptsSelect", { name })}
-            onChange={(e) => p.onSelect((e.target as HTMLInputElement).checked)}
-          />
-        )}
         <Cell label={tr("receiptsLineName")} value={l.name} wide onValue={(t) => (p.onPatch({ name: t }), true)} />
         <button type="button" class="rz-symbol" aria-label={tr("receiptsRemoveLine", { name })} onClick={p.onRemove}>
           <Icon n="papierkorb" large={18} />
         </button>
       </div>
       <div class="rz-bon-felder">
-        {l.depositCents !== undefined ? (
+        {l.depositCents !== undefined && l.totalCents === undefined ? (
           <Cell
             label={tr("receiptsLineDeposit")}
             mode="decimal"
@@ -161,7 +152,6 @@ export function ReviewLine(p: LineProps) {
           </>
         )}
       </div>
-      {p.fed && <p class="rz-leise rz-bon-preisbuch">{tr("receiptsLineFed")}</p>}
-    </li>
+    </div>
   );
 }

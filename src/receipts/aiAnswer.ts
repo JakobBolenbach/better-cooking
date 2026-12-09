@@ -102,7 +102,8 @@ function lineOf(raw: unknown): ReceiptLine | undefined {
     ...(qty !== undefined ? { qty } : {}),
     ...(qty !== undefined && unit ? { unit } : {}),
     ...(unitCents !== undefined ? { unitCents: Math.abs(unitCents) } : {}),
-    ...(total !== undefined ? { totalCents: total } : {}),
+    // The prompt asks for the printed amount; a bill's line total is the amount after its discount (billLayout.ts), so the sum check and the review agree.
+    ...(total !== undefined ? { totalCents: discount ? total - Math.abs(discount) : total } : {}),
     ...(discount ? { discountCents: -Math.abs(discount) } : {}),
     ...(deposit ? { depositCents: Math.abs(deposit) } : {}),
     ...(vat ? { vat } : {}),

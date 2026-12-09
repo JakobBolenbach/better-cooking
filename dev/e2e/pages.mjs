@@ -337,6 +337,9 @@ async function feedPriceBook({ page, shot, view }, before) {
   const line = page.locator(`${view} .rz-bon-zeile`).first();
   const box = page.locator(`${view} .rz-haken-zeile input`).first();
   await page.locator(`${view} .rz-haken-zeile input:not([disabled])`).first().waitFor({ timeout: 5000 });
+  // The line is a reading row (#514): tap it to open its fields (a line with a problem starts open).
+  const reading = line.locator(".rz-bon-lesen");
+  if ((await reading.getAttribute("aria-expanded")) !== "true") await reading.click();
   if (!(await box.isChecked())) throw new Error("the price book box is not on although a stop of REWE is in use");
   await line.locator('input[type="text"]').nth(4).fill("Kiwi");
   await line.locator('input[type="text"]').nth(5).fill("1");
@@ -363,6 +366,21 @@ async function feedPriceBook({ page, shot, view }, before) {
   console.log("price book row:", added[added.length - 1]);
 }
 
+/** #514: a line opens on a tap (fields appear, the row says it is expanded) and closes again; the shot shows the first line open. */
+async function openLineShot({ page, shot, view }) {
+  const first = page.locator(`${view} .rz-bon-zeile`).first();
+  const reading = first.locator(".rz-bon-lesen");
+  const field = first.locator('input[type="text"]').first();
+  const toggle = async (open) => {
+    if (((await reading.getAttribute("aria-expanded")) === "true") !== open) await reading.click();
+    await field.waitFor({ state: open ? "visible" : "hidden", timeout: 3000 });
+  };
+  await toggle(true); // a first line that starts open stays as it is
+  await page.waitForTimeout(350);
+  await shot("receipts-review-open");
+  await toggle(false);
+}
+
 async function readReceiptText(ctx) {
   const { page, shot, view } = ctx;
   await addReweStop(page);
@@ -375,6 +393,7 @@ async function readReceiptText(ctx) {
     .click();
   await page.locator(`${view} .rz-bon-zeile`).first().waitFor({ timeout: 10000 });
   await shot("receipts-review");
+  await openLineShot(ctx);
   await checkFormControls(ctx);
   await feedPriceBook(ctx, before);
   const files = await page.evaluate(() => app.vault.getMarkdownFiles().map((f) => f.path));

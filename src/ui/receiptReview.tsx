@@ -1,81 +1,22 @@
 // The review screen (ADR 0014 "Review screen and sum check"): the lines as the parser read them, each cell correctable, the chain, date and printed total, one
 // status band at the top (the sum check and the duplicate warning), the price-book parts only when the price book is in use (ADR 0020), the box "Keep the original" and Save. Nothing is written before Save. No
 // receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
-import { useState } from "preact/hooks";
-import { readAnswerDate } from "../receipts/dateForms";
-import { todayIso } from "../parse";
-import { decimalSeparator, tr } from "../i18n";
-import { moneyCell } from "../receiptEdit";
-import { problems, validDate } from "../receiptNote";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { tr } from "../i18n";
+import { problems } from "../receiptNote";
 import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
-import { formatCents } from "../receipts/amounts";
-import { COMMON_CHAINS } from "../receipts/chainNames";
 import { difference } from "../receipts/sumCheck";
-import type { Receipt } from "../receipts/types";
 import { Icon } from "./icons";
 import { feedRowOf } from "../receiptFeed";
 import { PriceBookBar, PriceBookBox, usePriceBook } from "./receiptFeedBox";
 import { ReviewAiOffer } from "./receiptAiBox";
+import { Header } from "./receiptHead";
 import { StatusBand } from "./receiptBand";
 import { ReviewFooter } from "./receiptFooter";
-import { ReviewLine } from "./receiptLine";
+import { ReviewRow } from "./receiptLineRow";
 import type { ReviewLeave } from "./useReviewLeave";
 import { useReview } from "./receiptReviewState";
 import type { ReceiptsApi } from "./receiptsUi";
-
-const sep = () => decimalSeparator() as "," | ".";
-
-function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
-  const { r } = p;
-  const text = (
-    label: string,
-    value: string,
-    set: (v: string) => Receipt,
-    mode?: "decimal",
-    list?: string,
-    bad?: boolean,
-  ) => (
-    <label class="rz-feld rz-bon-zelle">
-      <span class="rz-feld-name">{label}</span>
-      <input
-        type="text"
-        inputMode={mode}
-        list={list}
-        class={bad ? "rz-bon-falsch" : undefined}
-        defaultValue={value}
-        onInput={(e) => p.onChange(set((e.target as HTMLInputElement).value))}
-      />
-    </label>
-  );
-  return (
-    <div class="rz-bon-felder">
-      {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
-      {text(
-        tr("receiptsDate"),
-        r.date,
-        (v) => ({ ...r, date: readAnswerDate(v, todayIso())?.date ?? v.trim() }),
-        undefined,
-        undefined,
-        !validDate(r.date),
-      )}
-      {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
-      {text(
-        tr("receiptsTotal"),
-        formatCents(r.totalCents, sep()),
-        (v) => {
-          const c = moneyCell(v);
-          return typeof c === "number" ? { ...r, totalCents: c } : r;
-        },
-        "decimal",
-      )}
-      <datalist id="rz-bon-laeden">
-        {COMMON_CHAINS.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
-    </div>
-  );
-}
 
 export function ReceiptReview(p: {
   draft: ReceiptDraft;
@@ -95,6 +36,15 @@ export function ReceiptReview(p: {
   const [keep, setKeep] = useState(p.api.keepOriginalPreset && !!p.draft.original);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // After a line is removed from its open form the focus goes to the row that took its place (else the one before, else the list), not to the page.
+  const list = useRef<HTMLUListElement>(null);
+  const removed = useRef<number | null>(null);
+  useEffect(() => {
+    if (removed.current === null) return;
+    const rows = list.current?.querySelectorAll<HTMLElement>(".rz-bon-lesen");
+    (rows?.[removed.current] ?? rows?.[removed.current - 1] ?? list.current)?.focus();
+    removed.current = null;
+  }, [r.lines.length]);
   const save = async () => {
     setBusy(true);
     p.leave.busy(true);
@@ -119,9 +69,9 @@ export function ReceiptReview(p: {
       <StatusBand r={r} read={p.draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
       <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} />
       {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
-      <ul class="rz-bon-liste">
+      <ul class="rz-bon-liste" ref={list} tabIndex={-1}>
         {r.lines.map((l, i) => (
-          <ReviewLine
+          <ReviewRow
             key={v.ids[i]}
             line={l}
             packHint={v.hints[i] ?? ""}
@@ -131,7 +81,10 @@ export function ReceiptReview(p: {
             fed={book.feed && !!feedRowOf(l)}
             onSelect={(ticked) => v.select(i, ticked)}
             onPatch={(patch) => v.patch(i, patch)}
-            onRemove={() => v.remove(i)}
+            onRemove={() => {
+              removed.current = i;
+              v.remove(i);
+            }}
           />
         ))}
       </ul>
