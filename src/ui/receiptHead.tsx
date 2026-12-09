@@ -1,10 +1,12 @@
 // The head of the review (issue #514): one line "REWE · 4 Dec 2026 · 12:34 · €9.35" with a button that opens the four fields (store, date, time, total). The
 // fields start open when the store, the date or the time is missing or does not read; the status band says which. Part of the UI from src/ui/receiptReview.tsx.
-import { readAnswerDate } from "../receipts/dateForms";
+import { useState } from "preact/hooks";
+import { dateProblem, pickedDate, pickedTime } from "../receipts/dateForms";
+import { addDays } from "../dates";
 import { todayIso } from "../parse";
 import { decimalSeparator, formatDate, locale, tr } from "../i18n";
 import { headStartsOpen, moneyCell } from "../receiptEdit";
-import { safeChain, validDate } from "../receiptNote";
+import { safeChain, validDate, validTime } from "../receiptNote";
 import { formatCents } from "../receipts/amounts";
 import { COMMON_CHAINS } from "../receipts/chainNames";
 import type { Receipt } from "../receipts/types";
@@ -17,7 +19,7 @@ export function headSummary(r: Receipt): string[] {
   return [
     safeChain(r.chain) || tr("receiptsHeadNoChain"),
     validDate(r.date) ? formatDate(r.date) : tr("receiptsHeadNoDate"),
-    ...(r.time ? [r.time] : []),
+    ...(r.time && validTime(r.time) ? [r.time] : []),
     formatEuro(r.totalCents / 100, locale()),
   ];
 }
@@ -26,6 +28,9 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   const { r } = p;
   const sep = decimalSeparator() as "," | ".";
   const fold = useFold(headStartsOpen(r));
+  // A picker that is half typed (a segment emptied in Chrome) hands over "" and `validity.badInput`: that is no "no time", the old value stays and the field is marked.
+  const [half, setHalf] = useState({ date: false, time: false });
+  const today = todayIso();
   const text = (
     label: string,
     value: string,
@@ -33,16 +38,26 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
     mode?: "decimal",
     list?: string,
     bad?: boolean,
+    kind: "text" | "date" | "time" = "text",
   ) => (
     <label class="rz-feld rz-bon-zelle">
       <span class="rz-feld-name">{label}</span>
       <input
-        type="text"
+        type={kind}
         inputMode={mode}
         list={list}
         class={bad ? "rz-bon-falsch" : undefined}
         defaultValue={value}
-        onInput={(e) => p.onChange(set((e.target as HTMLInputElement).value))}
+        min={kind === "date" ? "2000-01-01" : undefined}
+        max={kind === "date" ? addDays(today, 1) : undefined}
+        onInput={(e) => {
+          const el = e.target as HTMLInputElement;
+          if (kind !== "text") {
+            setHalf((h) => ({ ...h, [kind]: el.validity.badInput }));
+            if (el.validity.badInput) return;
+          }
+          p.onChange(set(el.value));
+        }}
       />
     </label>
   );
@@ -67,13 +82,22 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
           {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
           {text(
             tr("receiptsDate"),
-            r.date,
-            (v) => ({ ...r, date: readAnswerDate(v, todayIso())?.date ?? v.trim() }),
+            validDate(r.date) ? r.date : "",
+            (v) => ({ ...r, date: pickedDate(v) }),
             undefined,
             undefined,
-            !validDate(r.date),
+            dateProblem(r.date, today) !== undefined || half.date,
+            "date",
           )}
-          {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
+          {text(
+            tr("receiptsTime"),
+            r.time && validTime(r.time) ? r.time : "",
+            (v) => ({ ...r, time: pickedTime(v) }),
+            undefined,
+            undefined,
+            (!!r.time && !validTime(r.time)) || half.time,
+            "time",
+          )}
           {text(
             tr("receiptsTotal"),
             formatCents(r.totalCents, sep),

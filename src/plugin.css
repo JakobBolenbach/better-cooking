@@ -2707,7 +2707,9 @@ settings:
   color: var(--k-tinte-weich);
 }
 .rz-root .rz-feld textarea,
-.rz-root .rz-feld input[type="text"] {
+.rz-root .rz-feld input[type="text"],
+.rz-root .rz-feld input[type="date"],
+.rz-root .rz-feld input[type="time"] {
   width: 100%;
   padding: 10px 12px;
   border-radius: 12px;
@@ -2720,7 +2722,9 @@ settings:
   box-shadow: none;
 }
 .rz-root .rz-feld textarea:focus,
-.rz-root .rz-feld input[type="text"]:focus {
+.rz-root .rz-feld input[type="text"]:focus,
+.rz-root .rz-feld input[type="date"]:focus,
+.rz-root .rz-feld input[type="time"]:focus {
   border-color: var(--k-akzent);
   box-shadow: 0 0 0 3px var(--k-akzent-zart);
   outline: none;
@@ -5526,8 +5530,18 @@ settings:
 .rz-bon-zelle {
   min-width: 0;
 }
-.rz-root .rz-bon-zelle input[type="text"] {
+.rz-root .rz-bon-zelle input[type="text"],
+.rz-root .rz-bon-zelle input[type="date"],
+.rz-root .rz-bon-zelle input[type="time"] {
   min-height: 40px;
+}
+/* The system pickers take the field style of `.rz-feld input[type="text"]`; the dark palette needs the picker icon drawn light. */
+.rz-root .rz-bon-zelle :is(input[type="date"], input[type="time"]) {
+  min-width: 0;
+  color-scheme: light;
+}
+.rz-root[data-rz-theme="dunkel"] .rz-bon-zelle :is(input[type="date"], input[type="time"]) {
+  color-scheme: dark;
 }
 .rz-root .rz-bon-zelle select.dropdown {
   min-height: 40px;

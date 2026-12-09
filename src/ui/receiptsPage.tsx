@@ -8,6 +8,7 @@ import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { applyChoice, type DropChoice } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
+import { withReadableTime } from "../receipts/dateForms";
 import { visionBlock } from "../receiptsAi";
 import { usePaste } from "./receiptPasteArea";
 import { PickRow } from "./receiptPick";
@@ -194,7 +195,7 @@ export function ReceiptsPage(p: {
   // Back, Esc and Discard in the review lead to the import step; after corrections they ask first (#513).
   const toImport = () => setStep({ kind: "import" });
   const out = useReviewLeave({
-    read: step.kind === "review" ? step.draft.receipt : undefined,
+    read: step.kind === "review" ? withReadableTime(step.draft.receipt) : undefined,
     n: step.kind === "review" ? step.n : -1,
     toImport,
     register: p.registerBack,

@@ -1,4 +1,5 @@
-// The date of a receipt as a model answers it or the user types it, made YYYY-MM-DD (ADR 0014, route 2). One reader for the AI answer and the review field.
+// The date of a receipt as a model answers it or the user types it, made YYYY-MM-DD (ADR 0014, route 2). One reader for the AI answer and the date in a
+// string; the review head picks its date with `<input type="date">` and checks it with `dateProblem` and `pickedDate`.
 // Pure, tested in tests/receipts/dateForms.test.ts.
 import { addDays } from "../dates";
 import { validDate, validTime } from "../receiptNote";
@@ -37,12 +38,31 @@ const MONTHS: Record<string, number> = {
 
 const two = (n: string | number) => String(n).padStart(2, "0");
 
-/** A time as HH:MM from `8:05` or `18:42`; "" for anything that is no time. One rule for the time field and the time inside a date string. */
+/** A time as HH:MM from `8:05`, `8.05` or `18:42`; "" for anything that is no time. One rule for the time field and the time inside a date string. */
 export function normTime(s: string): string {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(s.trim());
   const t = m ? `${two(m[1])}:${m[2]}` : "";
   return validTime(t) ? t : "";
 }
+
+/** What a date field (`<input type="date">`) hands over: `YYYY-MM-DD`, or "" while it is empty or a date that does not exist. A date out of the plausible range is kept, `dateProblem` names it ("range"). */
+export const pickedDate = (value: string): string => (validDate(value) ? value : "");
+
+/** What is wrong with the date of a receipt: "missing" (empty or not a date that exists), "range" (a date that exists but is before 2000 or after tomorrow, a misread); undefined when it is fine. `today` is YYYY-MM-DD. */
+export function dateProblem(date: string, today: string): "missing" | "range" | undefined {
+  if (!validDate(date)) return "missing";
+  return readAnswerDate(date, today) ? undefined : "range";
+}
+
+/** The receipt with a time that reads as HH:MM, or without a time: the time is optional, and a time that does not read (`12.34`, `99:12`) must not block Save. The same receipt when nothing changes. */
+export function withReadableTime<T extends { time?: string }>(r: T): T {
+  if (r.time === undefined) return r;
+  const t = normTime(r.time) || undefined;
+  return t === r.time ? r : { ...r, time: t };
+}
+
+/** What a time field (`<input type="time">`) hands over as the time of the receipt: `HH:MM`, or undefined when it is empty (a time is optional). */
+export const pickedTime = (value: string): string | undefined => normTime(value) || undefined;
 
 /** Month number of an English or German name or abbreviation; 0 when it is none. */
 const monthOf = (name: string): number => MONTHS[name.toLowerCase().replace("ä", "a").slice(0, 3)] ?? 0;

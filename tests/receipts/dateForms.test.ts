@@ -1,6 +1,13 @@
 // The date forms a model answers with or the user types, made YYYY-MM-DD (ADR 0014, route 2).
 import { describe, expect, it } from "vitest";
-import { normTime, readAnswerDate } from "../../src/receipts/dateForms";
+import {
+  dateProblem,
+  normTime,
+  pickedDate,
+  pickedTime,
+  readAnswerDate,
+  withReadableTime,
+} from "../../src/receipts/dateForms";
 
 const TODAY = "2026-12-09";
 const read = (s: string) => readAnswerDate(s, TODAY);
@@ -79,5 +86,53 @@ describe("normTime", () => {
       "",
       "",
     ]);
+  });
+});
+
+describe("the picker values of the review head", () => {
+  it("takes a picked date as it is", () => {
+    expect(pickedDate("2026-12-04")).toBe("2026-12-04");
+  });
+  it("keeps a date that exists but is out of range, so it can be named", () => {
+    expect(pickedDate("1999-12-04")).toBe("1999-12-04");
+  });
+  it.each(["", "2026-02-31", "0000-00-00", "garbage"])("maps %j to an empty date (the error state)", (v) => {
+    expect(pickedDate(v)).toBe("");
+  });
+  it("takes a picked time and maps an empty one to no time", () => {
+    expect(pickedTime("12:34")).toBe("12:34");
+    expect(pickedTime("")).toBeUndefined();
+    expect(pickedTime("25:00")).toBeUndefined();
+  });
+});
+
+describe("dateProblem", () => {
+  it.each([
+    ["2026-12-04", undefined],
+    ["2026-12-10", undefined],
+    ["2026-12-11", "range"],
+    ["1999-12-31", "range"],
+    ["2000-01-01", undefined],
+    ["", "missing"],
+    ["2026-02-31", "missing"],
+  ])("%j is %j", (d, why) => {
+    expect(dateProblem(d, TODAY)).toBe(why);
+  });
+});
+
+describe("withReadableTime", () => {
+  it.each([
+    ["12.34", "12:34"],
+    ["8:05", "08:05"],
+    ["99:12", undefined],
+    ["", undefined],
+  ])("turns the time %j into %j", (t, want) => {
+    expect(withReadableTime({ time: t }).time).toBe(want);
+  });
+  it("returns the same receipt when the time is fine or absent", () => {
+    const a = { time: "12:34" };
+    const b = {};
+    expect(withReadableTime(a)).toBe(a);
+    expect(withReadableTime(b)).toBe(b);
   });
 });
