@@ -34,11 +34,12 @@ export const receiptsDe = {
   receiptsReviewIntro:
     "Das Plugin hat diese Zeilen gelesen. Korrigiere, was falsch gelesen wurde. Es wird erst gespeichert, wenn du auf Speichern tippst.",
   receiptsChain: "Laden",
-  receiptsChainAsk:
-    "Der Laden war auf dem Kassenbon nicht zu finden. Trage ihn vor dem Speichern ein, zum Beispiel Lidl oder dm.",
-  receiptsDateAsk: "Auf dem Kassenbon wurde kein Datum gefunden. Trage es vor dem Speichern als JJJJ-MM-TT ein.",
-  receiptsGenericNote:
-    "Dieser Kassenbon wurde vom allgemeinen Leser gelesen, der das Layout des Ladens nicht kennt. Prüfe jede Zeile und die Summe.",
+  receiptsChainAsk: "Laden fehlt, bitte eintragen.",
+  receiptsChainGuessed: "Laden aus dem Kopf gelesen: {chain}, bitte prüfen.",
+  receiptsDateAsk: "Datum fehlt, bitte eintragen.",
+  receiptsGenericNote: "Allgemeiner Leser: Zeilen und Summe bitte prüfen.",
+  receiptsFallbackNote:
+    "Der {chain}-Leser konnte diesen Bon nicht lesen, der allgemeine Leser hat ihn gelesen. Bitte prüfen.",
   receiptsChainUnknown: "Diesen Laden kennt das Plugin nicht. Bitte bestätige den Namen.",
   receiptsDate: "Datum",
   receiptsTime: "Uhrzeit",

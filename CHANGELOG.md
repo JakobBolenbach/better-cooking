@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
-- **A general reader for receipts of any chain (#496, ADR 0014).** A text PDF or a pasted text of a chain without a reader of its own (Aldi, Lidl, dm and others) is no longer refused as "layout": the general reader, the last layout, takes the item lines before the line Summe, Total, Gesamt or Zu zahlen, never the head or the payment and tax block after it. The store comes from a common chain name in the first lines, else the review asks for it (with suggestions) and Save stays off until it is entered. The review says it was read by the general reader and to check the lines; the sum check stays the safeguard. REWE, Penny and Kaufland keep their own readers. Nothing new is sent over the network.
+- **A general reader for receipts of any chain (#496, ADR 0014).** A text PDF or a pasted text of a chain without a reader of its own (Aldi, Lidl, dm and others) is no longer refused as "layout": the general reader, the last layout, takes the item lines before the line Summe, Total, Gesamt or Zu zahlen, never the head or the payment and tax block after it. The store comes from a common chain name in the first lines, else the review asks for it (with suggestions) and Save stays off until it is entered. The review says it was read by the general reader and to check the lines; the sum check stays the safeguard. REWE, Penny and Kaufland keep their own readers; a bon of theirs that their reader cannot read is tried by the general reader, and the review says so. A typed date like 04.12.2026 is accepted in the review. Nothing new is sent over the network.
 
 ### Fixed
 

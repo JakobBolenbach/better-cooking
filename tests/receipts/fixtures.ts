@@ -127,24 +127,25 @@ TSE-Signatur: ABCDEFGHIJKLMNOPQRSTUVWXYZ000000
 Vielen Dank für Ihren Einkauf
 `;
 
-/** An invented dm-like bon: `SUMME EUR`, a discount below an item, a coupon line with a zero amount, the date in a `Datum` line after the payments. */
+/** An invented dm-like bon: the tax class is a digit after the amount, `SUMME EUR`, a discount below an item, a bonus card line with a zero amount, a tax table with digit classes, the date in a `Datum` line after the payments. */
 export const DM_LIKE_BON = `dm-drogerie markt
 Beispielallee 9
 54321 Musterdorf
-Handcreme                     2,95 A
-Zahnpasta Minze               1,45 A
+Handcreme                     2,95 1
+Zahnpasta Minze               1,45 1
 Rabatt                       -0,30
-Duschgel Test                 1,95 A
+Duschgel Test                 1,95 1
 Kundenkarte 0000000000000     0,00
 Zwischensumme                 6,05
 SUMME EUR                     6,05
 Girocard EUR                  6,05
+1   19%   5,08   0,97   6,05
 Datum: 05.12.2026
 Uhrzeit: 09:12 Uhr
 Terminal-ID 00000000
 `;
 
-/** An invented Lidl-like plain text paste: no chain in the head lines is wrong on purpose here (the name is on the first line), `Zu zahlen` as the total, an item with a quantity in the line. */
+/** An invented Lidl-like plain text paste: the chain on the first line, `Zu zahlen` as the total, an item with a quantity in the line (`2 * 1,49`). */
 export const LIDL_LIKE_BON = `Lidl sagt Danke
 Beispielgasse 2
 01234 Probenstadt

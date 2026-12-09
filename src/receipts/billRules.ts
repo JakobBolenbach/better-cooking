@@ -15,7 +15,8 @@ const TIME = /\b(\d{2}):(\d{2})(?::\d{2})?\b/;
 /** The label `Datum` at the start of a line; `Ablaufdatum`, `Gültigkeitsdatum` or `Coupon Datum` do not count. */
 const DATE_LABEL = /^\s*datum\b/i;
 /** A line about a coupon, a validity or a bonus balance, never the purchase. */
-const NOT_PURCHASE = /ablauf|g(?:ü|ue)ltig|einl(?:ö|oe)s|\bbis\b|\bab\b|\bvom\b|\bpunkt|\bbonus|coupon|aktion/i;
+const NOT_PURCHASE =
+  /ablauf|g(?:ü|ue)ltig|einl(?:ö|oe)s|\bbis\b|\bab\b|\bvom\b|\bpunkt|\bbonus|coupon|aktion|druck|export|erstellt/i;
 
 function valid(line: string): boolean {
   const d = DATE.exec(line);

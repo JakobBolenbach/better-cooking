@@ -2,6 +2,7 @@
 // line "Sum of lines / printed total" with the difference in red, the duplicate warning, the box "Keep the original" and Save. Nothing is written before Save. No
 // receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
 import { useState } from "preact/hooks";
+import { parseDateInput } from "../dates";
 import { decimalSeparator, tr } from "../i18n";
 import { moneyCell } from "../receiptEdit";
 import { chainKnown, problems, safeChain, validDate } from "../receiptNote";
@@ -37,7 +38,7 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   return (
     <div class="rz-bon-felder">
       {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
-      {text(tr("receiptsDate"), r.date, (v) => ({ ...r, date: v.trim() }))}
+      {text(tr("receiptsDate"), r.date, (v) => ({ ...r, date: parseDateInput(v) ?? v.trim() }))}
       {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
       {text(
         tr("receiptsTotal"),
@@ -58,19 +59,26 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
 }
 
 /** What the user must do or know before Save about a receipt the general reader read: the store, the date, and that the lines are to be checked. */
-function GenericHints(p: { r: Receipt }) {
+function Hints(p: { r: Receipt; read: Receipt }) {
   const { r } = p;
   const chain = safeChain(r.chain);
-  return (
-    <>
-      {r.parser === GENERIC_PARSER && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsGenericNote")}</p>}
-      {!chain && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsChainAsk")}</p>}
-      {chain && !chainKnown(chain) && !isCommonChain(chain) && (
-        <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsChainUnknown")}</p>
-      )}
-      {!validDate(r.date) && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsDateAsk")}</p>}
-    </>
-  );
+  const generic = r.parser === GENERIC_PARSER;
+  // One box for all of it; the store line is the guess until the user changes the field.
+  const lines = generic
+    ? [
+        tr("receiptsGenericNote"),
+        ...(r.fallbackFrom ? [tr("receiptsFallbackNote", { chain: r.fallbackFrom })] : []),
+        ...(!chain
+          ? [tr("receiptsChainAsk")]
+          : chain === safeChain(p.read.chain)
+            ? [tr("receiptsChainGuessed", { chain })]
+            : []),
+        ...(!validDate(r.date) ? [tr("receiptsDateAsk")] : []),
+      ]
+    : chain && !chainKnown(chain) && !isCommonChain(chain)
+      ? [tr("receiptsChainUnknown")]
+      : [];
+  return lines.length ? <p class="rz-hinweis rz-hinweis-warn">{lines.join(" ")}</p> : null;
 }
 
 function Summary(p: { r: Receipt }) {
@@ -114,7 +122,7 @@ export function ReceiptReview(p: {
     <div class="rz-bon">
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
       <Header r={r} onChange={v.setReceipt} />
-      <GenericHints r={r} />
+      <Hints r={r} read={p.draft.receipt} />
       <Summary r={r} />
       <p class="rz-leise">{tr("receiptsKindNote")}</p>
       <div>

@@ -35,10 +35,11 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsReviewIntro:
     "The plugin read these lines. Correct what was read wrongly. Nothing is saved until you tap Save.",
   receiptsChain: "Store",
-  receiptsChainAsk: "The store could not be found on the receipt. Enter it before you save, for example Lidl or dm.",
-  receiptsDateAsk: "No date was found on the receipt. Enter it as YYYY-MM-DD before you save.",
-  receiptsGenericNote:
-    "This receipt was read by the general reader, which does not know the layout of the store. Check every line and the sum.",
+  receiptsChainAsk: "Store missing, please enter it.",
+  receiptsChainGuessed: "Store read from the head: {chain}, please check.",
+  receiptsDateAsk: "Date missing, please enter it.",
+  receiptsGenericNote: "General reader: please check the lines and the sum.",
+  receiptsFallbackNote: "The {chain} reader could not read this receipt, the general reader did. Please check.",
   receiptsChainUnknown: "The plugin does not know this store. Please confirm the name.",
   receiptsDate: "Date",
   receiptsTime: "Time",
