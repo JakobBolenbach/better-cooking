@@ -68,6 +68,58 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
   }
   console.log(`paste onto the import step: taken ${ok}, by ${via}`);
   if (!ok) problems.push("a pasted picture was not taken like a picked one");
+  // The card of the chosen file shows it, in place of the drop zone; Remove gives the zone back (#537).
+  const card = page.locator(`${VIEW} .rz-bon-gewaehlt`);
+  const zone = page.locator(`${VIEW} .rz-bon-zone`);
+  console.log(`chosen-file card after the paste: ${await card.count()}, drop zone: ${await zone.count()}`);
+  if ((await card.count()) !== 1) problems.push("no card of the chosen file after a paste");
+  if ((await zone.count()) !== 0) problems.push("the drop zone stays while a file is chosen");
+  if (/Pasted picture|Eingefügtes Bild/.test((await card.textContent()) ?? "") === false)
+    problems.push("the card does not say it is a pasted picture");
+  await card.locator("button").click();
+  if ((await zone.count()) !== 1 || (await card.count()) !== 0) problems.push("Remove did not give the drop zone back");
+
+  // 1b. Focus on the leaf around the page (what Obsidian leaves after a click on the page), not inside it (#537).
+  await freshImport(page);
+  await page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    el.tabIndex = -1;
+    el.focus();
+  }, VIEW);
+  const focusOnLeaf = await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW);
+  // Where the real key's paste event lands (the log says it, so that a miss can be told from a listener that ignored it).
+  await page.evaluate(() => {
+    window.__pasteSeen = [];
+    document.addEventListener(
+      "paste",
+      (e) => window.__pasteSeen.push(`${e.target?.nodeName}.${String(e.target?.className).slice(0, 60)}`),
+      { capture: true },
+    );
+  });
+  await page.waitForTimeout(300);
+  if (real) await page.keyboard.press("Control+V");
+  let aroundOk = real
+    ? await taken().then(
+        () => true,
+        () => false,
+      )
+    : false;
+  const byKey = aroundOk;
+  console.log(`paste events seen after the key: ${JSON.stringify(await page.evaluate(() => window.__pasteSeen))}`);
+  if (!aroundOk) {
+    await syntheticPaste(page, VIEW);
+    aroundOk = await taken().then(
+      () => true,
+      () => false,
+    );
+  }
+  console.log(
+    `paste with the focus on the leaf (focused: ${focusOnLeaf}): taken ${aroundOk}, by ${byKey ? "Ctrl+V" : "a synthetic paste event"}`,
+  );
+  if (!focusOnLeaf) problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
+  // A synthetic event is no proof of what Obsidian's focus does with the real key: where the clipboard was real, the key must have worked.
+  if (real && !byKey) problems.push("Ctrl+V with the focus on the leaf was not taken (only the synthetic event was)");
+  if (!aroundOk) problems.push("a paste with the focus on the leaf around the page was not taken");
 
   // 2. Into a note in another pane: not taken, and the page is not the tab in front.
   await freshImport(page);

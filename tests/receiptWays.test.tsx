@@ -249,7 +249,7 @@ describe("the saved step", () => {
     await act(() => render(h(ReceiptsPage, { api, onBack: () => undefined, onHistory }), g.root));
     await act(async () => {
       [...g.root.querySelectorAll<HTMLButtonElement>("button")]
-        .find((b) => b.textContent?.trim() === "Paste the text instead")!
+        .find((b) => b.textContent?.trim() === "Paste the text of the receipt")!
         .click();
       await Promise.resolve();
     });
@@ -288,7 +288,7 @@ describe("the import step", () => {
     await act(() => render(h(ReceiptsPage, { api, onBack: () => undefined }), g.root));
     await act(async () => {
       [...g.root.querySelectorAll<HTMLButtonElement>("button")]
-        .find((b) => b.textContent?.trim() === "Paste the text instead")!
+        .find((b) => b.textContent?.trim() === "Paste the text of the receipt")!
         .click();
       await Promise.resolve();
     });

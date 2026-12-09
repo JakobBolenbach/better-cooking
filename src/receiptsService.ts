@@ -55,8 +55,12 @@ export interface AiSource extends Pictured {
   fileKind: FileKind;
 }
 
-/** A failure may carry `aiSource`: the page then offers the AI route on a click (nothing is sent before). */
-export type ReadOutcome = { ok: true; draft: ReceiptDraft } | { ok: false; message: string; aiSource?: AiSource };
+/**
+ * A failure may carry `aiSource`: the page then offers the AI route on a click (nothing is sent before). `quiet` says the message is no error but the plain
+ * fact that this file has no reader of our own (a picture, a PDF that is a scan): the page shows it as calm text under the chosen file, not as a warning.
+ */
+export type ReadOutcome =
+  { ok: true; draft: ReceiptDraft } | { ok: false; message: string; aiSource?: AiSource; quiet?: boolean };
 /** What Save did to the price book: the counts, or why it could not (the receipt itself is saved either way). */
 export type FeedOutcome = FeedSummary | { error: string };
 export type SaveOutcome =
@@ -193,7 +197,7 @@ export class ReceiptsService {
     const out = await this.draftOf(r, "pdf", { name, data, kind: "pdf" });
     // A PDF whose text could not be read may go to the user's own AI as pictures, on a click (ADR 0014, route 2).
     return !out.ok && !r.ok && OFFERS_AI[r.reason]
-      ? { ...out, aiSource: { name, data, kind: "pdf", fileKind: "pdf" } }
+      ? { ...out, aiSource: { name, data, kind: "pdf", fileKind: "pdf" }, quiet: r.reason === "scan" }
       : out;
   }
 
@@ -209,7 +213,12 @@ export class ReceiptsService {
     const kind = fileKind(data);
     if (kind === "pdf") return this.readPdf(name, data.byteLength, async () => data);
     if (!kind) return { ok: false, message: tr("receiptsErrType") };
-    return { ok: false, message: tr("receiptsImageIntro"), aiSource: { name, data, kind: "image", fileKind: kind } };
+    return {
+      ok: false,
+      message: tr("receiptsImageIntro"),
+      aiSource: { name, data, kind: "image", fileKind: kind },
+      quiet: true,
+    };
   }
 
   /** What the page says before the click on "Read with my AI": the provider and model, and whether the click can do anything. */

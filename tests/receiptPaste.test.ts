@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { clipboardPicture, decidePaste, pastedFiles, pasteKind } from "../src/receiptPaste";
+import { describe, expect, it, vi } from "vitest";
+import {
+  clipboardPicture,
+  decidePaste,
+  isGenericPastedName,
+  pastedFiles,
+  pasteIsMine,
+  pasteKind,
+} from "../src/receiptPaste";
 
 const file = (name: string, size = 6, type = "image/png") => ({
   name,
@@ -77,5 +84,38 @@ describe("the button Paste picture", () => {
     expect(!unsupported.ok && unsupported.message).toMatch(/does not let|lässt/);
     const denied = await clipboardPicture({ read: async () => Promise.reject(new Error("NotAllowedError")) });
     expect(!denied.ok && denied.message).toMatch(/does not let|lässt/);
+  });
+});
+
+describe("pasteIsMine (#537)", () => {
+  it("takes a paste from inside the page always, without asking whether the page is in front", () => {
+    const front = vi.fn(() => false);
+    expect(pasteIsMine("inside", front)).toBe(true);
+    expect(front).not.toHaveBeenCalled();
+  });
+  it("takes one from around the page or from no element only while the page is in front", () => {
+    for (const where of ["around", "bare"] as const) {
+      expect(pasteIsMine(where, () => true)).toBe(true);
+      expect(pasteIsMine(where, () => false)).toBe(false);
+    }
+  });
+  it("never takes one from another element", () => {
+    expect(pasteIsMine("elsewhere", () => true)).toBe(false);
+  });
+});
+
+describe("isGenericPastedName and the picture first (#537)", () => {
+  it("knows the names a paste gets for lack of its own", () => {
+    for (const n of ["image.png", "pasted.jpg", "pasted", "Image.PNG"]) expect(isGenericPastedName(n)).toBe(true);
+    for (const n of ["bon.png", "rewe.pdf", "image-2.png"]) expect(isGenericPastedName(n)).toBe(false);
+  });
+  it("prefers the picture over the text in the paste target only", () => {
+    const dt = {
+      files: [{ name: "a.png", size: 1, arrayBuffer: async () => new ArrayBuffer(1) }],
+      types: ["text/plain", "Files"],
+      getData: () => "https://x.org/a.png",
+    };
+    expect(pasteKind(dt, false)).toBe("text");
+    expect(pasteKind(dt, false, true)).toBe("file");
   });
 });

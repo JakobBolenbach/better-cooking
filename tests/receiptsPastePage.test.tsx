@@ -16,7 +16,12 @@ const api = (over: Partial<ReceiptsApi> = {}) =>
   ({
     keepOriginalPreset: false,
     pickFromVault: vi.fn(async () => undefined),
-    readFile: vi.fn(async () => ({ ok: false as const, message: "This is a picture.", aiSource: picture })),
+    readFile: vi.fn(async () => ({
+      ok: false as const,
+      message: "This is a picture.",
+      aiSource: picture,
+      quiet: true,
+    })),
     aiInfo: () => ({ state: "ready" as const, provider: "Google Gemini", model: "gem-1", unsure: false }),
     readWithAi: vi.fn(),
     readText: vi.fn(),
@@ -55,6 +60,7 @@ afterEach(() => {
   const nav = document.defaultView!.navigator;
   for (const k of ["clipboard", "permissions"]) delete (nav as unknown as Record<string, unknown>)[k];
   forgetRefusal();
+  document.querySelectorAll(".workspace-leaf, .modal-container").forEach((e) => e.remove());
 });
 
 describe("pasting a picture onto the import step", () => {
@@ -192,8 +198,31 @@ describe("the button Paste picture", () => {
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain(
       "does not let Better Cooking read the clipboard",
     );
-    expect(g.root.querySelector('[role="alert"]')?.textContent).not.toContain("text field");
     expect(byLabel("Paste picture")).toBeUndefined();
+    // In its place stands a paste target, not nothing (#537).
+    const target = g.root.querySelector<HTMLElement>("[data-paste-target]")!;
+    expect(target.getAttribute("contenteditable")).toBe("true");
+    expect(target.getAttribute("role")).toBe("textbox");
+    expect(target.getAttribute("inputmode")).toBe("none");
+    expect(target.getAttribute("aria-label")).toBe("Long-press here and choose Paste");
+    expect(target.className).not.toContain("rz-bon-ziel");
+  });
+  it("takes a picture pasted into the paste target, and hands a text to the text field", async () => {
+    setNavigator({});
+    const a = api({ drop: undefined });
+    await mount(a);
+    await tap();
+    const target = g.root.querySelector("[data-paste-target]")!;
+    const text = await paste(target, { types: ["text/plain"], getData: () => "REWE 1,00" });
+    expect(text.defaultPrevented).toBe(true);
+    expect(g.root.querySelector("textarea")?.value).toBe("REWE 1,00");
+    // A picture copied in Safari carries its address as text: the picture wins in the target.
+    await paste(g.root.querySelector("[data-paste-target]")!, {
+      files: [fake("image.png")],
+      types: ["text/plain", "Files"],
+      getData: () => "https://example.org/a.png",
+    });
+    expect(a.readFile).toHaveBeenCalledTimes(1);
   });
   it("is blocked at once where the permission is known to be denied", async () => {
     const read = vi.fn();
@@ -202,6 +231,7 @@ describe("the button Paste picture", () => {
     await tap();
     expect(read).not.toHaveBeenCalled();
     expect(byLabel("Paste picture")).toBeUndefined();
+    expect(g.root.querySelector("[data-paste-target]")).not.toBeNull();
   });
   it("takes nothing from an answer that comes after the page has gone", async () => {
     let answer: (v: unknown) => void = () => undefined;
@@ -215,5 +245,110 @@ describe("the button Paste picture", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(a.readFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("the chosen file and where a paste is taken (#537)", () => {
+  it("takes a paste whose target is the tab around the page, only while that tab is the one in front", async () => {
+    const leaf = document.createElement("div");
+    leaf.className = "workspace-leaf";
+    g.root.replaceWith(leaf);
+    leaf.append(g.root);
+    const a = api();
+    await mount(a);
+    const away = await paste(leaf, { files: [fake("image.png")], types: ["Files"] });
+    expect(away.defaultPrevented).toBe(false);
+    leaf.classList.add("mod-active");
+    const front = await paste(leaf, { files: [fake("image.png")], types: ["Files"] });
+    expect(front.defaultPrevented).toBe(true);
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    // An element beside the page (not around it) is never ours.
+    const other = document.createElement("div");
+    document.body.append(other);
+    const beside = await paste(other, { files: [fake("image.png")], types: ["Files"] });
+    other.remove();
+    expect(beside.defaultPrevented).toBe(false);
+  });
+  it("shows the pasted picture as the chosen file in place of the drop zone, and Remove gives the zone back", async () => {
+    const was = Object.getOwnPropertyDescriptors(URL);
+    const create = vi.fn(() => "blob:x");
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+    try {
+      const a = api();
+      await mount(a);
+      expect(g.root.querySelector(".rz-bon-zone")).not.toBeNull();
+      await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("image.png")], types: ["Files"] });
+      const card = g.root.querySelector(".rz-bon-gewaehlt")!;
+      expect(card.textContent).toContain("Pasted picture");
+      expect(card.querySelector("img")?.getAttribute("src")).toBe("blob:x");
+      expect(g.root.querySelector(".rz-bon-zone")).toBeNull();
+      // The note is quiet, the ways to a file and the text row are away, the announcement is made.
+      expect(g.root.querySelector(".rz-hinweis-warn")).toBeNull();
+      expect(g.root.querySelector(".rz-bon-gewaehlt-hinweis")?.textContent).toBe("This is a picture.");
+      expect(byLabel("Choose from Obsidian")).toBeUndefined();
+      expect(g.root.querySelector(".rz-bon-text")).toBeNull();
+      expect(g.root.querySelector('.rz-sr[role="status"]')?.textContent).toBe("Picture chosen: Pasted picture");
+      await act(async () => byLabel("Remove")!.click());
+      expect(revoke).toHaveBeenCalledWith("blob:x");
+      expect(g.root.querySelector(".rz-bon-gewaehlt")).toBeNull();
+      expect(g.root.querySelector(".rz-bon-zone")).not.toBeNull();
+      expect(document.activeElement).toBe(g.root.querySelector(".rz-bon-zone"));
+      expect(g.root.textContent).not.toContain("Google Gemini");
+    } finally {
+      for (const k of ["createObjectURL", "revokeObjectURL"] as const)
+        if (was[k]) Object.defineProperty(URL, k, was[k]);
+        else delete (URL as unknown as Record<string, unknown>)[k];
+    }
+  });
+  it("keeps a reader error of a text PDF as a warning, and the PDF's own name", async () => {
+    const pdf = { name: "rewe.pdf", data: new ArrayBuffer(2048), kind: "pdf" as const, fileKind: "pdf" as const };
+    const a = api({
+      readFile: vi.fn(async () => ({ ok: false as const, message: "The total is wrong.", aiSource: pdf })),
+    });
+    await mount(a);
+    await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("rewe.pdf")], types: ["Files"] });
+    expect(g.root.querySelector(".rz-bon-gewaehlt")?.textContent).toContain("rewe.pdf");
+    expect(g.root.querySelector(".rz-bon-gewaehlt")?.textContent).toContain("2 KB");
+    expect(g.root.querySelector(".rz-hinweis-warn")?.textContent).toContain("The total is wrong.");
+    expect(g.root.querySelector(".rz-bon-gewaehlt-hinweis")).toBeNull();
+  });
+  it("takes a paste of the tab around the page not while a dialog is open", async () => {
+    const leaf = document.createElement("div");
+    leaf.className = "workspace-leaf mod-active";
+    g.root.replaceWith(leaf);
+    leaf.append(g.root);
+    const modal = document.createElement("div");
+    modal.className = "modal-container";
+    document.body.append(modal);
+    const a = api();
+    await mount(a);
+    const blocked = await paste(leaf, { files: [fake("image.png")], types: ["Files"] });
+    modal.remove();
+    expect(blocked.defaultPrevented).toBe(false);
+    const free = await paste(leaf, { files: [fake("image.png")], types: ["Files"] });
+    expect(free.defaultPrevented).toBe(true);
+  });
+  it("makes the drop zone a button: focus and the device choice on a click, Enter and Space, not while a read runs", async () => {
+    let done: (v: unknown) => void = () => undefined;
+    const a = api({ readFile: vi.fn(() => new Promise((r) => (done = r))) as never });
+    await mount(a);
+    const zone = g.root.querySelector<HTMLElement>(".rz-bon-zone")!;
+    expect(zone.getAttribute("role")).toBe("button");
+    expect(zone.getAttribute("aria-label")).toBe("Choose a PDF or picture");
+    expect(zone.tabIndex).toBe(0);
+    const click = vi.spyOn(g.root.querySelector<HTMLInputElement>('input[type="file"]')!, "click");
+    await act(async () => zone.click());
+    expect(document.activeElement).toBe(zone);
+    expect(click).toHaveBeenCalledTimes(1);
+    for (const key of ["Enter", " "])
+      await act(async () => {
+        zone.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      });
+    expect(click).toHaveBeenCalledTimes(3);
+    await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("image.png")], types: ["Files"] });
+    await act(async () => zone.click());
+    expect(click).toHaveBeenCalledTimes(3);
+    await act(async () => done({ ok: false, message: "x" }));
   });
 });
