@@ -8,7 +8,7 @@ import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import type { ReceiptDraft } from "../src/receiptsService";
 import { useGuide } from "./setupHarness";
-import { REWE_BON } from "./receipts/fixtures";
+import { LIDL_LIKE_BON, REWE_BON, UNKNOWN_STORE_BON } from "./receipts/fixtures";
 
 const g = useGuide();
 
@@ -197,7 +197,7 @@ describe("review", () => {
 
   it("blocks Save for a date that is no date, and for an empty store name", async () => {
     await toReview(api());
-    await type(cell("Date"), "04.12.2026");
+    await type(cell("Date"), "31.02.2026");
     expect(byLabel("Save")!.disabled).toBe(true);
     await type(cell("Date"), "2026-12-04");
     expect(byLabel("Save")!.disabled).toBe(false);
@@ -252,5 +252,60 @@ describe("review", () => {
     await tap(byLabel("Discard"));
     expect(a.save).not.toHaveBeenCalled();
     expect(g.root.querySelector("textarea")).not.toBeNull();
+  });
+});
+
+describe("review of a receipt the general reader read", () => {
+  const toGeneric = async (a: ReceiptsApi, text: string) => {
+    await mount(a);
+    await type(g.root.querySelector("textarea")!, text);
+    await tap(byLabel("Read text"));
+  };
+  const saveButton = () => g.root.querySelector<HTMLButtonElement>(".rz-knopf-haupt")!;
+
+  it("says it was read by the general reader and saves with the chain found", async () => {
+    const a = api();
+    await toGeneric(a, LIDL_LIKE_BON);
+    expect(g.root.textContent).toContain("General reader: please check");
+    expect(g.root.textContent).toContain("Store read from the head: Lidl");
+    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+    expect(g.root.textContent).not.toContain("does not know this store");
+    expect(saveButton().disabled).toBe(false);
+    await tap(byLabel("Save"));
+    expect(a.save.mock.calls[0][1].chain).toBe("Lidl");
+  });
+
+  it("asks for the chain with suggestions and cannot be saved without one", async () => {
+    const a = api();
+    await toGeneric(a, UNKNOWN_STORE_BON);
+    expect(g.root.textContent).toContain("Store missing, please enter it");
+    expect(saveButton().disabled).toBe(true);
+    const field = cell("Store");
+    expect(g.root.querySelectorAll(`datalist#${field.getAttribute("list")} option`).length).toBeGreaterThan(15);
+    await type(field, "Frischemarkt Beispiel");
+    expect(saveButton().disabled).toBe(false);
+    await tap(saveButton());
+    expect(a.save.mock.calls[0][1].chain).toBe("Frischemarkt Beispiel");
+  });
+
+  it("has no date: asks for it, blocks Save, and takes 04.12.2026 typed in", async () => {
+    await toGeneric(api(), "Lidl\nBrot 5,00 B\nSumme 5,00\nBar 5,00\n");
+    expect(g.root.textContent).toContain("Date missing");
+    expect(saveButton().disabled).toBe(true);
+    await type(cell("Date"), "04.12.2026");
+    expect(saveButton().disabled).toBe(false);
+    expect(g.root.textContent).not.toContain("Date missing");
+  });
+
+  it("says in the same box that the chain reader could not read the bon", async () => {
+    const text = REWE_BON.replace("Datum:   04.12.2026\nUhrzeit: 12:34:56 Uhr", "Bondatum: 04.12.2026 12:34");
+    await toGeneric(api(), text);
+    expect(g.root.textContent).toContain("The REWE reader could not read this receipt");
+    expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
+  });
+
+  it("does not say it for a REWE bon", async () => {
+    await toReview(api());
+    expect(g.root.textContent).not.toContain("general reader");
   });
 });

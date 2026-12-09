@@ -6,7 +6,7 @@ import type { ReadResult } from "./types";
 export const REWE_PARSER = "rewe-penny@1";
 
 /** Which chain printed the bon: its name among the first lines, else none. */
-function chainOfHeader(head: string): string | undefined {
+export function chainOfHeader(head: string): string | undefined {
   if (/\bREWE\b/i.test(head)) return "REWE";
   if (/\bPENNY\b/i.test(head)) return "Penny";
   return undefined;

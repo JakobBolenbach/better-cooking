@@ -56,8 +56,8 @@ describe("reading a receipt file or text", () => {
     expect(await readReceiptPdf(bytes(), reader)).toEqual({ ok: false, reason: "failed" });
   });
 
-  it("refuses text of another layout and empty text", () => {
-    expect(readReceiptText(OTHER_BON)).toEqual({ ok: false, reason: "layout" });
+  it("refuses a text with no item lines and empty text", () => {
+    expect(readReceiptText(OTHER_BON)).toEqual({ ok: false, reason: "lines" });
     expect(readReceiptText("   \n\n")).toEqual({ ok: false, reason: "empty" });
   });
 });
