@@ -26,14 +26,19 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
     "The PDF has no text layer, it is a scan or a photo. Reading pictures with your own AI is planned and not built yet.",
   receiptsErrFailed: "The PDF could not be opened.",
   receiptsErrEmpty: "No text was found.",
-  receiptsErrLayout:
-    "The plugin does not know this layout yet. So far it reads the eBons of REWE and Penny and the digital bon of Kaufland.",
-  receiptsErrTotal: "The total (SUMME EUR) was not found, so this is not a complete receipt.",
-  receiptsErrLines: "No item lines were found.",
+  receiptsErrLayout: "The text does not look like a receipt: the general reader found no usable lines.",
+  receiptsErrTotal:
+    "The general reader found no total line (Summe, Total, Gesamt or Zu zahlen with an amount), so this is not a complete receipt.",
+  receiptsErrLines:
+    "The general reader found no item lines (name and amount) before the total, so there is nothing to read.",
   receiptsReviewTitle: "Check the receipt",
   receiptsReviewIntro:
     "The plugin read these lines. Correct what was read wrongly. Nothing is saved until you tap Save.",
   receiptsChain: "Store",
+  receiptsChainAsk: "The store could not be found on the receipt. Enter it before you save, for example Lidl or dm.",
+  receiptsDateAsk: "No date was found on the receipt. Enter it as YYYY-MM-DD before you save.",
+  receiptsGenericNote:
+    "This receipt was read by the general reader, which does not know the layout of the store. Check every line and the sum.",
   receiptsChainUnknown: "The plugin does not know this store. Please confirm the name.",
   receiptsDate: "Date",
   receiptsTime: "Time",

@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **A general reader for receipts of any chain (#496, ADR 0014).** A text PDF or a pasted text of a chain without a reader of its own (Aldi, Lidl, dm and others) is no longer refused as "layout": the general reader, the last layout, takes the item lines before the line Summe, Total, Gesamt or Zu zahlen, never the head or the payment and tax block after it. The store comes from a common chain name in the first lines, else the review asks for it (with suggestions) and Save stays off until it is entered. The review says it was read by the general reader and to check the lines; the sum check stays the safeguard. REWE, Penny and Kaufland keep their own readers. Nothing new is sent over the network.
+
 ### Fixed
 
 - **Kaufland bon: quantity, weight and name lines as on a real bon (#490).** `Apfelsaft 2 * 1,49`, a name line with the quantity line `6 * 0,59` below it and a weight `Möhren kg 0,512 kg` are read as items with quantity, unit and unit price (none for a weight), and names are stored with single spaces (for all chains). A Kaufland receipt imported with a beta before can be deleted and imported again for the corrected names.

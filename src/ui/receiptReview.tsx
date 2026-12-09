@@ -4,9 +4,11 @@
 import { useState } from "preact/hooks";
 import { decimalSeparator, tr } from "../i18n";
 import { moneyCell } from "../receiptEdit";
-import { chainKnown, problems, safeChain } from "../receiptNote";
+import { chainKnown, problems, safeChain, validDate } from "../receiptNote";
 import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { formatCents } from "../receipts/amounts";
+import { COMMON_CHAINS, isCommonChain } from "../receipts/chainNames";
+import { GENERIC_PARSER } from "../receipts/genericLayout";
 import { checkValue, difference, linesSum, vatMismatches } from "../receipts/sumCheck";
 import type { Receipt } from "../receipts/types";
 import { Icon } from "./icons";
@@ -20,12 +22,13 @@ const sep = () => decimalSeparator() as "," | ".";
 
 function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   const { r } = p;
-  const text = (label: string, value: string, set: (v: string) => Receipt, mode?: "decimal") => (
+  const text = (label: string, value: string, set: (v: string) => Receipt, mode?: "decimal", list?: string) => (
     <label class="rz-feld rz-bon-zelle">
       <span class="rz-feld-name">{label}</span>
       <input
         type="text"
         inputMode={mode}
+        list={list}
         defaultValue={value}
         onInput={(e) => p.onChange(set((e.target as HTMLInputElement).value))}
       />
@@ -33,7 +36,7 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   );
   return (
     <div class="rz-bon-felder">
-      {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }))}
+      {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
       {text(tr("receiptsDate"), r.date, (v) => ({ ...r, date: v.trim() }))}
       {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
       {text(
@@ -45,7 +48,28 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
         },
         "decimal",
       )}
+      <datalist id="rz-bon-laeden">
+        {COMMON_CHAINS.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
     </div>
+  );
+}
+
+/** What the user must do or know before Save about a receipt the general reader read: the store, the date, and that the lines are to be checked. */
+function GenericHints(p: { r: Receipt }) {
+  const { r } = p;
+  const chain = safeChain(r.chain);
+  return (
+    <>
+      {r.parser === GENERIC_PARSER && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsGenericNote")}</p>}
+      {!chain && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsChainAsk")}</p>}
+      {chain && !chainKnown(chain) && !isCommonChain(chain) && (
+        <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsChainUnknown")}</p>
+      )}
+      {!validDate(r.date) && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsDateAsk")}</p>}
+    </>
   );
 }
 
@@ -90,7 +114,7 @@ export function ReceiptReview(p: {
     <div class="rz-bon">
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
       <Header r={r} onChange={v.setReceipt} />
-      {!chainKnown(safeChain(r.chain)) && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsChainUnknown")}</p>}
+      <GenericHints r={r} />
       <Summary r={r} />
       <p class="rz-leise">{tr("receiptsKindNote")}</p>
       <div>

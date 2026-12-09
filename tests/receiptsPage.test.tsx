@@ -8,7 +8,7 @@ import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import type { ReceiptDraft } from "../src/receiptsService";
 import { useGuide } from "./setupHarness";
-import { REWE_BON } from "./receipts/fixtures";
+import { LIDL_LIKE_BON, REWE_BON, UNKNOWN_STORE_BON } from "./receipts/fixtures";
 
 const g = useGuide();
 
@@ -252,5 +252,42 @@ describe("review", () => {
     await tap(byLabel("Discard"));
     expect(a.save).not.toHaveBeenCalled();
     expect(g.root.querySelector("textarea")).not.toBeNull();
+  });
+});
+
+describe("review of a receipt the general reader read", () => {
+  const toGeneric = async (a: ReceiptsApi, text: string) => {
+    await mount(a);
+    await type(g.root.querySelector("textarea")!, text);
+    await tap(byLabel("Read text"));
+  };
+  const saveButton = () => g.root.querySelector<HTMLButtonElement>(".rz-knopf-haupt")!;
+
+  it("says it was read by the general reader and saves with the chain found", async () => {
+    const a = api();
+    await toGeneric(a, LIDL_LIKE_BON);
+    expect(g.root.textContent).toContain("read by the general reader");
+    expect(g.root.textContent).not.toContain("does not know this store");
+    expect(saveButton().disabled).toBe(false);
+    await tap(byLabel("Save"));
+    expect(a.save.mock.calls[0][1].chain).toBe("Lidl");
+  });
+
+  it("asks for the chain with suggestions and cannot be saved without one", async () => {
+    const a = api();
+    await toGeneric(a, UNKNOWN_STORE_BON);
+    expect(g.root.textContent).toContain("could not be found on the receipt");
+    expect(saveButton().disabled).toBe(true);
+    const field = cell("Store");
+    expect(g.root.querySelectorAll(`datalist#${field.getAttribute("list")} option`).length).toBeGreaterThan(15);
+    await type(field, "Frischemarkt Beispiel");
+    expect(saveButton().disabled).toBe(false);
+    await tap(saveButton());
+    expect(a.save.mock.calls[0][1].chain).toBe("Frischemarkt Beispiel");
+  });
+
+  it("does not say it for a REWE bon", async () => {
+    await toReview(api());
+    expect(g.root.textContent).not.toContain("general reader");
   });
 });

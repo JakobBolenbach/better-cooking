@@ -65,7 +65,7 @@ describe("reading", () => {
   it("says why a text cannot be read, in words", async () => {
     const r = await setup().service.readText("Beispielmarkt\nSUMME EUR 1,00");
     expect(r.ok).toBe(false);
-    expect(!r.ok && r.message).toContain("layout");
+    expect(!r.ok && r.message).toContain("item lines");
   });
 });
 

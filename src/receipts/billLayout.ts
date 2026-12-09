@@ -44,6 +44,12 @@ export interface BillOptions {
    * quantity line `6 * 0,59  3,54 A` under a name-only line, which is passed as `prev`). Tried before `item`; undefined when the line has no such shape.
    */
   shape?: (line: string, prev: string | undefined) => QtyItem | undefined;
+  /** A name that is never an item (the general reader: a total, tax or contact line that has an amount); the chain-specific layouts leave it out. */
+  skip?: RegExp;
+  /** The date may stand anywhere (the head of the bon too), not only after the total. */
+  dateAnywhere?: boolean;
+  /** A bon with no date is still read, with an empty date the review asks for (the general reader). */
+  optionalDate?: boolean;
 }
 
 /** An item line that carries its quantity: the name, the amount (as printed), the tax class letter and the quantity. */
@@ -98,8 +104,8 @@ function rowOf(name: string, cents: number, cls: string | undefined, q: QtyItem 
 }
 
 /** The lines between the start and the total, as rows. A line that is none of the known kinds is skipped (an address, a heading). */
-function rowsOf(lines: string[], o: Pick<BillOptions, "item" | "summed" | "attach" | "shape">): ReceiptLine[] {
-  const { item, summed, attach, shape } = o;
+function rowsOf(lines: string[], o: Pick<BillOptions, "item" | "summed" | "attach" | "shape" | "skip">): ReceiptLine[] {
+  const { item, summed, attach, shape, skip } = o;
   const rows: ReceiptLine[] = [];
   let last: ReceiptLine | undefined;
   let discountable = false;
@@ -137,7 +143,7 @@ function rowsOf(lines: string[], o: Pick<BillOptions, "item" | "summed" | "attac
     const deposit = DEPOSIT.test(name);
     // A line that only looks like an item: a card or coupon number (a long run of digits is never printed into a note) or, with no tax class
     // letter to vouch for it, a 0,00 line (a bonus or card line before the total).
-    if (/\d{8,}/.test(name) || (cents === 0 && !m[3] && !deposit)) continue;
+    if (/\d{8,}/.test(name) || skip?.test(name) || (cents === 0 && !m[3] && !deposit)) continue;
     if (cents < 0 && last && discountable && !deposit && !summed?.test(name) && (!attach || attach(name))) {
       // A discount directly below an item belongs to it: the line total is the printed amount less the discount.
       last.discountCents = (last.discountCents ?? 0) + cents;
@@ -171,14 +177,15 @@ function vatTable(lines: string[]): VatRow[] {
 export function readBill(lines: string[], o: BillOptions): ReadResult {
   if (!lines.length) return { ok: false, reason: "empty" };
   const chain = o.chainOf(lines.slice(0, 6).join(" "));
-  if (!chain) return { ok: false, reason: "layout" };
+  if (chain === undefined) return { ok: false, reason: "layout" };
   const at = lines.findIndex((l) => o.total.test(l.trim()));
   if (at < 0) return { ok: false, reason: "total" };
   const total = parseCents(o.total.exec(lines[at].trim())![1]);
   const rows = rowsOf(lines.slice(0, at), o);
   const after = lines.slice(at + 1);
-  const { date, time } = billDate(after, !!o.looseDate);
-  if (total === undefined || !rows.length || !date) return { ok: false, reason: rows.length ? "layout" : "lines" };
+  const { date, time } = billDate(o.dateAnywhere ? lines : after, !!o.looseDate);
+  if (!rows.length) return { ok: false, reason: "lines" };
+  if (total === undefined || (!date && !o.optionalDate)) return { ok: false, reason: "layout" };
   const payment = [
     ...new Set(
       after
@@ -189,7 +196,7 @@ export function readBill(lines: string[], o: BillOptions): ReadResult {
   ];
   const receipt: Receipt = {
     chain,
-    date,
+    date: date ?? "",
     ...(time ? { time } : {}),
     totalCents: total,
     payment,

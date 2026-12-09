@@ -2,7 +2,7 @@
 
 - Status: Accepted (owner decision E3 of 06.12.2026)
 - Date: 2026-12-04 (revised 2026-12-06; accepted 2026-12-06)
-- Decided by: Jakob Bolenbach (the owner decisions of 05.12. and 06.12.2026 are recorded below; what remains open is listed at the end)
+- Decided by: Jakob Bolenbach (the owner decisions of 05.12., 06.12. and 09.12.2026 are recorded below; what remains open is listed at the end)
 
 ## Context
 
@@ -194,6 +194,16 @@ Because the frontmatter and the table are plain, a user who prefers Dataview or 
 - In the Stores note: price book rows with the name of a stop of the chain in the Store cell and source `receipt [[note]]` (added, updated or, for a corrected review of the same receipt, removed, and only then; only rows whose link resolves to a receipt note, never hand rows), only when the user left the box on, which needs an eligible stop of the chain (see Store); without one no row is written. Once PR 7a is done, the Source cell keeps the link on every edit of the Stores page.
 - In `data.json`: the folder setting (empty while automatic; the move command of ADR 0015 pins it) and the keep-original preset. No other state.
 - A module row in architecture.md for every new file (note format, parsers per layout, review, history, AI image request).
+
+### Amendment: the general reader (owner decision of 09.12.2026, #496)
+
+A receipt import must work with the receipts of any chain, not only with REWE, Penny and Kaufland. So there is a **general reader** as the last layout, `generic@1` (`src/receipts/genericLayout.ts`), tried only after the chain-specific readers, which stay first and more exact (a REWE, Penny or Kaufland bon is never read by it).
+
+- **What it reads:** the shared bill rules of `billLayout.ts`: item lines `NAME  AMOUNT` with an optional tax class letter, quantity and weight lines, a discount directly below an item, deposits; a line with a run of 8 or more digits is no item. The total is a line `Summe`, `Total`, `Gesamt`, `Zu zahlen` (also `Endsumme`, `Gesamtbetrag`, `Zahlbetrag`) with an amount. **Only the lines between the head and the total count:** the payments, the tax table and the TSE block after the total are never items, and before the total a name that is itself a total, tax or contact word (`Zwischensumme`, `Tel`, `Kasse`, `USt`, `Kundenkarte`, ...), a VAT id such as `DE123456789` or a name without a letter is skipped even when an amount stands behind it. The date is the first one found anywhere with a time (or after `Datum`); if there is none the review asks for it.
+- **The chain:** a known chain name found among the first lines: Aldi Nord, Aldi Süd, Lidl, Netto, Norma, Edeka, Kaufland, REWE, Penny, dm, Rossmann, Müller, Globus, Real, Tegut, Hit, Famila, Marktkauf, Denns, Alnatura, Bio Company (a bare "Aldi" is none, the two are different stores). If none is found, the store field of the review is empty with these names as suggestions and **Save stays off until a store is entered** (the existing rule that the chain may not be empty).
+- **The review says so:** a receipt with the parser `generic@1` shows plainly that the general reader read it and that every line is to be checked. The sum check stays the safeguard: a receipt that does not add up is saved only as "Save with difference", as before.
+- **When it finds no total or no item,** the import says so (the failures `total` and `lines`, now named in the message as the general reader's); an image route via the user's own AI (#459) is to be offered there, on click, and is built apart from this.
+- **Privacy as above:** card and loyalty numbers, TSE data, the cashier and the address are never stored.
 
 ## Consequences
 

@@ -102,3 +102,66 @@ Datum: 05.12.2026  Uhrzeit: 08:15:10
 
 /** A Kaufland bon with one line missing: the lines do not add up. */
 export const KAUFLAND_BON_MISSING_LINE = KAUFLAND_BON.replace("Bio Butter                    2,19 B\n", "");
+
+/** An invented Aldi-like bon: the chain in the head, an address, a phone line and a VAT id with amounts nowhere near them, plain items with a tax class letter, a quantity line, a deposit, cash payment with change, a tax table, and a card number and TSE block that must never be read. */
+export const ALDI_LIKE_BON = `ALDI SÜD
+Musterstr. 7
+12345 Beispielstadt
+Tel. 0123 456789
+USt-IdNr. DE123456789
+Joghurt Natur                 0,69 B
+Bio Haferflocken              1,29 B
+Mineralwasser                 0,35 A
+  6 x  0,35
+Pfand                         1,50 A
+Butter 250 g                  1,99 B
+-------------------------------------
+Summe                         5,82
+Bar                          10,00
+Rückgeld                      4,18
+A=19%   1,85   0,35   1,85
+B= 7%   3,97   0,28   3,97
+04.12.2026 17:45
+Kartennummer ************1234
+TSE-Signatur: ABCDEFGHIJKLMNOPQRSTUVWXYZ000000
+Vielen Dank für Ihren Einkauf
+`;
+
+/** An invented dm-like bon: `SUMME EUR`, a discount below an item, a coupon line with a zero amount, the date in a `Datum` line after the payments. */
+export const DM_LIKE_BON = `dm-drogerie markt
+Beispielallee 9
+54321 Musterdorf
+Handcreme                     2,95 A
+Zahnpasta Minze               1,45 A
+Rabatt                       -0,30
+Duschgel Test                 1,95 A
+Kundenkarte 0000000000000     0,00
+Zwischensumme                 6,05
+SUMME EUR                     6,05
+Girocard EUR                  6,05
+Datum: 05.12.2026
+Uhrzeit: 09:12 Uhr
+Terminal-ID 00000000
+`;
+
+/** An invented Lidl-like plain text paste: no chain in the head lines is wrong on purpose here (the name is on the first line), `Zu zahlen` as the total, an item with a quantity in the line. */
+export const LIDL_LIKE_BON = `Lidl sagt Danke
+Beispielgasse 2
+01234 Probenstadt
+Apfelsaft 2 * 1,49            2,98 B
+Brot Dinkel                   2,19 B
+Käse Gouda 200 g              1,89 B
+Zu zahlen                     7,06
+Kartenzahlung                 7,06
+Datum 06.12.2026 Uhrzeit 18:03
+`;
+
+/** An invented bon of a store no list knows: the review asks for the chain. */
+export const UNKNOWN_STORE_BON = `Frischemarkt Beispiel
+Dorfstr. 1
+Brötchen                      0,45 B
+Kaffee                        4,99 B
+Total                         5,44
+Bar                           5,44
+07.12.2026 08:00
+`;

@@ -25,13 +25,20 @@ export const receiptsDe = {
   receiptsErrFailed: "Das PDF konnte nicht geöffnet werden.",
   receiptsErrEmpty: "Es wurde kein Text gefunden.",
   receiptsErrLayout:
-    "Dieses Layout kennt das Plugin noch nicht. Gelesen werden bisher die eBons von REWE und Penny und der digitale Bon von Kaufland.",
-  receiptsErrTotal: "Die Summe (SUMME EUR) wurde nicht gefunden. Dann ist es kein vollständiger Kassenbon.",
-  receiptsErrLines: "Es wurden keine Artikelzeilen gefunden.",
+    "Der Text sieht nicht nach einem Kassenbon aus: der allgemeine Leser fand keine brauchbaren Zeilen.",
+  receiptsErrTotal:
+    "Der allgemeine Leser fand keine Summenzeile (Summe, Total, Gesamt oder Zu zahlen mit einem Betrag). Dann ist es kein vollständiger Kassenbon.",
+  receiptsErrLines:
+    "Der allgemeine Leser fand vor der Summe keine Artikelzeilen (Name und Betrag), es gibt nichts zu lesen.",
   receiptsReviewTitle: "Kassenbon prüfen",
   receiptsReviewIntro:
     "Das Plugin hat diese Zeilen gelesen. Korrigiere, was falsch gelesen wurde. Es wird erst gespeichert, wenn du auf Speichern tippst.",
   receiptsChain: "Laden",
+  receiptsChainAsk:
+    "Der Laden war auf dem Kassenbon nicht zu finden. Trage ihn vor dem Speichern ein, zum Beispiel Lidl oder dm.",
+  receiptsDateAsk: "Auf dem Kassenbon wurde kein Datum gefunden. Trage es vor dem Speichern als JJJJ-MM-TT ein.",
+  receiptsGenericNote:
+    "Dieser Kassenbon wurde vom allgemeinen Leser gelesen, der das Layout des Ladens nicht kennt. Prüfe jede Zeile und die Summe.",
   receiptsChainUnknown: "Diesen Laden kennt das Plugin nicht. Bitte bestätige den Namen.",
   receiptsDate: "Datum",
   receiptsTime: "Uhrzeit",
