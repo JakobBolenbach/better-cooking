@@ -1,6 +1,7 @@
 // The session store of the map tiles and the pure parts of an answer (issue #320, ADR 0012 "Stores on a map"): what is kept in memory, how long,
 // what counts as a picture or as "Access blocked", and one request with a timeout. The rules for requests are in src/tileLoader.ts, which uses
 // this. No Obsidian import. Tests: tests/tileLoader.test.ts.
+import { toBase64 } from "./base64";
 
 export const MAX_CACHED_TILES = 150;
 /** A picture larger than this is not kept (a real tile is 1 to 60 KB); with the 150 tiles of the store it bounds the memory at about 50 MB. */
@@ -74,10 +75,7 @@ export function isBlockedAnswer(r: Pick<TileResponse, "status" | "headers">): bo
 
 /** The bytes as a `data:image/png` address. Not a `blob:` address: Obsidian copies the page into its startup snapshot, whose CSP (`img-src app: data:`) blocks blob pictures. */
 export function pngDataUrl(body: ArrayBuffer): string {
-  const bytes = new Uint8Array(body);
-  let text = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(text)}`;
+  return `data:image/png;base64,${toBase64(new Uint8Array(body))}`;
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

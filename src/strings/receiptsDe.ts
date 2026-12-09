@@ -4,7 +4,7 @@ export const receiptsDe = {
   receiptsCommand: "Kassenbon importieren",
   receiptsImportButton: "Kassenbon importieren",
   receiptsIntro:
-    "Lies einen digitalen Kassenbon (PDF mit Text, zum Beispiel der eBon von REWE, Penny oder Kaufland) oder eingefügten Text. Du prüfst die Zeilen und korrigierst einzelne Felder. Erst wenn du speicherst, entsteht eine Notiz im Vault. Nichts wird ins Netz gesendet.",
+    "Lies einen digitalen Kassenbon (PDF mit Text, zum Beispiel der eBon von REWE, Penny oder Kaufland) oder eingefügten Text. Ein Foto, einen Screenshot oder ein PDF ohne Text liest nur deine eigene KI, und erst nach deinem Klick. Du prüfst die Zeilen und korrigierst einzelne Felder. Erst wenn du speicherst, entsteht eine Notiz im Vault. Eingefügter Text und ein PDF mit Text werden auf deinem Gerät gelesen. Kann ein PDF so nicht gelesen werden, oder für ein Bild, kann es deine eigene KI lesen, nur nach deinem Klick.",
   receiptsWarn:
     "Die Notizen enthalten, was du gekauft hast, und liegen im Ordner Privat, der nicht verschlüsselt ist. Liegt dein Vault in einem öffentlichen Git Repository oder einem geteilten Ordner, sehen andere die Einkäufe. Kartennummern, Zahlungsdaten und TSE Daten übernimmt das Plugin nie in die Notiz.",
   receiptsFromVault: "Datei aus dem Vault wählen",
@@ -13,15 +13,14 @@ export const receiptsDe = {
   receiptsPastePlaceholder: "Text des Kassenbons hier einfügen",
   receiptsPasteRead: "Text lesen",
   receiptsReading: "Wird gelesen",
-  receiptsPickPlaceholder: "PDF im Vault suchen",
-  receiptsNoPdfInVault: "Im Vault liegt kein PDF.",
+  receiptsPickPlaceholder: "PDF oder Bild im Vault suchen",
+  receiptsNoPdfInVault: "Im Vault liegt kein PDF und kein Bild.",
   receiptsLimit:
-    "Ohne eigene KI mit Bildeingabe lassen sich nur Kassenbons als PDF mit Text lesen. Fotos und Screenshots liest dieses Plugin noch nicht.",
+    "Ohne eigene KI mit Bildeingabe lassen sich nur Kassenbons als PDF mit Text lesen. Fotos, Screenshots und PDFs ohne Text liest nur deine eigene KI.",
   receiptsErrSize: "Die Datei ist größer als 5 MB. Ein Kassenbon ist kleiner.",
   receiptsErrPages: "Das PDF hat mehr als 10 Seiten. Ein Kassenbon hat eine oder zwei.",
   receiptsErrItems: "Das PDF enthält zu viel Text für einen Kassenbon.",
-  receiptsErrScan:
-    "Das PDF hat keine Textebene, es ist ein Scan oder ein Foto. Das Lesen von Bildern mit deiner eigenen KI ist geplant und noch nicht eingebaut.",
+  receiptsErrScan: "Das PDF hat keine Textebene, es ist ein Scan oder ein Foto. Lesen kann es nur deine eigene KI.",
   receiptsErrFailed: "Das PDF konnte nicht geöffnet werden.",
   receiptsErrEmpty: "Es wurde kein Text gefunden.",
   receiptsErrLayout:

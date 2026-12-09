@@ -54,8 +54,8 @@ export interface Receipt {
   fallbackFrom?: string;
 }
 
-/** How the receipt got in; `text` is pasted text (ADR 0014 names `pdf`, `csv` and `ai-photo`; pasted text is added by part 1). */
-export type ReceiptSource = "pdf" | "text";
+/** How the receipt got in; `text` is pasted text (ADR 0014 names `pdf`, `csv` and `ai-photo`; pasted text is added by part 1). `ai-photo`: a picture read by the user's own AI. */
+export type ReceiptSource = "pdf" | "text" | "ai-photo";
 
 export type ReadFailure = "empty" | "layout" | "total" | "lines";
 export type ReadResult = { ok: true; receipt: Receipt } | { ok: false; reason: ReadFailure };

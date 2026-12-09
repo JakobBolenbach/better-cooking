@@ -23,7 +23,7 @@ Research on 30.11.2026 (sources in issue #222):
   - Gemini costs about 300 tokens per second of video: a 60 s reel is about 18k tokens, free on the free tier or about half a cent paid with Flash-Lite. Google uses free-tier data to improve its products.
   - OpenRouter takes video for about 100 models, Gemini among them, as a `video_url` part on the existing OpenAI-compatible path.
   - OpenAI, Anthropic, Mistral, Groq and local models take images (frames) and, separately, audio for transcription, but no video.
-- **Frames in the plugin.** `<video>` and `<canvas>` can take frames from a downloaded file, and Web Audio can decode the sound. This is standard web code that would also work in the app. It is untested on iOS. On mobile, Obsidian's `requestUrl` is reported to crash from about 20 to 50 MB.
+- **Frames in the plugin.** `<video>` and `<canvas>` can take frames from a downloaded file, and Web Audio can decode the sound. This is standard web code that would also work in the app. It is untested on iOS. On mobile, Obsidian's `requestUrl` is reported to crash from about 20 to 50 MB. _(Amendment 09.12.2026, ADR 0014 route 2: pictures of a receipt go to the same kind of provider interfaces as strips of at most 4 MB and, on a phone, 6 MB in all, far below that size; the phone test #392 in 1.3.0-beta.5 checks it.)_
 - **The processor's machine.** The Claude routine runs on a cloud machine (Ubuntu, 4 CPUs, 16 GB). It can install ffmpeg, already reaches `*.googleapis.com`, can hold a Gemini key as a hidden network secret, and Claude can look at the frames itself. The GitHub runner can install ffmpeg too.
 
 ## Decision

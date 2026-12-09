@@ -32,6 +32,8 @@ import { cardsDe } from "./strings/cardsDe";
 import { cardsEn } from "./strings/cardsEn";
 import { receiptsDe } from "./strings/receiptsDe";
 import { receiptsEn } from "./strings/receiptsEn";
+import { receiptsAiDe } from "./strings/receiptsAiDe";
+import { receiptsAiEn } from "./strings/receiptsAiEn";
 import { videoDe } from "./strings/videoDe";
 import { videoEn } from "./strings/videoEn";
 import { fetchDe } from "./strings/fetchDe";
@@ -64,6 +66,7 @@ const de = {
   ...settingsPageDe,
   ...cardsDe,
   ...receiptsDe,
+  ...receiptsAiDe,
   ...videoDe,
   ...fetchDe,
   ...mapDe,
@@ -88,6 +91,7 @@ const en: Record<Key, string> = {
   ...settingsPageEn,
   ...cardsEn,
   ...receiptsEn,
+  ...receiptsAiEn,
   ...videoEn,
   ...fetchEn,
   ...mapEn,
@@ -114,6 +118,7 @@ export type Key =
   | keyof typeof videoDe
   | keyof typeof cardsDe
   | keyof typeof receiptsDe
+  | keyof typeof receiptsAiDe
   | keyof typeof fetchDe
   | keyof typeof mapDe
   | keyof typeof routeDe

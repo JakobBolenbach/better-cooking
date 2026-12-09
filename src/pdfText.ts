@@ -17,19 +17,32 @@ interface PdfTextItem {
   height?: unknown;
   fontName?: unknown;
 }
-interface PdfPage {
+export interface PdfPage {
   view: number[];
   getTextContent(): Promise<{ items: PdfTextItem[] }>;
+  /** Drawing (src/pdfRaster.ts). */
+  getViewport(o: { scale: number }): { width: number; height: number };
+  render(o: Record<string, unknown>): { promise: Promise<void> };
   cleanup(): void;
 }
-interface PdfDocument {
+export interface PdfDocument {
   numPages: number;
   getPage(n: number): Promise<PdfPage>;
   destroy(): Promise<void>;
 }
-interface PdfLib {
+export interface PdfLib {
   getDocument(params: Record<string, unknown>): { promise: Promise<PdfDocument>; destroy(): Promise<void> };
 }
+
+/**
+ * The parameters of `getDocument` for these bytes: no script (`isEvalSupported` off) either way. For reading text, fonts are not loaded (nothing is drawn);
+ * for drawing pages as pictures (src/pdfRaster.ts), fonts are loaded and the system's fonts may stand in for a font the PDF does not embed.
+ */
+export const pdfParams = (data: ArrayBuffer, draw = false): Record<string, unknown> => ({
+  data: new Uint8Array(data),
+  isEvalSupported: false,
+  ...(draw ? {} : { disableFontFace: true, useSystemFonts: false }),
+});
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
@@ -53,12 +66,7 @@ export const pdfReaderWith =
   (maxPages: number, maxItems: number): PdfReader =>
   async (data) => {
     const lib = (await loadPdfJs()) as PdfLib;
-    const task = lib.getDocument({
-      data: new Uint8Array(data),
-      isEvalSupported: false,
-      disableFontFace: true,
-      useSystemFonts: false,
-    });
+    const task = lib.getDocument(pdfParams(data));
     let doc: PdfDocument | undefined;
     try {
       doc = await task.promise;

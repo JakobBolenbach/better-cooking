@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pagesFor, recipesFor, requireNotes, shootEditor } from "./pages.mjs";
 import { checkPickersInPopout } from "./receiptPicker.mjs";
+import { checkReceiptImage } from "./receiptImage.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
@@ -205,6 +206,17 @@ export async function shoot({ port, outDir, lang }) {
   } catch (e) {
     console.error(`receipts picker in a popout window: ${e.message}`);
     problems.push(`receipts picker in a popout window: ${e.message}`);
+  }
+  // The picture route of the receipts page: the real decoders make the strips, the page offers the AI route (no AI is set up in the vault, nothing is sent).
+  try {
+    await checkReceiptImage({
+      page,
+      outDir: out,
+      shot: async (p, name) => p.screenshot({ path: path.join(out, `desktop-${name}.png`) }),
+    });
+  } catch (e) {
+    console.error(`receipts picture route: ${e.message}`);
+    problems.push(`receipts picture route: ${e.message}`);
   }
   await round(page, out, "desktop-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));

@@ -1,13 +1,14 @@
-// The page "Receipts" (ADR 0014): choose a PDF from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
-// Reading makes no request and writes nothing; `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+// The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
+// Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { FeedOutcome, ReadOutcome, ReceiptDraft } from "../receiptsService";
+import type { AiSource, FeedOutcome, ReadOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
+import { ReceiptAiBox } from "./receiptAiBox";
 import { fedMessage } from "./receiptFeedBox";
 import { ReceiptReview } from "./receiptReview";
-import type { ReceiptsApi } from "./receiptsUi";
+import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 
 type Step =
   | { kind: "import" }
@@ -18,14 +19,34 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [text, setText] = useState("");
+  /** What the AI route would read, from the file just handled; set only when the file could not be read without the AI. */
+  const [pending, setPending] = useState<AiSource | undefined>();
   const file = useRef<HTMLInputElement>(null);
   const run = async (read: () => Promise<ReadOutcome | undefined>) => {
     setBusy(true);
     setMessage("");
+    setPending(undefined);
     try {
       const out = await read();
       if (out?.ok) p.onDraft(out.draft);
-      else if (out) setMessage(out.message);
+      else if (out) {
+        setMessage(out.message);
+        setPending(out.aiSource);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** The one way a picked file is handled (the vault and the device; a later drop handler uses it too): see ReceiptsApi.readFile. */
+  const openFile = (picked: PickedFile) => run(() => p.api.readFile(picked));
+  /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
+  const readWithAi = async (source: AiSource) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const out = await p.api.readWithAi(source);
+      if (out.ok) p.onDraft(out.draft);
+      else setMessage(out.message);
     } finally {
       setBusy(false);
     }
@@ -45,7 +66,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
           onClick={() =>
             void run(async () => {
               const picked = await p.api.pickFromVault();
-              return picked ? p.api.readPdf(picked) : undefined;
+              return picked ? p.api.readFile(picked) : undefined;
             })
           }
         >
@@ -55,7 +76,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
         <input
           ref={file}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif"
           class="rz-kk-datei"
           tabIndex={-1}
           aria-hidden="true"
@@ -63,8 +84,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
             const el = e.target as HTMLInputElement;
             const picked = el.files?.[0];
             el.value = "";
-            if (picked)
-              void run(() => p.api.readPdf({ name: picked.name, size: picked.size, read: () => picked.arrayBuffer() }));
+            if (picked) void openFile({ name: picked.name, size: picked.size, read: () => picked.arrayBuffer() });
           }}
         />
         <button type="button" class="rz-knopf" disabled={busy} onClick={() => file.current?.click()}>
@@ -97,6 +117,7 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
           {message}
         </p>
       )}
+      {pending && <ReceiptAiBox info={p.api.aiInfo()} busy={busy} onRead={() => void readWithAi(pending)} />}
       <p class="rz-leise">{tr("receiptsLimit")}</p>
     </>
   );
@@ -119,6 +140,7 @@ export function ReceiptsPage(p: {
           api={p.api}
           onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder, fed: r.fed })}
           onCancel={() => setStep({ kind: "import" })}
+          onReplace={(draft) => setStep({ kind: "review", draft })}
         />
       )}
       {step.kind === "saved" && (

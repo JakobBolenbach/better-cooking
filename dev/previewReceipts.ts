@@ -7,6 +7,7 @@ import type { ReceiptDraft } from "../src/receiptsService";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { PENNY_BON, REWE_BON, REWE_BON_MISSING_LINE, UNKNOWN_STORE_BON } from "../tests/receipts/fixtures";
+import { tr } from "../src/i18n";
 import { toast } from "./previewToast";
 
 const memory = buildMemory([
@@ -59,8 +60,26 @@ export function previewReceipts(o: { mode: string | null; priceBook?: boolean })
   return {
     keepOriginalPreset: false,
     priceBook: o.priceBook ?? true,
-    pickFromVault: async () => ({ name: "bon.pdf", size: 4, read: async () => new ArrayBuffer(4) }),
-    readPdf: async () => ({ ok: true, draft: draftOf(REWE_BON, true) }),
+    pickFromVault: async () => ({
+      name: o.mode === "bild" || o.mode === "keineki" ? "bon.png" : "bon.pdf",
+      size: 4,
+      read: async () => new ArrayBuffer(4),
+    }),
+    readFile: async (f) =>
+      /\.(png|jpe?g|webp|heic)$/i.test(f.name) || o.mode === "bild"
+        ? {
+            ok: false,
+            message: tr("receiptsImageIntro"),
+            aiSource: { name: f.name, data: new ArrayBuffer(4), kind: "image", fileKind: "png" },
+          }
+        : { ok: true, draft: draftOf(REWE_BON, true) },
+    aiInfo: () => ({
+      state: o.mode === "keineki" ? "none" : "ready",
+      provider: "Google Gemini",
+      model: "gemini-3.5-flash-lite",
+      unsure: false,
+    }),
+    readWithAi: async () => ({ ok: true, draft: { ...draftOf(REWE_BON, false), source: "ai-photo" } }),
     readText: async (text) => {
       const r = readReceiptText(text);
       return r.ok ? { ok: true, draft: draftOf(text, false) } : { ok: false, message: "This layout is not known yet." };

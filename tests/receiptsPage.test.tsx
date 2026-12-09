@@ -35,7 +35,9 @@ function api(over: Partial<ReceiptsApi> & { hints?: string[]; original?: boolean
   return {
     keepOriginalPreset: false,
     pickFromVault: vi.fn(async () => undefined),
-    readPdf: vi.fn(() => read(REWE_BON)),
+    readFile: vi.fn(() => read(REWE_BON)),
+    aiInfo: vi.fn(() => ({ state: "ready" as const, provider: "Google Gemini", model: "gem-1", unsure: false })),
+    readWithAi: vi.fn(() => read(REWE_BON)),
     readText: vi.fn(read),
     duplicate: vi.fn(async () => undefined),
     priceBookStop: vi.fn(async () => undefined),
@@ -79,9 +81,9 @@ const toReview = async (a: ReceiptsApi) => {
 describe("import", () => {
   it("shows what the page does, the warning about the unencrypted folder and the limit, and reads no network", async () => {
     await mount(api());
-    expect(g.root.textContent).toContain("Nothing is sent over the network");
+    expect(g.root.textContent).toContain("read on your device");
     expect(g.root.textContent).toContain("not encrypted");
-    expect(g.root.textContent).toContain("does not read photos");
+    expect(g.root.textContent).toContain("read only by your own AI");
   });
 
   it("reads pasted text into the review, and says why a text cannot be read", async () => {
@@ -108,7 +110,7 @@ describe("import", () => {
     const a = api();
     await mount(a);
     await tap(byLabel("Choose a file from the vault"));
-    expect(a.readPdf).not.toHaveBeenCalled();
+    expect(a.readFile).not.toHaveBeenCalled();
     expect(g.root.querySelector("li.rz-bon-zeile")).toBeNull();
   });
 });
@@ -255,6 +257,83 @@ describe("review", () => {
   });
 });
 
+describe("the AI route for a picture", () => {
+  const picture = { name: "bon.png", data: new ArrayBuffer(4), kind: "image" as const, fileKind: "png" as const };
+  const withPicture = (over: Partial<ReceiptsApi> = {}) =>
+    api({
+      pickFromVault: vi.fn(async () => ({ name: "bon.png", size: 4, read: async () => new ArrayBuffer(4) })),
+      readFile: vi.fn(async () => ({ ok: false as const, message: "This is a picture.", aiSource: picture })),
+      ...over,
+    });
+
+  it("names the provider and what the picture holds before the click, and sends nothing until then", async () => {
+    const a = withPicture();
+    await mount(a);
+    await tap(byLabel("Choose a file from the vault"));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("Google Gemini");
+    expect(text).toContain("model gem-1");
+    expect(text).toContain("card");
+    expect(text).toContain("TSE data");
+    expect(text).toContain("only after your click");
+    expect(a.readWithAi).not.toHaveBeenCalled();
+    await tap(byLabel("Read with my AI"));
+    expect(a.readWithAi).toHaveBeenCalledTimes(1);
+    expect(a.readWithAi).toHaveBeenCalledWith(picture);
+    expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(5);
+  });
+
+  it("says that there is no AI and offers no button", async () => {
+    const a = withPicture({ aiInfo: () => ({ state: "none", provider: "", model: "", unsure: false }) });
+    await mount(a);
+    await tap(byLabel("Choose a file from the vault"));
+    expect(g.root.textContent).toContain("To read pictures you need your own AI");
+    expect(byLabel("Read with my AI")).toBeUndefined();
+    expect(a.readWithAi).not.toHaveBeenCalled();
+  });
+
+  it("says that the model takes no pictures and offers no button", async () => {
+    await mount(withPicture({ aiInfo: () => ({ state: "no-images", provider: "Groq", model: "m-1", unsure: false }) }));
+    await tap(byLabel("Choose a file from the vault"));
+    expect(g.root.textContent).toContain("m-1 at Groq does not take pictures");
+    expect(byLabel("Read with my AI")).toBeUndefined();
+  });
+
+  it("keeps the offer after a failed read and makes one request per click", async () => {
+    const a = withPicture({ readWithAi: vi.fn(async () => ({ ok: false as const, message: "No date." })) });
+    await mount(a);
+    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Read with my AI"));
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("No date.");
+    expect(a.readWithAi).toHaveBeenCalledTimes(1);
+    expect(byLabel("Read with my AI")).toBeDefined();
+  });
+
+  it("offers nothing for a pasted text that cannot be read", async () => {
+    await mount(api());
+    await type(g.root.querySelector("textarea")!, "nothing useful");
+    await tap(byLabel("Read text"));
+    expect(byLabel("Read with my AI")).toBeUndefined();
+  });
+
+  it("tells the user to check the lines of an AI read before saving", async () => {
+    const a = withPicture({
+      readWithAi: vi.fn(async () => {
+        const r = readReceiptText(REWE_BON);
+        if (!r.ok) throw new Error("fixture");
+        return {
+          ok: true as const,
+          draft: { receipt: r.receipt, source: "ai-photo" as const, packHints: r.receipt.lines.map(() => "") },
+        };
+      }),
+    });
+    await mount(a);
+    await tap(byLabel("Choose a file from the vault"));
+    await tap(byLabel("Read with my AI"));
+    expect(g.root.textContent).toContain("Compare them with the receipt before you save");
+  });
+});
+
 describe("review of a receipt the general reader read", () => {
   const toGeneric = async (a: ReceiptsApi, text: string) => {
     await mount(a);
@@ -307,5 +386,96 @@ describe("review of a receipt the general reader read", () => {
   it("does not say it for a REWE bon", async () => {
     await toReview(api());
     expect(g.root.textContent).not.toContain("general reader");
+  });
+});
+
+describe("the AI offer in the review of a general read", () => {
+  const GENERIC = `Kleinladen am Eck
+Hauptstrasse 1
+
+KAFFEE                   4,99
+MILCH                    1,09
+SUMME EUR                5,00
+Datum: 05.12.2026
+`;
+  const generic = (over: Partial<ReceiptDraft> = {}, a: Partial<ReceiptsApi> = {}) => {
+    const r = readReceiptText(GENERIC);
+    if (!r.ok) throw new Error(`fixture: ${r.reason}`);
+    const draft: ReceiptDraft = {
+      receipt: r.receipt,
+      source: "pdf",
+      packHints: r.receipt.lines.map(() => ""),
+      original: { name: "bon.pdf", data: new ArrayBuffer(4), kind: "pdf" },
+      ...over,
+    };
+    return api({
+      ...a,
+      pickFromVault: vi.fn(async () => ({ name: "bon.pdf", size: 4, read: async () => new ArrayBuffer(4) })),
+      readFile: vi.fn(async () => ({ ok: true as const, draft })),
+    });
+  };
+  const open = async (a: ReceiptsApi) => {
+    await mount(a);
+    await tap(byLabel("Choose a file from the vault"));
+  };
+
+  it("offers the AI read when the lines differ from the printed total, with the same text before the click", async () => {
+    const spy = vi.fn<ReceiptsApi["readWithAi"]>(async () => ({ ok: false, message: "x" }));
+    const a = generic({}, { readWithAi: spy });
+    await open(a);
+    expect(g.root.textContent).toContain("differ from the total");
+    expect(g.root.textContent).toContain("Your receipt goes to Google Gemini");
+    expect(g.root.textContent).toContain("except in the original");
+    expect(spy).not.toHaveBeenCalled();
+    await tap(byLabel("Read with my AI"));
+    expect(spy).toHaveBeenCalledTimes(1);
+    const given = spy.mock.calls[0]?.[0];
+    expect([given?.name, given?.kind, given?.fileKind, given?.data instanceof ArrayBuffer]).toEqual([
+      "bon.pdf",
+      "pdf",
+      "pdf",
+      true,
+    ]);
+  });
+  it("offers nothing when the lines add up to the printed total", async () => {
+    const sum = readReceiptText(GENERIC.replace("5,00", "6,08"));
+    if (!sum.ok) throw new Error("fixture");
+    await open(generic({ receipt: sum.receipt }));
+    expect(g.root.textContent).not.toContain("differ from the total");
+    expect(byLabel("Read with my AI")).toBeUndefined();
+  });
+  it("offers nothing without an original (pasted text)", async () => {
+    await open(generic({ original: undefined, source: "text" }));
+    expect(g.root.textContent).toContain("differ from the total");
+    expect(byLabel("Read with my AI")).toBeUndefined();
+  });
+  it("offers nothing when no AI is set up", async () => {
+    await open(generic({}, { aiInfo: () => ({ state: "none", provider: "", model: "", unsure: false }) }));
+    expect(byLabel("Read with my AI")).toBeUndefined();
+    expect(g.root.textContent).not.toContain("To read pictures you need");
+  });
+  it("replaces the draft with the AI read, and says where the strips meet in the same box as the check note", async () => {
+    const ai = readReceiptText(REWE_BON);
+    if (!ai.ok) throw new Error("fixture");
+    const a = generic(
+      {},
+      {
+        readWithAi: vi.fn(async () => ({
+          ok: true as const,
+          draft: {
+            receipt: { ...ai.receipt, totalCents: 100 },
+            source: "ai-photo" as const,
+            packHints: ai.receipt.lines.map(() => ""),
+          },
+        })),
+      },
+    );
+    await open(a);
+    await tap(byLabel("Read with my AI"));
+    const boxes = [...g.root.querySelectorAll(".rz-hinweis-warn")].filter((b) =>
+      b.textContent?.includes("Compare them with the receipt"),
+    );
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].textContent).toContain("lines may be doubled or missing");
   });
 });
