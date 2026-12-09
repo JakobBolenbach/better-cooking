@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_AI_LINES, receiptFromAnswer } from "../../src/receipts/aiAnswer";
 import { RECEIPT_INSTRUCTIONS, receiptUserText } from "../../src/receipts/aiPrompt";
-import { frontMatterOf, noteText, readLines } from "../../src/receiptNote";
+import { frontMatterOf, noteText, problems, readLines } from "../../src/receiptNote";
 
 const GOOD = {
   chain: "REWE",
@@ -73,8 +73,6 @@ describe("a good answer", () => {
 describe("what is missing", () => {
   it("names the first thing that makes it no receipt", () => {
     expect(fails("no json here")).toBe("json");
-    expect(fails({ ...GOOD, date: "2026-13-45" })).toBe("date");
-    expect(fails({ ...GOOD, date: undefined })).toBe("date");
     expect(fails({ ...GOOD, total: undefined })).toBe("total");
     expect(fails({ ...GOOD, total: 0 })).toBe("total");
     expect(fails({ ...GOOD, lines: [] })).toBe("lines");
@@ -250,5 +248,30 @@ describe("the prompt", () => {
   it("carries no receipt text in the user text, only how many pictures there are", () => {
     expect(receiptUserText(1)).toContain("1 picture is the whole receipt");
     expect(receiptUserText(3)).toContain("3 pictures are consecutive parts of one receipt");
+  });
+});
+
+describe("the date of an answer", () => {
+  it("takes the common forms and a time inside the date", () => {
+    expect(ok({ ...GOOD, date: "09.12.2026", time: undefined }).date).toBe("2026-12-09");
+    expect(ok({ ...GOOD, date: "9.12.26" }).date).toBe("2026-12-09");
+    const t = ok({ ...GOOD, date: "2026-12-09T18:42:00", time: "" });
+    expect([t.date, t.time]).toEqual(["2026-12-09", "18:42"]);
+    expect(ok({ ...GOOD, date: "2026-12-09T07:05:00", time: "19:30" }).time).toBe("19:30");
+  });
+
+  it("keeps the lines when the date is missing or impossible, and saving stays blocked", () => {
+    for (const date of [undefined, "", "2026-13-45", "31.02.2026", "yesterday", 20261209]) {
+      const r = ok({ ...GOOD, date });
+      expect(r.date).toBe("");
+      expect(r.lines).toHaveLength(3);
+      expect(problems(r)).toEqual(["date"]);
+    }
+  });
+});
+
+describe("the prompt asks for the date form", () => {
+  it("says YYYY-MM-DD and that an empty answer is fine", () => {
+    expect(RECEIPT_INSTRUCTIONS).toContain('"date" must be YYYY-MM-DD (use "" if no date is printed)');
   });
 });

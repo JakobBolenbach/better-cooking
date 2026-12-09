@@ -37,7 +37,6 @@ const STRIP_KEYS: Record<StripFailure | "pdfDraw", Key> = {
 const ANSWER_KEYS: Record<AiAnswerFailure, Key> = {
   json: "receiptsAiNoJson",
   error: "receiptsAiNotReceipt",
-  date: "receiptsAiNoDate",
   total: "receiptsAiNoTotal",
   lines: "receiptsAiNoLines",
 };
