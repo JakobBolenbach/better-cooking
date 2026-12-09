@@ -24,13 +24,21 @@ const sep = () => decimalSeparator() as "," | ".";
 
 function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   const { r } = p;
-  const text = (label: string, value: string, set: (v: string) => Receipt, mode?: "decimal", list?: string) => (
+  const text = (
+    label: string,
+    value: string,
+    set: (v: string) => Receipt,
+    mode?: "decimal",
+    list?: string,
+    bad?: boolean,
+  ) => (
     <label class="rz-feld rz-bon-zelle">
       <span class="rz-feld-name">{label}</span>
       <input
         type="text"
         inputMode={mode}
         list={list}
+        class={bad ? "rz-bon-falsch" : undefined}
         defaultValue={value}
         onInput={(e) => p.onChange(set((e.target as HTMLInputElement).value))}
       />
@@ -39,7 +47,14 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   return (
     <div class="rz-bon-felder">
       {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
-      {text(tr("receiptsDate"), r.date, (v) => ({ ...r, date: parseDateInput(v) ?? v.trim() }))}
+      {text(
+        tr("receiptsDate"),
+        r.date,
+        (v) => ({ ...r, date: parseDateInput(v) ?? v.trim() }),
+        undefined,
+        undefined,
+        !validDate(r.date),
+      )}
       {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
       {text(
         tr("receiptsTotal"),
@@ -74,7 +89,6 @@ function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] })
           : chain === safeChain(p.read.chain)
             ? [tr("receiptsChainGuessed", { chain })]
             : []),
-        ...(!validDate(r.date) ? [tr("receiptsDateAsk")] : []),
       ]
     : chain && !chainKnown(chain) && !isCommonChain(chain)
       ? [tr("receiptsChainUnknown")]
@@ -82,7 +96,8 @@ function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] })
   // A picture read by the user's own AI: the lines are the model's, and where the strips meet a line may be doubled or missing (said first when the sum is off).
   const ai =
     p.source === "ai-photo" ? [tr("receiptsAiCheck"), ...(difference(r) !== 0 ? [tr("receiptsAiEdge")] : [])] : [];
-  const all = [...ai, ...lines];
+  // The date hint is for every source: a missing date blocks Save wherever the receipt came from.
+  const all = [...ai, ...lines, ...(!validDate(r.date) ? [tr("receiptsDateAsk")] : [])];
   return all.length ? <p class="rz-hinweis rz-hinweis-warn">{all.join(" ")}</p> : null;
 }
 
