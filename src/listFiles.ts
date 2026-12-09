@@ -24,7 +24,7 @@ import { findFile, findFolder, freeNoteName } from "./vaultNames";
 import { NOTE_WORDS, type NoteLang } from "./noteFormat";
 import { LayoutState } from "./layoutState";
 import { ReceiptMarkers } from "./receiptMarkers";
-import { evidenceFolders } from "./receiptPlaces";
+import { autoPlaces, evidenceFolders } from "./receiptPlaces";
 import { PRIVATE_FOLDER, TREE_FOLDER, type Layout } from "./layout";
 
 const KINDS = ["shoppingList", "mealPlan", "storesNote", "cardsNote"] as const satisfies readonly ListKind[];
@@ -122,7 +122,19 @@ export class ListFiles {
       if (path && this.atOldPlace(kind, path) && (kind !== "cardsNote" || this.hasEntries(path)))
         out = { ...out, [kind]: path };
     }
-    return out;
+    return this.pinReceiptsBeside(out);
+  }
+
+  /**
+   * The receipts folder beside the earlier list (ADR 0015 point 7, owner decision of 09.12.2026) is pinned in the same save when marked receipts lie
+   * there, so they stay read after the user moved the list setting: an explicit change by the user, like the Stores and cards notes. The top place
+   * is read in any case and never pinned.
+   */
+  private pinReceiptsBeside(fresh: Partial<Settings>): Partial<Settings> {
+    const dir = this.besideDir();
+    if (!dir || "receiptsFolder" in fresh || this.plugin.settings.receiptsFolder.trim()) return fresh;
+    const place = autoPlaces("old", this.plugin.noteLang(), dir).find((p) => this.receipts.holds(p));
+    return place ? { ...fresh, receiptsFolder: place } : fresh;
   }
 
   /** Was the note counted at its present change time, and does it have entries? */
@@ -132,7 +144,7 @@ export class ListFiles {
   }
 
   /** The folder of the old layout where the Stores and cards notes lie: next to the shopping list's SETTING (never to where a list was found). */
-  private besideDir(): string {
+  besideDir(): string {
     const own = this.plugin.settings.shoppingList.trim();
     return own ? normalizePath(withExtension(own)).replace(/\/?[^/]*$/, "") : "";
   }

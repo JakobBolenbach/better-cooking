@@ -50,6 +50,8 @@ export interface Receipt {
   vatTable: VatRow[];
   /** Name and version of the parser (`rewe@1`). */
   parser: string;
+  /** The chain whose own reader recognised the bon and could not read it, so the general reader did (the review says so); not stored in the note. */
+  fallbackFrom?: string;
 }
 
 /** How the receipt got in; `text` is pasted text (ADR 0014 names `pdf`, `csv` and `ai-photo`; pasted text is added by part 1). `ai-photo`: a picture read by the user's own AI. */

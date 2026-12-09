@@ -472,4 +472,39 @@ describe("receipts (step 5 of ADR 0015)", () => {
     await r.mover.run(plan);
     expect(r.v.files.has(`${t}/Anhänge/rewe.pdf`)).toBe(true);
   });
+  it("moves receipts that lie inside the recipe folder before the folder moves, and pins only what really reached the target", async () => {
+    const b = "Sammlung/Rezepte";
+    const r = move(
+      {
+        [`${b}/einkaufsliste.md`]: LIST,
+        [`${b}/Brot.md`]: "# Brot",
+        [`${b}/Privat/Kassenbons/2026/rewe.md`]: note(`original: "[[${b}/Privat/Anhänge/rewe.pdf]]"\n`),
+        [`${b}/Privat/Anhänge/rewe.pdf`]: "pdf",
+      },
+      { settings: { shoppingList: `${b}/einkaufsliste.md`, folder: b, folderAuto: false } },
+    );
+    const plan = await r.mover.plan();
+    expect(plan.items[0].kind).toBe("receipts");
+    expect(plan.items[0].to).toBe("Better Cooking/Privat/Kassenbons");
+    const out = await r.mover.run(plan);
+    const t = "Better Cooking/Privat";
+    expect(r.v.files.has(`${t}/Kassenbons/2026/rewe.md`)).toBe(true);
+    expect(r.v.files.has(`${t}/Anhänge/rewe.pdf`)).toBe(true);
+    expect([...r.v.files.keys()].some((p) => p.startsWith("Better Cooking/Recipes/Privat"))).toBe(false);
+    expect(r.v.files.has("Better Cooking/Recipes/Brot.md")).toBe(true);
+    expect(out.moved).toBe(3);
+    expect(r.plugin.settings.receiptsFolder).toBe(`${t}/Kassenbons`);
+  });
+
+  it("pins nothing when a receipt did not reach the target", async () => {
+    const t = "Better Cooking/Privat/Kassenbons";
+    const r = move({ "Privat/Kassenbons/2026/rewe.md": note() });
+    const plan = await r.mover.plan();
+    // The note vanishes between the plan and the run (another tool moved it).
+    r.v.files.delete("Privat/Kassenbons/2026/rewe.md");
+    const out = await r.mover.run(plan);
+    expect(out.moved).toBe(0);
+    expect(r.v.files.has(`${t}/2026/rewe.md`)).toBe(false);
+    expect(r.plugin.settings.receiptsFolder).toBe("");
+  });
 });

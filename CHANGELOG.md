@@ -4,8 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **A general reader for receipts of any chain (#496, ADR 0014).** A text PDF or a pasted text of a chain without a reader of its own (Aldi, Lidl, dm and others) is no longer refused as "layout": the general reader, the last layout, takes the item lines before the line Summe, Total, Gesamt or Zu zahlen, never the head or the payment and tax block after it. The store comes from a common chain name in the first lines, else the review asks for it (with suggestions) and Save stays off until it is entered. The review says it was read by the general reader and to check the lines; the sum check stays the safeguard. REWE, Penny and Kaufland keep their own readers; a bon of theirs that their reader cannot read is tried by the general reader, and the review says so. A typed date like 04.12.2026 is accepted in the review. Nothing new is sent over the network.
+
 ### Fixed
 
+- **Receipts in an existing vault lie next to your notes, not in a new top-level folder (#494, owner decision of 09.12.2026).** In an existing vault the plugin made `Privat/` at the top of the vault for receipts and their originals. Now they go to `Privat/Kassenbons` (`Private/Receipts`) inside the folder of your shopping list, the originals to `Privat/Anhänge` beside it; with the list at the top of the vault nothing changes. Receipts that a beta saved at the top are still found and read, and the move command moves them, but nothing is written there any more when your list lies in a subfolder; no notice points at them, so move them by hand if you want them beside your list. The move command now moves the receipts before the lists and the recipe folder, so receipts inside the recipe folder end in `Better Cooking/Privat`. Receipts and originals lie beside your list, often inside the recipe folder: whoever shares that folder shares them too. Notes below the recipe folder are never read as recipes.
 - **Kaufland bon: quantity, weight and name lines as on a real bon (#490).** `Apfelsaft 2 * 1,49`, a name line with the quantity line `6 * 0,59` below it and a weight `Möhren kg 0,512 kg` are read as items with quantity, unit and unit price (none for a weight), and names are stored with single spaces (for all chains). A Kaufland receipt imported with a beta before can be deleted and imported again for the corrected names.
 
 ### Changed

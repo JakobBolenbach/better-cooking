@@ -25,14 +25,20 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsErrScan: "The PDF has no text layer, it is a scan or a photo. Only your own AI can read it.",
   receiptsErrFailed: "The PDF could not be opened.",
   receiptsErrEmpty: "No text was found.",
-  receiptsErrLayout:
-    "The plugin does not know this layout yet. So far it reads the eBons of REWE and Penny and the digital bon of Kaufland.",
-  receiptsErrTotal: "The total (SUMME EUR) was not found, so this is not a complete receipt.",
-  receiptsErrLines: "No item lines were found.",
+  receiptsErrLayout: "The text does not look like a receipt: the general reader found no usable lines.",
+  receiptsErrTotal:
+    "The general reader found no total line (Summe, Total, Gesamt or Zu zahlen with an amount), so this is not a complete receipt.",
+  receiptsErrLines:
+    "The general reader found no item lines (name and amount) before the total, so there is nothing to read.",
   receiptsReviewTitle: "Check the receipt",
   receiptsReviewIntro:
     "The plugin read these lines. Correct what was read wrongly. Nothing is saved until you tap Save.",
   receiptsChain: "Store",
+  receiptsChainAsk: "Store missing, please enter it.",
+  receiptsChainGuessed: "Store read from the head: {chain}, please check.",
+  receiptsDateAsk: "Date missing, please enter it.",
+  receiptsGenericNote: "General reader: please check the lines and the sum.",
+  receiptsFallbackNote: "The {chain} reader could not read this receipt, the general reader did. Please check.",
   receiptsChainUnknown: "The plugin does not know this store. Please confirm the name.",
   receiptsDate: "Date",
   receiptsTime: "Time",
@@ -96,7 +102,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   briefReceiptsFolder:
     "The folder of the receipt notes, with a subfolder per year. Empty: automatic, in the folder Private.",
   setReceiptsFolderDesc:
-    "Empty lets the plugin choose the place (Better Cooking/Private/Receipts or Private/Receipts). A path here always wins.",
+    "Empty lets the plugin choose the place (Better Cooking/Private/Receipts, or Private/Receipts next to your shopping list). A path here always wins.",
   setKeepReceipt: "Keep the original of receipts",
   briefKeepReceipt: "The preset of the box in the review. Off by default.",
   setKeepReceiptDesc:

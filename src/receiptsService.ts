@@ -33,7 +33,7 @@ export interface ReceiptsHost {
   app: App;
   noteLang: () => NoteLang;
   settings: () => Pick<Settings, "receiptsFolder" | "keepReceiptOriginal" | "shopExperimental">;
-  lists: Pick<ListFiles, "settle" | "receipts" | "layout" | "storesPath">;
+  lists: Pick<ListFiles, "settle" | "receipts" | "layout" | "storesPath" | "besideDir">;
   /** The Stores note: its text, and the price book rows of a receipt (ADR 0014, part 6). */
   stores: { read: () => Promise<string>; feedReceipt: (req: FeedRequest) => Promise<FeedSummary> };
   /** The user's own AI for pictures (ADR 0014, route 2, src/receiptVision.ts); without it the route says there is no AI. */
@@ -110,7 +110,7 @@ export class ReceiptsService {
   }
 
   private places(): string[] {
-    return placeSet(this.host.settings().receiptsFolder, this.host.noteLang());
+    return placeSet(this.host.settings().receiptsFolder, this.host.noteLang(), this.host.lists.besideDir());
   }
 
   /** The folder a new receipt goes to: the setting, else the layout's place or the other one that holds a marked receipt (src/receiptPlaces.ts). */
@@ -121,6 +121,7 @@ export class ReceiptsService {
       explicit: this.host.settings().receiptsFolder,
       layout: this.host.lists.layout.current(),
       lang: this.host.noteLang(),
+      base: this.host.lists.besideDir(),
       exists: (p) => findFolder(this.vault, p) !== null,
       holds: (p) => this.host.lists.receipts.holds(p),
     });
@@ -367,7 +368,10 @@ export class ReceiptsService {
   }
 
   private async writeOriginal(folder: string, base: string, data: ArrayBuffer, kind?: FileKind): Promise<TFile> {
-    const dir = await ensureFolder(this.vault, attachmentsFolder(folder, this.host.noteLang()));
+    const dir = await ensureFolder(
+      this.vault,
+      attachmentsFolder(folder, this.host.noteLang(), this.host.lists.besideDir()),
+    );
     let n = 0;
     let path = joinPath(dir, originalName(base, kind));
     while (pathTaken(this.vault, path)) path = joinPath(dir, originalName(`${base} ${++n}`, kind));
