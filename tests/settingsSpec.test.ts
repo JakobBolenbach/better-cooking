@@ -2,7 +2,14 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULTS } from "../src/settings";
 import { CATEGORIES, SETTING_CATEGORY } from "../src/settingsCategories";
-import { commitSetting, settingDesc, settingValue, settingVisible } from "../src/settingsSpec";
+import {
+  commitSetting,
+  drawnInView,
+  settingDesc,
+  settingValue,
+  settingVisible,
+  type SettingSpec,
+} from "../src/settingsSpec";
 import { SETTING_SPECS, specsIn } from "../src/settingsSpecs";
 import { DEFAULT_REPO, DEFAULT_ROUTINE } from "../src/processor";
 import { setLanguage, tr } from "../src/i18n";
@@ -152,5 +159,16 @@ describe("one store for the tab and the view", () => {
 
   it("the list note descriptions name the file in use", () => {
     expect(settingDesc(spec("shoppingList"), fakeStore())).toContain("Shopping list.md");
+  });
+});
+
+describe("drawnInView", () => {
+  it("is false for a guided, a hidden and a custom setting, true for a visible field", () => {
+    const st = fakeStore();
+    const base = { id: "x" } as unknown as SettingSpec;
+    expect(drawnInView({ ...base, type: "toggle" } as SettingSpec, st)).toBe(true);
+    expect(drawnInView({ ...base, type: "toggle", viewStep: "ai" } as unknown as SettingSpec, st)).toBe(false);
+    expect(drawnInView({ ...base, type: "toggle", visible: () => false } as SettingSpec, st)).toBe(false);
+    expect(drawnInView({ ...base, type: "custom" }, st)).toBe(false);
   });
 });

@@ -5,14 +5,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import {
-  commitSetting,
-  secretState,
-  settingDesc,
-  settingValue,
-  settingVisible,
-  type SettingSpec,
-} from "../settingsSpec";
+import { commitSetting, secretState, settingDesc, settingValue, drawnInView, type SettingSpec } from "../settingsSpec";
 import type { SettingsStore } from "../settingsStore";
 
 export interface FieldProps {
@@ -342,7 +335,7 @@ function Action(p: Of<"button">) {
 /** One setting as a field; the ones the guided changes cover (`viewStep`) are drawn there, not here. */
 export function SettingField(p: FieldProps) {
   const s = p.spec;
-  if (s.viewStep || !settingVisible(s, p.store)) return null;
+  if (!drawnInView(s, p.store)) return null;
   if (s.type === "toggle") return <Toggle {...p} spec={s} />;
   if (s.type === "select") return <Choice {...p} spec={s} />;
   if (s.type === "text") return <TextField {...p} spec={s} />;

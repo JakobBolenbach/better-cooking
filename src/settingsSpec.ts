@@ -96,6 +96,10 @@ export const settingDesc = (spec: SettingSpec, st: SettingsStore): string => (sp
 
 export const settingVisible = (spec: SettingSpec, st: SettingsStore): boolean => !spec.visible || spec.visible(st);
 
+/** Whether the settings page draws a field for this setting: not a guided one (`viewStep`), visible, and of a type with a field. */
+export const drawnInView = (spec: SettingSpec, st: SettingsStore): boolean =>
+  !spec.viewStep && settingVisible(spec, st) && spec.type !== "custom";
+
 export interface Committed {
   /** The value was written. */
   saved: boolean;
