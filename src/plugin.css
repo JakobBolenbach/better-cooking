@@ -3114,20 +3114,32 @@ settings:
 }
 
 /* ---------- Shopping list page (issue #64) ---------- */
-.rz-uebersicht:is(.rz-einkauf, .rz-da) {
+/* ---------- Page frame of every sub-page (#508, docs/design-guide.md) ----------
+   The root of a sub-page carries rz-seite-schmal (one column, at most 760 px); PageTitle builds the title row
+   (rz-seite-titelzeile: back, title growing, note button), so no page can put its title elsewhere. */
+.rz-uebersicht.rz-seite-schmal {
   max-width: 760px;
 }
-:is(.rz-einkauf, .rz-da) .rz-ue-titelzeile {
+.rz-seite-titelzeile {
   justify-content: flex-start;
 }
-:is(.rz-einkauf, .rz-da) .rz-ek-titel {
+.rz-seite-titelzeile .rz-ek-titel {
   flex: 1;
   min-width: 0;
   font-size: 30px;
 }
 @container rz (min-width: 860px) {
-  :is(.rz-einkauf, .rz-da) .rz-ek-titel {
+  .rz-seite-titelzeile .rz-ek-titel {
     font-size: 34px;
+  }
+}
+/* Back with its target: the name next to the arrow, only the arrow on a phone. */
+.rz-root .rz-zurueck-seite {
+  flex: none;
+}
+@container rz (max-width: 559px) {
+  .rz-root .rz-zurueck-seite span {
+    display: none;
   }
 }
 /* On the narrow layout the secondary button is only the icon. */
@@ -4002,9 +4014,6 @@ settings:
 }
 
 /* ---------- First-start guide (#195) ---------- */
-.rz-uebersicht.rz-setup {
-  max-width: 720px;
-}
 .rz-setup .rz-ue-kopf {
   gap: 8px;
 }
@@ -5499,9 +5508,6 @@ settings:
 }
 
 /* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */
-.rz-vl-seite {
-  max-width: 720px;
-}
 .rz-vl-jahr {
   max-width: 200px;
 }

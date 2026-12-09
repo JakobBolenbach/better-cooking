@@ -9,18 +9,33 @@ export function PageTitle(p: {
   onBack: () => void;
   /** Back also on a wide screen (a page inside a page, where the sidebar does not lead back). */
   backAlways?: boolean;
+  /** The name of the place Back leads to ("Shopping list"): shown next to the arrow, on a phone only the arrow. A page with a label shows Back also on a wide screen. */
+  backLabel?: string;
 }) {
+  const label = p.backLabel;
   return (
     <header class="rz-ue-kopf">
-      <div class="rz-ue-titelzeile">
-        <button
-          type="button"
-          class={p.backAlways ? "rz-symbol" : "rz-symbol rz-nur-schmal"}
-          aria-label={tr("back")}
-          onClick={p.onBack}
-        >
-          <Icon n="links" large={22} />
-        </button>
+      <div class="rz-ue-titelzeile rz-seite-titelzeile">
+        {label ? (
+          <button
+            type="button"
+            class="rz-zurueck rz-zurueck-seite"
+            aria-label={`${tr("back")} – ${label}`}
+            onClick={p.onBack}
+          >
+            <Icon n="links" large={20} />
+            <span>{label}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            class={p.backAlways ? "rz-symbol" : "rz-symbol rz-nur-schmal"}
+            aria-label={tr("back")}
+            onClick={p.onBack}
+          >
+            <Icon n="links" large={22} />
+          </button>
+        )}
         <h1 id="rz-titel" class="rz-ue-titel rz-ek-titel" tabIndex={-1}>
           {p.title}
         </h1>

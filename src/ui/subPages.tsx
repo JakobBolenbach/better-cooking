@@ -4,7 +4,8 @@ import type { ListFile } from "../listNoteResolve";
 import type { PlanEdit } from "../planEdit";
 import type { ShoppingEdit } from "../shoppingEdit";
 import type { RecipeView } from "../types";
-import type { Page } from "./pages";
+import { pageLabelKey, type Page } from "./pages";
+import { tr } from "../i18n";
 import type { PlanUi } from "./planUi";
 import { ListConflict } from "./listConflict";
 import { PlanPage } from "./planPage";
@@ -118,6 +119,8 @@ export interface SubPageState {
   cardsUi: CardsUi;
   /** Back from the page "Stores & prices" or "Cards" to the page it was opened from. */
   onLeave: () => void;
+  /** The page `onLeave` leads to; its name is the label of Back. */
+  leaveTo: Page;
   onRecipe: (path: string) => void;
   onCook: (path: string) => void;
   onBack: () => void;
@@ -126,6 +129,8 @@ export interface SubPageState {
 }
 
 export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
+  const key = pageLabelKey(p.leaveTo);
+  const backLabel = key ? tr(key) : undefined;
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "settings")
     return p.setup && p.settings ? (
@@ -174,6 +179,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         }}
         onSettings={p.setup && p.settings ? p.onSettings : undefined}
         onBack={p.onLeave}
+        backLabel={backLabel}
       />
     );
   if (p.page === "stores")
@@ -193,10 +199,12 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           )
         }
         onBack={p.onLeave}
+        backLabel={backLabel}
         onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
       />
     );
-  if (p.page === "cards") return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={p.onLeave} /> : null;
+  if (p.page === "cards")
+    return p.cards ? <CardsPage api={p.cards} ui={p.cardsUi} onBack={p.onLeave} backLabel={backLabel} /> : null;
   if (p.page === "receiptHistory")
     return p.receiptHistory ? (
       <ReceiptHistoryPage
@@ -204,10 +212,13 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         startYear={p.receiptHistoryYear}
         onImport={p.receipts ? () => p.onPage("receipts") : undefined}
         onBack={p.onLeave}
+        backLabel={backLabel}
       />
     ) : null;
   if (p.page === "receipts")
-    return p.receipts ? <ReceiptsPage api={p.receipts} start={p.receiptsStart} onBack={p.onLeave} /> : null;
+    return p.receipts ? (
+      <ReceiptsPage api={p.receipts} start={p.receiptsStart} onBack={p.onLeave} backLabel={backLabel} />
+    ) : null;
   if (p.page === "cook")
     return (
       <CookPage

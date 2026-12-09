@@ -53,6 +53,8 @@ function useHistory(api: ReceiptHistoryApi): Loaded {
 export function ReceiptHistoryPage(p: {
   api: ReceiptHistoryApi;
   onBack: () => void;
+  /** Name of the page Back leads to. */
+  backLabel?: string;
   /** Opens the page "Receipts", for the empty state. */
   onImport?: () => void;
   /** The year to start on (the preview only). */ startYear?: number;
@@ -80,8 +82,8 @@ export function ReceiptHistoryPage(p: {
     cents: c.cents,
   }));
   return (
-    <div class="rz-uebersicht rz-bon-seite rz-vl-seite">
-      <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways />
+    <div class="rz-uebersicht rz-seite-schmal rz-bon-seite">
+      <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
       <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
       {!notes && (
         <p class="rz-leise" role="status">

@@ -118,8 +118,9 @@ export function App(p: AppProps) {
       origin.current[pg] = page;
     return goPage(pg);
   };
+  const leaveTarget = (): Page => origin.current[page] ?? "shopping";
   const leave = () => {
-    const back = origin.current[page] ?? "shopping";
+    const back = leaveTarget();
     if (back === "settings") setSettingsCat("shopping");
     goPage(back);
   };
@@ -232,6 +233,7 @@ export function App(p: AppProps) {
             planUi={planUi}
             cardsUi={cardsUi}
             onLeave={leave}
+            leaveTo={leaveTarget()}
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}

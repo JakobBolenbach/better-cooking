@@ -141,13 +141,15 @@ function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void })
 export function ReceiptsPage(p: {
   api: ReceiptsApi;
   onBack: () => void;
+  /** Name of the page Back leads to. */
+  backLabel?: string;
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
 }) {
   const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
   return (
-    <div class="rz-uebersicht rz-bon-seite">
-      <PageTitle title={title} onBack={p.onBack} />
+    <div class="rz-uebersicht rz-seite-schmal rz-bon-seite">
+      <PageTitle title={title} onBack={p.onBack} backLabel={p.backLabel} />
       {step.kind === "import" && (
         <ImportStep api={p.api} onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })} />
       )}

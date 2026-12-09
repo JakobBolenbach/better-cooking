@@ -6,7 +6,7 @@ import { PageTitle } from "./pageTitle";
 
 export function VideoHelpPage(p: { onBack: () => void }) {
   return (
-    <div class="rz-uebersicht rz-setup rz-setup-aendern rz-video-hilfe">
+    <div class="rz-uebersicht rz-seite-schmal rz-setup rz-setup-aendern rz-video-hilfe">
       <PageTitle title={tr("videoHelpTitle")} onBack={p.onBack} backAlways />
       <p class="rz-ue-info">{tr("videoHelpIntro")}</p>
       {VIDEO_HELP.map((s) => (

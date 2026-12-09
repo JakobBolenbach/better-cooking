@@ -120,7 +120,7 @@ function CategoryPage(
   );
   const more = specsIn(p.category).filter((s) => s.more && drawnInView(s, p.store));
   return (
-    <div class="rz-uebersicht rz-setup rz-setup-aendern">
+    <div class="rz-uebersicht rz-seite-schmal rz-setup rz-setup-aendern">
       <PageTitle title={tr(c.name)} onBack={p.onBack} backAlways />
       <p class="rz-ue-info">{tr(c.desc)}</p>
       <p class="rz-setup-ergebnis ok" aria-hidden="true">
@@ -168,7 +168,7 @@ function CategoryPage(
 /** The list of categories, each with its line in plain words. */
 function CategoryList(p: { onBack: () => void; onOpen: (c: Category) => void }) {
   return (
-    <div class="rz-uebersicht rz-setup rz-setup-aendern">
+    <div class="rz-uebersicht rz-seite-schmal rz-setup rz-setup-aendern">
       <PageTitle title={tr("settingsTitle")} onBack={p.onBack} />
       <p class="rz-ue-info">{tr("settingsText")}</p>
       <ul class="rz-nav">

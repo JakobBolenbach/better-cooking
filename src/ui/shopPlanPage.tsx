@@ -152,6 +152,8 @@ export function ShopPlanPage(p: {
   /** The reference hint's button: opens the setting "Fetch reference prices". Unset: no button. */
   onSettings?: () => void;
   onBack: () => void;
+  /** Name of the page Back leads to. */
+  backLabel?: string;
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
 }) {
@@ -196,8 +198,8 @@ export function ShopPlanPage(p: {
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
-    <div class="rz-uebersicht rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
-      <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways />
+    <div class="rz-uebersicht rz-seite-schmal rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
+      <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
       {p.conflict}
       {p.settings.moveUnfinished && <p class="rz-leise">{tr("moveUnfinishedHint")}</p>}
       {p.migration && <MigrateBanner api={p.migration} stores={p.stores} catalogs={p.catalogs} />}

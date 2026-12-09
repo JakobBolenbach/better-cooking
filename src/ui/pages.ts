@@ -24,6 +24,24 @@ export type Page =
   | "shopPlan"
   | "change";
 
+/** The name of the page Back leads to, for the label next to the arrow; none for a page without a name of its own (the setup guide). */
+export function pageLabelKey(p: Page): Key | undefined {
+  return {
+    overview: "appName",
+    shopping: "pageShopping",
+    plan: "pagePlan",
+    cook: "pageCook",
+    cards: "pageCards",
+    receipts: "pageReceipts",
+    receiptHistory: "pageReceiptHistory",
+    settings: "settingsTitle",
+    change: "settingsTitle",
+    stores: "storesPageTitle",
+    shopPlan: "shopPlanTitle",
+    setup: undefined,
+  }[p] as Key | undefined;
+}
+
 export const canonicalPage = (p: Page): Page => (p === "change" ? "settings" : p);
 
 export interface SubPage {
