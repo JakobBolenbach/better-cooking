@@ -209,13 +209,20 @@ describe("one store with the settings tab", () => {
   });
 
   it("names the More group differently from the More of a single setting", async () => {
-    await mount(fakeStore(), { page: "settings" }, { settingsStart: "shopping" });
+    await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
     const group = g.root.querySelector(".rz-set-weitere > summary")!;
     const names = [...g.root.querySelectorAll(".rz-set-feld summary")].map((s) => s.getAttribute("aria-label"));
     expect(group.getAttribute("aria-label")).toBe("More settings");
     expect(names.length).toBeGreaterThan(0);
     expect(names.every((n) => n?.startsWith("More about "))).toBe(true);
     expect(names).not.toContain(group.getAttribute("aria-label"));
+  });
+
+  it("shows no More group in Shopping while every setting in it is hidden, and shows it with the switch on", async () => {
+    await mount(fakeStore({ shopExperimental: false }), { page: "settings" }, { settingsStart: "shopping" });
+    expect(g.root.querySelector(".rz-set-weitere")).toBeNull();
+    await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
+    expect(g.root.querySelector(".rz-set-weitere")).not.toBeNull();
   });
 
   it("a change from another device (the store) is shown when the page draws again", async () => {

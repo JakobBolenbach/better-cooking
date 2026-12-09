@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { CHANGE_STEPS, changeFacts, changeLine, type ChangeStep } from "../setupChange";
 import { CATEGORIES, GUIDED, type Category, type SettingsStart } from "../settingsCategories";
 import { specsIn } from "../settingsSpecs";
-import type { SettingSpec } from "../settingsSpec";
+import { settingVisible, type SettingSpec } from "../settingsSpec";
 import type { SettingsStore } from "../settingsStore";
 import { tr } from "../i18n";
 import { Icon, type IconName } from "./icons";
@@ -132,7 +132,7 @@ function CategoryPage(
           .filter((s) => !s.more)
           .map(field)}
       </div>
-      {specsIn(p.category).some((s) => s.more) && (
+      {specsIn(p.category).some((s) => s.more && settingVisible(s, p.store)) && (
         <details class="rz-set-weitere">
           <summary aria-label={tr("settingsMoreGroup")}>{tr("settingsMoreGroup")}</summary>
           <div class="rz-set-felder">
