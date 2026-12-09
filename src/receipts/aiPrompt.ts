@@ -15,7 +15,7 @@ export const RECEIPT_INSTRUCTIONS = [
   ' "lines": [{"name": "KIWI GOLD", "qty": 4, "unit": "Stk", "unitPrice": 0.79, "total": 3.16, "discount": -0.4, "deposit": 0.25, "vat": "B"}]}',
   "",
   "Rules:",
-  '- "chain" is the shop name as printed in the header. "date" is YYYY-MM-DD, "time" is HH:MM. "total" is the printed total (SUMME, Gesamt) in euros.',
+  '- "chain" is the shop name as printed in the header. "date" must be YYYY-MM-DD (use "" if no date is printed), "time" is HH:MM. "total" is the printed total (SUMME, Gesamt) in euros.',
   '- "payment" lists "cash", "card", "credit" or "other" for the ways the bon says it was paid; amounts of payments are not lines.',
   '- One entry per purchased line, in the order printed. "name" as printed. "total" is the printed line amount; a discount that is printed as its own line',
   'below an article is that article\'s "discount" (negative), not a new line. A deposit (Pfand) is the "deposit" of its line, or its own line with a name.',

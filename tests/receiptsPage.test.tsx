@@ -6,6 +6,7 @@ import { h, render } from "preact";
 import { ReceiptsPage } from "../src/ui/receiptsPage";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { readReceiptText } from "../src/receipts/readReceipt";
+import { GENERIC_PARSER } from "../src/receipts/genericLayout";
 import type { ReceiptDraft } from "../src/receiptsService";
 import { useGuide } from "./setupHarness";
 import { LIDL_LIKE_BON, REWE_BON, UNKNOWN_STORE_BON } from "./receipts/fixtures";
@@ -477,5 +478,74 @@ Datum: 05.12.2026
     );
     expect(boxes).toHaveLength(1);
     expect(boxes[0].textContent).toContain("lines may be doubled or missing");
+  });
+});
+
+describe("the date of a draft and the replaced draft", () => {
+  const rewe = () => {
+    const r = readReceiptText(REWE_BON);
+    if (!r.ok) throw new Error("fixture");
+    return r.receipt;
+  };
+  const withDraft = (draft: ReceiptDraft, over: Partial<ReceiptsApi> = {}) =>
+    api({
+      ...over,
+      pickFromVault: vi.fn(async () => ({ name: "bon.pdf", size: 4, read: async () => new ArrayBuffer(4) })),
+      readFile: vi.fn(async () => ({ ok: true as const, draft })),
+    });
+  const open = async (a: ReceiptsApi) => {
+    await mount(a);
+    await tap(byLabel("Choose a file from the vault"));
+  };
+  const saveButton = () => g.root.querySelector<HTMLButtonElement>(".rz-knopf-haupt")!;
+
+  for (const [name, source, parser] of [
+    ["an AI picture read", "ai-photo", "gem-1"],
+    ["a chain reader", "pdf", "rewe"],
+  ] as const) {
+    it(`marks a missing date of ${name}, blocks Save and takes a typed 9.12.26`, async () => {
+      const receipt = { ...rewe(), date: "", parser };
+      await open(withDraft({ receipt, source, packHints: receipt.lines.map(() => "") }));
+      expect(g.root.textContent).toContain("Date missing or not readable");
+      expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(true);
+      expect(saveButton().disabled).toBe(true);
+      await type(cell("Date"), "9.12.26");
+      expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(false);
+      expect(g.root.textContent).not.toContain("Date missing");
+      expect(saveButton().disabled).toBe(false);
+    });
+  }
+
+  it("shows and saves the AI read after it replaces the general read, not the first read", async () => {
+    const first = {
+      ...rewe(),
+      parser: GENERIC_PARSER,
+      date: "2026-12-01",
+      totalCents: 99999,
+      lines: rewe().lines.slice(0, 1),
+    };
+    const ai = { ...rewe(), date: "2026-12-05", totalCents: 222, parser: "gem-1" };
+    const a = withDraft(
+      {
+        receipt: first,
+        source: "pdf",
+        packHints: [""],
+        original: { name: "bon.pdf", data: new ArrayBuffer(4), kind: "pdf" },
+      },
+      {
+        readWithAi: vi.fn(async () => ({
+          ok: true as const,
+          draft: { receipt: ai, source: "ai-photo" as const, packHints: ai.lines.map(() => "") },
+        })),
+      },
+    );
+    await open(a);
+    expect(cell("Date").value).toBe("2026-12-01");
+    await tap(byLabel("Read with my AI"));
+    expect(cell("Date").value).toBe("2026-12-05");
+    await tap(saveButton());
+    const [draft, saved] = a.save.mock.calls[0];
+    expect(draft.source).toBe("ai-photo");
+    expect([saved.date, saved.totalCents, saved.lines.length]).toEqual(["2026-12-05", 222, ai.lines.length]);
   });
 });
