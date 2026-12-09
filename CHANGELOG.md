@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **Kaufland bon: quantity, weight and name lines as on a real bon (#490).** `Apfelsaft 2 * 1,49`, a name line with the quantity line `6 * 0,59` below it and a weight `Möhren kg 0,512 kg` are read as items with quantity, unit and unit price (none for a weight), and names are stored with single spaces.
+
 ### Changed
 
 - **The price comparison and the shopping plan are experimental and off by default (#485, ADR 0020).** After the test of 1.3.0-beta.2 the owner decided that 1.3.0 ships without them. Fetching prices, the page **Stores & prices** and the shopping plan (with its settings and the box **Add regular prices to my price book** in the receipt review) are behind the new setting **Experimental: price comparison and shopping plan** under Settings → **Shopping list and stores**, off by default, also in a vault that used them in a beta (the saved values of the plan settings stay). While it is off, the plugin sends no request for prices, stores, places or map tiles, not even an automatic fetch, and a saved view on one of those pages shows the shopping list. The purchase history keeps a way in: a button next to **Import a receipt** in the settings. Loyalty cards, the receipt import and the sorting of the list are unchanged. What is new for 1.2.0 and 1.3.0 names only what is visible with the setting off.
