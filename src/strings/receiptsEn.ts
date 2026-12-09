@@ -103,7 +103,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   briefReceiptsFolder:
     "The folder of the receipt notes, with a subfolder per year. Empty: automatic, in the folder Private.",
   setReceiptsFolderDesc:
-    "Empty lets the plugin choose the place (Better Cooking/Private/Receipts or Private/Receipts). A path here always wins.",
+    "Empty lets the plugin choose the place (Better Cooking/Private/Receipts, or Private/Receipts next to your shopping list). A path here always wins.",
   setKeepReceipt: "Keep the original of receipts",
   briefKeepReceipt: "The preset of the box in the review. Off by default.",
   setKeepReceiptDesc:

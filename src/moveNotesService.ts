@@ -168,16 +168,16 @@ export class MoveNotes {
   }
 
   /** One receipt: the note, then the original it links, then the link in the note, so a note never points at nothing if the run stops between the two. */
-  private async moveReceipt(r: ReceiptMove) {
+  private async moveReceipt(r: ReceiptMove): Promise<boolean> {
     const h = this.host.app;
     const note = findFile(this.vault, r.note);
-    if (!note) return;
+    if (!note) return false;
     if (r.noteTo) {
       await ensureFolder(this.vault, r.noteTo.slice(0, r.noteTo.lastIndexOf("/")));
       await h.fileManager.renameFile(note, r.noteTo);
     }
     const original = r.original && findFile(this.vault, r.original.from);
-    if (!r.original || !original) return;
+    if (!r.original || !original) return true;
     await ensureFolder(this.vault, r.original.to.slice(0, r.original.to.lastIndexOf("/")));
     await h.fileManager.renameFile(original, r.original.to);
     // Links follow only if Obsidian is set to update them: the field is set here in any case.
@@ -186,12 +186,20 @@ export class MoveNotes {
       await h.fileManager.processFrontMatter(now, (fm: Record<string, unknown>) => {
         fm.original = `[[${r.original?.to}]]`;
       });
+    return true;
+  }
+
+  /** Does every note and original of the item lie at its target now? */
+  private reached(m: MoveItem): boolean {
+    return (m.receipts ?? []).every(
+      (r) => (!r.noteTo || !!findFile(this.vault, r.noteTo)) && (!r.original || !!findFile(this.vault, r.original.to)),
+    );
   }
 
   /** `receiptsFolder` is set after the move, and only if every receipt of every place reached the target: never a pin at a place the receipts did not reach. */
   private async pinReceipts(items: readonly MoveItem[]) {
     const all = items.filter((m) => m.kind === "receipts");
-    if (!all.length || all.some((m) => m.collision || m.blocked)) return;
+    if (!all.length || all.some((m) => m.collision || m.blocked || !this.reached(m))) return;
     if (this.host.settings().receiptsFolder !== all[0].to) await this.host.save({ receiptsFolder: all[0].to });
   }
 
@@ -214,8 +222,7 @@ export class MoveNotes {
         if (m.kind === "receipts") {
           for (const r of m.receipts ?? []) {
             at = r.note;
-            await this.moveReceipt(r);
-            moved++;
+            if (await this.moveReceipt(r)) moved++;
           }
           continue;
         }
