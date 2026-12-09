@@ -94,6 +94,10 @@ export function readHistory(entries: readonly ReceiptEntry[]): HistoryNotes {
 export const yearsOf = (receipts: readonly HistoryReceipt[]): number[] =>
   [...new Set(receipts.map((r) => Number(r.date.slice(0, 4))))].sort((a, b) => b - a);
 
+/** The year the page opens on: the current one if it has receipts, else the newest one not after it (a receipt dated in the future is not the first thing to see), else the newest. */
+export const defaultYear = (years: readonly number[], current: number): number | undefined =>
+  years.includes(current) ? current : (years.find((y) => y < current) ?? years[0]);
+
 /** The receipts of one year. */
 export const inYear = (receipts: readonly HistoryReceipt[], year: number): HistoryReceipt[] =>
   receipts.filter((r) => Number(r.date.slice(0, 4)) === year);

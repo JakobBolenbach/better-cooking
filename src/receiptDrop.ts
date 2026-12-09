@@ -34,3 +34,9 @@ export function decideDrop(files: ArrayLike<DroppedFile> | null | undefined, vau
     return { ok: false, message: tr("receiptsErrType") };
   return { ok: true, file };
 }
+
+/** The one way a choice is acted on, for a drop and a paste: the file goes on to be read, or the message is shown. */
+export function applyChoice(c: DropChoice, onFile: (f: PickedFile) => unknown, onMessage: (m: string) => void): void {
+  if (c.ok) void onFile(c.file);
+  else onMessage(c.message);
+}

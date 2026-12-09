@@ -4,7 +4,7 @@ import type { HTMLAttributes } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { Icon } from "./icons";
-import { decideDrop, dragHasFiles } from "../receiptDrop";
+import { applyChoice, decideDrop, dragHasFiles } from "../receiptDrop";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 
 /** The text over the page while a file is dragged onto it, where there is no zone (not for screen readers: the buttons stay the way in). */
@@ -17,11 +17,11 @@ export function DropOverlay() {
 }
 
 /** The permanent drop zone of the import step (desktop only): says beforehand that a file can be dragged here, and lights up while one is over the page. */
-export function DropZone(p: { over: boolean }) {
+export function DropZone(p: { over: boolean; pasteKey: string }) {
   return (
     <div class={p.over ? "rz-bon-zone rz-bon-zone-an" : "rz-bon-zone"} aria-hidden="true">
       <Icon n="herunter" large={22} />
-      <span>{p.over ? tr("receiptsDropHere") : tr("receiptsDropZone")}</span>
+      <span>{p.over ? tr("receiptsDropHere") : tr("receiptsDropZone", { key: p.pasteKey })}</span>
     </div>
   );
 }
@@ -99,9 +99,7 @@ export function useDrop(
       // A file of the system is ours; a vault file of Obsidian's explorer still goes on to Obsidian's own drop handling.
       if (e.dataTransfer?.files?.length) e.stopPropagation();
       dark();
-      const one = decideDrop(e.dataTransfer?.files, vault());
-      if (one.ok) void onFile(one.file);
-      else onMessage(one.message);
+      applyChoice(decideDrop(e.dataTransfer?.files, vault()), onFile, onMessage);
     },
   };
   return { over, ref: box, handlers };

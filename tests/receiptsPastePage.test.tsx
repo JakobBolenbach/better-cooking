@@ -1,0 +1,219 @@
+// @vitest-environment jsdom
+// A picture pasted onto the import page (issue #504): taken like a picked file, the offer of the own AI before any request, text left alone, the messages of the
+// drop, and the button "Paste picture" of a phone. Invented data only.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import { h, render } from "preact";
+import { forgetRefusal } from "../src/ui/receiptPasteArea";
+import { ReceiptsPage } from "../src/ui/receiptsPage";
+import type { ReceiptsApi } from "../src/ui/receiptsUi";
+import { useGuide } from "./setupHarness";
+
+const g = useGuide();
+const picture = { name: "image.png", data: new ArrayBuffer(4), kind: "image" as const, fileKind: "png" as const };
+
+const api = (over: Partial<ReceiptsApi> = {}) =>
+  ({
+    keepOriginalPreset: false,
+    pickFromVault: vi.fn(async () => undefined),
+    readFile: vi.fn(async () => ({ ok: false as const, message: "This is a picture.", aiSource: picture })),
+    aiInfo: () => ({ state: "ready" as const, provider: "Google Gemini", model: "gem-1", unsure: false }),
+    readWithAi: vi.fn(),
+    readText: vi.fn(),
+    duplicate: vi.fn(async () => undefined),
+    save: vi.fn(),
+    priceBookStop: vi.fn(async () => undefined),
+    openNote: vi.fn(),
+    drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" },
+    ...over,
+  }) as unknown as ReceiptsApi;
+
+const mount = (a: ReceiptsApi) => {
+  g.root.classList.add("rz-app");
+  return act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined }), g.root));
+};
+const fake = (name: string) => ({ name, size: 4, type: "image/png", arrayBuffer: async () => new ArrayBuffer(4) });
+/** A synthetic paste event with a clipboard, fired at `el` (bubbling to the document, as a real one). */
+const paste = async (el: Element, data: { files?: unknown[]; types?: string[]; getData?: () => string }) => {
+  const e = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "clipboardData", { value: { files: [], types: [], ...data } });
+  await act(async () => {
+    el.dispatchEvent(e);
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  return e;
+};
+const byLabel = (label: string) =>
+  [...g.root.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);
+
+/** The window's own navigator is the one the button reads (the page may live in a popout window). */
+const setNavigator = (over: Record<string, unknown>) => {
+  const nav = document.defaultView!.navigator;
+  for (const [k, v] of Object.entries(over)) Object.defineProperty(nav, k, { value: v, configurable: true });
+};
+afterEach(() => {
+  const nav = document.defaultView!.navigator;
+  for (const k of ["clipboard", "permissions"]) delete (nav as unknown as Record<string, unknown>)[k];
+  forgetRefusal();
+});
+
+describe("pasting a picture onto the import step", () => {
+  it("takes it like a picked file and offers the own AI, sending nothing before the click", async () => {
+    const a = api();
+    await mount(a);
+    const e = await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("image.png")], types: ["Files"] });
+    expect(e.defaultPrevented).toBe(true);
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    expect((a.readFile as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatchObject({ name: "image.png", size: 4 });
+    expect(g.root.textContent).toContain("Google Gemini");
+    expect(a.readWithAi).not.toHaveBeenCalled();
+  });
+  it("works from the page body too (nothing focused), but not from an editor of another tab", async () => {
+    const a = api();
+    await mount(a);
+    await paste(document.body, { files: [fake("image.png")], types: ["Files"] });
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    const editor = document.createElement("div");
+    editor.setAttribute("contenteditable", "true");
+    document.body.append(editor);
+    const e = await paste(editor, { files: [fake("image.png")], types: ["Files"] });
+    editor.remove();
+    expect(e.defaultPrevented).toBe(false);
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("leaves pasted text to the text field, also when a picture of it is on the clipboard", async () => {
+    const a = api();
+    await mount(a);
+    await act(async () => {
+      (g.root.querySelector(".rz-bon-text button") as HTMLElement).click();
+    });
+    const field = g.root.querySelector("textarea")!;
+    const text = await paste(field, { types: ["text/plain"], getData: () => "x" });
+    expect(text.defaultPrevented).toBe(false);
+    const both = await paste(field, { files: [fake("image.png")], types: ["text/plain", "Files"], getData: () => "x" });
+    expect(both.defaultPrevented).toBe(false);
+    expect(a.readFile).not.toHaveBeenCalled();
+  });
+  it("opens the text field with a text pasted elsewhere on the page, not the picture next to it", async () => {
+    const a = api();
+    await mount(a);
+    expect(g.root.querySelector("textarea")).toBeNull();
+    const e = await paste(g.root.querySelector(".rz-bon-import")!, {
+      files: [fake("image.png")],
+      types: ["text/plain", "Files"],
+      getData: () => "REWE 1,00",
+    });
+    expect(e.defaultPrevented).toBe(true);
+    expect((g.root.querySelector("textarea") as HTMLTextAreaElement).value).toBe("REWE 1,00");
+    expect(a.readFile).not.toHaveBeenCalled();
+  });
+  it("leaves a paste of the body alone when the page is not the tab in front", async () => {
+    const a = api();
+    g.root.classList.add("workspace-leaf");
+    await mount(a);
+    const away = await paste(document.body, { files: [fake("image.png")], types: ["Files"] });
+    expect(away.defaultPrevented).toBe(false);
+    g.root.classList.add("mod-active");
+    const front = await paste(document.body, { files: [fake("image.png")], types: ["Files"] });
+    expect(front.defaultPrevented).toBe(true);
+    g.root.classList.remove("mod-active");
+    g.root.style.display = "none";
+    const hidden = await paste(document.body, { files: [fake("image.png")], types: ["Files"] });
+    expect(hidden.defaultPrevented).toBe(false);
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("reads one picture when the paste repeats before the page shows that it is busy", async () => {
+    let done: (v: unknown) => void = () => undefined;
+    const a = api({ readFile: vi.fn(() => new Promise((r) => (done = r))) as never });
+    await mount(a);
+    const box = g.root.querySelector(".rz-bon-import")!;
+    const e1 = new Event("paste", { bubbles: true, cancelable: true });
+    const e2 = new Event("paste", { bubbles: true, cancelable: true });
+    for (const e of [e1, e2])
+      Object.defineProperty(e, "clipboardData", { value: { files: [fake("image.png")], types: ["Files"] } });
+    await act(async () => {
+      box.dispatchEvent(e1);
+      box.dispatchEvent(e2);
+    });
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    await act(async () => done({ ok: false, message: "x" }));
+  });
+  it("gives the message of the drop for more than one picture and reads none", async () => {
+    const a = api();
+    await mount(a);
+    await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("a.png"), fake("b.png")], types: ["Files"] });
+    expect(a.readFile).not.toHaveBeenCalled();
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
+  });
+  it("hands a file that is no picture to the one reader, which refuses it as for a pick", async () => {
+    const a = api({ readFile: vi.fn(async () => ({ ok: false as const, message: "Neither a PDF nor a picture." })) });
+    await mount(a);
+    await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("x.zip")], types: ["Files"] });
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("Neither a PDF");
+  });
+});
+
+describe("the button Paste picture", () => {
+  const blob = { size: 4, arrayBuffer: async () => new ArrayBuffer(4) };
+  const tap = async () => {
+    await act(async () => {
+      byLabel("Paste picture")!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  };
+  it("is not there on a computer", async () => {
+    await mount(api());
+    expect(byLabel("Paste picture")).toBeUndefined();
+  });
+  it("is there on a phone (no drop), reads the clipboard of the page's window on the tap only, and is busy meanwhile", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    setNavigator({
+      clipboard: { read: () => new Promise((r) => (answer = r)) },
+    });
+    const a = api({ drop: undefined });
+    await mount(a);
+    expect(a.readFile).not.toHaveBeenCalled();
+    await tap();
+    expect(byLabel("Paste picture")!.disabled).toBe(true);
+    await act(async () => {
+      answer([{ types: ["image/png"], getType: async () => blob }]);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    expect(g.root.textContent).toContain("Google Gemini");
+  });
+  it("says what to do where the platform does not let the page read the clipboard, and is not offered again", async () => {
+    setNavigator({});
+    const a = api({ drop: undefined });
+    await mount(a);
+    await tap();
+    expect(a.readFile).not.toHaveBeenCalled();
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain(
+      "does not let Better Cooking read the clipboard",
+    );
+    expect(g.root.querySelector('[role="alert"]')?.textContent).not.toContain("text field");
+    expect(byLabel("Paste picture")).toBeUndefined();
+  });
+  it("is blocked at once where the permission is known to be denied", async () => {
+    const read = vi.fn();
+    setNavigator({ clipboard: { read }, permissions: { query: async () => ({ state: "denied" }) } });
+    await mount(api({ drop: undefined }));
+    await tap();
+    expect(read).not.toHaveBeenCalled();
+    expect(byLabel("Paste picture")).toBeUndefined();
+  });
+  it("takes nothing from an answer that comes after the page has gone", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    setNavigator({ clipboard: { read: () => new Promise((r) => (answer = r)) } });
+    const a = api({ drop: undefined });
+    await mount(a);
+    await tap();
+    await act(() => render(null, g.root));
+    await act(async () => {
+      answer([{ types: ["image/png"], getType: async () => blob }]);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(a.readFile).not.toHaveBeenCalled();
+  });
+});

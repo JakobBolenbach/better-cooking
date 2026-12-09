@@ -800,10 +800,10 @@ settings:
     background-color 0.15s,
     transform 0.1s;
 }
-.rz-root .rz-symbol:hover {
+.rz-root .rz-symbol:not(:disabled):not([aria-disabled="true"]):hover {
   background: color-mix(in srgb, var(--k-tinte) 7%, transparent);
 }
-.rz-root .rz-symbol:active {
+.rz-root .rz-symbol:not(:disabled):not([aria-disabled="true"]):active {
   transform: scale(0.95);
 }
 .rz-root .rz-rund {
@@ -3547,17 +3547,26 @@ settings:
 }
 
 /* ---------- Meal plan page (issue #65) ---------- */
-.rz-plan-woche-kopf {
+/* "‹ value ›" (the week of the meal plan, the year of the purchase history); an arrow at the end of the range is dimmed and stays focusable. */
+.rz-vorzurueck {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-bottom: 14px;
 }
-.rz-plan-bereich {
+.rz-vorzurueck-wert {
   min-width: 9.5em;
   text-align: center;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.rz-root .rz-vorzurueck .rz-symbol {
+  min-width: 44px;
+  min-height: 44px;
+}
+.rz-root .rz-symbol[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
 }
 .rz-root .rz-plan-heute {
   margin-left: auto;
@@ -5598,9 +5607,6 @@ settings:
 }
 
 /* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */
-.rz-vl-jahr {
-  max-width: 200px;
-}
 .rz-vl-summe {
   display: flex;
   flex-direction: column;
@@ -5619,16 +5625,10 @@ settings:
   flex-direction: column;
   gap: 8px;
 }
-.rz-root .rz-vl-titel {
-  margin: 0;
-  font-family: var(--k-serif);
-  font-size: 18px;
-  color: var(--k-tinte);
-}
 .rz-vl-liste {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -5653,16 +5653,34 @@ settings:
 }
 .rz-vl-balken {
   grid-column: 1 / -1;
-  height: 8px;
-  border-radius: 4px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--k-tief);
   overflow: hidden;
 }
+/* Quiet bars; only the running month is in the accent colour (--k-akzent is for the main action and "today"). */
 .rz-vl-balken > span {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--k-tinte-weich) 35%, var(--k-tief));
+}
+.rz-vl-jetzt .rz-vl-balken > span {
   background: var(--k-akzent);
+}
+@media (prefers-contrast: more) {
+  .rz-vl-balken > span {
+    background: var(--k-tinte-weich);
+  }
+  .rz-vl-jetzt .rz-vl-balken > span {
+    background: var(--k-akzent);
+  }
+}
+/* The deposit hint: a footnote. */
+.rz-vl-fuss {
+  margin: 0;
+  font-size: 13px;
+  color: var(--k-leise);
 }
 /* A negative amount has no bar: its track is only an outline. */
 .rz-vl-minus .rz-vl-balken {

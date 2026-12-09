@@ -64,7 +64,7 @@ export function previewReceipts(o: { mode: string | null; priceBook?: boolean })
   return {
     keepOriginalPreset: false,
     priceBook: o.priceBook ?? true,
-    drop: { vaultFiles: () => [] },
+    drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" },
     pickFromVault: async () => ({
       name: o.mode === "bild" || o.mode === "keineki" ? "bon.png" : "bon.pdf",
       size: 4,
