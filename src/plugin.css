@@ -481,7 +481,8 @@ settings:
     .rz-kk-knopf,
     .rz-kk-voll-knopf,
     .rz-near-chip,
-    .rz-sp-variante
+    .rz-sp-variante,
+    .rz-vl-bon
   ) {
   padding: var(--rz-pad);
 }
@@ -5639,6 +5640,32 @@ settings:
   padding-top: 8px;
   border-top: 1px solid var(--k-linie);
   color: var(--k-tinte);
+}
+/* A purchase of the list: day, store, amount on one line, the whole row is the tap target. */
+.rz-root .rz-vl-bon {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  --rz-pad: 8px 12px;
+  border: 1px solid var(--k-linie);
+  border-radius: 10px;
+  --rz-bg: var(--k-flaeche);
+  background: var(--rz-bg);
+  color: var(--k-tinte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rz-root .rz-vl-bon:hover {
+  --rz-bg: var(--k-tief);
+}
+.rz-vl-datum {
+  color: var(--k-leise);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .rz-vl-pfade {
   display: flex;

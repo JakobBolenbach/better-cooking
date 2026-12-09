@@ -60,7 +60,17 @@ export type ReadOutcome = { ok: true; draft: ReceiptDraft } | { ok: false; messa
 /** What Save did to the price book: the counts, or why it could not (the receipt itself is saved either way). */
 export type FeedOutcome = FeedSummary | { error: string };
 export type SaveOutcome =
-  { ok: true; path: string; folder: string; fed?: FeedOutcome } | { ok: false; message: string };
+  | {
+      ok: true;
+      path: string;
+      folder: string;
+      /** What was written (the chain cut to the safe set, the day, the printed total), so that the page says what it saved, not what was typed. */
+      chain: string;
+      date: string;
+      totalCents: number;
+      fed?: FeedOutcome;
+    }
+  | { ok: false; message: string };
 
 const FAILURES: Record<ImportFailure, Key> = {
   size: "receiptsErrSize",
@@ -317,6 +327,9 @@ export class ReceiptsService {
         ok: true,
         path: file.path,
         folder,
+        chain: receipt.chain,
+        date: receipt.date,
+        totalCents: receipt.totalCents,
         ...(feed && priceComparisonOn(this.host.settings()) ? { fed: await this.feed(file, receipt) } : {}),
       };
     } catch (e) {
@@ -406,5 +419,6 @@ export class ReceiptsService {
   async open(path: string): Promise<void> {
     const file = findFile(this.vault, path);
     if (file) await this.host.app.workspace.getLeaf("tab").openFile(file);
+    else new Notice(tr("receiptsNoteMissing", { path }));
   }
 }

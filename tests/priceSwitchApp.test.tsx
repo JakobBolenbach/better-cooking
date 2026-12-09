@@ -67,9 +67,9 @@ describe("the way into the purchase history from the settings", () => {
     await settings(false);
     expect(labels()).toContain("Purchase history");
   });
-  it("is not there with it on: the button on Stores & prices stays the way in", async () => {
+  it("is there with it on too: the button on Stores & prices is gone (#510)", async () => {
     await settings(true);
-    expect(labels()).not.toContain("Purchase history");
+    expect(labels()).toContain("Purchase history");
     expect(labels()).toContain("Import a receipt");
   });
 });

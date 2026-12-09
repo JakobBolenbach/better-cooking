@@ -30,6 +30,9 @@ export function useImportRead(
         setMessage(out.message);
         setPending(out.aiSource);
       }
+    } catch {
+      // A read that fails for a reason of its own (not a message) must not leave the page on "Reading".
+      setMessage(tr("receiptsErrRead"));
     } finally {
       going.current = false;
       setBusy(false);
@@ -55,6 +58,8 @@ export function useImportRead(
       const out = await api.readWithAi(source);
       if (out.ok) onDraft(out.draft);
       else setMessage(out.message);
+    } catch {
+      setMessage(tr("receiptsErrRead"));
     } finally {
       going.current = false;
       setBusy(false);
