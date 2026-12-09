@@ -13,7 +13,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
     "Receipt notes are not encrypted: anyone who can see your receipts folder, for example in a shared or synced folder, can read what you bought.",
   receiptsFromVault: "Choose from Obsidian",
   receiptsFromDevice: "Choose from this device",
-  receiptsPaste: "Paste the text instead",
+  receiptsPaste: "Paste the text of the receipt",
   receiptsPastePlaceholder: "Paste the text of the receipt here",
   receiptsPasteRead: "Read text",
   receiptsReading: "Reading",

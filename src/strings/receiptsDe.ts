@@ -11,7 +11,7 @@ export const receiptsDe = {
     "Kassenbon-Notizen sind nicht verschlüsselt: Wer deinen Kassenbon-Ordner sehen kann, zum Beispiel in einem geteilten oder synchronisierten Ordner, liest mit, was du gekauft hast.",
   receiptsFromVault: "Aus Obsidian wählen",
   receiptsFromDevice: "Vom Gerät wählen",
-  receiptsPaste: "Text stattdessen einfügen",
+  receiptsPaste: "Text des Kassenbons einfügen",
   receiptsPastePlaceholder: "Text des Kassenbons hier einfügen",
   receiptsPasteRead: "Text lesen",
   receiptsReading: "Wird gelesen",

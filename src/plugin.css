@@ -4308,12 +4308,29 @@ settings:
   font-weight: 600;
   color: var(--k-tinte);
 }
-.rz-set-weitere > summary::before {
-  content: "\25B8";
-  margin-right: 8px;
+/* The summary of a Disclosure (src/ui/disclosure.tsx): a chevron before the label that turns while it is open. */
+.rz-root summary.rz-aufklapp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
 }
-.rz-set-weitere[open] > summary::before {
-  content: "\25BE";
+.rz-root summary.rz-aufklapp::-webkit-details-marker {
+  display: none;
+}
+.rz-aufklapp .rz-icon {
+  flex: none;
+  transition: transform 0.15s;
+  transform: rotate(-90deg);
+}
+.rz-aufklapp .rz-icon.auf {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz-aufklapp .rz-icon {
+    transition: none;
+  }
 }
 .rz-set-mehr p {
   margin: 4px 0 0;
@@ -5916,10 +5933,15 @@ settings:
   color: var(--k-tinte-weich);
   font-weight: 600;
   text-align: center;
+  cursor: pointer;
   transition:
     border-color 0.12s ease,
     background-color 0.12s ease,
     color 0.12s ease;
+}
+.rz-root .rz-bon-zone:focus-visible {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 2px;
 }
 .rz-bon-zone-an {
   border-color: var(--k-akzent);
@@ -5949,4 +5971,72 @@ settings:
   display: block;
   position: sticky;
   top: 40%;
+}
+/* The card of the chosen file on the import step (#537), in the place of the drop zone: thumbnail, name and size, "Remove". */
+.rz-bon-gewaehlt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
+}
+.rz-bon-gewaehlt-an {
+  border-color: var(--k-akzent);
+  background: var(--k-akzent-zart);
+}
+.rz-bon-vorschau {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--k-r-s);
+  background: var(--k-tief);
+  color: var(--k-tinte-weich);
+}
+.rz-bon-vorschau img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rz-bon-gewaehlt-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.rz-bon-gewaehlt-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rz-bon-gewaehlt-text .rz-leise,
+.rz-bon-gewaehlt-hinweis {
+  margin: 0;
+  font-size: 13px;
+}
+/* The paste target of a phone that may not read the clipboard: an editable element that stays empty; its hint is the text of the empty element. */
+.rz-bon-einfuegen {
+  flex: 1 1 14rem;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed var(--k-linie-stark);
+  border-radius: var(--k-r-m);
+  color: var(--k-tinte-weich);
+  font-size: 14px;
+}
+.rz-bon-einfuegen:empty::before {
+  content: attr(data-hint);
+}
+.rz-root .rz-bon-einfuegen:focus-visible {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 2px;
 }

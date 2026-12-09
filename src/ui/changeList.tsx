@@ -1,5 +1,6 @@
 // The list of what a fresh reading changes (ADR 0006): shared by "Fetch again", the review of an improvement proposal
 // (ADR 0007) and feedback (#120). Issue #176: a summary first, the choice per part only behind "Choose parts".
+import { Disclosure } from "./disclosure";
 import { Icon } from "./icons";
 import { PartCompareView } from "./partCompare";
 import { tr } from "../i18n";
@@ -60,8 +61,7 @@ function Choice(p: { preview: Read; chosen: Part[]; onChosen: (next: Part[]) => 
   const { preview, chosen } = p;
   const parts = choosableParts(preview);
   return (
-    <details class="rz-teile">
-      <summary>{tr("reviewChoose")}</summary>
+    <Disclosure class="rz-teile" closedLabel={tr("reviewChoose")} openLabel={tr("reviewChoose")}>
       <p class="rz-leise">{tr("reviewChooseHint")}</p>
       <fieldset class="rz-teile-feld">
         <legend class="rz-leise">{tr("reviewChooseLegend")}</legend>
@@ -77,7 +77,7 @@ function Choice(p: { preview: Read; chosen: Part[]; onChosen: (next: Part[]) => 
           ))}
         </ul>
       </fieldset>
-    </details>
+    </Disclosure>
   );
 }
 

@@ -1,5 +1,6 @@
 // A part of a recipe before and after a fresh reading (issue #176): readable, no Markdown source, no internal format.
 // Texts come from a processor or an AI: shown as text (bold and links like on the recipe page), never run.
+import { Disclosure } from "./disclosure";
 import { Inline } from "./shared";
 import { tr } from "../i18n";
 import type { PartCompare, PartView } from "../changeView";
@@ -59,8 +60,11 @@ export function PartBody({ view }: { view?: PartView }) {
 export function PartCompareView({ compare, name }: { compare: PartCompare; name: string }) {
   // The two versions can scroll: they are reachable by keyboard and named for a screen reader.
   return (
-    <details class="rz-vorher-nachher">
-      <summary>{tr("reviewLook", { part: name })}</summary>
+    <Disclosure
+      class="rz-vorher-nachher"
+      closedLabel={tr("reviewLook", { part: name })}
+      openLabel={tr("reviewLook", { part: name })}
+    >
       <section class="rz-vn-vorher" tabIndex={0} role="region" aria-label={`${tr("reviewBefore")}: ${name}`}>
         <h4 class="rz-vn-titel">{tr("reviewBefore")}</h4>
         <PartBody view={compare.before} />
@@ -70,6 +74,6 @@ export function PartCompareView({ compare, name }: { compare: PartCompare; name:
         <PartBody view={compare.after} />
       </section>
       {compare.stepItems && <p class="rz-leise">{tr("reviewStepItems")}</p>}
-    </details>
+    </Disclosure>
   );
 }

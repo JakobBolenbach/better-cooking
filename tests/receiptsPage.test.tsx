@@ -114,7 +114,7 @@ describe("import", () => {
   it("opens the text field behind a row, and makes Read text the main button once there is text", async () => {
     await mount(api());
     expect(g.root.querySelector("textarea")).toBeNull();
-    const row = byLabel("Paste the text instead")!;
+    const row = byLabel("Paste the text of the receipt")!;
     expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
     await tap(row);
@@ -129,7 +129,7 @@ describe("import", () => {
 
   it("closes the field with text in it: the file is main again, the text is kept, the row keeps the focus", async () => {
     await mount(api());
-    const row = byLabel("Paste the text instead")!;
+    const row = byLabel("Paste the text of the receipt")!;
     await tap(row);
     await type(g.root.querySelector("textarea")!, "some text");
     await tap(row);
@@ -520,8 +520,11 @@ describe("the AI route for a picture", () => {
     expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
     await tap(byLabel("Choose from Obsidian"));
     expect(byLabel("Read with my AI")!.classList.contains("rz-knopf-haupt")).toBe(true);
-    expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    // The ways to a file are away while a file is chosen; "Remove" brings them back.
+    expect(byLabel("Choose from Obsidian")).toBeUndefined();
     expect(g.root.querySelectorAll(".rz-knopf-haupt").length).toBe(1);
+    await tap(byLabel("Remove"));
+    expect(byLabel("Choose from Obsidian")).toBeDefined();
   });
 
   it("says that there is no AI and offers no button", async () => {
