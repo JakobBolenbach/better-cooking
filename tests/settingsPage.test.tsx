@@ -222,9 +222,15 @@ describe("one store with the settings tab", () => {
     await mount(fakeStore({ shopExperimental: false }), { page: "settings" }, { settingsStart: "shopping" });
     expect(g.root.querySelector(".rz-set-weitere")).toBeNull();
     const box = () => field("shopExperimental") as HTMLInputElement;
-    await act(async () => void box().click());
+    await act(async () => {
+      box().click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(g.root.querySelector(".rz-set-weitere")).not.toBeNull();
-    await act(async () => void box().click());
+    await act(async () => {
+      box().click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(g.root.querySelector(".rz-set-weitere")).toBeNull();
   });
 
