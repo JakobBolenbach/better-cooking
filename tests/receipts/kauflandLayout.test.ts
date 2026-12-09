@@ -268,7 +268,7 @@ describe("Kaufland layout, shapes of a real bon", () => {
     expect(l.unitCents).toBeUndefined();
   });
 
-  it("has four items and adds up to the total, ignoring the column header", () => {
+  it("has four items and adds up to the total", () => {
     const r = readKaufland(linesFromItems(realShape()));
     expect(r.ok && r.receipt.lines).toHaveLength(4);
     expect(r.ok && difference(r.receipt)).toBe(0);
@@ -279,5 +279,48 @@ describe("Kaufland layout, shapes of a real bon", () => {
       ["KAUFLAND", "Sprudel klar", "Brot 2,00 B", "Summe 2,00", "Kartenzahlung EUR 2,00", "09.12.26 12:34"].join("\n"),
     );
     expect(r.lines.map((l) => l.name)).toEqual(["Brot"]);
+  });
+});
+
+describe("Kaufland layout, quantity shapes that must not be read", () => {
+  const bonOf = (...body: string[]) =>
+    read(["KAUFLAND", ...body, "Summe 9,00", "Kartenzahlung EUR 9,00", "09.12.26 12:34"].join("\n"));
+
+  it.each([
+    ["the column header", "Preis EUR"],
+    ["a separator", "-----"],
+    ["an old weight line", "0,500 kg x 2,00 EUR/kg"],
+    ["an old quantity line", "3 x 0,50"],
+    ["a tax table heading", "Steuer % Brutto Netto Steuer"],
+  ])("does not take %s as the name of a quantity line", (_what, above) => {
+    const r = bonOf("Brot 5,46 B", above, "6 * 0,59 3,54 A");
+    expect(r.lines.map((l) => l.name)).not.toContain(above);
+    expect(r.lines.some((l) => l.qty === 6)).toBe(false);
+  });
+
+  it("does not take a line that was an item as the name of a quantity line", () => {
+    const r = bonOf("Brot 5,46 B", "6 * 0,59 3,54 A");
+    expect(r.lines.map((l) => l.name)).toEqual(["Brot", "6 * 0,59"]);
+  });
+
+  it("keeps the name when quantity times unit price is not the printed amount", () => {
+    expect(bonOf("Wasser 6 * 1,50 3,49 A").lines[0]).toMatchObject({ name: "Wasser 6 * 1,50", totalCents: 349 });
+    const r = bonOf("Sprudel klar", "6 * 0,59 3,55 A");
+    expect(r.lines.map((l) => l.name)).toEqual(["6 * 0,59"]);
+  });
+
+  it("does not accept a lower case tax class letter in a quantity shape", () => {
+    expect(bonOf("Brot 2,00 B", "Apfelsaft 2 * 1,49 2,98 a").lines.some((l) => l.qty === 2)).toBe(false);
+  });
+
+  it("reads a weight with a capital K, and no weight of 0", () => {
+    expect(bonOf("Möhren Kg 0,512 Kg 0,61 B").lines[0]).toMatchObject({ name: "Möhren", qty: 0.512, unit: "kg" });
+    expect(bonOf("Möhren kg 0,000 kg 0,61 B").lines[0].qty).toBeUndefined();
+  });
+
+  it("keeps quantity and unit on a deposit read from the item line, as the quantity line under a deposit does", () => {
+    const l = bonOf("Pfand 6 * 0,25 1,50 A").lines[0];
+    expect(l).toMatchObject({ name: "Pfand", depositCents: 150, qty: 6, unit: "Stk", unitCents: 25 });
+    expect(l.totalCents).toBeUndefined();
   });
 });

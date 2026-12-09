@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- **Kaufland bon: quantity, weight and name lines as on a real bon (#490).** `Apfelsaft 2 * 1,49`, a name line with the quantity line `6 * 0,59` below it and a weight `Möhren kg 0,512 kg` are read as items with quantity, unit and unit price (none for a weight), and names are stored with single spaces.
+- **Kaufland bon: quantity, weight and name lines as on a real bon (#490).** `Apfelsaft 2 * 1,49`, a name line with the quantity line `6 * 0,59` below it and a weight `Möhren kg 0,512 kg` are read as items with quantity, unit and unit price (none for a weight), and names are stored with single spaces (for all chains). A Kaufland receipt imported with a beta before can be deleted and imported again for the corrected names.
 
 ### Changed
 
