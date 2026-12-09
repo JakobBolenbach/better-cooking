@@ -66,6 +66,18 @@ const shown = async (store: ReturnType<typeof fakeStore>, category: string) => {
   );
 };
 
+describe("the button Show what's new", () => {
+  it("in the tab opens the view on the page of the news", async () => {
+    const open = vi.fn();
+    const { ctx } = ctxFor();
+    (ctx as { plugin: unknown }).plugin = { open };
+    const row = draw(ctx, "whatsNew");
+    expect(row.controls[0].text).toBe("Show what's new");
+    await row.controls[0].fire();
+    expect(open).toHaveBeenCalledWith({ whatsNew: true });
+  });
+});
+
 describe("a row of the tab and the page in the view", () => {
   it("a value changed in the tab is what the view shows", async () => {
     const { ctx, store, calls } = ctxFor();

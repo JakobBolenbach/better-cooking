@@ -4,7 +4,15 @@
 import type { Setting } from "obsidian";
 import { closeSettings } from "./settingsDialog";
 import { CATEGORIES } from "./settingsCategories";
-import { commitSetting, settingDesc, settingValue, settingVisible, type SettingSpec } from "./settingsSpec";
+import {
+  assertNever,
+  buttonKind,
+  commitSetting,
+  settingDesc,
+  settingValue,
+  settingVisible,
+  type SettingSpec,
+} from "./settingsSpec";
 import { specsIn } from "./settingsSpecs";
 import { presetRow, testRow } from "./settingsAi";
 import { folderRow, secretRow, type Group, type Row, type RowContext } from "./settingsRows";
@@ -95,19 +103,24 @@ const CONTROLS: { [T in SettingSpec["type"]]?: Controls<T> } = {
   button: (ctx, spec, s) => {
     s.addButton((b) =>
       b.setButtonText(tr(spec.label)).onClick(async () => {
-        if (spec.ui === "setup") {
-          // The settings dialog covers the view: close it first, then open the guide.
+        const kind = buttonKind(spec);
+        // The settings dialog covers the view: close it first, then open what the button leads to.
+        const leave = (start: Parameters<typeof ctx.plugin.open>[0]) => {
           closeSettings(ctx.app);
-          void ctx.plugin.open({ setup: true });
-        } else if (spec.ui === "news") {
-          closeSettings(ctx.app);
-          void ctx.plugin.open({ whatsNew: true });
-        } else if (spec.ui === "stores") {
-          closeSettings(ctx.app);
-          void ctx.plugin.open({ page: "stores" });
-        } else {
-          await spec.run?.(ctx.store);
-          ctx.redraw();
+          void ctx.plugin.open(start);
+        };
+        switch (kind) {
+          case "setup":
+            return leave({ setup: true });
+          case "news":
+            return leave({ whatsNew: true });
+          case "stores":
+            return leave({ page: "stores" });
+          case "run":
+            await spec.run?.(ctx.store);
+            return ctx.redraw();
+          default:
+            return assertNever(kind);
         }
       }),
     );

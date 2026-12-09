@@ -204,7 +204,6 @@ export const APP_SPECS: SettingSpec[] = [
     category: "advanced",
     brief: "briefWhatsNewShow",
     name: "whatsNewRow",
-    desc: () => tr("briefWhatsNewShow"),
     aliases: ["Neuigkeiten", "Neu", "Changelog", "News", "What's new", "Release notes"],
     keys: [],
     type: "button",

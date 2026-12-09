@@ -121,6 +121,8 @@ export interface SubPageState {
   onSettings: () => void;
   /** Opens "What's new" with every release (the button in the settings). */
   onNews: () => void;
+  /** The installed version, for the line "Better Cooking 1.3.0 · What's new" at the end of the settings list. */
+  newsVersion?: string;
   cardsUi: CardsUi;
   /** Back from the page "Stores & prices" or "Cards" to the page it was opened from. */
   onLeave: () => void;
@@ -149,6 +151,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         registerBack={p.registerSettingsBack}
         onStores={() => p.onPage("stores")}
         onNews={p.onNews}
+        version={p.newsVersion}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
         onReceipts={p.receipts ? () => p.onPage("receipts") : undefined}
         onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}

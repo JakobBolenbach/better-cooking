@@ -26,6 +26,8 @@ export type SettingsPageProps = SetupPageProps & {
   onStores: () => void;
   /** Opens the page "What's new" with every release. */
   onNews: () => void;
+  /** The installed version for the quiet line at the end of the list ("Better Cooking 1.3.0 · What's new"); unset: no line. */
+  version?: string;
   /** Gives the App the way back one level while a category or a step is open (Esc), null when none is. */
   registerBack?: (back: (() => void) | null) => void;
   /** Goes to the page Cards (a link under the options of the shopping list); unset: no link. */
@@ -169,7 +171,7 @@ function CategoryPage(
 }
 
 /** The list of categories, each with its line in plain words. */
-function CategoryList(p: { onBack: () => void; onOpen: (c: Category) => void }) {
+function CategoryList(p: { onBack: () => void; onOpen: (c: Category) => void; version?: string; onNews: () => void }) {
   return (
     <div class="rz-uebersicht rz-seite-schmal rz-setup rz-setup-aendern">
       <PageTitle title={tr("settingsTitle")} onBack={p.onBack} />
@@ -196,6 +198,11 @@ function CategoryList(p: { onBack: () => void; onOpen: (c: Category) => void }) 
           </li>
         ))}
       </ul>
+      {p.version && (
+        <button type="button" class="rz-link rz-set-fuss" onClick={p.onNews}>
+          {tr("whatsNewLine", { version: p.version })}
+        </button>
+      )}
     </div>
   );
 }
@@ -312,7 +319,7 @@ export function SettingsPage(p: SettingsPageProps) {
           onVideo={nav.openVideo}
         />
       ) : (
-        <CategoryList onBack={() => p.onDone()} onOpen={nav.openCategory} />
+        <CategoryList onBack={() => p.onDone()} onOpen={nav.openCategory} version={p.version} onNews={p.onNews} />
       )}
     </div>
   );

@@ -867,6 +867,12 @@ settings:
 .rz-root .rz-link:hover {
   text-decoration: underline;
 }
+.rz-root .rz-link.rz-set-fuss {
+  min-height: 44px;
+  margin-top: 8px;
+  font-weight: 400;
+  color: var(--k-leise);
+}
 .rz-root .rz-link.rz-einkauf {
   margin-top: 14px;
 }

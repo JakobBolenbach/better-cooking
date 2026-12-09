@@ -224,6 +224,7 @@ export function App(p: AppProps) {
               goPage("settings");
             }}
             onNews={whatsNew.showAll}
+            newsVersion={p.whatsNew?.version}
             planUi={planUi}
             cardsUi={cardsUi}
             onLeave={leave}

@@ -325,6 +325,28 @@ describe("Show what's new in Advanced", () => {
   });
 });
 
+describe("the line at the end of the settings list", () => {
+  it("names the version and opens What's new", async () => {
+    const whatsNew = {
+      version: "1.3.0",
+      pending: [],
+      all: [{ version: "1.3.0", de: ["Etwas Neues."], en: ["A new thing."] }],
+      request: 0,
+      onRequest: () => undefined,
+      onSeen: () => undefined,
+    };
+    await mount(fakeStore(), { page: "settings" }, { whatsNew });
+    const line = g.root.querySelector<HTMLElement>(".rz-set-fuss")!;
+    expect(line.textContent).toBe("Better Cooking 1.3.0 · What's new");
+    await act(() => void line.click());
+    expect(g.root.querySelector('[role="dialog"]')?.textContent).toContain("A new thing.");
+  });
+  it("is not drawn without a version", async () => {
+    await mount(fakeStore(), { page: "settings" });
+    expect(g.root.querySelector(".rz-set-fuss")).toBeNull();
+  });
+});
+
 describe("short texts and drafts", () => {
   it("shows one short sentence per option and the long explanation behind More", async () => {
     await mount(fakeStore({}, { claude: true, github: false }), { page: "settings" }, { settingsStart: "ai" });

@@ -74,10 +74,21 @@ export type SettingSpec = Base &
         type: "button";
         label: Key;
         run?: (st: SettingsStore) => Promise<void> | void;
-        ui?: "setup" | "stores" | "news";
+        ui?: ButtonUi;
       }
     | { type: "custom" }
   );
+
+/** What a button of the settings opens instead of running something: the first-start guide, the page Stores & prices, or What's new. */
+export type ButtonUi = "setup" | "stores" | "news";
+
+/** What a button does, as one value to `switch` over (so a new `ButtonUi` is a type error where it is not handled); "run" is `spec.run`. */
+export const buttonKind = (spec: { ui?: ButtonUi }): ButtonUi | "run" => spec.ui ?? "run";
+
+/** The end of a `switch` that must cover every case. */
+export function assertNever(x: never): never {
+  throw new Error(`unhandled case: ${String(x)}`);
+}
 
 export type SettingValue = string | boolean;
 
