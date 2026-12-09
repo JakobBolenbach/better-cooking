@@ -250,6 +250,13 @@ describe("the page Purchase history", () => {
       expect(onImport).not.toHaveBeenCalled();
       expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
     });
+    it("clears the message of a refused drop with the next drag", async () => {
+      await mount(page(), { onImport: vi.fn(), drop: { vaultFiles: () => [] } });
+      await fire("drop", [fake("a.pdf"), fake("b.pdf")]);
+      expect(g.root.querySelector('[role="alert"] svg')).not.toBeNull();
+      await fire("dragenter", [fake("c.pdf")]);
+      expect(g.root.querySelector('[role="alert"]')).toBeNull();
+    });
     it("takes no drop on a phone", async () => {
       const onImport = vi.fn();
       await mount(page(), { onImport });

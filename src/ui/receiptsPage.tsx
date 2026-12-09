@@ -1,8 +1,8 @@
 // The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
 // Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { AiSource, FeedOutcome, ReadOutcome, ReceiptDraft } from "../receiptsService";
+import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { pickedOf } from "../receiptDrop";
@@ -11,6 +11,7 @@ import { ReceiptAiBox } from "./receiptAiBox";
 import { fedMessage } from "./receiptFeedBox";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
+import { useImportRead } from "./useImportRead";
 
 type Step =
   | { kind: "import" }
@@ -23,57 +24,14 @@ function ImportStep(p: {
   /** The file dropped on the purchase history, once (see `useDrop`); handled like a drop here. */
   takeDropped?: () => PickedFile | undefined;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [text, setText] = useState("");
-  /** What the AI route would read, from the file just handled; set only when the file could not be read without the AI. */
-  const [pending, setPending] = useState<AiSource | undefined>();
+  const { busy, message, pending, run, readPicked, openFile, readWithAi, refuse } = useImportRead(
+    p.api,
+    p.onDraft,
+    p.takeDropped,
+  );
   const file = useRef<HTMLInputElement>(null);
-  const run = async (read: () => Promise<ReadOutcome | undefined>) => {
-    setBusy(true);
-    setMessage("");
-    setPending(undefined);
-    try {
-      const out = await read();
-      if (out?.ok) p.onDraft(out.draft);
-      else if (out) {
-        setMessage(out.message);
-        setPending(out.aiSource);
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
-  /** The one way a picked file is handled (the vault, the device and a drop): see ReceiptsApi.readFile. */
-  const openFile = (picked: PickedFile) => run(() => readPicked(picked));
-  /** A file that cannot be read (a folder, a file deleted or locked since it was chosen or dragged) is a message, not an error. */
-  const readPicked = async (picked: PickedFile): Promise<ReadOutcome> => {
-    try {
-      return await p.api.readFile(picked);
-    } catch {
-      return { ok: false, message: tr("receiptsErrRead") };
-    }
-  };
-  /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
-  const readWithAi = async (source: AiSource) => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const out = await p.api.readWithAi(source);
-      if (out.ok) p.onDraft(out.draft);
-      else setMessage(out.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const drop = useDrop(p.api.drop, busy, openFile, (m) => {
-    setPending(undefined);
-    setMessage(m);
-  });
-  useEffect(() => {
-    const dropped = p.takeDropped?.();
-    if (dropped) void openFile(dropped);
-  }, []);
+  const drop = useDrop(p.api.drop, busy, openFile, refuse);
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
       <p class="rz-ue-info">{tr("receiptsIntro")}</p>

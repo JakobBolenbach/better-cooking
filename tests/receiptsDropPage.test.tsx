@@ -73,15 +73,53 @@ describe("dropping a receipt file", () => {
     expect(a.readFile).toHaveBeenCalledWith(file);
     expect(a.readFile).toHaveBeenCalledTimes(1);
   });
-  it("keeps the zone lit while the drag moves from one child to another", async () => {
+  it("keeps the zone lit while the drag moves onto a child and goes dark when it leaves the page", async () => {
     await mount(api());
     const child = g.root.querySelector("textarea")!;
     await fire("dragenter", dt(fake("bon.pdf")));
-    await fire("dragenter", dt(fake("bon.pdf")), child);
-    await fire("dragleave", dt(), target());
+    await fire("dragleave", dt(), target(), { relatedTarget: child } as never);
     expect(g.root.querySelector(".rz-bon-zone-an")).not.toBeNull();
-    await fire("dragleave", dt(), child);
+    await fire("dragleave", dt(), child, { relatedTarget: null } as never);
     expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
+  });
+  it("does not stay lit when a child is removed during the drag (no count to get stuck)", async () => {
+    await mount(api());
+    await fire("dragenter", dt(fake("bon.pdf")), g.root.querySelector("textarea")!);
+    await act(() => {
+      g.root.querySelector("textarea")!.remove();
+    });
+    await fire("dragleave", dt(), target(), { relatedTarget: null } as never);
+    expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
+  });
+  it("goes dark when the drag ends elsewhere (a drop outside the page, Escape)", async () => {
+    await mount(api());
+    await fire("dragenter", dt(fake("bon.pdf")));
+    await fire("drop", dt(fake("bon.pdf")), g.root.ownerDocument.body);
+    expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
+    await fire("dragenter", dt(fake("bon.pdf")));
+    await fire("dragend", dt(), g.root.ownerDocument.body);
+    expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
+  });
+  it("goes dark when the dragover stops without a leave or a drop (Escape)", async () => {
+    await mount(api());
+    await fire("dragenter", dt(fake("bon.pdf")));
+    expect(g.root.querySelector(".rz-bon-zone-an")).not.toBeNull();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 900));
+    });
+    expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
+  });
+  it("lets a vault file drag of the explorer go on to Obsidian, but keeps a file of the system to itself", async () => {
+    const a = api({ drop: { vaultFiles: () => [vaultPdf] } });
+    await mount(a);
+    const seen = vi.fn();
+    g.root.ownerDocument.addEventListener("drop", seen);
+    await explorerDrag();
+    await fire("drop", textDt);
+    expect(seen).toHaveBeenCalledTimes(1);
+    await fire("drop", dt(fake("bon.pdf")));
+    expect(seen).toHaveBeenCalledTimes(1);
+    g.root.ownerDocument.removeEventListener("drop", seen);
   });
   it("reads the one dropped file like a picked one, and only after the drop", async () => {
     const a = api();

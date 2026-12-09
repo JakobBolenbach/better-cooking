@@ -113,7 +113,7 @@ export interface SubPageState {
   storesUi: StoresUi;
   shopPlanUi: ShopPlanUi;
   /** Shows another page. */
-  onPage: (page: Page) => void;
+  onPage: (page: Page) => boolean;
   /** Opens the page "Settings" on the category "shopping" (the hint of the shopping plan). */
   onSettings: () => void;
   cardsUi: CardsUi;
@@ -129,6 +129,7 @@ export interface SubPageState {
 export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
   /** The file dropped on the purchase history, on its way to the import step. */
   const dropped = useRef<PickedFile | undefined>();
+  if (p.page !== "receipts") dropped.current = undefined;
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "settings")
     return p.setup && p.settings ? (
@@ -209,8 +210,8 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onImport={
           p.receipts
             ? (file) => {
-                dropped.current = file;
-                p.onPage("receipts");
+                // Only a navigation that was done takes the file along; one that was refused leaves nothing behind.
+                if (p.onPage("receipts")) dropped.current = file;
               }
             : undefined
         }

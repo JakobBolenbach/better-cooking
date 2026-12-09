@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { locale, tr } from "../i18n";
 import { summarize, yearsOf, type HistoryNotes } from "../receiptHistory";
+import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { DropOverlay, useDrop } from "./receiptDropArea";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
@@ -65,6 +66,10 @@ export function ReceiptHistoryPage(p: {
   const [dropMessage, setDropMessage] = useState("");
   const { onImport } = p;
   const drop = useDrop(onImport ? p.drop : undefined, false, (f) => onImport?.(f), setDropMessage);
+  // A message of an earlier drop goes with the next drag.
+  useEffect(() => {
+    if (drop.over) setDropMessage("");
+  }, [drop.over]);
   const lang = locale();
   const years = useMemo(() => (notes ? yearsOf(notes.receipts) : []), [notes]);
   const [picked, setPicked] = useState<number | undefined>(p.startYear);
@@ -92,6 +97,7 @@ export function ReceiptHistoryPage(p: {
       <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways />
       {dropMessage && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
           {dropMessage}
         </p>
       )}

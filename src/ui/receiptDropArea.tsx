@@ -11,7 +11,7 @@ import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 export function DropOverlay() {
   return (
     <div class="rz-bon-ablage" aria-hidden="true">
-      {tr("receiptsDropHere")}
+      <span>{tr("receiptsDropHere")}</span>
     </div>
   );
 }
@@ -19,7 +19,7 @@ export function DropOverlay() {
 /** The permanent drop zone of the import step (desktop only): says beforehand that a file can be dragged here, and lights up while one is over the page. */
 export function DropZone(p: { over: boolean }) {
   return (
-    <div class={p.over ? "rz-bon-zone rz-bon-zone-an" : "rz-bon-zone"} data-over={p.over ? "1" : undefined}>
+    <div class={p.over ? "rz-bon-zone rz-bon-zone-an" : "rz-bon-zone"} aria-hidden="true">
       <Icon n="herunter" large={22} />
       <span>{p.over ? tr("receiptsDropHere") : tr("receiptsDropZone")}</span>
     </div>
@@ -39,20 +39,38 @@ export function useDrop(
   onMessage: (m: string) => void,
 ) {
   const [over, setOver] = useState(false);
-  const depth = useRef(0);
   const box = useRef<HTMLDivElement>(null);
+  /** A drag over the page sends dragover again and again; when they stop without a leave or a drop (Escape, the window left), the sign goes out. */
+  const quiet = useRef(0);
+  const lit = () => {
+    setOver(true);
+    window.clearTimeout(quiet.current);
+    quiet.current = window.setTimeout(() => setOver(false), 800);
+  };
+  const dark = () => {
+    window.clearTimeout(quiet.current);
+    setOver(false);
+  };
+  useEffect(() => () => window.clearTimeout(quiet.current), []);
   /** A drag started in this window and is not over: the vault drag of the explorer is only believed then. */
   const inWindow = useRef(false);
   useEffect(() => {
     const doc = box.current?.ownerDocument;
     if (!on || !doc) return;
     const start = () => (inWindow.current = true);
-    const end = () => (inWindow.current = false);
+    // A drag that ends anywhere (a drop elsewhere, Escape) leaves nothing lit.
+    const end = () => {
+      inWindow.current = false;
+      dark();
+    };
+    const dropped = () => dark();
     doc.addEventListener("dragstart", start, true);
     doc.addEventListener("dragend", end, true);
+    doc.addEventListener("drop", dropped, true);
     return () => {
       doc.removeEventListener("dragstart", start, true);
       doc.removeEventListener("dragend", end, true);
+      doc.removeEventListener("drop", dropped, true);
     };
   }, [on]);
   if (!on) return { over: false, ref: box, handlers: {} };
@@ -63,25 +81,24 @@ export function useDrop(
     onDragEnter: (e) => {
       if (!mine(e)) return;
       e.preventDefault();
-      depth.current += 1;
-      setOver(true);
+      lit();
     },
     onDragOver: (e) => {
       if (!mine(e)) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-      setOver(true);
+      lit();
     },
-    onDragLeave: () => {
-      depth.current = Math.max(0, depth.current - 1);
-      if (!depth.current) setOver(false);
+    // Not a count of enters and leaves (a child removed in a drag would leave it stuck): lit until the drag leaves the page itself.
+    onDragLeave: (e) => {
+      if (!box.current?.contains(e.relatedTarget as Node | null)) dark();
     },
     onDrop: (e) => {
       if (!mine(e)) return;
       e.preventDefault();
-      e.stopPropagation();
-      depth.current = 0;
-      setOver(false);
+      // A file of the system is ours; a vault file of Obsidian's explorer still goes on to Obsidian's own drop handling.
+      if (e.dataTransfer?.files?.length) e.stopPropagation();
+      dark();
       const one = decideDrop(e.dataTransfer?.files, vault());
       if (one.ok) void onFile(one.file);
       else onMessage(one.message);
