@@ -37,6 +37,32 @@ async function popoutFocus(page, popout, when) {
   return `${when}: activeWindow is the popout ${active.activeIsPopout}, popout document.hasFocus() ${hasFocus}`;
 }
 
+/** The window that shows Obsidian's picker, found in all open windows; throws when none does within the wait. Prints which one it was. */
+async function pickerWindow(ctx, page, popout) {
+  const known = new Set(ctx.pages());
+  for (let i = 0; i < 40; i++) {
+    for (const p of ctx.pages()) {
+      if (p.isClosed()) continue;
+      const shown = await p
+        .locator(".prompt")
+        .first()
+        .isVisible()
+        .catch(() => false);
+      if (!shown) continue;
+      const kind =
+        p === popout
+          ? "popout"
+          : p === page
+            ? "main"
+            : "earlier popout (closed by Obsidian, still open in headless Chrome)";
+      console.log(`picker in a popout window, vault picker opened in the ${kind} window`);
+      return p;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`picker check: the vault picker (.prompt) appeared in none of the ${known.size} open windows`);
+}
+
 async function closePopout(page, popout) {
   await page.evaluate(() => app.workspace.getLeavesOfType("rezepte-view").forEach((l) => l.detach()));
   await popout.waitForEvent("close", { timeout: 5000 }).catch(() => {});
@@ -77,12 +103,9 @@ export async function checkPickersInPopout({ page, browser, shot }) {
     const focusAfter = await popoutFocus(page, popout, "after bringToFront");
     await popout.locator(`${VIEW} .rz-bon-wahl .rz-knopf`).first().click();
     console.log(`popout focus: ${focusBefore}; ${focusAfter}; ${await popoutFocus(page, popout, "after click")}`);
-    // Where the modal comes up depends on Obsidian's activeWindow, which does not follow the popout under headless (see the line above); say where it came up and use it there.
-    const where = await Promise.race([
-      popout.waitForSelector(".prompt", { state: "visible", timeout: 10000 }).then(() => popout),
-      page.waitForSelector(".prompt", { state: "visible", timeout: 10000 }).then(() => page),
-    ]);
-    console.log(`picker in a popout window, vault picker opened in the ${where === page ? "main" : "popout"} window`);
+    // Obsidian opens a modal in its activeWindow, which does not follow the popout under headless (see the line above). It may also stay on the window of the
+    // first step, which Obsidian detached but headless Chrome never closed. Look in every open window and say which one showed the picker; none is a failure.
+    const where = await pickerWindow(ctx, page, popout);
     await where.keyboard.type("picker-check");
     await where.waitForSelector(".prompt .suggestion-item", { timeout: 5000 });
     await shot?.(where, "receipts-popout-vault");
