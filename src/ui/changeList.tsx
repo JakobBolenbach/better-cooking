@@ -61,7 +61,7 @@ function Choice(p: { preview: Read; chosen: Part[]; onChosen: (next: Part[]) => 
   const { preview, chosen } = p;
   const parts = choosableParts(preview);
   return (
-    <Disclosure class="rz-teile" closed={tr("reviewChoose")} open={tr("reviewChoose")}>
+    <Disclosure class="rz-teile" closedLabel={tr("reviewChoose")} openLabel={tr("reviewChoose")}>
       <p class="rz-leise">{tr("reviewChooseHint")}</p>
       <fieldset class="rz-teile-feld">
         <legend class="rz-leise">{tr("reviewChooseLegend")}</legend>

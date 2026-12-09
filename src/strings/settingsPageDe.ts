@@ -49,8 +49,8 @@ export const settingsPageDe = {
   briefSetup: "Die Einrichtung noch einmal Schritt für Schritt durchgehen.",
   settingsMore: "Mehr",
   settingsMoreGroup: "Weitere Einstellungen",
-  settingsMoreAbout: "Mehr zu {name}",
+  settingsMoreAbout: "Mehr zu {name} anzeigen",
   settingsLess: "Weniger",
-  settingsLessGroup: "Weniger Einstellungen",
-  settingsLessAbout: "Weniger zu {name}",
+  settingsLessGroup: "Weitere Einstellungen ausblenden",
+  settingsLessAbout: "Weniger zu {name} anzeigen",
 } as const;

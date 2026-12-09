@@ -11,7 +11,7 @@ export function EditConflicts(p: { conflicts: Conflict[]; choose: RecipeDraftApi
       {p.conflicts.map((c) => (
         <div class="rz-hinweis rz-hinweis-warn rz-edit-konflikt" role="group" key={c.part}>
           <span>{tr("editChangedPart", { part: tr(PART_LABEL[c.part]) })}</span>
-          <Disclosure class="rz-edit-neu-fassung" closed={tr("editShowNew")} open={tr("editHideNew")}>
+          <Disclosure class="rz-edit-neu-fassung" closedLabel={tr("editShowNew")} openLabel={tr("editHideNew")}>
             <pre>{c.fresh || "–"}</pre>
           </Disclosure>
           <span class="rz-edit-knoepfe">

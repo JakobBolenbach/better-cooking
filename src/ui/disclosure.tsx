@@ -8,15 +8,15 @@ export function Disclosure(p: {
   /** Class of the `<details>`. */
   class?: string;
   /** What the summary says while it is closed and while it is open; the same text twice is right for a noun ("Choose parts"). */
-  closed: string;
-  open: string;
-  /** The accessible name when the visible words are not enough ("More about Name"); each falls back to the visible text. */
+  closedLabel: string;
+  openLabel: string;
+  /** The accessible name when the visible words are not enough ("Show more about Name"); each falls back to the visible text. */
   closedAria?: string;
   openAria?: string;
   children: ComponentChildren;
 }) {
   const [open, setOpen] = useState(false);
-  const text = open ? p.open : p.closed;
+  const text = open ? p.openLabel : p.closedLabel;
   return (
     <details class={p.class} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary class="rz-aufklapp" aria-label={(open ? p.openAria : p.closedAria) ?? text}>

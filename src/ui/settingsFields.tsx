@@ -113,8 +113,8 @@ function Frame(p: {
       {long && (
         <Disclosure
           class="rz-set-mehr"
-          closed={tr("settingsMore")}
-          open={tr("settingsLess")}
+          closedLabel={tr("settingsMore")}
+          openLabel={tr("settingsLess")}
           closedAria={tr("settingsMoreAbout", { name: tr(p.spec.name) })}
           openAria={tr("settingsLessAbout", { name: tr(p.spec.name) })}
         >

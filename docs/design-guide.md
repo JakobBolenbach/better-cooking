@@ -82,9 +82,9 @@ Obsidian styles `input` and `select` itself. The preview does not show that; onl
 
 ## Disclosures
 
-- A control that opens more text says what it does and follows its state: "More" closed, "Less" open ("More settings" and "Fewer settings", "Show the new version" and "Hide the new version"); the accessible name follows too ("More about X" and "Less about X"). A label that is a noun and stays true when open ("Choose parts", "Before and after: Ingredients") may keep its words.
-- A chevron before the label turns while it is open. Every `<details>` in `src/ui` is a `Disclosure` (`src/ui/disclosure.tsx`): it takes the state from the `toggle` event, so the label and the chevron stay true for a click, the keyboard and find-in-page. Do not write a bare `<details>` with a fixed `<summary>`.
-- A fold button (a row, a section head, the list of done items) is a `<button>` with `aria-expanded` and a chevron that turns (`rz-icon.auf`); its words may stay the same, the state is in `aria-expanded` and the chevron. The "…" menu is an icon button with its own name and no label to switch.
+- A control that opens more text says what it does and follows its state: "More" closed, "Less" open ("Weitere Einstellungen" and "Weitere Einstellungen ausblenden", "Show the new version" and "Hide the new version"); the accessible name follows too ("Show more about X" and "Show less about X"). A label that is a noun and stays true when open ("Choose parts", "Before and after: Ingredients") may keep its words.
+- A chevron before the label turns while it is open. Every `<details>` in `src/ui` except that menu is a `Disclosure` (`src/ui/disclosure.tsx`): it takes the state from the `toggle` event, so the label and the chevron stay true for a click, the keyboard and find-in-page. Do not write a bare `<details>` with a fixed text `<summary>`.
+- A fold button (a row, a section head, the list of done items) is a `<button>` with `aria-expanded` and a chevron that turns (`rz-icon.auf`); its words may stay the same, the state is in `aria-expanded` and the chevron. The "…" menu (`MoreMenu`, `src/ui/fetchBarParts.tsx`) is the one exempt `<details>`: an icon button with its own name and no label to switch, so it stays a bare `<details>`.
 
 ## Empty states
 

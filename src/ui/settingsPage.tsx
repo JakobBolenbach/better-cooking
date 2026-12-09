@@ -135,7 +135,7 @@ function CategoryPage(
           .map(field)}
       </div>
       {more.length > 0 && (
-        <Disclosure class="rz-set-weitere" closed={tr("settingsMoreGroup")} open={tr("settingsLessGroup")}>
+        <Disclosure class="rz-set-weitere" closedLabel={tr("settingsMoreGroup")} openLabel={tr("settingsLessGroup")}>
           <div class="rz-set-felder">{more.map(field)}</div>
         </Disclosure>
       )}

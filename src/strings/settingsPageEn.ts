@@ -50,8 +50,8 @@ export const settingsPageEn: Record<keyof typeof settingsPageDe, string> = {
   briefSetup: "Walk through the first-start guide once more.",
   settingsMore: "More",
   settingsMoreGroup: "More settings",
-  settingsMoreAbout: "More about {name}",
+  settingsMoreAbout: "Show more about {name}",
   settingsLess: "Less",
-  settingsLessGroup: "Fewer settings",
-  settingsLessAbout: "Less about {name}",
+  settingsLessGroup: "Hide more settings",
+  settingsLessAbout: "Show less about {name}",
 };

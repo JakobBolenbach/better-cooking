@@ -214,7 +214,7 @@ describe("one store with the settings tab", () => {
     const names = [...g.root.querySelectorAll(".rz-set-feld summary")].map((s) => s.getAttribute("aria-label"));
     expect(group.getAttribute("aria-label")).toBe("More settings");
     expect(names.length).toBeGreaterThan(0);
-    expect(names.every((n) => n?.startsWith("More about "))).toBe(true);
+    expect(names.every((n) => n?.startsWith("Show more about "))).toBe(true);
     expect(names).not.toContain(group.getAttribute("aria-label"));
   });
 
@@ -319,7 +319,7 @@ describe("short texts and drafts", () => {
     expect(more.textContent).toContain("Automatic: Claude if set up");
   });
 
-  it("says Less and Less about X while a More is open, and Fewer settings for the group", async () => {
+  it("says Less and Less about X while a More is open, and Hide more settings for the group", async () => {
     await mount(
       fakeStore({ shopExperimental: true }, { claude: true, github: false }),
       { page: "settings" },
@@ -333,7 +333,22 @@ describe("short texts and drafts", () => {
       more.dispatchEvent(new Event("toggle"));
     });
     expect(summary.textContent).toBe("Less");
-    expect(summary.getAttribute("aria-label")).toBe(closedName.replace("More about ", "Less about "));
+    expect(summary.getAttribute("aria-label")).toBe(closedName.replace("Show more about ", "Show less about "));
+  });
+
+  it("the More settings group says Hide more settings while it is open", async () => {
+    await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
+    const group = g.root.querySelector<HTMLDetailsElement>("details.rz-set-weitere")!;
+    const summary = group.querySelector("summary")!;
+    expect([summary.textContent, summary.getAttribute("aria-label")]).toEqual(["More settings", "More settings"]);
+    await act(() => {
+      group.open = true;
+      group.dispatchEvent(new Event("toggle"));
+    });
+    expect([summary.textContent, summary.getAttribute("aria-label")]).toEqual([
+      "Hide more settings",
+      "Hide more settings",
+    ]);
   });
 
   it("a text is saved after typing stops, without leaving the field", async () => {
@@ -429,7 +444,7 @@ describe("an invalid text", () => {
   it("More names the setting for screen readers", async () => {
     await mount(fakeStore(), { page: "settings" }, { settingsStart: "look" });
     const summary = field("palette").closest(".rz-set-feld")!.querySelector("summary")!;
-    expect(summary.getAttribute("aria-label")).toBe("More about Colors");
+    expect(summary.getAttribute("aria-label")).toBe("Show more about Colors");
     expect(summary.textContent).toBe("More");
   });
 });

@@ -62,8 +62,8 @@ export function PartCompareView({ compare, name }: { compare: PartCompare; name:
   return (
     <Disclosure
       class="rz-vorher-nachher"
-      closed={tr("reviewLook", { part: name })}
-      open={tr("reviewLook", { part: name })}
+      closedLabel={tr("reviewLook", { part: name })}
+      openLabel={tr("reviewLook", { part: name })}
     >
       <section class="rz-vn-vorher" tabIndex={0} role="region" aria-label={`${tr("reviewBefore")}: ${name}`}>
         <h4 class="rz-vn-titel">{tr("reviewBefore")}</h4>
