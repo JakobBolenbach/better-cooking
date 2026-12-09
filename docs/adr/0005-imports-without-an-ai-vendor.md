@@ -1,6 +1,6 @@
 # 0005: Imports without an AI vendor
 
-- Status: Accepted
+- Status: Accepted, amended by 0022
 - Date: 2026-11-27 (proposed 2026-11-26)
 - Decided by: Jakob Bolenbach
 
