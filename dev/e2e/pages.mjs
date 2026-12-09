@@ -379,6 +379,23 @@ async function openLineShot({ page, shot, view }) {
   await page.waitForTimeout(350);
   await shot("receipts-review-open");
   await toggle(false);
+  await openHeadShot({ page, shot, view });
+}
+
+/** #538: the head opens on its pencil and shows the date and the time as the system pickers, filled with the read values; the shot shows them in Obsidian. */
+async function openHeadShot({ page, shot, view }) {
+  const head = page.locator(`${view} .rz-bon-kopfzeile`);
+  const pencil = head.locator(".rz-bon-kopfzeile-zeile .rz-symbol");
+  if ((await pencil.getAttribute("aria-expanded")) !== "true") await pencil.click();
+  const date = head.locator('input[type="date"]');
+  const time = head.locator('input[type="time"]');
+  await date.waitFor({ state: "visible", timeout: 3000 });
+  const [d, t] = [await date.inputValue(), await time.inputValue()];
+  if (d !== "2026-12-04" || t !== "12:34")
+    throw new Error(`the head pickers show ${d} / ${t}, expected 2026-12-04 / 12:34`);
+  await page.waitForTimeout(350);
+  await shot("receipts-review-head-open");
+  await pencil.click();
 }
 
 async function readReceiptText(ctx) {

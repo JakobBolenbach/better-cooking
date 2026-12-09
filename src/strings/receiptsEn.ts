@@ -36,7 +36,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsChain: "Store",
   receiptsChainAsk: "Store missing, please enter it.",
   receiptsChainGuessed: "Store read from the head: {chain}, please check.",
-  receiptsDateAsk: "Date missing or not readable, please enter it (for example 09.12.2026).",
+  receiptsDateAsk: "Date missing or not readable, please pick it.",
   receiptsGenericNote: "General reader: please check the lines and the sum.",
   receiptsFallbackNote: "The {chain} reader could not read this receipt, the general reader did. Please check.",
   receiptsChainUnknown: "Better Cooking does not know this store. Please confirm the name.",

@@ -1,6 +1,6 @@
 // The date forms a model answers with or the user types, made YYYY-MM-DD (ADR 0014, route 2).
 import { describe, expect, it } from "vitest";
-import { normTime, readAnswerDate } from "../../src/receipts/dateForms";
+import { normTime, pickedDate, pickedTime, readAnswerDate } from "../../src/receipts/dateForms";
 
 const TODAY = "2026-12-09";
 const read = (s: string) => readAnswerDate(s, TODAY);
@@ -79,5 +79,22 @@ describe("normTime", () => {
       "",
       "",
     ]);
+  });
+});
+
+describe("the picker values of the review head", () => {
+  it("takes a picked date as it is", () => {
+    expect(pickedDate("2026-12-04", TODAY)).toBe("2026-12-04");
+  });
+  it.each(["", "2026-02-31", "0002-12-04", "2031-01-01", "garbage"])(
+    "maps %j to an empty date (the error state)",
+    (v) => {
+      expect(pickedDate(v, TODAY)).toBe("");
+    },
+  );
+  it("takes a picked time and maps an empty one to no time", () => {
+    expect(pickedTime("12:34")).toBe("12:34");
+    expect(pickedTime("")).toBeUndefined();
+    expect(pickedTime("25:00")).toBeUndefined();
   });
 });

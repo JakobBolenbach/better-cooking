@@ -339,7 +339,7 @@ describe("review", () => {
 
   it("blocks Save for a date that is no date, and for an empty store name", async () => {
     await toReview(api());
-    await type(cell("Date"), "31.02.2026");
+    await type(cell("Date"), "2026-02-31");
     expect(byLabel("Save")!.disabled).toBe(true);
     await type(cell("Date"), "2026-12-04");
     expect(byLabel("Save")!.disabled).toBe(false);
@@ -608,11 +608,11 @@ describe("review of a receipt the general reader read", () => {
     expect(a.save.mock.calls[0][1].chain).toBe("Frischemarkt Beispiel");
   });
 
-  it("has no date: asks for it, blocks Save, and takes 04.12.2026 typed in", async () => {
+  it("has no date: asks for it, blocks Save, and takes a picked 2026-12-04", async () => {
     await toGeneric(api(), "Lidl\nBrot 5,00 B\nSumme 5,00\nBar 5,00\n");
     expect(g.root.textContent).toContain("Date missing");
     expect(saveButton().disabled).toBe(true);
-    await type(cell("Date"), "04.12.2026");
+    await type(cell("Date"), "2026-12-04");
     expect(saveButton().disabled).toBe(false);
     expect(g.root.textContent).not.toContain("Date missing");
   });
@@ -744,13 +744,13 @@ describe("the date of a draft and the replaced draft", () => {
     ["an AI picture read", "ai-photo", "gem-1"],
     ["a chain reader", "pdf", "rewe"],
   ] as const) {
-    it(`marks a missing date of ${name}, blocks Save and takes a typed 9.12.26`, async () => {
+    it(`marks a missing date of ${name}, blocks Save and takes a picked date`, async () => {
       const receipt = { ...rewe(), date: "", parser };
       await open(withDraft({ receipt, source, packHints: receipt.lines.map(() => "") }));
       expect(g.root.textContent).toContain("Date missing or not readable");
       expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(true);
       expect(saveButton().disabled).toBe(true);
-      await type(cell("Date"), "9.12.26");
+      await type(cell("Date"), "2026-12-09");
       expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(false);
       expect(g.root.textContent).not.toContain("Date missing");
       expect(saveButton().disabled).toBe(false);

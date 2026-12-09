@@ -44,6 +44,12 @@ export function normTime(s: string): string {
   return validTime(t) ? t : "";
 }
 
+/** What a date field (`<input type="date">`) hands over: `YYYY-MM-DD`, or "" while it is empty or a part is still missing. A date that does not exist or is not plausible is "" too, so the review shows the error state. */
+export const pickedDate = (value: string, today: string): string => readAnswerDate(value, today)?.date ?? "";
+
+/** What a time field (`<input type="time">`) hands over as the time of the receipt: `HH:MM`, or undefined when it is empty (a time is optional). */
+export const pickedTime = (value: string): string | undefined => normTime(value) || undefined;
+
 /** Month number of an English or German name or abbreviation; 0 when it is none. */
 const monthOf = (name: string): number => MONTHS[name.toLowerCase().replace("ä", "a").slice(0, 3)] ?? 0;
 

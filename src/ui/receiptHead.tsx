@@ -1,10 +1,10 @@
 // The head of the review (issue #514): one line "REWE · 4 Dec 2026 · 12:34 · €9.35" with a button that opens the four fields (store, date, time, total). The
 // fields start open when the store, the date or the time is missing or does not read; the status band says which. Part of the UI from src/ui/receiptReview.tsx.
-import { readAnswerDate } from "../receipts/dateForms";
+import { pickedDate, pickedTime } from "../receipts/dateForms";
 import { todayIso } from "../parse";
 import { decimalSeparator, formatDate, locale, tr } from "../i18n";
 import { headStartsOpen, moneyCell } from "../receiptEdit";
-import { safeChain, validDate } from "../receiptNote";
+import { safeChain, validDate, validTime } from "../receiptNote";
 import { formatCents } from "../receipts/amounts";
 import { COMMON_CHAINS } from "../receipts/chainNames";
 import type { Receipt } from "../receipts/types";
@@ -33,11 +33,12 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
     mode?: "decimal",
     list?: string,
     bad?: boolean,
+    kind: "text" | "date" | "time" = "text",
   ) => (
     <label class="rz-feld rz-bon-zelle">
       <span class="rz-feld-name">{label}</span>
       <input
-        type="text"
+        type={kind}
         inputMode={mode}
         list={list}
         class={bad ? "rz-bon-falsch" : undefined}
@@ -67,13 +68,22 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
           {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
           {text(
             tr("receiptsDate"),
-            r.date,
-            (v) => ({ ...r, date: readAnswerDate(v, todayIso())?.date ?? v.trim() }),
+            validDate(r.date) ? r.date : "",
+            (v) => ({ ...r, date: pickedDate(v, todayIso()) }),
             undefined,
             undefined,
             !validDate(r.date),
+            "date",
           )}
-          {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
+          {text(
+            tr("receiptsTime"),
+            r.time && validTime(r.time) ? r.time : "",
+            (v) => ({ ...r, time: pickedTime(v) }),
+            undefined,
+            undefined,
+            !!r.time && !validTime(r.time),
+            "time",
+          )}
           {text(
             tr("receiptsTotal"),
             formatCents(r.totalCents, sep),
