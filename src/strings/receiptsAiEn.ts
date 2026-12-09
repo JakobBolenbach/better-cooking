@@ -1,0 +1,34 @@
+// English interface strings of the picture route of the receipts (ADR 0014, route 2).
+import type { receiptsAiDe } from "./receiptsAiDe";
+
+export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
+  receiptsImageIntro:
+    "This is a picture. The plugin has no text recognition of its own for pictures, only your own AI can read it.",
+  receiptsErrType: "This file is neither a PDF nor a picture (PNG, JPEG, WebP or HEIC). It is not read.",
+  receiptsErrImageSize: "The picture is larger than 15 MB. Make it smaller or take a new photo.",
+  receiptsAiAsk:
+    "Your picture goes to {provider} (model {model}) only after your click, not before. The picture shows everything printed on the receipt, including the digits of your card, your loyalty number and the TSE data, and it goes to that provider. Its terms apply and your quota is used. The plugin does not store these details and does not ask for them.",
+  receiptsAiUnsure:
+    "The plugin does not know whether your model understands pictures. If it does not, the provider answers with an error.",
+  receiptsAiButton: "Read with my AI",
+  receiptsAiReading: "The AI is reading",
+  receiptsAiNone:
+    "To read pictures you need your own AI that takes pictures (Anthropic, OpenAI or compatible, for example Gemini). Set it up in the settings. Nothing was sent. A PDF with text needs no AI.",
+  receiptsAiNoImages:
+    "The model {model} at {provider} does not take pictures. Choose a model with picture input in the settings. Nothing was sent.",
+  receiptsAiDecode:
+    "The picture could not be read here (format or device). Save it as PNG or JPEG or take a screenshot. Nothing was sent.",
+  receiptsAiTooTall:
+    "The picture is too long for a receipt (more than 8 strips). Crop it or take a new photo. Nothing was sent.",
+  receiptsAiTooBig:
+    "The picture is still too big for one request after it was made smaller (4 MB per strip, 12 MB in all). Nothing was sent.",
+  receiptsAiPdfDraw:
+    "The pages of this PDF could not be drawn as a picture here. Take a screenshot or a photo of the receipt and choose that picture. Nothing was sent.",
+  receiptsAiNoJson: "The AI's answer was not a readable receipt. You can try again.",
+  receiptsAiNotReceipt: "The AI sees no receipt in the picture ({reason}).",
+  receiptsAiNoDate: "The AI found no date. Try a clearer picture that shows the head of the receipt.",
+  receiptsAiNoTotal: "The AI found no total. Then this is not a complete receipt.",
+  receiptsAiNoLines: "The AI found no item lines.",
+  receiptsAiCheck:
+    "Your AI read these lines from the picture and they can be wrong. Compare them with the receipt before you save.",
+};

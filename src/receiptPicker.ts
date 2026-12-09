@@ -1,4 +1,4 @@
-// Obsidian's own picker over the PDFs of the vault, the first way into the import of a receipt (ADR 0014: "a file from the vault first, a file from the
+// Obsidian's own picker over the PDFs and pictures of the vault, the first way into the import of a receipt (ADR 0014: "a file from the vault first, a file from the
 // device second"; a scan the phone saved into the vault shows up here). Nothing is read until a file is chosen. Obsidian layer; the rest is src/ui/receiptsPage.tsx.
 // The modal class is made when the picker opens, so that loading this file needs nothing of Obsidian.
 import { FuzzySuggestModal, Notice, type App, type TFile } from "obsidian";
@@ -28,11 +28,14 @@ function modalOf(app: App, files: TFile[], done: (f: TFile | undefined) => void)
   })(app);
 }
 
-/** The PDF the user picks from the vault (newest first); undefined when there is none or the picker is closed. */
-export function pickPdfFromVault(app: App): Promise<PickedFile | undefined> {
+/** The extensions the picker lists: a PDF, or a picture for the user's own AI (ADR 0014, route 2). */
+const EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif"];
+
+/** The PDF or picture the user picks from the vault (newest first); undefined when there is none or the picker is closed. */
+export function pickReceiptFromVault(app: App): Promise<PickedFile | undefined> {
   const files = app.vault
     .getFiles()
-    .filter((f) => f.extension.toLowerCase() === "pdf")
+    .filter((f) => EXTENSIONS.includes(f.extension.toLowerCase()))
     .sort((a, b) => b.stat.mtime - a.stat.mtime);
   if (!files.length) {
     new Notice(tr("receiptsNoPdfInVault"));

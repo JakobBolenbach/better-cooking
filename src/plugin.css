@@ -5412,6 +5412,13 @@ settings:
   flex-wrap: wrap;
   gap: 8px;
 }
+/* The offer to read a picture with the own AI: the text, then the button. */
+.rz-bon-ki {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
 /* The cells of the header and of a line: as many columns as fit, one on a phone. */
 .rz-bon-felder {
   display: grid;

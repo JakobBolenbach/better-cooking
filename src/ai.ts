@@ -104,7 +104,8 @@ export function material(content: string, source?: string): string {
 export function aiRequest(
   s: AiSettings,
   key: string | null,
-  content: string,
+  /** The text, or content blocks with pictures (src/aiVision.ts). */
+  content: string | unknown[],
   system = INSTRUCTIONS,
   /** Anthropic only; the connection test (#197) needs a few tokens. */
   maxTokens = 8192,

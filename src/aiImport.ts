@@ -118,7 +118,7 @@ export async function sendAi(
   return second;
 }
 
-async function sendOnce(request: ReturnType<typeof aiRequest>): Promise<Sent> {
+export async function sendOnce(request: ReturnType<typeof aiRequest>): Promise<Sent> {
   try {
     const res = await requestUrl(request);
     let json: unknown = null;

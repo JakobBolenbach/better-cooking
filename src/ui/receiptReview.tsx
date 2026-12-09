@@ -89,6 +89,12 @@ export function ReceiptReview(p: {
   return (
     <div class="rz-bon">
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
+      {p.draft.source === "ai-photo" && (
+        <p class="rz-hinweis rz-hinweis-warn">
+          <Icon n="warnung" large={16} />
+          {tr("receiptsAiCheck")}
+        </p>
+      )}
       <Header r={r} onChange={v.setReceipt} />
       {!chainKnown(safeChain(r.chain)) && <p class="rz-hinweis rz-hinweis-warn">{tr("receiptsChainUnknown")}</p>}
       <Summary r={r} />

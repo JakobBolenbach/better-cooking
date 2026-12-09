@@ -6,7 +6,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsCommand: "Import a receipt",
   receiptsImportButton: "Import a receipt",
   receiptsIntro:
-    "Read a digital receipt (a PDF with text, for example the eBon of REWE, Penny or Kaufland) or pasted text. You check the lines and correct single fields. A note is only made in your vault when you save. Nothing is sent over the network.",
+    "Read a digital receipt (a PDF with text, for example the eBon of REWE, Penny or Kaufland) or pasted text. A photo, a screenshot or a PDF without text is read only by your own AI, and only after your click. You check the lines and correct single fields. A note is only made in your vault when you save. A PDF with text and pasted text are not sent over the network.",
   receiptsWarn:
     "The notes hold what you bought and lie in the folder Private, which is not encrypted. If your vault is in a public git repository or a shared folder, others can see your purchases. The plugin never copies card numbers, payment data or TSE data into the note.",
   receiptsFromVault: "Choose a file from the vault",
@@ -15,15 +15,14 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsPastePlaceholder: "Paste the text of the receipt here",
   receiptsPasteRead: "Read text",
   receiptsReading: "Reading",
-  receiptsPickPlaceholder: "Search a PDF in the vault",
-  receiptsNoPdfInVault: "There is no PDF in the vault.",
+  receiptsPickPlaceholder: "Search a PDF or a picture in the vault",
+  receiptsNoPdfInVault: "There is no PDF and no picture in the vault.",
   receiptsLimit:
-    "Without your own AI that takes pictures, only receipts as a PDF with text can be read. This plugin does not read photos or screenshots yet.",
+    "Without your own AI that takes pictures, only receipts as a PDF with text can be read. Photos, screenshots and PDFs without text are read only by your own AI.",
   receiptsErrSize: "The file is larger than 5 MB. A receipt is smaller.",
   receiptsErrPages: "The PDF has more than 10 pages. A receipt has one or two.",
   receiptsErrItems: "The PDF holds too much text for a receipt.",
-  receiptsErrScan:
-    "The PDF has no text layer, it is a scan or a photo. Reading pictures with your own AI is planned and not built yet.",
+  receiptsErrScan: "The PDF has no text layer, it is a scan or a photo. Only your own AI can read it.",
   receiptsErrFailed: "The PDF could not be opened.",
   receiptsErrEmpty: "No text was found.",
   receiptsErrLayout:

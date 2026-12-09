@@ -70,6 +70,7 @@ import { RELEASES } from "./strings/whatsNew";
 import { localStore, type LocalStore } from "./localStore";
 import { ReceiptHistoryService } from "./receiptHistoryService";
 import { ReceiptsService } from "./receiptsService";
+import { receiptVision } from "./receiptVision";
 import { watchReceipts } from "./receiptWatch";
 
 export default class BetterCookingPlugin extends Plugin {
@@ -154,6 +155,7 @@ export default class BetterCookingPlugin extends Plugin {
     settings: () => this.settings,
     lists: this.lists,
     stores: this.stores,
+    vision: receiptVision({ settings: () => this.settings, ai: () => this.ai(), aiKey: () => this.aiKey() }),
   });
   /** The history of the receipts, read only (ADR 0014, src/receiptHistoryService.ts). */
   receiptHistory = new ReceiptHistoryService(this.receipts);
