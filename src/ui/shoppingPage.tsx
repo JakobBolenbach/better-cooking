@@ -58,7 +58,7 @@ export function ShoppingPage(p: {
     titles,
   });
   return (
-    <div class="rz-uebersicht rz-einkauf" ref={root}>
+    <div class="rz-uebersicht rz-seite-schmal rz-einkauf" ref={root}>
       <PageTitle
         title={tr("pageShopping")}
         note={{ label: tr("shoppingOpenNote"), onOpen: p.onOpenNote }}

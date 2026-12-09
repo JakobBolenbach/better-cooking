@@ -463,6 +463,7 @@ settings:
     .rz-knopf-gross,
     .rz-chip,
     .rz-zurueck,
+    .rz-zurueck-seite,
     .rz-zutat,
     .rz-zeit,
     .rz-kugel,
@@ -865,7 +866,7 @@ settings:
 .rz-root .rz-link:hover {
   text-decoration: underline;
 }
-.rz-root .rz-einkauf {
+.rz-root .rz-link.rz-einkauf {
   margin-top: 14px;
 }
 
@@ -3156,21 +3157,53 @@ settings:
   overflow-wrap: anywhere;
 }
 
-/* ---------- Shopping list page (issue #64) ---------- */
-.rz-uebersicht:is(.rz-einkauf, .rz-da) {
+/* ---------- Page frame of every sub-page (#508, docs/design-guide.md) ----------
+   The root of a sub-page carries rz-seite-schmal (one column, at most 760 px); PageTitle builds the title row
+   (rz-seite-titelzeile: back, title growing, note button), so no page can put its title elsewhere. */
+.rz-uebersicht.rz-seite-schmal {
   max-width: 760px;
 }
-:is(.rz-einkauf, .rz-da) .rz-ue-titelzeile {
+.rz-seite-titelzeile {
   justify-content: flex-start;
 }
-:is(.rz-einkauf, .rz-da) .rz-ek-titel {
+.rz-seite-titelzeile .rz-ek-titel {
   flex: 1;
   min-width: 0;
   font-size: 30px;
 }
 @container rz (min-width: 860px) {
-  :is(.rz-einkauf, .rz-da) .rz-ek-titel {
+  .rz-seite-titelzeile .rz-ek-titel {
     font-size: 34px;
+  }
+}
+/* Back is a 44 px arrow beside the title; with its target named, a container of 560 px and more puts it on a row of its own above the title (large-title pattern), arrow and name. */
+.rz-seite-titelzeile > .rz-symbol {
+  width: 44px;
+  height: 44px;
+}
+.rz-seite-titelzeile .rz-zurueck-seite span {
+  display: none;
+}
+@container rz (min-width: 560px) {
+  .rz-seite-titelzeile {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .rz-root .rz-seite-titelzeile > .rz-zurueck-seite {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    margin: 0 100% 0 -6px;
+    --rz-pad: 0 12px 0 4px;
+    color: var(--k-akzent-tinte);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .rz-seite-titelzeile .rz-zurueck-seite span {
+    display: inline;
   }
 }
 /* On the narrow layout the secondary button is only the icon. */
@@ -3513,9 +3546,6 @@ settings:
 }
 
 /* ---------- Meal plan page (issue #65) ---------- */
-.rz-uebersicht.rz-plan {
-  max-width: 900px;
-}
 .rz-plan-woche-kopf {
   display: flex;
   align-items: center;
@@ -4045,10 +4075,7 @@ settings:
 }
 
 /* ---------- First-start guide (#195) ---------- */
-.rz-uebersicht.rz-setup {
-  max-width: 720px;
-}
-.rz-setup .rz-ue-kopf {
+.rz-setup:not(.rz-setup-aendern) .rz-ue-kopf {
   gap: 8px;
 }
 .rz-setup .rz-setup-titel {
@@ -5528,9 +5555,6 @@ settings:
 }
 
 /* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */
-.rz-vl-seite {
-  max-width: 720px;
-}
 .rz-vl-jahr {
   max-width: 200px;
 }

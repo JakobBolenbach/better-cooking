@@ -8,6 +8,7 @@
 import type { IconName } from "./icons";
 import type { Key } from "../i18n";
 import type { EscapeLayer } from "./keyboard";
+import { pageAllowed } from "../priceSwitch";
 
 /** "change" is the old name of "settings" (#219, #250); a request for it shows the page "settings". */
 export type Page =
@@ -23,6 +24,39 @@ export type Page =
   | "stores"
   | "shopPlan"
   | "change";
+
+/** The name of the page Back leads to, for the label next to the arrow; none for a page without a name of its own (the setup guide). */
+const LABEL: Record<Page, Key | undefined> = {
+  overview: "appName",
+  shopping: "pageShopping",
+  plan: "pagePlan",
+  cook: "pageCook",
+  cards: "pageCards",
+  receipts: "pageReceipts",
+  receiptHistory: "pageReceiptHistory",
+  settings: "settingsTitle",
+  change: "settingsTitle",
+  stores: "storesPageTitle",
+  shopPlan: "shopPlanTitle",
+  setup: undefined,
+};
+export const pageLabelKey = (p: Page): Key | undefined => LABEL[p];
+
+/** Pages Back leads away from to the page they were opened from (several ways in: a button, the sidebar, a command, the settings tab). */
+const TRACKED: readonly Page[] = ["stores", "cards", "receipts", "receiptHistory", "shopPlan"];
+export type Origins = Partial<Record<Page, Page>>;
+
+/** Where each tracked page was opened from, after a move from `from` to `to`: every way into a tracked page records it anew, so none is stale. */
+export function enterPage(origins: Origins, from: Page, to: Page): Origins {
+  const target = canonicalPage(to);
+  if (!TRACKED.includes(target) || canonicalPage(from) === target) return origins;
+  return { ...origins, [target]: canonicalPage(from) };
+}
+
+/** The page Back leads to from `page`: where it was opened from, the shopping list if that is not known or not available (price comparison off). */
+export function backTarget(origins: Origins, page: Page, priceOn: boolean): Page {
+  return pageAllowed(origins[canonicalPage(page)] ?? "shopping", priceOn);
+}
 
 export const canonicalPage = (p: Page): Page => (p === "change" ? "settings" : p);
 

@@ -12,7 +12,7 @@ import { Sidebar } from "./sidebar";
 import { dialogFor } from "./keyboard";
 import { AppOverview } from "./appOverview";
 import { SubPage } from "./subPages";
-import { blocksPageChange, type Page } from "./pages";
+import { blocksPageChange } from "./pages";
 import { usePlanUi } from "./planUi";
 import { useCardsUi } from "./cardsUi";
 import { usePageNav } from "./usePageNav";
@@ -65,7 +65,7 @@ export function App(p: AppProps) {
   }, [p.priceComparison]);
   // An opened item whose line is gone (the note changed) is no layer any more.
   const openRowShown = useMemo(() => rowExists(p.shopping, shoppingUi.openRow), [p.shopping, shoppingUi.openRow]);
-  const { page, goPage, slash } = usePageNav({
+  const pageNav = usePageNav({
     initial: firstPage(p.setup, p.start, p.goto),
     priceOn: p.priceComparison === true,
     goto: p.goto,
@@ -102,26 +102,18 @@ export function App(p: AppProps) {
       },
     },
   });
+  const { page, goPage, slash } = pageNav;
   // The category the page "Settings" opens on: the preview's, or one a step of the guide pointed to; the list again after leaving.
   const [settingsCat, setSettingsCat] = useState<SettingsStart | undefined>(p.settingsStart);
   const [settingsBack, setSettingsBack] = useState<(() => void) | null>(null);
   useEffect(() => {
     if (page !== "settings") setSettingsCat(undefined);
   }, [page]);
-  // The pages "Stores & prices", "Shopping plan", "Cards", "Receipts" and "Purchase history" go back to the page they were opened from (shopping list or settings): one place.
-  const origin = useRef<Partial<Record<Page, Page>>>({});
-  const goTracked = (pg: Page) => {
-    if (
-      (pg === "stores" || pg === "cards" || pg === "receipts" || pg === "receiptHistory" || pg === "shopPlan") &&
-      page !== pg
-    )
-      origin.current[pg] = page;
-    return goPage(pg);
-  };
+  // The pages "Stores & prices", "Shopping plan", "Cards", "Receipts" and "Purchase history" go back to the page they were opened from (usePageNav keeps it).
+  const leaveTarget = pageNav.backTarget();
   const leave = () => {
-    const back = origin.current[page] ?? "shopping";
-    if (back === "settings") setSettingsCat("shopping");
-    goPage(back);
+    if (leaveTarget === "settings") setSettingsCat("shopping");
+    goPage(leaveTarget, { back: true });
   };
   const setup = useSetup({
     host: p.setup,
@@ -224,14 +216,15 @@ export function App(p: AppProps) {
             shoppingUi={shoppingUi}
             storesUi={storesUi}
             shopPlanUi={shopPlanUi}
-            onPage={goTracked}
+            onPage={goPage}
             onSettings={() => {
               setSettingsCat("shopping");
-              goTracked("settings");
+              goPage("settings");
             }}
             planUi={planUi}
             cardsUi={cardsUi}
             onLeave={leave}
+            leaveTo={leaveTarget}
             onRecipe={setOpenPath}
             onCook={startCooking}
             onBack={() => goPage("overview")}

@@ -104,7 +104,7 @@ export function CookPage(p: {
     title?.focus();
   };
   return (
-    <div class="rz-uebersicht rz-da" ref={page}>
+    <div class="rz-uebersicht rz-seite-schmal rz-da" ref={page}>
       <PageTitle title={tr("pageCook")} onBack={p.onBack} />
       <p class="rz-da-intro">{tr("cookIntro")}</p>
       <label class="rz-feld rz-da-feld">

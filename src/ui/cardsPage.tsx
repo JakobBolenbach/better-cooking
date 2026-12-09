@@ -44,7 +44,7 @@ function Row(p: { c: CardEntry; ui: CardsUi }) {
   );
 }
 
-export function CardsPage(p: { api: CardsApi; ui: CardsUi; onBack: () => void }) {
+export function CardsPage(p: { api: CardsApi; ui: CardsUi; onBack: () => void; backLabel?: string }) {
   const cards = useMemo(() => readCards(p.api.text), [p.api.text]);
   const { ui } = p;
   const shown = ui.shown && cards.find((c) => c.index === ui.shown!.index && c.name === ui.shown!.name);
@@ -54,11 +54,12 @@ export function CardsPage(p: { api: CardsApi; ui: CardsUi; onBack: () => void })
   }, [ui.shown, shown]);
   const current = (c: CardEntry) => readCards(p.api.text).find((x) => x.index === c.index && x.name === c.name);
   return (
-    <div class="rz-uebersicht rz-kk">
+    <div class="rz-uebersicht rz-seite-schmal rz-kk">
       <PageTitle
         title={tr("pageCards")}
         note={{ label: tr("cardsOpenNote"), onOpen: p.api.onOpenNote }}
         onBack={p.onBack}
+        backLabel={p.backLabel}
       />
       {p.api.conflict && <ListConflict kind="cards" files={p.api.conflict} onChoose={(f) => p.api.onChooseNote?.(f)} />}
       <p class="rz-ue-info">{tr("cardsIntro")}</p>
