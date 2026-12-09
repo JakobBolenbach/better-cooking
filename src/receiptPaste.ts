@@ -48,6 +48,16 @@ export function pasteKind(dt: PasteData | null | undefined, intoField: boolean):
   return pastedFiles(dt).length > 0 ? "file" : "none";
 }
 
+/** Where the target of a paste is, seen from the page: inside it, around it (an ancestor: the tab or view Obsidian focuses), nothing (the body), or somewhere else. */
+export type PasteWhere = "inside" | "around" | "bare" | "elsewhere";
+
+/**
+ * Whether a paste is this page's: from inside it always; from the element around it (the focus Obsidian leaves on the tab after a click on the page) or from no
+ * element at all only while the page is the tab in front and shown. Never from another element (an editor or a field of another tab).
+ */
+export const pasteIsMine = (where: PasteWhere, inFront: boolean): boolean =>
+  where === "inside" || ((where === "around" || where === "bare") && inFront);
+
 /** What the paste of file(s) is: the same decision as for a drop (one file, or the message for none or several). */
 export const decidePaste = (dt: PasteData | null | undefined): DropChoice => decideDrop(pastedFiles(dt), []);
 
@@ -66,7 +76,7 @@ const blocked = (): PictureChoice => ({ ok: false, message: tr("receiptsPasteBlo
 
 /**
  * The button "Paste picture": the pictures on the clipboard, read only on the tap. None gives a message that says what to do; so does a platform without
- * `clipboard.read` or a refused permission (Obsidian on a phone may do either): that one is `blocked`, so that the page stops offering the button.
+ * `clipboard.read` or a refused permission (Obsidian on a phone may do either): that one is `blocked`, so that the page offers a paste target (a field to long-press) in place of the button.
  */
 export async function clipboardPicture(
   clipboard: ClipboardLike | undefined,

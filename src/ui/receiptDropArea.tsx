@@ -16,12 +16,26 @@ export function DropOverlay() {
   );
 }
 
-/** The permanent drop zone of the import step (desktop only): says beforehand that a file can be dragged here, and lights up while one is over the page. */
-export function DropZone(p: { over: boolean; pasteKey: string }) {
+/**
+ * The permanent drop zone of the import step (desktop only): says beforehand that a file can be dragged here, and lights up while one is over the page. It is
+ * a target for the keyboard too: a click gives it the focus (so that Ctrl+V lands on the page), Enter and Space open the choice from the device.
+ */
+export function DropZone(p: { over: boolean; pasteKey: string; onChoose: () => void }) {
   return (
-    <div class={p.over ? "rz-bon-zone rz-bon-zone-an" : "rz-bon-zone"} aria-hidden="true">
+    <div
+      class={p.over ? "rz-bon-zone rz-bon-zone-an" : "rz-bon-zone"}
+      role="button"
+      tabIndex={0}
+      aria-label={tr("receiptsZoneLabel")}
+      onClick={(e) => (e.currentTarget as HTMLElement).focus()}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        p.onChoose();
+      }}
+    >
       <Icon n="herunter" large={22} />
-      <span>{p.over ? tr("receiptsDropHere") : tr("receiptsDropZone", { key: p.pasteKey })}</span>
+      <span aria-hidden="true">{p.over ? tr("receiptsDropHere") : tr("receiptsDropZone", { key: p.pasteKey })}</span>
     </div>
   );
 }

@@ -5936,3 +5936,60 @@ settings:
   position: sticky;
   top: 40%;
 }
+/* The card of the chosen file on the import step (#537), in the place of the drop zone: thumbnail, name and size, "Remove". */
+.rz-bon-gewaehlt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
+}
+.rz-bon-vorschau {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--k-r-s);
+  background: var(--k-akzent-zart);
+  color: var(--k-tinte-weich);
+}
+.rz-bon-vorschau img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rz-bon-gewaehlt-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rz-bon-gewaehlt-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rz-bon-gewaehlt-hinweis {
+  margin: 0;
+}
+/* The zone is a keyboard target (Enter and Space choose a file; a click gives it the focus for Ctrl+V). */
+.rz-bon-zone {
+  cursor: pointer;
+}
+.rz-root .rz-bon-zone:focus-visible {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 2px;
+}
+/* The paste target of a phone that may not read the clipboard: a field that stays empty. */
+.rz-bon-ziel {
+  flex: 1 1 14rem;
+  min-height: 44px;
+  resize: none;
+}

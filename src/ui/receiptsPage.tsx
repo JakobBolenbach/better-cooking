@@ -10,6 +10,7 @@ import { DropZone, useDrop } from "./receiptDropArea";
 import { visionBlock } from "../receiptsAi";
 import { PastePictureButton, usePaste } from "./receiptPasteArea";
 import { ReceiptAiBox } from "./receiptAiBox";
+import { ChosenFile } from "./receiptChosen";
 import { SavedStep } from "./receiptSaved";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
@@ -84,7 +85,7 @@ function ImportStep(p: {
   takeDropped?: () => PickedFile | undefined;
 }) {
   const [text, setText] = useState("");
-  const { busy, message, pending, run, readPicked, openFile, readWithAi, refuse } = useImportRead(
+  const { busy, message, note, pending, pasted, clear, run, readPicked, openFile, readWithAi, refuse } = useImportRead(
     p.api,
     p.onDraft,
     p.takeDropped,
@@ -96,7 +97,8 @@ function ImportStep(p: {
   const aiPrimary = !!pending && !visionBlock(ai);
   const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, refuse);
-  const choose = (c: DropChoice) => applyChoice(c, openFile, refuse);
+  const choose = (c: DropChoice) => applyChoice(c, (f) => openFile(f, true), refuse);
+  const chosen = pending ? { source: pending, pasted } : undefined;
   usePaste(drop.ref, busy, choose, (t) => {
     setText(t);
     setPasteOpen(true);
@@ -104,7 +106,11 @@ function ImportStep(p: {
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
       <p class="rz-ue-info">{tr(ai.state === "ready" ? "receiptsIntro" : "receiptsIntroNoAi")}</p>
-      {p.api.drop && <DropZone over={drop.over} pasteKey={p.api.drop.pasteKey} />}
+      {chosen && <ChosenFile chosen={chosen} busy={busy} onRemove={clear} />}
+      {chosen && note && <p class="rz-leise rz-bon-gewaehlt-hinweis">{note}</p>}
+      {!chosen && p.api.drop && (
+        <DropZone over={drop.over} pasteKey={p.api.drop.pasteKey} onChoose={() => file.current?.click()} />
+      )}
       <div class="rz-bon-wahl">
         <button
           type="button"

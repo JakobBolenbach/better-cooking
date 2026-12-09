@@ -113,7 +113,7 @@ describe("import", () => {
   it("opens the text field behind a row, and makes Read text the main button once there is text", async () => {
     await mount(api());
     expect(g.root.querySelector("textarea")).toBeNull();
-    const row = byLabel("Paste the text instead")!;
+    const row = byLabel("Paste the text of the receipt")!;
     expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(byLabel("Choose from Obsidian")!.classList.contains("rz-knopf-haupt")).toBe(true);
     await tap(row);
@@ -128,7 +128,7 @@ describe("import", () => {
 
   it("closes the field with text in it: the file is main again, the text is kept, the row keeps the focus", async () => {
     await mount(api());
-    const row = byLabel("Paste the text instead")!;
+    const row = byLabel("Paste the text of the receipt")!;
     await tap(row);
     await type(g.root.querySelector("textarea")!, "some text");
     await tap(row);

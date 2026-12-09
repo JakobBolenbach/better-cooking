@@ -60,6 +60,22 @@ export function previewReceiptStart(mode: string | null): ReceiptDraft | undefin
   return undefined;
 }
 
+/** A small invented picture (a striped receipt) as PNG bytes, so that the card of the chosen file has a thumbnail to show. */
+function pictureBytes(): ArrayBuffer {
+  const c = activeDocument.body.createEl("canvas");
+  c.width = 60;
+  c.height = 90;
+  const g = c.getContext("2d");
+  if (!g) return new ArrayBuffer(4);
+  g.fillStyle = "#faf6ee";
+  g.fillRect(0, 0, 60, 90);
+  g.fillStyle = "#6b5b4f";
+  for (let y = 8; y < 84; y += 7) g.fillRect(6, y, 20 + ((y * 7) % 28), 2);
+  c.remove();
+  const bin = atob(c.toDataURL("image/png").split(",")[1]);
+  return Uint8Array.from(bin, (ch) => ch.charCodeAt(0)).buffer;
+}
+
 export function previewReceipts(o: { mode: string | null; priceBook?: boolean }): ReceiptsApi {
   return {
     keepOriginalPreset: false,
@@ -75,7 +91,7 @@ export function previewReceipts(o: { mode: string | null; priceBook?: boolean })
         ? {
             ok: false,
             message: tr("receiptsImageIntro"),
-            aiSource: { name: f.name, data: new ArrayBuffer(4), kind: "image", fileKind: "png" },
+            aiSource: { name: f.name, data: pictureBytes(), kind: "image", fileKind: "png" },
           }
         : { ok: true, draft: draftOf(REWE_BON, true) },
     aiInfo: () => ({

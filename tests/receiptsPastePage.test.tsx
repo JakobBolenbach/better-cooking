@@ -192,8 +192,23 @@ describe("the button Paste picture", () => {
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain(
       "does not let Better Cooking read the clipboard",
     );
-    expect(g.root.querySelector('[role="alert"]')?.textContent).not.toContain("text field");
     expect(byLabel("Paste picture")).toBeUndefined();
+    // In its place stands a paste target, not nothing (#537).
+    expect(g.root.querySelector<HTMLTextAreaElement>("textarea[data-paste-target]")?.placeholder).toBe(
+      "Long-press here and choose Paste",
+    );
+  });
+  it("takes a picture pasted into the paste target, and hands a text to the text field", async () => {
+    setNavigator({});
+    const a = api({ drop: undefined });
+    await mount(a);
+    await tap();
+    const target = g.root.querySelector("textarea[data-paste-target]")!;
+    const text = await paste(target, { types: ["text/plain"], getData: () => "REWE 1,00" });
+    expect(text.defaultPrevented).toBe(true);
+    expect(g.root.querySelectorAll("textarea")[1]?.value).toBe("REWE 1,00");
+    await paste(g.root.querySelector("textarea[data-paste-target]")!, { files: [fake("image.png")], types: ["Files"] });
+    expect(a.readFile).toHaveBeenCalledTimes(1);
   });
   it("is blocked at once where the permission is known to be denied", async () => {
     const read = vi.fn();
@@ -202,6 +217,7 @@ describe("the button Paste picture", () => {
     await tap();
     expect(read).not.toHaveBeenCalled();
     expect(byLabel("Paste picture")).toBeUndefined();
+    expect(g.root.querySelector("textarea[data-paste-target]")).not.toBeNull();
   });
   it("takes nothing from an answer that comes after the page has gone", async () => {
     let answer: (v: unknown) => void = () => undefined;
@@ -215,5 +231,60 @@ describe("the button Paste picture", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(a.readFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("the chosen file and where a paste is taken (#537)", () => {
+  it("takes a paste whose target is the tab around the page, only while that tab is the one in front", async () => {
+    const leaf = document.createElement("div");
+    leaf.className = "workspace-leaf";
+    g.root.replaceWith(leaf);
+    leaf.append(g.root);
+    const a = api();
+    await mount(a);
+    const away = await paste(leaf, { files: [fake("image.png")], types: ["Files"] });
+    expect(away.defaultPrevented).toBe(false);
+    leaf.classList.add("mod-active");
+    const front = await paste(leaf, { files: [fake("image.png")], types: ["Files"] });
+    expect(front.defaultPrevented).toBe(true);
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    // An element beside the page (not around it) is never ours.
+    const other = document.createElement("div");
+    document.body.append(other);
+    const beside = await paste(other, { files: [fake("image.png")], types: ["Files"] });
+    other.remove();
+    expect(beside.defaultPrevented).toBe(false);
+  });
+  it("shows the pasted picture as the chosen file in place of the drop zone, and Remove gives the zone back", async () => {
+    const create = vi.fn(() => "blob:x");
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+    const a = api();
+    await mount(a);
+    expect(g.root.querySelector(".rz-bon-zone")).not.toBeNull();
+    await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("image.png")], types: ["Files"] });
+    const card = g.root.querySelector(".rz-bon-gewaehlt")!;
+    expect(card.textContent).toContain("Pasted picture");
+    expect(card.querySelector("img")?.getAttribute("src")).toBe("blob:x");
+    expect(g.root.querySelector(".rz-bon-zone")).toBeNull();
+    expect(g.root.querySelector(".rz-hinweis-warn")).toBeNull();
+    await act(async () => byLabel("Remove")!.click());
+    expect(revoke).toHaveBeenCalledWith("blob:x");
+    expect(g.root.querySelector(".rz-bon-gewaehlt")).toBeNull();
+    expect(g.root.querySelector(".rz-bon-zone")).not.toBeNull();
+    expect(g.root.textContent).not.toContain("Google Gemini");
+  });
+  it("makes the drop zone a keyboard target: focus on click, Enter opens the choice from the device", async () => {
+    await mount(api());
+    const zone = g.root.querySelector<HTMLElement>(".rz-bon-zone")!;
+    expect(zone.getAttribute("role")).toBe("button");
+    expect(zone.tabIndex).toBe(0);
+    const click = vi.spyOn(g.root.querySelector<HTMLInputElement>('input[type="file"]')!, "click");
+    await act(async () => zone.click());
+    expect(document.activeElement).toBe(zone);
+    await act(async () => {
+      zone.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(click).toHaveBeenCalledTimes(1);
   });
 });
