@@ -28,8 +28,6 @@ export const receiptsAiDe = {
     "Die Seiten dieses PDFs konnten hier nicht als Bild gezeichnet werden. Mach einen Screenshot oder ein Foto des Kassenbons und wähle das Bild. Es wurde nichts gesendet.",
   receiptsAiNoJson: "Die Antwort der KI war kein lesbarer Kassenbon. Du kannst es noch einmal versuchen.",
   receiptsAiNotReceipt: "Die KI sieht auf dem Bild keinen Kassenbon ({reason}).",
-  receiptsAiNoDate:
-    "Die KI hat kein Datum gefunden. Versuche es mit einem klareren Bild, auf dem der Kopf des Bons zu sehen ist.",
   receiptsAiNoTotal: "Die KI hat keine Summe gefunden. Dann ist es kein vollständiger Kassenbon.",
   receiptsAiNoLines: "Die KI hat keine Artikelzeilen gefunden.",
   receiptsAiCrop: "Schneide das Foto auf den Bon zu. Das spart Kontingent und liest genauer.",

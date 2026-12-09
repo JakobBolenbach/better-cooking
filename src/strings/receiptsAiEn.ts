@@ -30,7 +30,6 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
     "The pages of this PDF could not be drawn as a picture here. Take a screenshot or a photo of the receipt and choose that picture. Nothing was sent.",
   receiptsAiNoJson: "The AI's answer was not a readable receipt. You can try again.",
   receiptsAiNotReceipt: "The AI sees no receipt in the picture ({reason}).",
-  receiptsAiNoDate: "The AI found no date. Try a clearer picture that shows the head of the receipt.",
   receiptsAiNoTotal: "The AI found no total. Then this is not a complete receipt.",
   receiptsAiNoLines: "The AI found no item lines.",
   receiptsAiCrop: "Crop the photo to the receipt. It saves quota and reads more exactly.",
