@@ -4,6 +4,7 @@
 // the top of the category they belong to; "Run the setup again" is an option of "Advanced". All options come from the one
 // definition the settings tab uses (src/settingsSpec.ts); opening or going back saves nothing, a field saves as it is changed.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { Disclosure } from "./disclosure";
 import { CHANGE_STEPS, changeFacts, changeLine, type ChangeStep } from "../setupChange";
 import { CATEGORIES, GUIDED, type Category, type SettingsStart } from "../settingsCategories";
 import { specsIn } from "../settingsSpecs";
@@ -134,10 +135,9 @@ function CategoryPage(
           .map(field)}
       </div>
       {more.length > 0 && (
-        <details class="rz-set-weitere">
-          <summary aria-label={tr("settingsMoreGroup")}>{tr("settingsMoreGroup")}</summary>
+        <Disclosure class="rz-set-weitere" closed={tr("settingsMoreGroup")} open={tr("settingsLessGroup")}>
           <div class="rz-set-felder">{more.map(field)}</div>
-        </details>
+        </Disclosure>
       )}
       {p.category === "shopping" && (p.onCards || p.onReceipts || p.onHistory) && (
         <div class="rz-bon-wahl">

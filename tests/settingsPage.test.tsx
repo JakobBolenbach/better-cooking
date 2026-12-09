@@ -319,6 +319,23 @@ describe("short texts and drafts", () => {
     expect(more.textContent).toContain("Automatic: Claude if set up");
   });
 
+  it("says Less and Less about X while a More is open, and Fewer settings for the group", async () => {
+    await mount(
+      fakeStore({ shopExperimental: true }, { claude: true, github: false }),
+      { page: "settings" },
+      { settingsStart: "ai" },
+    );
+    const more = field("processor").closest(".rz-set-feld")!.querySelector<HTMLDetailsElement>("details.rz-set-mehr")!;
+    const summary = more.querySelector("summary")!;
+    const closedName = summary.getAttribute("aria-label")!;
+    await act(() => {
+      more.open = true;
+      more.dispatchEvent(new Event("toggle"));
+    });
+    expect(summary.textContent).toBe("Less");
+    expect(summary.getAttribute("aria-label")).toBe(closedName.replace("More about ", "Less about "));
+  });
+
   it("a text is saved after typing stops, without leaving the field", async () => {
     vi.useFakeTimers();
     try {

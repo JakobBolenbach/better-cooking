@@ -80,6 +80,12 @@ Obsidian styles `input` and `select` itself. The preview does not show that; onl
 - Fields and touch targets are 44 px high (`min-height: 44px`), with the radius of `.rz-feld input`.
 - Use a segmented choice or a clear label instead of a three-way dropdown that needs an explanation line.
 
+## Disclosures
+
+- A control that opens more text says what it does and follows its state: "More" closed, "Less" open ("More settings" and "Fewer settings", "Show the new version" and "Hide the new version"); the accessible name follows too ("More about X" and "Less about X"). A label that is a noun and stays true when open ("Choose parts", "Before and after: Ingredients") may keep its words.
+- A chevron before the label turns while it is open. Every `<details>` in `src/ui` is a `Disclosure` (`src/ui/disclosure.tsx`): it takes the state from the `toggle` event, so the label and the chevron stay true for a click, the keyboard and find-in-page. Do not write a bare `<details>` with a fixed `<summary>`.
+- A fold button (a row, a section head, the list of done items) is a `<button>` with `aria-expanded` and a chevron that turns (`rz-icon.auf`); its words may stay the same, the state is in `aria-expanded` and the chevron. The "…" menu is an icon button with its own name and no label to switch.
+
 ## Empty states
 
 - `rz-leer` with `rz-leer-icon`, `rz-leer-titel`, one sentence and one primary button. The model is `EmptyState` in `src/ui/overview.tsx` (icon, title, text, "Fetch recipe" button). The one in `shoppingParts.tsx` has no button and is not the model. On a page whose primary button sits under the intro all the time (the purchase history: "Add a receipt"), the empty state has no button of its own: one page has one primary, and it does not move when the page empties.

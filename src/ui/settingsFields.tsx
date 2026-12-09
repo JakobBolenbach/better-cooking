@@ -2,6 +2,7 @@
 // (src/settingsSpec.ts) and saved through the same `commitSetting`. Each shows one short sentence; the long explanation of the tab
 // is behind "More". A text is saved shortly after typing stops (and when the field is left, the page closes or the app is hidden), so
 // nothing typed is lost and a phone keyboard is not interrupted; what was typed stays in the field until it is left.
+import { Disclosure } from "./disclosure";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
@@ -110,10 +111,15 @@ function Frame(p: {
         {p.hint ?? ""}
       </span>
       {long && (
-        <details class="rz-set-mehr">
-          <summary aria-label={tr("settingsMoreAbout", { name: tr(p.spec.name) })}>{tr("settingsMore")}</summary>
+        <Disclosure
+          class="rz-set-mehr"
+          closed={tr("settingsMore")}
+          open={tr("settingsLess")}
+          closedAria={tr("settingsMoreAbout", { name: tr(p.spec.name) })}
+          openAria={tr("settingsLessAbout", { name: tr(p.spec.name) })}
+        >
           <p class="rz-leise rz-setup-hinweis">{long}</p>
-        </details>
+        </Disclosure>
       )}
     </>
   );

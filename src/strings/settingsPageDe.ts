@@ -50,4 +50,7 @@ export const settingsPageDe = {
   settingsMore: "Mehr",
   settingsMoreGroup: "Weitere Einstellungen",
   settingsMoreAbout: "Mehr zu {name}",
+  settingsLess: "Weniger",
+  settingsLessGroup: "Weniger Einstellungen",
+  settingsLessAbout: "Weniger zu {name}",
 } as const;
