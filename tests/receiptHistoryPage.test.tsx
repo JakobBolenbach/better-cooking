@@ -65,38 +65,121 @@ describe("the page Purchase history", () => {
     expect(text).not.toMatch(/99[.,]99/);
   });
 
+  const prevBtn = () => g.root.querySelector<HTMLButtonElement>('button[aria-label^="Previous year"]')!;
+  const nextBtn = () => g.root.querySelector<HTMLButtonElement>('button[aria-label^="Next year"]')!;
+  const yearShown = () => g.root.querySelector(".rz-vorzurueck-wert")?.textContent;
+
   it("switches the year back and forward, off at the ends of the years with receipts", async () => {
-    const { a } = api(notes([r("2026-03-05", 1000), r("2024-01-01", 9999)]));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 9) });
+    try {
+      const { a } = api(notes([r("2026-03-05", 1000), r("2024-01-01", 9999)]));
+      await mount(a);
+      expect(g.root.querySelector("select")).toBeNull();
+      expect(yearShown()).toBe("2026");
+      expect(nextBtn().getAttribute("aria-disabled")).toBe("true");
+      expect(prevBtn().getAttribute("aria-disabled")).toBeNull();
+      // The label names the target; 2025 has no receipt and is skipped.
+      expect(prevBtn().getAttribute("aria-label")).toBe("Previous year: 2024");
+      await act(() => prevBtn().click());
+      expect(yearShown()).toBe("2024");
+      expect(g.root.querySelector(".rz-vl-summe strong")?.textContent).toMatch(/99[.,]99/);
+      expect(prevBtn().getAttribute("aria-disabled")).toBe("true");
+      expect(nextBtn().getAttribute("aria-disabled")).toBeNull();
+      expect(nextBtn().getAttribute("aria-label")).toBe("Next year: 2026");
+      // A tap on an arrow at the end does nothing.
+      await act(() => prevBtn().click());
+      expect(yearShown()).toBe("2024");
+      await act(() => nextBtn().click());
+      expect(yearShown()).toBe("2026");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the focus on the arrow that was tapped when the end is reached", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 9) });
+    try {
+      const { a } = api(notes([r("2026-03-05", 1000), r("2025-01-01", 9999)]));
+      await mount(a);
+      prevBtn().focus();
+      await act(() => prevBtn().click());
+      expect(yearShown()).toBe("2025");
+      expect(prevBtn().getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(prevBtn());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("has no switch for a single year and says the year only in the total", async () => {
+    const { a } = api(notes([r("2025-03-05", 1000)]));
     await mount(a);
-    expect(g.root.querySelector("select")).toBeNull();
-    const prev = g.root.querySelector<HTMLButtonElement>('button[aria-label="Previous year"]')!;
-    const next = g.root.querySelector<HTMLButtonElement>('button[aria-label="Next year"]')!;
-    expect(g.root.querySelector(".rz-vl-jahr-zahl")?.textContent).toBe("2026");
-    expect(next.disabled).toBe(true);
-    expect(prev.disabled).toBe(false);
-    await act(() => prev.click());
-    // 2025 has no receipt and is skipped.
-    expect(g.root.querySelector(".rz-vl-jahr-zahl")?.textContent).toBe("2024");
-    expect(g.root.querySelector(".rz-vl-summe strong")?.textContent).toMatch(/99[.,]99/);
-    expect(prev.disabled).toBe(true);
-    expect(next.disabled).toBe(false);
-    await act(() => next.click());
-    expect(g.root.querySelector(".rz-vl-jahr-zahl")?.textContent).toBe("2026");
+    expect(g.root.querySelector(".rz-vorzurueck")).toBeNull();
+    expect(g.root.querySelector(".rz-vl-summe")?.textContent).toContain("2025");
+  });
+
+  it("opens on the current year, else the newest not after it, else the newest", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 15) });
+    try {
+      // A receipt dated next year is not the first thing to see.
+      await mount(api(notes([r("2027-01-05", 500), r("2026-03-05", 1000), r("2025-01-01", 9999)])).a);
+      expect(yearShown()).toBe("2026");
+      await act(() => render(null, g.root));
+      // The current year has none: the newest one before it.
+      await mount(api(notes([r("2027-01-05", 500), r("2025-03-05", 1000), r("2024-01-01", 9999)])).a);
+      expect(yearShown()).toBe("2025");
+      await act(() => render(null, g.root));
+      // Only years after it: the newest.
+      await mount(api(notes([r("2028-01-05", 500), r("2027-03-05", 1000)])).a);
+      expect(yearShown()).toBe("2028");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a picked year that has no receipt any more after a reload", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 15) });
+    try {
+      const both = notes([r("2026-03-05", 1000), r("2025-01-01", 9999)]);
+      const { a, change } = api(both);
+      await mount(a);
+      await act(() => prevBtn().click());
+      expect(yearShown()).toBe("2025");
+      const only = notes([r("2026-03-05", 1000), r("2024-02-02", 300)]);
+      a.heads.mockResolvedValue(only);
+      a.bodies.mockResolvedValue(only);
+      vi.useFakeTimers({ now: new Date(2026, 5, 15) });
+      change();
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      });
+      expect(yearShown()).toBe("2026");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("colours only the running month in the accent", async () => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const { a } = api(notes([r(`${y}-01-02`, 1000), r(`${y}-${mm}-02`, 500), r(`${y - 1}-${mm}-02`, 700)]));
-    await mount(a);
-    const hot = g.root.querySelectorAll(".rz-vl-jetzt");
-    expect(hot).toHaveLength(1);
-    expect(hot[0].textContent).toContain(new Intl.DateTimeFormat("en", { month: "long" }).format(now));
-    expect(g.root.querySelectorAll(".rz-vl-gruppe")[0].contains(hot[0])).toBe(true);
-    // An earlier year has no running month.
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Previous year"]')!.click());
-    expect(g.root.querySelector(".rz-vl-jetzt")).toBeNull();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 15) });
+    try {
+      const { a } = api(notes([r("2026-01-02", 1000), r("2026-06-02", 500), r("2025-06-02", 700)]));
+      await mount(a);
+      const hot = g.root.querySelectorAll(".rz-vl-jetzt");
+      expect(hot).toHaveLength(1);
+      expect(hot[0].textContent).toContain("June");
+      expect(g.root.querySelectorAll(".rz-vl-gruppe")[0].contains(hot[0])).toBe(true);
+      // An earlier year has no running month, though it has a June.
+      await act(() => prevBtn().click());
+      expect(g.root.querySelector(".rz-vl-jetzt")).toBeNull();
+      // The year changes: the same page, a month later.
+      await act(() => render(null, g.root));
+      vi.setSystemTime(new Date(2027, 0, 3));
+      await mount(api(notes([r("2027-01-02", 100), r("2026-06-02", 500)])).a);
+      expect(g.root.querySelector(".rz-vl-jetzt")?.textContent).toContain("January");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses the shared heading and has no own heading style or technical sentence", async () => {

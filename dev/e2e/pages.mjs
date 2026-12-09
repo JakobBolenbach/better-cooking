@@ -415,6 +415,28 @@ async function checkReceiptHistory({ page, shot, view }) {
     throw new Error(`the list shows ${await rows.count()} purchases, the vault holds ${marked}`);
   await rows.last().scrollIntoViewIfNeeded();
   await shot("receipt-history-list");
+  // The year switch: a receipt of the year before is there for a moment; one tap back shows it (no running month in it), one tap forward is the year again.
+  const oldPath = "Privat/Kassenbons/2025/2025-12-04 REWE e2e2025.md";
+  await page.evaluate(async (path) => {
+    const src = app.vault.getMarkdownFiles().find((f) => /\/2026\/2026-12-04 REWE/.test(f.path));
+    const copy = (await app.vault.cachedRead(src))
+      .replaceAll("2026-12-04", "2025-12-04")
+      .replace(/dedup: .*/, "dedup: e2e2025");
+    await app.vault.createFolder("Privat/Kassenbons/2025").catch(() => undefined);
+    await app.vault.create(path, copy);
+  }, oldPath);
+  try {
+    const prev = page.locator(`${view} button[aria-label^="Previous year"]`);
+    await prev.waitFor({ timeout: 15000 });
+    await prev.click();
+    await page.locator(`${view} .rz-vorzurueck-wert`).getByText("2025", { exact: true }).waitFor({ timeout: 5000 });
+    if ((await page.locator(`${view} .rz-vl-jetzt`).count()) !== 0) throw new Error("a month is in the accent in 2025");
+    await shot("receipt-history-year");
+    await page.locator(`${view} button[aria-label^="Next year"]`).click();
+    await page.locator(`${view} .rz-vorzurueck-wert`).getByText("2026", { exact: true }).waitFor({ timeout: 5000 });
+  } finally {
+    await page.evaluate((path) => app.vault.delete(app.vault.getAbstractFileByPath(path)), oldPath);
+  }
 }
 
 export function pagesFor(lang) {

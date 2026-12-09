@@ -800,10 +800,10 @@ settings:
     background-color 0.15s,
     transform 0.1s;
 }
-.rz-root .rz-symbol:hover {
+.rz-root .rz-symbol:not(:disabled):not([aria-disabled="true"]):hover {
   background: color-mix(in srgb, var(--k-tinte) 7%, transparent);
 }
-.rz-root .rz-symbol:active {
+.rz-root .rz-symbol:not(:disabled):not([aria-disabled="true"]):active {
   transform: scale(0.95);
 }
 .rz-root .rz-rund {
@@ -3546,17 +3546,26 @@ settings:
 }
 
 /* ---------- Meal plan page (issue #65) ---------- */
-.rz-plan-woche-kopf {
+/* "‹ value ›" (the week of the meal plan, the year of the purchase history); an arrow at the end of the range is dimmed and stays focusable. */
+.rz-vorzurueck {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-bottom: 14px;
 }
-.rz-plan-bereich {
+.rz-vorzurueck-wert {
   min-width: 9.5em;
   text-align: center;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.rz-root .rz-vorzurueck .rz-symbol {
+  min-width: 44px;
+  min-height: 44px;
+}
+.rz-root .rz-symbol[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
 }
 .rz-root .rz-plan-heute {
   margin-left: auto;
@@ -5561,18 +5570,6 @@ settings:
 }
 
 /* ---------- Purchase history (ADR 0014): amounts with bars per month, store and category ---------- */
-/* The year back and forward, like the week of the meal plan. */
-.rz-vl-jahr {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.rz-vl-jahr-zahl {
-  min-width: 4em;
-  text-align: center;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
 .rz-vl-summe {
   display: flex;
   flex-direction: column;
@@ -5629,12 +5626,18 @@ settings:
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: var(--k-tinte-weich);
-  opacity: 0.35;
+  background: color-mix(in srgb, var(--k-tinte-weich) 35%, var(--k-tief));
 }
 .rz-vl-jetzt .rz-vl-balken > span {
   background: var(--k-akzent);
-  opacity: 1;
+}
+@media (prefers-contrast: more) {
+  .rz-vl-balken > span {
+    background: var(--k-tinte-weich);
+  }
+  .rz-vl-jetzt .rz-vl-balken > span {
+    background: var(--k-akzent);
+  }
 }
 /* The deposit hint: a footnote. */
 .rz-vl-fuss {

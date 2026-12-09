@@ -45,38 +45,6 @@ export function Bars(p: { rows: BarRow[]; lang: string; title: string }) {
   );
 }
 
-/** The year back and forward, like the week of the meal plan: "‹ 2026 ›". The years are the ones with a receipt, latest first; at either end the button is off. */
-export function YearSwitch(p: { years: readonly number[]; year: number; onPick: (year: number) => void }) {
-  const i = p.years.indexOf(p.year);
-  const older = p.years[i + 1];
-  const newer = i > 0 ? p.years[i - 1] : undefined;
-  return (
-    <div class="rz-vl-jahr">
-      <button
-        type="button"
-        class="rz-symbol"
-        aria-label={tr("receiptHistoryPrevYear")}
-        disabled={older === undefined}
-        onClick={() => older !== undefined && p.onPick(older)}
-      >
-        <Icon n="links" large={22} />
-      </button>
-      <span class="rz-vl-jahr-zahl" aria-live="polite">
-        {p.year}
-      </span>
-      <button
-        type="button"
-        class="rz-symbol"
-        aria-label={tr("receiptHistoryNextYear")}
-        disabled={newer === undefined}
-        onClick={() => newer !== undefined && p.onPick(newer)}
-      >
-        <Icon n="rechts" large={22} />
-      </button>
-    </div>
-  );
-}
-
 /** How many paths of one kind of notice are listed, and how many groups of possible doubles; a vault full of copies does not fill the page. */
 const SHOWN = 6;
 const GROUPS_SHOWN = 3;

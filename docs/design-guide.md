@@ -43,7 +43,7 @@ Where a rule names a class or token, it exists in `src/plugin.css` or `src/ui/` 
 
 The scale the code uses: 4, 8, 12, 14, 16, 20, 24, 28 px. Use these; add no value between them.
 
-- Children of a page and of a title block: 14 px `gap` (`.rz-ue-kopf`, with 18 px below it). Between sections: 24 or 28 px (28 where section follows section). Rows in a list: 8 px. Inside a card: 12 or 16 px.
+- Children of a page and of a title block: 14 px `gap` (`.rz-ue-kopf`, with 18 px below it). Between sections: 24 or 28 px (28 where section follows section). Rows in a list: 8 px; rows that carry a bar (the amounts of the purchase history) 12 px, so the bars of two rows do not touch. Inside a card: 12 or 16 px.
 - Every container with children is `display: flex` or `grid` with `gap`. Elements that touch are a bug.
 - Narrowing 14/18/20 to fewer steps is a possible later clean-up (target); do not do it inside a feature change.
 
@@ -61,12 +61,13 @@ Four steps instead of one size per component:
 - The title is 30 px on a narrow screen and 34 px from 860 px container width on every sub-page (`rz-seite-titelzeile`, see "Page frame and title").
 - No new font size and no new heading style for one page. If none of the four fits, change the design, not the scale.
 - Amounts and counts use `font-variant-numeric: tabular-nums`.
+- Back and forward around a value (a week, a year) is `Stepper` (`src/ui/stepper.tsx`, `rz-vorzurueck`): 44 px arrows, at the end of the range `aria-disabled` and not `disabled`, so the focus is not lost.
 
 ## Colour and states
 
 - Components use `--k-*` tokens only, never a fixed value or an Obsidian variable such as `--interactive-accent`. The mapping to Obsidian's theme sits at the top of `plugin.css`.
 - There are three palettes (kitchen, Obsidian, calm), each light and dark. A colour that works in one can fail in another; the review checks all of them.
-- `--k-akzent`: the primary action, the selection and "today". Not a fill for big areas, bars or info boxes. `--k-akzent-zart` is a tint for selection, not for hint boxes.
+- `--k-akzent`: the primary action, the selection and "today". Not a fill for big areas, bars or info boxes. The one exception is the bar of the running month in the purchase history: that is "today" in a chart, and every other bar is quiet (`--k-tinte-weich` mixed into `--k-tief`). `--k-akzent-zart` is a tint for selection, not for hint boxes.
 - Surfaces: `--k-grund` (page), `--k-flaeche` (cards), `--k-tief` (quiet bands), borders `--k-linie`. Text: `--k-tinte`, `--k-leise`.
 - States: `--k-kraut` and `--k-kraut-zart` (good), `--k-warn` and `--k-warn-zart` (attention), `--k-gefahr` (error, delete). A state is never colour only: it comes with a word or an icon.
 
@@ -81,7 +82,7 @@ Obsidian styles `input` and `select` itself. The preview does not show that; onl
 
 ## Empty states
 
-- `rz-leer` with `rz-leer-icon`, `rz-leer-titel`, one sentence and one primary button. The model is `EmptyState` in `src/ui/overview.tsx` (icon, title, text, "Fetch recipe" button). The one in `shoppingParts.tsx` has no button and is not the model.
+- `rz-leer` with `rz-leer-icon`, `rz-leer-titel`, one sentence and one primary button. The model is `EmptyState` in `src/ui/overview.tsx` (icon, title, text, "Fetch recipe" button). The one in `shoppingParts.tsx` has no button and is not the model. On a page whose primary button sits under the intro all the time (the purchase history: "Add a receipt"), the empty state has no button of its own: one page has one primary, and it does not move when the page empties.
 - An empty state says what the page is for and offers the first step. A grey sentence with a button is not an empty state.
 - Legal or privacy text belongs here only if it applies to that first step.
 
