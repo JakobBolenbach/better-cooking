@@ -12,7 +12,7 @@ export const receiptsAiDe = {
   receiptsAiAsk:
     "Dein Bon geht erst nach deinem Klick an {provider} (Modell {model}), nicht vorher. Auf dem Bild ist alles zu sehen, was auf dem Kassenbon steht, auch die Ziffern deiner Karte, deine Kundennummer und die TSE Daten, und es geht an diesen Anbieter. Es gelten dessen Bedingungen und dein Kontingent wird belastet. Das Plugin speichert diese Angaben nicht, außer im Original, wenn du es behältst, und fragt sie nicht ab.",
   receiptsAiUnsure:
-    "Ob dein Modell Bilder versteht, weiß das Plugin nicht. Wenn nicht, meldet der Anbieter einen Fehler.",
+    "Ob dein Modell Bilder versteht, weiß Better Cooking nicht. Wenn nicht, meldet der Anbieter einen Fehler.",
   receiptsAiButton: "Mit meiner KI lesen",
   receiptsAiReading: "Die KI liest",
   receiptsAiNone:
