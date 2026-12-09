@@ -21,7 +21,7 @@ export function ReceiptAiBox(p: { info: VisionInfo; busy: boolean; onRead: () =>
     );
   return (
     <div class="rz-bon-ki">
-      <p class="rz-hinweis">
+      <p class="rz-bon-ki-frage">
         <Icon n="funken" large={16} />
         {tr("receiptsAiAsk", { provider: p.info.provider, model: p.info.model })}
       </p>
