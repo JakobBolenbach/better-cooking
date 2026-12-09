@@ -1,11 +1,13 @@
 // The answer of the user's own AI to the pictures of a receipt (ADR 0014, route 2), checked as untrusted data: the first JSON object, only the
-// known fields, numbers and dates parsed, every text cut and made plain, the lines capped, the rest dropped. Fields that must never be kept (card
+// known fields, numbers and dates parsed (a date in any common form, a missing one stays empty for the review), every text cut and made plain, the lines capped, the rest dropped. Fields that must never be kept (card
 // digits, loyalty number, TSE data, cashier, address) are not read at all, and a line that is one of them is dropped. The result is only a
 // proposal for the review (source `ai-photo`); it is never written directly. Pure, tested in tests/receipts/aiAnswer.test.ts with hostile answers.
 import { findJsonObject } from "../ai";
-import { safeChain, validDate, validTime } from "../receiptNote";
+import { safeChain } from "../receiptNote";
 import { cutText } from "../lineEscape";
+import { todayIso } from "../parse";
 import { parseCents, parseQty } from "./amounts";
+import { normTime, readAnswerDate } from "./dateForms";
 import type { Payment, Receipt, ReceiptLine } from "./types";
 
 export const MAX_AI_LINES = 200;
@@ -13,7 +15,7 @@ const MAX_NAME = 120;
 const MAX_EURO = 100_000;
 const PAYMENTS: Payment[] = ["cash", "card", "credit", "other"];
 
-export type AiAnswerFailure = "json" | "error" | "date" | "total" | "lines";
+export type AiAnswerFailure = "json" | "error" | "total" | "lines";
 export type AiAnswerResult = { ok: true; receipt: Receipt } | { ok: false; reason: AiAnswerFailure; detail?: string };
 
 /** Words that make a line one of the head, the card, the payment or the footer of the bon and no purchase (letters on both sides decide: `Str.` is a word, `Rust` has no `ust`). */
@@ -110,14 +112,15 @@ function lineOf(raw: unknown): ReceiptLine | undefined {
   };
 }
 
-/** The receipt in an answer, or why there is none. `model`: the AI model, which becomes the `parser` of the note. */
-export function receiptFromAnswer(text: string, model: string): AiAnswerResult {
+/** The receipt in an answer, or why there is none. `model`: the AI model, which becomes the `parser` of the note. `today` (YYYY-MM-DD) bounds a plausible date. */
+export function receiptFromAnswer(text: string, model: string, today = todayIso()): AiAnswerResult {
   const o = findJsonObject(text);
   if (!o) return { ok: false, reason: "json" };
   if (typeof o.error === "string" && !Array.isArray(o.lines))
     return { ok: false, reason: "error", detail: plain(o.error, 160) };
-  const date = typeof o.date === "string" ? o.date.trim() : "";
-  if (!validDate(date)) return { ok: false, reason: "date" };
+  // No date, or one that cannot be read, is no failure: the review shows the field empty and marked, and saving waits for a typed date.
+  const read = typeof o.date === "string" ? readAnswerDate(o.date, today) : undefined;
+  const date = read?.date ?? "";
   const total = cents(o.total);
   if (total === undefined || total <= 0) return { ok: false, reason: "total" };
   const lines = (Array.isArray(o.lines) ? o.lines : [])
@@ -125,7 +128,7 @@ export function receiptFromAnswer(text: string, model: string): AiAnswerResult {
     .map(lineOf)
     .filter((l): l is ReceiptLine => !!l);
   if (!lines.length) return { ok: false, reason: "lines" };
-  const time = typeof o.time === "string" && validTime(o.time.trim()) ? o.time.trim() : undefined;
+  const time = (typeof o.time === "string" ? normTime(o.time) : "") || read?.time;
   const payment = [
     ...new Set(
       (Array.isArray(o.payment) ? o.payment : [o.payment]).filter((p): p is Payment => PAYMENTS.includes(p as Payment)),

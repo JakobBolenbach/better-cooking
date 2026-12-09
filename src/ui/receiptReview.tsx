@@ -2,7 +2,8 @@
 // line "Sum of lines / printed total" with the difference in red, the duplicate warning, the box "Keep the original" and Save. Nothing is written before Save. No
 // receipt is typed here and no line can be added. Part of the UI from src/ui/receiptsPage.tsx, without Obsidian.
 import { useState } from "preact/hooks";
-import { parseDateInput } from "../dates";
+import { readAnswerDate } from "../receipts/dateForms";
+import { todayIso } from "../parse";
 import { decimalSeparator, tr } from "../i18n";
 import { moneyCell } from "../receiptEdit";
 import { chainKnown, problems, safeChain, validDate } from "../receiptNote";
@@ -24,13 +25,21 @@ const sep = () => decimalSeparator() as "," | ".";
 
 function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   const { r } = p;
-  const text = (label: string, value: string, set: (v: string) => Receipt, mode?: "decimal", list?: string) => (
+  const text = (
+    label: string,
+    value: string,
+    set: (v: string) => Receipt,
+    mode?: "decimal",
+    list?: string,
+    bad?: boolean,
+  ) => (
     <label class="rz-feld rz-bon-zelle">
       <span class="rz-feld-name">{label}</span>
       <input
         type="text"
         inputMode={mode}
         list={list}
+        class={bad ? "rz-bon-falsch" : undefined}
         defaultValue={value}
         onInput={(e) => p.onChange(set((e.target as HTMLInputElement).value))}
       />
@@ -39,7 +48,14 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   return (
     <div class="rz-bon-felder">
       {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
-      {text(tr("receiptsDate"), r.date, (v) => ({ ...r, date: parseDateInput(v) ?? v.trim() }))}
+      {text(
+        tr("receiptsDate"),
+        r.date,
+        (v) => ({ ...r, date: readAnswerDate(v, todayIso())?.date ?? v.trim() }),
+        undefined,
+        undefined,
+        !validDate(r.date),
+      )}
       {text(tr("receiptsTime"), r.time ?? "", (v) => ({ ...r, time: v.trim() || undefined }))}
       {text(
         tr("receiptsTotal"),
@@ -59,7 +75,7 @@ function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   );
 }
 
-/** What the user must do or know before Save about a receipt the general reader read: the store, the date, and that the lines are to be checked. */
+/** What the user must do or know before Save: the store and that the lines are to be checked (general reader, AI picture), and the date for every source. */
 function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] }) {
   const { r } = p;
   const chain = safeChain(r.chain);
@@ -74,7 +90,6 @@ function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] })
           : chain === safeChain(p.read.chain)
             ? [tr("receiptsChainGuessed", { chain })]
             : []),
-        ...(!validDate(r.date) ? [tr("receiptsDateAsk")] : []),
       ]
     : chain && !chainKnown(chain) && !isCommonChain(chain)
       ? [tr("receiptsChainUnknown")]
@@ -82,7 +97,8 @@ function Hints(p: { r: Receipt; read: Receipt; source: ReceiptDraft["source"] })
   // A picture read by the user's own AI: the lines are the model's, and where the strips meet a line may be doubled or missing (said first when the sum is off).
   const ai =
     p.source === "ai-photo" ? [tr("receiptsAiCheck"), ...(difference(r) !== 0 ? [tr("receiptsAiEdge")] : [])] : [];
-  const all = [...ai, ...lines];
+  // The date hint is for every source: a missing date blocks Save wherever the receipt came from.
+  const all = [...ai, ...lines, ...(!validDate(r.date) ? [tr("receiptsDateAsk")] : [])];
   return all.length ? <p class="rz-hinweis rz-hinweis-warn">{all.join(" ")}</p> : null;
 }
 
