@@ -474,6 +474,7 @@ settings:
     .rz-ek-chip,
     .rz-ek-weg,
     .rz-ek-text,
+    .rz-bon-lesen,
     .rz-ek-erledigt-knopf,
     .rz-plan-titel,
     .rz-plan-wahl-zeile,
@@ -2842,6 +2843,21 @@ settings:
   }
   .rz-dreht {
     animation: none;
+  }
+  /* The fold of the review (#514): no height or arrow movement, only the fade. Five root classes beat the rule above. */
+  .rz-bon-auf {
+    transition:
+      opacity 0.15s,
+      visibility 0s 0.15s;
+  }
+  .rz-bon-auf.offen {
+    transition-delay: 0s;
+  }
+  .rz-bon-lesen-pfeil {
+    transition: none;
+  }
+  .rz-root.rz-root.rz-root.rz-root.rz-root .rz-bon-auf {
+    transition-duration: 0.15s;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
@@ -5534,19 +5550,124 @@ settings:
 .rz-bon-liste {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* The fold of the review (#514): a reading row (like a shopping list row) or the one-line head opens its fields below it. The body is a grid row that grows from 0fr to 1fr
+   with opacity; closed, it is hidden from sight, Tab and screen readers (visibility), yet stays in the page so typed text is kept. */
 .rz-bon-zeile {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px;
   border: 1px solid var(--k-linie);
-  border-radius: var(--k-r-s);
+  border-radius: var(--k-r-m);
   background: var(--k-flaeche);
+  overflow: hidden;
+}
+.rz-bon-zeile.falsch {
+  border-color: var(--k-warn);
+  background: var(--k-warn-zart);
+}
+.rz-root .rz-bon-lesen {
+  --rz-bg: transparent;
+  background: var(--rz-bg);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--k-tinte);
+  --rz-pad: 8px 12px 8px 16px;
+}
+.rz-bon-lesen-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.rz-bon-lesen-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.rz-bon-lesen-name .rz-icon {
+  flex: none;
+  color: var(--k-warn);
+}
+.rz-bon-lesen-leise {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--k-leise);
+}
+.rz-bon-lesen-summe {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rz-bon-lesen-pfeil {
+  flex: none;
+  color: var(--k-leise);
+  transition: transform 0.22s var(--k-kurve);
+}
+.rz-bon-zeile.offen .rz-bon-lesen-pfeil {
+  transform: rotate(180deg);
+}
+.rz-bon-auf {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.24s var(--k-kurve),
+    opacity 0.18s,
+    visibility 0s 0.24s;
+}
+.rz-bon-auf.offen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.rz-bon-auf-innen {
+  min-height: 0;
+  overflow: hidden;
+}
+.rz-bon-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 12px 12px;
+}
+/* The head: one line with the edit button, the four fields below it. */
+.rz-bon-kopfzeile {
+  display: flex;
+  flex-direction: column;
+}
+.rz-bon-kopfzeile-zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rz-bon-kopfzeile-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.rz-bon-kopfzeile .rz-bon-auf-innen {
+  padding-top: 8px;
 }
 .rz-bon-kopf {
   display: flex;

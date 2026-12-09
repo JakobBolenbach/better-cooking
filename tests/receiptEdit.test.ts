@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   canBeRegular,
+  headStartsOpen,
+  lineProblems,
+  lineStartsOpen,
   kindOf,
   markRegular,
   moneyCell,
@@ -95,5 +98,39 @@ describe("receiptChanged", () => {
     expect(receiptChanged(r, shuffled)).toBe(false);
     expect(receiptChanged({ ...r, time: undefined }, { ...r, time: "" })).toBe(false);
     expect(receiptChanged({ ...r, time: undefined }, { ...r, time: "12:00" })).toBe(true);
+  });
+});
+
+describe("which lines of the review start open", () => {
+  const ok = { name: "MILCH", qty: 4, unitCents: 79, totalCents: 316, pack: "", item: "", kind: "" as const };
+  it("keeps a line that adds up closed", () => {
+    expect(lineProblems(ok)).toEqual([]);
+    expect(lineStartsOpen(ok)).toBe(false);
+    expect(lineStartsOpen({ name: "KIWI", totalCents: 99, pack: "", item: "", kind: "" })).toBe(false);
+  });
+  it("opens a line without a printed name", () => {
+    expect(lineProblems({ ...ok, name: "  " })).toEqual(["name"]);
+  });
+  it("opens a line with no amount, but not a pure deposit row", () => {
+    const { totalCents: _t, ...bare } = ok;
+    expect(lineProblems(bare)).toEqual(["amount"]);
+    expect(lineStartsOpen({ name: "PFAND", depositCents: 25, pack: "", item: "", kind: "" })).toBe(false);
+  });
+  it("opens a line whose total is not quantity times unit price beyond one cent", () => {
+    expect(lineProblems({ ...ok, totalCents: 317 })).toEqual([]);
+    expect(lineProblems({ ...ok, totalCents: 320 })).toEqual(["sum"]);
+    // a weight line rounds
+    expect(lineProblems({ ...ok, qty: 0.792, unitCents: 399, totalCents: 316 })).toEqual([]);
+  });
+  it("counts the discount of the line into the expected total", () => {
+    expect(lineProblems({ ...ok, discountCents: -20, totalCents: 296 })).toEqual([]);
+    expect(lineProblems({ ...ok, discountCents: -20, totalCents: 316 })).toEqual(["sum"]);
+  });
+  it("opens the head when store, date or time is missing or does not read, not for the lines", () => {
+    expect(headStartsOpen(bon())).toBe(false);
+    expect(headStartsOpen({ ...bon(), chain: "" })).toBe(true);
+    expect(headStartsOpen({ ...bon(), date: "" })).toBe(true);
+    expect(headStartsOpen({ ...bon(), time: "99:99" })).toBe(true);
+    expect(headStartsOpen({ ...bon(), lines: [] })).toBe(false);
   });
 });

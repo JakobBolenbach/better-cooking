@@ -1,6 +1,7 @@
 // The corrections of the review screen on a receipt in memory (ADR 0014 "Review screen"): one cell of a line, removing a misread line, and the one action that
 // confirms a selection of lines as regular price. Typed cells are read to cents or a quantity; a cell that does not read leaves the line as it is. No line can be
 // added (first version) and no whole receipt is typed. Pure, tested in tests/receiptEdit.test.ts.
+import { problems } from "./receiptNote";
 import { parseCents, parseQty } from "./receipts/amounts";
 import type { LineKind, Receipt, ReceiptLine } from "./receipts/types";
 
@@ -64,3 +65,24 @@ function stable(v: unknown): string {
 export function receiptChanged(read: Receipt, edited: Receipt): boolean {
   return stable(read) !== stable(edited);
 }
+
+/** A line total may differ from quantity times unit price by this much (rounding of a weight price), in cents. */
+export const LINE_TOLERANCE_CENTS = 1;
+
+/** What is wrong with a line: no printed name, no amount at all (neither a total nor a deposit), or a total that is not quantity times unit price (less the discount of the line) within the tolerance. */
+export function lineProblems(l: ReceiptLine): ("name" | "amount" | "sum")[] {
+  const out: ("name" | "amount" | "sum")[] = [];
+  if (!l.name.trim()) out.push("name");
+  if (l.totalCents === undefined && l.depositCents === undefined) out.push("amount");
+  if (l.qty !== undefined && l.unitCents !== undefined && l.totalCents !== undefined) {
+    const expected = Math.round(l.qty * l.unitCents) + (l.discountCents ?? 0);
+    if (Math.abs(expected - l.totalCents) > LINE_TOLERANCE_CENTS) out.push("sum");
+  }
+  return out;
+}
+
+/** A line of the review starts open (its fields shown, marked) when something about it is wrong; every other line starts as one reading row. */
+export const lineStartsOpen = (l: ReceiptLine): boolean => lineProblems(l).length > 0;
+
+/** The head of the review starts open when the store, the date or the time is missing or does not read; the band says which. */
+export const headStartsOpen = (r: Receipt): boolean => problems(r).some((p) => p !== "lines");

@@ -109,7 +109,8 @@ Obsidian styles `input` and `select` itself. The preview does not show that; onl
 ## Motion
 
 - Buttons get press feedback from `rz-knopf:active` (scale 0.975); new buttons inherit it. Icon buttons (`rz-symbol:active`, 0.95) are the one exception.
-- Target (#514): opening and closing a row or section animates height and opacity with `--k-kurve`. It does not exist yet.
+- Opening and closing a row or section animates height and opacity with `--k-kurve` (about 0.24 s). Model: the fold of the receipt review (`rz-bon-auf`, `useFold` and `FoldBody` in `src/ui/receiptFold.tsx`): a grid row from `0fr` to `1fr`, so no height is measured; closed, the body is `visibility: hidden` (out of sight, Tab and screen readers) but stays in the page. Under `prefers-reduced-motion` only the opacity fades.
+- Rows that open their fields (the receipt review: a reading row per line, the head as one line with an edit button) are one button with `aria-expanded` and `aria-controls`; opening moves the focus into the first field, closing back to the row; a row with a problem starts open and is marked with an icon and a hidden word.
 - Everything animated has a fallback in the `prefers-reduced-motion` block of `plugin.css` (no movement, opacity only). Glass has one in `prefers-reduced-transparency`, borders that carry meaning in `prefers-contrast`; extend those blocks when you add one.
 
 ## Review checklist for a UI pull request
