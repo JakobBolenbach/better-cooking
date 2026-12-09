@@ -3,6 +3,7 @@
 // The modal class is made when the picker opens, so that loading this file needs nothing of Obsidian.
 import { FuzzySuggestModal, Notice, TFile, type App } from "obsidian";
 import { tr } from "./i18n";
+import { RECEIPT_EXTENSIONS } from "./receiptFile";
 import type { PickedFile } from "./ui/receiptsUi";
 
 function modalOf(app: App, files: TFile[], done: (f: TFile | undefined) => void) {
@@ -35,23 +36,21 @@ const vaultPicked = (app: App, f: TFile): PickedFile => ({
 });
 
 /**
- * The vault file Obsidian's own file explorer is dragging right now, if any. Obsidian keeps it in `app.dragManager.draggable` (not in the public typings, so it
- * is looked at with care); a folder or anything else is none. Its type is not judged here: the reader refuses what is no receipt.
+ * The vault files Obsidian's own file explorer is dragging right now: one file, or several (`type: "files"`); a folder or anything else gives none. Obsidian keeps
+ * them in `app.dragManager.draggable`, which is not in the public typings (looked at in Obsidian 1.15.1) and is used only where it is present.
  */
-export function draggedVaultFile(app: App): PickedFile | undefined {
-  const d = (app as unknown as { dragManager?: { draggable?: { type?: string; file?: unknown } } }).dragManager
-    ?.draggable;
-  return d?.type === "file" && d.file instanceof TFile ? vaultPicked(app, d.file) : undefined;
+export function draggedVaultFiles(app: App): PickedFile[] {
+  const d = (app as unknown as { dragManager?: { draggable?: { type?: string; file?: unknown; files?: unknown } } })
+    .dragManager?.draggable;
+  const list = d?.type === "file" ? [d.file] : d?.type === "files" && Array.isArray(d.files) ? d.files : [];
+  return list.filter((f): f is TFile => f instanceof TFile).map((f) => vaultPicked(app, f));
 }
-
-/** The extensions the picker lists: a PDF, or a picture for the user's own AI (ADR 0014, route 2). */
-const EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif"];
 
 /** The PDF or picture the user picks from the vault (newest first); undefined when there is none or the picker is closed. */
 export function pickReceiptFromVault(app: App): Promise<PickedFile | undefined> {
   const files = app.vault
     .getFiles()
-    .filter((f) => EXTENSIONS.includes(f.extension.toLowerCase()))
+    .filter((f) => RECEIPT_EXTENSIONS.includes(f.extension.toLowerCase()))
     .sort((a, b) => b.stat.mtime - a.stat.mtime);
   if (!files.length) {
     new Notice(tr("receiptsNoPdfInVault"));

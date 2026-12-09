@@ -21,7 +21,7 @@ const api = (over: Partial<ReceiptsApi> = {}) =>
     save: vi.fn(),
     priceBookStop: vi.fn(async () => undefined),
     openNote: vi.fn(),
-    drop: { vaultFile: () => undefined },
+    drop: { vaultFiles: () => [] },
     ...over,
   }) as unknown as ReceiptsApi;
 
@@ -30,17 +30,22 @@ const mount = (a: ReceiptsApi) => {
   return act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined }), g.root));
 };
 const target = () => g.root.querySelector(".rz-bon-import")!;
-const fire = async (type: string, dt: unknown) => {
+const fire = async (type: string, dt: unknown, el: Element = target(), keys: Record<string, boolean> = {}) => {
   const e = new Event(type, { bubbles: true, cancelable: true });
   Object.defineProperty(e, "dataTransfer", { value: dt });
+  Object.assign(e, keys);
   await act(async () => {
-    target().dispatchEvent(e);
+    el.dispatchEvent(e);
     await new Promise((r) => setTimeout(r, 0));
   });
   return e;
 };
 const fake = (name: string) => ({ name, size: 7, arrayBuffer: async () => new ArrayBuffer(7) });
 const dt = (...files: ReturnType<typeof fake>[]) => ({ types: ["Files"], files, dropEffect: "none" });
+const textDt = { types: ["text/plain"], files: [], dropEffect: "none" };
+/** Obsidian's explorer starts a drag in this window. */
+const explorerDrag = () => fire("dragstart", textDt, g.root.querySelector("textarea")!);
+const vaultPdf: PickedFile = { name: "scan.pdf", size: 3, read: async () => new ArrayBuffer(3) };
 
 describe("dropping a receipt file", () => {
   it("shows the area while a file is over the page and hides it on leave", async () => {
@@ -48,8 +53,17 @@ describe("dropping a receipt file", () => {
     expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
     await fire("dragenter", dt(fake("bon.pdf")));
     expect(g.root.querySelector(".rz-bon-ablage")?.textContent).toBe("Drop the receipt here");
-    expect(target().classList.contains("rz-bon-ueber")).toBe(true);
     await fire("dragleave", dt());
+    expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
+  });
+  it("keeps the area while the drag moves from one child to another", async () => {
+    await mount(api());
+    const child = g.root.querySelector("textarea")!;
+    await fire("dragenter", dt(fake("bon.pdf")));
+    await fire("dragenter", dt(fake("bon.pdf")), child);
+    await fire("dragleave", dt(), target());
+    expect(g.root.querySelector(".rz-bon-ablage")).not.toBeNull();
+    await fire("dragleave", dt(), child);
     expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
   });
   it("reads the one dropped file like a picked one, and only after the drop", async () => {
@@ -72,17 +86,62 @@ describe("dropping a receipt file", () => {
     expect(a.readFile).not.toHaveBeenCalled();
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
   });
-  it("takes a vault file dragged from Obsidian's explorer", async () => {
-    const vault: PickedFile = { name: "scan.pdf", size: 3, read: async () => new ArrayBuffer(3) };
-    const a = api({ drop: { vaultFile: () => vault } });
+  it("says so when the read of the file throws (a folder, a file deleted since the drag), no error escapes", async () => {
+    const a = api({ readFile: vi.fn(async () => Promise.reject(new Error("EISDIR"))) });
     await mount(a);
-    await fire("drop", { types: ["text/plain"], files: [], dropEffect: "none" });
-    expect(a.readFile).toHaveBeenCalledWith(vault);
+    await fire("drop", dt(fake("dir")));
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("not readable");
+  });
+  it("takes a vault file dragged from Obsidian's explorer, several give the message", async () => {
+    const a = api({ drop: { vaultFiles: () => [vaultPdf] } });
+    await mount(a);
+    await explorerDrag();
+    await fire("drop", textDt);
+    expect(a.readFile).toHaveBeenCalledWith(vaultPdf);
+    const b = api({ drop: { vaultFiles: () => [vaultPdf, vaultPdf] } });
+    await mount(b);
+    await explorerDrag();
+    await fire("drop", textDt);
+    expect(b.readFile).not.toHaveBeenCalled();
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
+  });
+  it("does not believe a stale vault drag: text dropped on the paste field stays text", async () => {
+    const a = api({ drop: { vaultFiles: () => [vaultPdf] } });
+    await mount(a);
+    const e = await fire("drop", textDt, g.root.querySelector("textarea")!);
+    expect(e.defaultPrevented).toBe(false);
+    await explorerDrag();
+    await fire("dragend", textDt, g.root.querySelector("textarea")!);
+    const f = await fire("drop", textDt, g.root.querySelector("textarea")!);
+    expect(f.defaultPrevented).toBe(false);
+    expect(a.readFile).not.toHaveBeenCalled();
+  });
+  it("leaves a drag with Alt or Shift held to Obsidian", async () => {
+    const a = api();
+    await mount(a);
+    const e = await fire("drop", dt(fake("bon.pdf")), target(), { altKey: true });
+    expect(e.defaultPrevented).toBe(false);
+    await fire("dragenter", dt(fake("bon.pdf")), target(), { shiftKey: true });
+    expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
+    expect(a.readFile).not.toHaveBeenCalled();
+  });
+  it("offers no area and takes no drop while a read is on its way", async () => {
+    let done: (v: { ok: false; message: string }) => void = () => undefined;
+    const a = api({ readFile: vi.fn(() => new Promise((r) => (done = r))) as never });
+    await mount(a);
+    await fire("drop", dt(fake("a.pdf")));
+    const dragged = await fire("dragenter", dt(fake("b.pdf")));
+    expect(dragged.defaultPrevented).toBe(false);
+    expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
+    const e = await fire("drop", dt(fake("b.pdf")));
+    expect(e.defaultPrevented).toBe(false);
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    await act(async () => done({ ok: false, message: "Read." }));
   });
   it("leaves other drags (text) alone and does nothing without the desktop hook", async () => {
     const a = api();
     await mount(a);
-    const e = await fire("drop", { types: ["text/plain"], files: [], dropEffect: "none" });
+    const e = await fire("drop", textDt);
     expect(e.defaultPrevented).toBe(false);
     expect(a.readFile).not.toHaveBeenCalled();
     const b = api({ drop: undefined });

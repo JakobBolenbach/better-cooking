@@ -37,3 +37,6 @@ export const MIME: Record<Exclude<FileKind, "pdf">, string> = {
   webp: "image/webp",
   heic: "image/heic",
 };
+
+/** The extensions of the files the receipts take (the vault picker lists these, a vault file dragged onto the page is held to them): a PDF, or a picture for the user's own AI. */
+export const RECEIPT_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif"];

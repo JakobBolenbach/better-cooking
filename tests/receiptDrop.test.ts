@@ -1,23 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { dragHasFiles, pickDropped } from "../src/receiptDrop";
+import { decideDrop, dragHasFiles, pickedOf } from "../src/receiptDrop";
+import type { PickedFile } from "../src/ui/receiptsUi";
 
 const file = (name: string, size = 10) => ({ name, size, arrayBuffer: async () => new ArrayBuffer(size) });
+const vault = (name: string): PickedFile => ({ name, size: 3, read: async () => new ArrayBuffer(3) });
 
 describe("a receipt file dropped onto the page", () => {
   it("takes the one file, its bytes not read yet", async () => {
     let read = 0;
     const f = { name: "bon.pdf", size: 5, arrayBuffer: async () => (read++, new ArrayBuffer(5)) };
-    const r = pickDropped([f]);
+    const r = decideDrop([f], []);
     expect(r.ok && r.file.name).toBe("bon.pdf");
     expect(r.ok && r.file.size).toBe(5);
     expect(read).toBe(0);
     if (r.ok) expect((await r.file.read()).byteLength).toBe(5);
   });
-  it("says so for more than one file and for none", () => {
-    const many = pickDropped([file("a.pdf"), file("b.pdf")]);
-    expect(!many.ok && many.message).toMatch(/one receipt at a time|nach dem anderen/);
-    expect(pickDropped([]).ok).toBe(false);
-    expect(pickDropped(undefined).ok).toBe(false);
+  it("is the same picked file as pickedOf makes", () => {
+    expect(pickedOf(file("a.png", 4))).toMatchObject({ name: "a.png", size: 4 });
+  });
+  it("says so for more than one file and for none, from the system or from the vault", () => {
+    const text = /one receipt at a time|nach dem anderen/;
+    const many = decideDrop([file("a.pdf"), file("b.pdf")], []);
+    expect(!many.ok && many.message).toMatch(text);
+    const vaultMany = decideDrop(undefined, [vault("a.pdf"), vault("b.pdf")]);
+    expect(!vaultMany.ok && vaultMany.message).toMatch(text);
+    expect(decideDrop([], []).ok).toBe(false);
+    expect(decideDrop(undefined, []).ok).toBe(false);
+  });
+  it("prefers the files of the system to the vault files", () => {
+    const r = decideDrop([file("bon.pdf")], [vault("a.pdf"), vault("b.pdf")]);
+    expect(r.ok && r.file.name).toBe("bon.pdf");
+  });
+  it("takes one vault file, and refuses one with another extension before it is read", () => {
+    expect(decideDrop(undefined, [vault("Scan.PDF")]).ok).toBe(true);
+    const md = decideDrop(undefined, [vault("note.md")]);
+    expect(!md.ok && md.message).toMatch(/neither a PDF nor a picture|weder ein PDF/);
   });
   it("sees a file drag by its types", () => {
     expect(dragHasFiles({ types: ["Files"] })).toBe(true);

@@ -7,6 +7,7 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsDropHere: "Drop the receipt here",
   receiptsDropMany: "That is more than one file. Drop one receipt at a time; none is read.",
   receiptsDropNone: "That was not a file. Drop a PDF or a picture of a receipt.",
+  receiptsErrRead: "File not readable. It may be deleted, locked or not a file.",
   receiptsErrType: "This file is neither a PDF nor a picture (PNG, JPEG, WebP or HEIC). It is not read.",
   receiptsErrImageSize: "The file is larger than 15 MB. Make it smaller or take a new photo.",
   receiptsAiAsk:
