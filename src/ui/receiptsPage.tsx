@@ -14,7 +14,7 @@ import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 
 type Step =
   | { kind: "import" }
-  | { kind: "review"; draft: ReceiptDraft }
+  | { kind: "review"; draft: ReceiptDraft; n: number }
   | { kind: "saved"; path: string; folder: string; fed?: FeedOutcome };
 
 function ImportStep(p: { api: ReceiptsApi; onDraft: (d: ReceiptDraft) => void }) {
@@ -143,19 +143,23 @@ export function ReceiptsPage(p: {
   onBack: () => void;
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
 }) {
-  const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start } : { kind: "import" });
+  const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
   return (
     <div class="rz-uebersicht rz-bon-seite">
       <PageTitle title={title} onBack={p.onBack} />
-      {step.kind === "import" && <ImportStep api={p.api} onDraft={(draft) => setStep({ kind: "review", draft })} />}
+      {step.kind === "import" && (
+        <ImportStep api={p.api} onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })} />
+      )}
       {step.kind === "review" && (
         <ReceiptReview
+          key={step.n}
           draft={step.draft}
           api={p.api}
           onSaved={(r) => setStep({ kind: "saved", path: r.path, folder: r.folder, fed: r.fed })}
           onCancel={() => setStep({ kind: "import" })}
-          onReplace={(draft) => setStep({ kind: "review", draft })}
+          // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.
+          onReplace={(draft) => setStep({ kind: "review", draft, n: step.n + 1 })}
         />
       )}
       {step.kind === "saved" && (
