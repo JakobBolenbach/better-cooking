@@ -223,6 +223,7 @@ export function App(p: AppProps) {
               setSettingsCat("shopping");
               goPage("settings");
             }}
+            onNews={whatsNew.showAll}
             planUi={planUi}
             cardsUi={cardsUi}
             onLeave={leave}

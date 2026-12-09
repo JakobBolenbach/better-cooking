@@ -200,6 +200,18 @@ export const APP_SPECS: SettingSpec[] = [
   toggle("openOnStartup", "advanced", "setOpenOnStartup", "briefOpenOnStartup", "setOpenOnStartupDesc"),
   toggle("showWhatsNew", "advanced", "setWhatsNew", "briefWhatsNew", "setWhatsNewDesc"),
   {
+    id: "whatsNew",
+    category: "advanced",
+    brief: "briefWhatsNewShow",
+    name: "whatsNewRow",
+    desc: () => tr("briefWhatsNewShow"),
+    aliases: ["Neuigkeiten", "Neu", "Changelog", "News", "What's new", "Release notes"],
+    keys: [],
+    type: "button",
+    label: "whatsNewCommand",
+    ui: "news",
+  },
+  {
     id: "setup",
     category: "advanced",
     brief: "briefSetup",

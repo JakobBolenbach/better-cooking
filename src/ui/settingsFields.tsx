@@ -17,6 +17,8 @@ export interface FieldProps {
   onSetup: () => void;
   /** The button "Open Stores & prices". */
   onStores: () => void;
+  /** The button "Show what's new". */
+  onNews: () => void;
 }
 
 type Of<T extends SettingSpec["type"]> = FieldProps & { spec: SettingSpec & { type: T } };
@@ -322,7 +324,9 @@ function Action(p: Of<"button">) {
               ? p.onSetup()
               : spec.ui === "stores"
                 ? p.onStores()
-                : void Promise.resolve(spec.run?.(p.store)).then(p.onSaved)
+                : spec.ui === "news"
+                  ? p.onNews()
+                  : void Promise.resolve(spec.run?.(p.store)).then(p.onSaved)
           }
         >
           {tr(spec.label)}

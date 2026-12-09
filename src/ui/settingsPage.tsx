@@ -23,6 +23,8 @@ export type SettingsPageProps = SetupPageProps & {
   initial?: SettingsStart;
   /** Opens the page "Stores & prices". */
   onStores: () => void;
+  /** Opens the page "What's new" with every release. */
+  onNews: () => void;
   /** Gives the App the way back one level while a category or a step is open (Esc), null when none is. */
   registerBack?: (back: (() => void) | null) => void;
   /** Goes to the page Cards (a link under the options of the shopping list); unset: no link. */
@@ -116,6 +118,7 @@ function CategoryPage(
       onSaved={() => again((n) => n + 1)}
       onSetup={p.onWhole}
       onStores={p.onStores}
+      onNews={p.onNews}
     />
   );
   const more = specsIn(p.category).filter((s) => s.more && drawnInView(s, p.store));

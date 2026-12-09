@@ -105,5 +105,12 @@ export function useWhatsNew(host: WhatsNewHost | undefined, startOpen?: boolean)
     news && host ? (
       <WhatsNewModal releases={news === "all" ? host.all : host.pending} onCloseView={close} />
     ) : undefined;
-  return { open: news !== null, close, closeForPageChange: () => setNews(null), hint, modal };
+  return {
+    open: news !== null,
+    close,
+    showAll: () => setNews("all"),
+    closeForPageChange: () => setNews(null),
+    hint,
+    modal,
+  };
 }

@@ -119,6 +119,8 @@ export interface SubPageState {
   onPage: (page: Page) => boolean;
   /** Opens the page "Settings" on the category "shopping" (the hint of the shopping plan). */
   onSettings: () => void;
+  /** Opens "What's new" with every release (the button in the settings). */
+  onNews: () => void;
   cardsUi: CardsUi;
   /** Back from the page "Stores & prices" or "Cards" to the page it was opened from. */
   onLeave: () => void;
@@ -146,6 +148,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         initial={p.settingsStart}
         registerBack={p.registerSettingsBack}
         onStores={() => p.onPage("stores")}
+        onNews={p.onNews}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
         onReceipts={p.receipts ? () => p.onPage("receipts") : undefined}
         onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}

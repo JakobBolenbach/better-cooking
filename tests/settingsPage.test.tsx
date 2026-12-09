@@ -308,6 +308,23 @@ describe("one store with the settings tab", () => {
   });
 });
 
+describe("Show what's new in Advanced", () => {
+  it("opens the page with every release from the settings, and is not the hint that comes by itself", async () => {
+    const whatsNew = {
+      version: "1.1.0",
+      pending: [],
+      all: [{ version: "1.1.0", de: ["Etwas Neues."], en: ["A new thing."] }],
+      request: 0,
+      onRequest: () => undefined,
+      onSeen: () => undefined,
+    };
+    await mount(fakeStore(), { page: "settings" }, { settingsStart: "advanced", whatsNew });
+    expect(g.root.querySelector('[role="dialog"]')).toBeNull();
+    await act(() => void g.button(tr("whatsNewCommand")).click());
+    expect(g.root.querySelector('[role="dialog"]')?.textContent).toContain("A new thing.");
+  });
+});
+
 describe("short texts and drafts", () => {
   it("shows one short sentence per option and the long explanation behind More", async () => {
     await mount(fakeStore({}, { claude: true, github: false }), { page: "settings" }, { settingsStart: "ai" });
