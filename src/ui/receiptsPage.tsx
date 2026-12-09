@@ -1,12 +1,13 @@
 // The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
-// Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+// A picture can also be pasted (Ctrl/Cmd+V, or the button on a phone, src/ui/receiptPasteArea.tsx). Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
-import { pickedOf } from "../receiptDrop";
+import { applyChoice, pickedOf, type DropChoice } from "../receiptDrop";
 import { DropZone, useDrop } from "./receiptDropArea";
+import { PastePictureButton, usePaste } from "./receiptPasteArea";
 import { ReceiptAiBox } from "./receiptAiBox";
 import { fedMessage } from "./receiptFeedBox";
 import { ReceiptReview } from "./receiptReview";
@@ -68,6 +69,8 @@ function ImportStep(p: {
   const file = useRef<HTMLInputElement>(null);
   const hasText = text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, refuse);
+  const choose = (c: DropChoice) => applyChoice(c, openFile, refuse);
+  usePaste(drop.ref, busy, choose);
   return (
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
       <p class="rz-ue-info">{tr("receiptsIntro")}</p>
@@ -105,6 +108,7 @@ function ImportStep(p: {
           <Icon n="bild" large={16} />
           {tr("receiptsFromDevice")}
         </button>
+        {!p.api.drop && <PastePictureButton busy={busy} onChoice={choose} />}
       </div>
       <PasteText text={text} onText={setText} busy={busy} onRead={() => void run(() => p.api.readText(text))} />
       {message && (

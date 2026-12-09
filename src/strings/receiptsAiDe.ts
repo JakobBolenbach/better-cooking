@@ -4,6 +4,10 @@ export const receiptsAiDe = {
     "Das ist ein Bild. Better Cooking hat keine eigene Texterkennung für Bilder, lesen kann es nur deine eigene KI.",
   receiptsDropHere: "Kassenbon hier ablegen",
   receiptsDropZone: "PDF oder Bild hierher ziehen",
+  receiptsPastePicture: "Bild einfügen",
+  receiptsPasteNone: "In der Zwischenablage liegt kein Bild. Kopiere zuerst den Screenshot des Kassenbons.",
+  receiptsPasteBlocked:
+    "Dieses Gerät lässt Better Cooking die Zwischenablage nicht lesen. Speichere das Bild und wähle es mit Vom Gerät, oder halte den Finger im Textfeld und füge es dort ein.",
   receiptsDropMany: "Das sind mehrere Dateien. Lege einen Kassenbon nach dem anderen ab; es wird keine gelesen.",
   receiptsDropNone: "Das war keine Datei. Lege ein PDF oder ein Bild eines Kassenbons ab.",
   receiptsErrRead: "Datei nicht lesbar. Sie ist vielleicht gelöscht, gesperrt oder keine Datei.",
