@@ -94,7 +94,7 @@ export function ReceiptHistoryPage(p: {
     label: tr(AISLE_LABEL[c.aisle]),
     cents: c.cents,
   }));
-  // The primary action, after the year total; with no receipt there is no total and it comes right after the empty text.
+  // The primary action: right under the intro, so it is there at once and does not move while the notes are read.
   const add = p.onImport && (
     <div>
       <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => onImport?.()}>
@@ -113,13 +113,13 @@ export function ReceiptHistoryPage(p: {
         </p>
       )}
       <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
+      {add}
       {!notes && (
         <p class="rz-leise" role="status">
           {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
         </p>
       )}
       {notes && notes.receipts.length === 0 && <p class="rz-leise">{tr("receiptHistoryEmpty")}</p>}
-      {notes && !sum && add}
       {sum && (
         <>
           <label class="rz-bon-zelle rz-vl-jahr">
@@ -141,7 +141,6 @@ export function ReceiptHistoryPage(p: {
             <strong>{euro(sum.totalCents, lang)}</strong>
             <span class="rz-leise">{countNote(sum.count)}</span>
           </p>
-          {add}
           <Bars rows={months} lang={lang} title={tr("receiptHistoryByMonth")} />
           <Bars rows={chains} lang={lang} title={tr("receiptHistoryByChain")} />
           {tables ? (
@@ -158,10 +157,7 @@ export function ReceiptHistoryPage(p: {
               {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
             </p>
           )}
-          <PurchaseList
-            receipts={notes?.receipts.filter((x) => x.date.startsWith(`${sum.year}-`)) ?? []}
-            onOpen={p.api.openNote}
-          />
+          <PurchaseList receipts={notes?.receipts ?? []} year={sum.year} onOpen={p.api.openNote} />
         </>
       )}
       {notes && <Notices notes={notes} onOpen={p.api.openNote} />}

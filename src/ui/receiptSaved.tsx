@@ -3,13 +3,13 @@
 import { locale, tr } from "../i18n";
 import { shortDate } from "../mealPlan";
 import type { FeedOutcome } from "../receiptsService";
-import type { Receipt } from "../receipts/types";
 import { formatEuro } from "../storesView";
 import { Icon } from "./icons";
 import { fedMessage } from "./receiptFeedBox";
 
 export function SavedStep(p: {
-  receipt: Receipt;
+  /** What was written (the answer of Save). */
+  saved: { chain: string; date: string; totalCents: number };
   path: string;
   fed?: FeedOutcome;
   onOpenNote: (path: string) => void;
@@ -17,7 +17,7 @@ export function SavedStep(p: {
   /** Opens the purchase history; unset: no button. */
   onHistory?: () => void;
 }) {
-  const { receipt: r } = p;
+  const r = p.saved;
   return (
     <>
       <p class="rz-hinweis rz-hinweis-ok" role="status">
@@ -43,7 +43,7 @@ export function SavedStep(p: {
         {p.onHistory && (
           <button type="button" class="rz-knopf" onClick={p.onHistory}>
             <Icon n="verlauf" large={16} />
-            {tr("receiptsHistory")}
+            {tr("pageReceiptHistory")}
           </button>
         )}
       </div>

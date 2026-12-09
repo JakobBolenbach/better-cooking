@@ -29,6 +29,9 @@ function api(over: Partial<ReceiptsApi> & { hints?: string[]; original?: boolean
     over.save ??
       (async () => ({
         ok: true as const,
+        chain: "REWE",
+        date: "2026-12-04",
+        totalCents: 935,
         path: "Better Cooking/Private/Receipts/2026/x.md",
         folder: "Better Cooking/Private/Receipts",
       })),

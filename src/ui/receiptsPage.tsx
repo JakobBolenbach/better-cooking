@@ -2,8 +2,7 @@
 // Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { FeedOutcome, ReceiptDraft } from "../receiptsService";
-import type { Receipt } from "../receipts/types";
+import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { pickedOf } from "../receiptDrop";
@@ -17,7 +16,7 @@ import { useImportRead } from "./useImportRead";
 type Step =
   | { kind: "import" }
   | { kind: "review"; draft: ReceiptDraft; n: number }
-  | { kind: "saved"; receipt: Receipt; path: string; fed?: FeedOutcome };
+  | { kind: "saved"; saved: Extract<SaveOutcome, { ok: true }> };
 
 function ImportStep(p: {
   api: ReceiptsApi;
@@ -132,7 +131,7 @@ export function ReceiptsPage(p: {
           key={step.n}
           draft={step.draft}
           api={p.api}
-          onSaved={(r, receipt) => setStep({ kind: "saved", receipt, path: r.path, fed: r.fed })}
+          onSaved={(saved) => setStep({ kind: "saved", saved })}
           onCancel={() => setStep({ kind: "import" })}
           // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.
           onReplace={(draft) => setStep({ kind: "review", draft, n: step.n + 1 })}
@@ -140,9 +139,9 @@ export function ReceiptsPage(p: {
       )}
       {step.kind === "saved" && (
         <SavedStep
-          receipt={step.receipt}
-          path={step.path}
-          fed={step.fed}
+          saved={step.saved}
+          path={step.saved.path}
+          fed={step.saved.fed}
           onOpenNote={p.api.openNote}
           onAnother={() => setStep({ kind: "import" })}
           onHistory={p.onHistory}

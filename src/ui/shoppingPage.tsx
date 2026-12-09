@@ -83,13 +83,8 @@ export function ShoppingPage(p: {
             </button>
           )}
           {p.onReceipts && (
-            <button
-              type="button"
-              class="rz-knopf rz-knopf-klein"
-              aria-label={tr("receiptsLinkLabel")}
-              onClick={p.onReceipts}
-            >
-              <Icon n="verlauf" large={15} /> {tr("receiptsLink")}
+            <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onReceipts}>
+              <Icon n="bon" large={15} /> {tr("pageReceiptHistory")}
             </button>
           )}
         </div>

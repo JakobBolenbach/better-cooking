@@ -49,18 +49,18 @@ describe("the chip on the shopping list", () => {
     g.root.classList.add("rz-app");
     await act(() => render(h(Shopping, { onReceipts }), g.root));
     const chip = g.root.querySelector<HTMLButtonElement>(".rz-ek-links .rz-knopf-klein");
-    expect(chip?.textContent?.trim()).toBe("Receipts");
+    expect(chip?.textContent?.trim()).toBe("Purchase history");
     expect(chip?.querySelector("svg")).toBeTruthy();
     expect(byText("Stores & prices")).toBeUndefined();
     await tap(chip);
     expect(onReceipts).toHaveBeenCalledOnce();
   });
 
-  it("is called Kassenbons in German, and without a way to the history there is no chip row", async () => {
+  it("is called Einkaufsverlauf in German, and without a way to the history there is no chip row", async () => {
     setLanguage("de");
     g.root.classList.add("rz-app");
     await act(() => render(h(Shopping, { onReceipts: () => undefined }), g.root));
-    expect(g.root.querySelector(".rz-ek-links")?.textContent).toContain("Kassenbons");
+    expect(g.root.querySelector(".rz-ek-links")?.textContent).toContain("Einkaufsverlauf");
     await act(() => render(h(Shopping, { onStores: undefined }), g.root));
     expect(g.root.querySelector(".rz-ek-links")).toBeNull();
     setLanguage("en");
@@ -106,10 +106,36 @@ describe("the purchase history", () => {
     await history(historyApi(notes([rc("2026-12-04", 935, "REWE")])), onImport);
     expect(g.root.querySelectorAll(".rz-knopf-haupt")).toHaveLength(1);
     expect(byText("Add a receipt")).toBeTruthy();
-    // After the year total, before the charts.
-    const order = [".rz-vl-summe", ".rz-knopf-haupt", ".rz-vl-gruppe"].map((s) => g.root.querySelector(s)!);
+    // Right under the intro, before the year total and the charts.
+    const order = [".rz-knopf-haupt", ".rz-vl-summe", ".rz-vl-gruppe"].map((s) => g.root.querySelector(s)!);
     expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(order[1].compareDocumentPosition(order[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows Add a receipt at once, while the notes are still being read", async () => {
+    const a = { ...historyApi(notes([])), heads: vi.fn(() => new Promise<never>(() => undefined)) };
+    await history(a, () => undefined);
+    expect(g.root.querySelector(".rz-vl-summe")).toBeNull();
+    expect(byText("Add a receipt")).toBeTruthy();
+  });
+
+  it("labels every row with day, store, amount and what a tap does, and tells two purchases of a day apart by the time", async () => {
+    const a = historyApi(
+      notes([
+        { ...rc("2026-12-04", 935, "REWE", "K/a.md"), time: "09:10" },
+        { ...rc("2026-12-04", 410, "REWE", "K/b.md"), time: "17:45" },
+        rc("2026-12-03", 100, "Penny"),
+      ]),
+    );
+    await history(a, () => undefined);
+    const rows = [...g.root.querySelectorAll<HTMLButtonElement>("button.rz-vl-bon")];
+    expect(rows.map((r) => r.getAttribute("aria-label"))).toEqual([
+      "4 Dec 17:45, REWE, €4.10, open note",
+      "4 Dec 09:10, REWE, €9.35, open note",
+      "3 Dec, Penny, €1.00, open note",
+    ]);
+    expect(rows[0].textContent).toContain("17:45");
+    expect(rows[2].textContent).not.toMatch(/\d\d:\d\d/);
   });
 
   it("lists the receipts of the year, newest first, with day, store and amount, and a tap opens the note", async () => {
@@ -153,7 +179,7 @@ describe("the saved step", () => {
     await act(() =>
       render(
         h(SavedStep, {
-          receipt,
+          saved: { chain: "REWE", date: "2026-12-04", totalCents: 935 },
           path: "Priv/Receipts/2026/x.md",
           onOpenNote: open,
           onAnother: another,
@@ -176,7 +202,15 @@ describe("the saved step", () => {
   it("is in German too, and has no history button without a way to it", async () => {
     setLanguage("de");
     await act(() =>
-      render(h(SavedStep, { receipt, path: "x.md", onOpenNote: () => undefined, onAnother: () => undefined }), g.root),
+      render(
+        h(SavedStep, {
+          saved: { chain: "REWE", date: "2026-12-04", totalCents: 935 },
+          path: "x.md",
+          onOpenNote: () => undefined,
+          onAnother: () => undefined,
+        }),
+        g.root,
+      ),
     );
     // Intl writes a no-break space before the euro sign.
     expect(g.root.querySelector(".rz-hinweis-ok")?.textContent?.replace(/\u00a0/g, " ")).toBe(
@@ -187,7 +221,14 @@ describe("the saved step", () => {
   });
 
   it("is what the page Receipts shows after Save, and the history button leads out", async () => {
-    const save = vi.fn<ReceiptsApi["save"]>(async () => ({ ok: true as const, path: "a/b.md", folder: "a" }));
+    const save = vi.fn<ReceiptsApi["save"]>(async () => ({
+      ok: true as const,
+      chain: "REWE",
+      date: "2026-12-04",
+      totalCents: 935,
+      path: "a/b.md",
+      folder: "a",
+    }));
     const api = {
       keepOriginalPreset: false,
       pickFromVault: vi.fn(async () => undefined),
@@ -218,5 +259,34 @@ describe("the saved step", () => {
     expect(onHistory).toHaveBeenCalledOnce();
     await tap(byText("Add another"));
     expect(g.root.querySelector("textarea")).toBeTruthy();
+  });
+});
+
+describe("the import step", () => {
+  it("shows a message and stops reading when the read itself throws", async () => {
+    const api = {
+      keepOriginalPreset: false,
+      pickFromVault: vi.fn(async () => undefined),
+      readFile: vi.fn(),
+      aiInfo: vi.fn(),
+      readWithAi: vi.fn(),
+      readText: vi.fn(async () => {
+        throw new Error("boom");
+      }),
+      duplicate: vi.fn(async () => undefined),
+      priceBookStop: vi.fn(async () => undefined),
+      openNote: vi.fn(),
+      save: vi.fn(),
+    } as unknown as ReceiptsApi;
+    g.root.classList.add("rz-app");
+    await act(() => render(h(ReceiptsPage, { api, onBack: () => undefined }), g.root));
+    await act(() => {
+      const t = g.root.querySelector("textarea")!;
+      t.value = "x";
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await tap(byText("Read text"));
+    expect(g.root.querySelector('[role="alert"]')).toBeTruthy();
+    expect(byText("Reading…")).toBeUndefined();
   });
 });

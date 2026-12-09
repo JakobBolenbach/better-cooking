@@ -122,7 +122,7 @@ function Summary(p: { r: Receipt }) {
 export function ReceiptReview(p: {
   draft: ReceiptDraft;
   api: ReceiptsApi;
-  onSaved: (r: Extract<SaveOutcome, { ok: true }>, receipt: Receipt) => void;
+  onSaved: (r: Extract<SaveOutcome, { ok: true }>) => void;
   onCancel: () => void;
   /** The AI read of the same file replaces this draft (the offer after a general read with a difference). */
   onReplace: (d: ReceiptDraft) => void;
@@ -138,7 +138,7 @@ export function ReceiptReview(p: {
     setMessage("");
     const out = await p.api.save(p.draft, r, keep && !!p.draft.original, book.feed);
     setBusy(false);
-    if (out.ok) p.onSaved(out, r);
+    if (out.ok) p.onSaved(out);
     else setMessage(out.message);
   };
   return (

@@ -50,6 +50,8 @@ export type Origins = Partial<Record<Page, Page>>;
 export function enterPage(origins: Origins, from: Page, to: Page): Origins {
   const target = canonicalPage(to);
   if (!TRACKED.includes(target) || canonicalPage(from) === target) return origins;
+  // A move to the page the one left was opened from (the saved step's "Purchase history" after "Add a receipt") is a way back, not a new way in: no loop.
+  if (origins[canonicalPage(from)] === target) return origins;
   return { ...origins, [target]: canonicalPage(from) };
 }
 
