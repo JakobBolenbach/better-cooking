@@ -335,7 +335,10 @@ describe("review", () => {
     await toReview(a);
     await type(cell("Time"), "");
     await flush();
-    expect(g.root.textContent).toContain("Without a time");
+    const more = g.root.querySelector<HTMLDetailsElement>(".rz-bon-band-mehr");
+    expect(more?.open).toBe(false);
+    expect(more?.textContent).toContain("Without a time");
+    expect(more?.querySelector("summary")?.getAttribute("aria-label")).toBe("Show more about the duplicate check");
   });
 
   it("blocks Save for a date that is no date, and for an empty store name", async () => {
@@ -624,9 +627,9 @@ describe("review of a receipt the general reader read", () => {
   it("says in the same box that the chain reader could not read the bon", async () => {
     const text = REWE_BON.replace("Datum:   04.12.2026\nUhrzeit: 12:34:56 Uhr", "Bondatum: 04.12.2026 12:34");
     await toGeneric(api(), text);
-    expect(g.root.textContent).toContain("The REWE reader failed, the general reader read it.");
+    expect(g.root.textContent).toContain("The REWE reader could not read the receipt, the general reader did.");
     expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
-    expect(band()?.textContent).toContain("The REWE reader failed, the general reader read it.");
+    expect(band()?.textContent).toContain("The REWE reader could not read the receipt, the general reader did.");
   });
 
   it("does not say it for a REWE bon", async () => {
@@ -719,6 +722,30 @@ Datum: 05.12.2026
     expect(band()?.querySelectorAll(".rz-bon-band-note")).toHaveLength(1);
     expect(band()?.textContent).toContain("Read by your AI");
   });
+  it("marks an AI read without a store: yellow band, the reason, announced, and Save blocked", async () => {
+    const ai = readReceiptText(REWE_BON);
+    if (!ai.ok) throw new Error("fixture");
+    const a = generic(
+      {},
+      {
+        readWithAi: vi.fn(async () => ({
+          ok: true as const,
+          draft: {
+            receipt: { ...ai.receipt, chain: "" },
+            source: "ai-photo" as const,
+            packHints: ai.receipt.lines.map(() => ""),
+          },
+        })),
+      },
+    );
+    await open(a);
+    await tap(byLabel("Read with my AI"));
+    expect(band()?.classList.contains("rz-hinweis-warn")).toBe(true);
+    expect(band()?.textContent).toContain("Store missing");
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("Store or date missing or not plausible.");
+    expect(g.root.querySelector<HTMLButtonElement>(".rz-knopf-haupt")?.disabled).toBe(true);
+  });
+
   it("replaces the draft with the AI read, and says where the strips meet in the same box as the check note", async () => {
     const ai = readReceiptText(REWE_BON);
     if (!ai.ok) throw new Error("fixture");

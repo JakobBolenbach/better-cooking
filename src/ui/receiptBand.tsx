@@ -24,14 +24,15 @@ export function hintLines(
   const chain = safeChain(r.chain);
   const problems: string[] = [];
   const notes: string[] = [];
-  // A picture read by the user's own AI: said as one neutral line, first.
+  // A picture read by the user's own AI: said as one neutral line, before the other notes.
   if (source === "ai-photo") notes.push(tr("receiptsAiCheck"));
+  // A missing store blocks Save wherever the receipt came from.
+  if (!chain) problems.push(tr("receiptsChainAsk"));
   if (r.parser === GENERIC_PARSER) {
-    notes.push(tr("receiptsGenericNote"));
-    if (r.fallbackFrom) notes.push(tr("receiptsFallbackNote", { chain: r.fallbackFrom }));
+    // The fallback note says the general reader was used, so the plain general-reader note would repeat it.
+    notes.push(r.fallbackFrom ? tr("receiptsFallbackNote", { chain: r.fallbackFrom }) : tr("receiptsGenericNote"));
     // The store line is the guess until the user changes the field.
-    if (!chain) problems.push(tr("receiptsChainAsk"));
-    else if (chain === safeChain(read.chain)) notes.push(tr("receiptsChainGuessed", { chain }));
+    if (chain && chain === safeChain(read.chain)) notes.push(tr("receiptsChainGuessed", { chain }));
   } else if (chain && !chainKnown(chain) && !isCommonChain(chain)) notes.push(tr("receiptsChainUnknown"));
   // The date hint is for every source: a missing date blocks Save wherever the receipt came from.
   problems.push(...dateHint(r.date));
@@ -63,7 +64,13 @@ export function StatusBand(p: {
     diff !== 0
       ? tr("receiptsSumOff", { diff: euro(Math.abs(diff)), sum: euro(linesSum(r.lines)), total: euro(r.totalCents) })
       : tr(p.duplicate ? "receiptsSumQuiet" : "receiptsSumOk", { total: euro(r.totalCents) });
-  const state = p.duplicate ? "receiptsAnnounceDuplicate" : diff !== 0 ? "receiptsAnnounceOff" : "receiptsAnnounceOk";
+  const state = p.duplicate
+    ? "receiptsAnnounceDuplicate"
+    : diff !== 0
+      ? "receiptsAnnounceOff"
+      : problems.length > 0
+        ? "receiptsAnnounceHint"
+        : "receiptsAnnounceOk";
   return (
     <>
       <div class={`rz-hinweis ${warn ? "rz-hinweis-warn" : "rz-hinweis-ok"} rz-bon-band`}>
@@ -71,7 +78,13 @@ export function StatusBand(p: {
         <div class="rz-bon-band-text">
           {p.duplicate && <p>{tr("receiptsDuplicate", { path: p.duplicate })}</p>}
           {p.duplicate && !r.time && (
-            <Disclosure class="rz-bon-band-mehr" closedLabel={tr("settingsMore")} openLabel={tr("settingsLess")}>
+            <Disclosure
+              class="rz-bon-band-mehr"
+              closedLabel={tr("receiptsMore")}
+              openLabel={tr("receiptsLess")}
+              closedAria={tr("receiptsMoreDuplicate")}
+              openAria={tr("receiptsLessDuplicate")}
+            >
               <p>{tr("receiptsDuplicateWeak")}</p>
             </Disclosure>
           )}

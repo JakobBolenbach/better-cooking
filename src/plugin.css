@@ -5565,8 +5565,6 @@ settings:
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.rz-bon-band-text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -5576,7 +5574,9 @@ settings:
 /* A note (where the lines come from) is quieter than a finding and never turns the band yellow. */
 .rz-bon-band-note {
   font-size: 13px;
-  opacity: 0.85;
+}
+.rz-bon-band-mehr summary {
+  min-height: 44px;
 }
 
 .rz-bon-liste {
