@@ -897,7 +897,7 @@ describe("the date of a draft and the replaced draft", () => {
     expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(false);
   });
 
-  it("empties the field itself when the time is cleared, also one that is half typed, and keeps the focus in the row", async () => {
+  it("empties the field itself when the time is cleared, also one that is half typed, and puts the focus on the row, never in the input", async () => {
     await openDraft({});
     const time = cell("Time");
     Object.defineProperty(time, "validity", { value: { badInput: true }, configurable: true });
@@ -907,7 +907,20 @@ describe("the date of a draft and the replaced draft", () => {
     await tap(g.root.querySelector('button[aria-label="Remove time"]'));
     expect(cell("Time").value).toBe("");
     expect(cell("Time").defaultValue).toBe("");
-    expect(g.root.ownerDocument.activeElement).toBe(cell("Time"));
+    expect(g.root.ownerDocument.activeElement).not.toBe(cell("Time"));
+    expect(g.root.ownerDocument.activeElement).toBe(cell("Time").closest(".rz-bon-zelle-reihe"));
+  });
+
+  it("does not focus the time input after the clear, as that opens the picker of a phone, which would bring a time back", async () => {
+    const a = await openDraft({});
+    const time = cell("Time");
+    const focus = vi.spyOn(time, "focus");
+    await tap(g.root.querySelector('button[aria-label="Remove time"]'));
+    expect(focus).not.toHaveBeenCalled();
+    expect(cell("Time").value).toBe("");
+    expect(g.root.ownerDocument.activeElement).not.toBe(cell("Time"));
+    await tap(saveButton());
+    expect(a.save.mock.calls.at(-1)?.[1].time).toBeUndefined();
   });
 
   it("shows and saves the AI read after it replaces the general read, not the first read", async () => {

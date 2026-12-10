@@ -20,6 +20,7 @@ export function HeadField(p: {
 }) {
   const kind = p.kind ?? "text";
   const input = useRef<HTMLInputElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   const shown = useRef(p.value);
   useEffect(() => {
     const el = input.current;
@@ -30,7 +31,7 @@ export function HeadField(p: {
   });
   const take = (el: HTMLInputElement) => p.onEdit(el.value, kind !== "text" && el.validity.badInput);
   return (
-    <div class="rz-bon-zelle-reihe">
+    <div class="rz-bon-zelle-reihe" ref={row} role="group" aria-label={p.label} tabIndex={-1}>
       <label class="rz-feld rz-bon-zelle">
         <span class="rz-feld-name">{p.label}</span>
         <input
@@ -55,9 +56,10 @@ export function HeadField(p: {
           onClick={() => {
             const el = input.current;
             if (el) {
-              // A half typed picker keeps its segments until the value is set; the focus stays in the row when the button goes.
+              // A half typed picker keeps its segments until the value is set. The focus must not go into the input: on a phone that opens the
+              // native picker, which writes a time back when it closes. The button goes, so the row (named by the label) takes the focus.
               el.value = "";
-              el.focus();
+              row.current?.focus({ preventScroll: true });
             }
             shown.current = "";
             p.onEdit("", false);
