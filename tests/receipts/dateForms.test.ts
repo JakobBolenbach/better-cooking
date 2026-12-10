@@ -136,3 +136,11 @@ describe("withReadableTime", () => {
     expect(withReadableTime(b)).toBe(b);
   });
 });
+
+describe("a year under 100, as a date typed digit by digit passes it", () => {
+  it("is a date that exists but out of range, not a missing date", () => {
+    expect(pickedDate("0002-12-04")).toBe("0002-12-04");
+    expect(dateProblem("0002-12-04", TODAY)).toBe("range");
+    expect(pickedDate("0000-02-30")).toBe("");
+  });
+});

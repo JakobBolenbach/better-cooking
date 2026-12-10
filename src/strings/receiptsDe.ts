@@ -42,6 +42,7 @@ export const receiptsDe = {
   receiptsChainUnknown: "Diesen Laden kennt Better Cooking nicht, bitte Namen prüfen.",
   receiptsDate: "Datum",
   receiptsTime: "Uhrzeit",
+  receiptsTimeClear: "Uhrzeit entfernen",
   receiptsTotal: "Summe laut Bon",
   receiptsSumOk: "Summe stimmt: {total}",
   receiptsSumOff: "Die Zeilen weichen um {diff} von der Summe ab ({sum} statt {total}).",

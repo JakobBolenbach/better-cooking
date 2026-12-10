@@ -43,6 +43,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsChainUnknown: "Better Cooking does not know this store, please check the name.",
   receiptsDate: "Date",
   receiptsTime: "Time",
+  receiptsTimeClear: "Remove time",
   receiptsTotal: "Total on the receipt",
   receiptsSumOk: "Total matches: {total}",
   receiptsSumOff: "The lines differ from the total by {diff} ({sum} instead of {total}).",
