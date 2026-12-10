@@ -20,7 +20,7 @@ With the setting off:
 - the receipt review has no box **Add regular prices to my price book**, and nothing is written into the price book;
 - the purchase history keeps a visible way in (a button next to **Import a receipt** in the settings, the command, and, since the design pass of 09.12.2026 (#510), a chip **Purchase history** on the shopping list that is there with the switch off). Loyalty cards, the receipt import and the sorting of the list by category stay as they are.
 
-"What is new" for 1.2.0 and 1.3.0 names only what a user sees with the setting off, plus one line about the setting.
+"What is new" for 1.3.0 (which also carries the lines of 1.2.0, a version that was never released, #552) names only what a user sees with the setting off, plus one line about the setting.
 
 ## Consequences
 
