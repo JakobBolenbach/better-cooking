@@ -277,3 +277,14 @@ describe("long recipe titles on the shopping list", () => {
     expect(body(".rz-uebersicht")).not.toMatch(/overflow(-x)?:\s*hidden/);
   });
 });
+
+describe("the open list of a select box (#560)", () => {
+  // Obsidian colors `.dropdown option` by its own theme; the plugin's mode can differ, so the options take the plugin's tokens.
+  it("gives options and groups the plugin's surface and text colors, above Obsidian's .dropdown option", () => {
+    for (const sel of [".rz-root select option", ".rz-root select optgroup"]) {
+      const b = rules.find((r) => r.selector.split(",").some((s) => s.trim() === sel))?.body ?? "";
+      expect(b).toMatch(/background-color:\s*var\(--k-flaeche\)/);
+      expect(b).toMatch(/(^|[\s;])color:\s*var\(--k-tinte\)/);
+    }
+  });
+});

@@ -240,6 +240,14 @@ settings:
 .rz-root select.dropdown:dir(rtl) {
   background-position: left 10px center;
 }
+/* The options of the open list. Obsidian paints them itself (".dropdown option { background-color: var(--background-primary) }") while
+   the plugin's text color comes from its own mode, so a light plugin on a dark Obsidian theme (and the reverse) gave dark text on a
+   dark list (#560). Both colors come from the plugin's tokens, in the select's own mode (color-scheme is inherited from the root). */
+.rz-root select option,
+.rz-root select optgroup {
+  background-color: var(--k-flaeche);
+  color: var(--k-tinte);
+}
 
 /* ---------- Palette "Obsidian": the colors and fonts of the active Obsidian theme (setting "Colors", #14) ---------- */
 /* The extra [data-rz-theme] raises the specificity above the kitchen dark block below, so the palette wins in light and dark
