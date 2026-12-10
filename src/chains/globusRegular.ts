@@ -111,6 +111,8 @@ export function onFlyer(product: FetchedProduct, flyer: FetchedProduct[], today:
 interface Run {
   urls: string[];
   products: Map<string, FetchedProduct>;
+  /** Keys of the items whose answer was read (#483). */
+  asked: string[];
   misses: string[];
   /** Fitting products that are on the flyer today. */
   onOffer: number;
@@ -204,6 +206,7 @@ function finish(run: Run): ChainOutcome {
     products: [...run.products.values()],
     urls: run.urls,
     misses: run.misses,
+    asked: run.asked,
     ...(notes.length ? { note: `Globus: ${notes.join(" ")}` } : {}),
   };
 }
@@ -225,7 +228,7 @@ export async function fetchGlobusRegular(
 ): Promise<ChainOutcome> {
   const id = parseMarketId(market?.id);
   if (!id) return { status: "error", products: [], urls: [], note: "Globus: no valid store (market) was chosen." };
-  const run: Run = { urls: [], products: new Map(), misses: [], onOffer: 0, unreadable: 0, parsed: 0 };
+  const run: Run = { urls: [], products: new Map(), asked: [], misses: [], onOffer: 0, unreadable: 0, parsed: 0 };
   let searching = false;
   try {
     const read = await flyerOf(id.code, get, today, run, offers);
@@ -236,12 +239,16 @@ export async function fetchGlobusRegular(
         products: [],
         urls: run.urls,
         misses: [],
+        asked: [],
         note: "Globus: the flyer is not this week's yet or already next week's, so offer prices cannot be told from regular ones; asked again next time.",
       };
     searching = true;
     for (const item of wanted) {
+      const unreadable = run.unreadable;
       const stop = await searchItem(item, id.slug, get, run, read.rows, today);
       if (stop) return stop;
+      // An answer that could not be read told nothing: the item counts as not asked.
+      if (run.unreadable === unreadable) run.asked.push(item.key);
     }
   } catch (e) {
     const failed = failedOutcome(e, run.urls);
@@ -250,7 +257,7 @@ export async function fetchGlobusRegular(
     const soft =
       searching && e instanceof FetchFailure && SOFT.has(e.kind) && (run.products.size > 0 || run.misses.length > 0);
     return soft || failed.status === "partial"
-      ? { ...failed, status: "partial", products: [...run.products.values()], misses: run.misses }
+      ? { ...failed, status: "partial", products: [...run.products.values()], misses: run.misses, asked: run.asked }
       : failed;
   }
   if (!run.parsed && run.unreadable) return changed(run.urls, gone);
