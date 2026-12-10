@@ -1,5 +1,6 @@
 // The two rows of the own AI that only the settings tab draws itself (issue #5, presets and connection test #197): the provider list with its
 // hint and the connection test. The other AI settings are drawn from the definitions (src/settingsSpecsImport.ts).
+import { MAIN_ID } from "./aiProfiles";
 import {
   AI_PRESETS,
   aiKeyNeeded,
@@ -49,7 +50,7 @@ export function testRow(ctx: RowContext): Row {
         b.setButtonText(tr("setAiTestButton")).onClick(async () => {
           b.setDisabled(true).setButtonText(tr("setAiTestRunning"));
           out.setText("");
-          const r = await p.aiService.testAi();
+          const r = await p.aiService.testAi(undefined, MAIN_ID);
           out.setText(r.message);
           out.toggleClass("mod-warning", !r.ok);
           out.toggleClass("mod-success", r.ok);
@@ -73,10 +74,10 @@ export function presetRow(ctx: RowContext): Row {
           s.descEl,
           settingDesc(specById("aiPreset"), ctx.store),
           currentPreset(p.settings),
-          p.aiService.aiKeyUse(),
+          p.aiService.aiKeyUse(undefined, undefined, MAIN_ID),
           aiKeyNeeded(p.settings),
           () => {
-            p.aiService.bindAiKey(true);
+            p.aiService.bindAiKey(true, MAIN_ID);
             ctx.refresh();
           },
         );

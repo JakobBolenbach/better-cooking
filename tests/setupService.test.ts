@@ -228,7 +228,7 @@ describe("the own AI", () => {
     expect(same.secretWrites).toEqual([]);
     const test = fakePlugin({ settings: openai, key: { value: "k", origin: "https://api.openai.com" } });
     await test.service.host().testAi({ preset: "mistral", key: "" });
-    expect(test.plugin.aiService.testAi).toHaveBeenCalledWith(expect.objectContaining({ key: "" }));
+    expect(test.plugin.aiService.testAi).toHaveBeenCalledWith(expect.objectContaining({ key: "" }), "main");
   });
   it("a new key never keeps the old binding: if the settings are not the chosen address after saving, it is unconfirmed", async () => {
     const t = fakePlugin({ settings: openai, key: { value: "old", origin: "https://api.openai.com" } });

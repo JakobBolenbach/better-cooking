@@ -6,6 +6,7 @@ import { Notice } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
 import { keyOrigin } from "./aiKeyBinding";
+import { MAIN_ID } from "./aiProfiles";
 import { aiKeyNeeded, currentPreset } from "./aiPresets";
 import { exampleRecipe } from "./exampleRecipe";
 import { exampleCover } from "./exampleCover";
@@ -100,14 +101,14 @@ export class SetupService {
       },
       ai: (preset) => {
         const fields = preset ? aiCandidate(p.settings, { preset }) : p.settings;
-        const use = p.aiService.aiKeyUse(aiOf(fields), fields.aiPreset);
+        const use = p.aiService.aiKeyUse(aiOf(fields), fields.aiPreset, MAIN_ID);
         return {
           preset: currentPreset(fields).id,
           needsKey: aiKeyNeeded(fields),
           state: use.state,
           host: use.host,
           ready: p.aiService.aiAvailable(),
-          model: p.aiService.flat(p.aiService.defaultId()).aiModel,
+          model: p.aiService.flat(MAIN_ID).aiModel,
         };
       },
       setLanguage: (language) => void p.save({ language }),
@@ -128,14 +129,14 @@ export class SetupService {
         if (next) void p.save({ processor: next });
       },
       confirmKey: () => {
-        p.aiService.bindAiKey(true);
+        p.aiService.bindAiKey(true, MAIN_ID);
         void p.save({});
       },
-      testAi: (draft) => p.aiService.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }),
+      testAi: (draft) => p.aiService.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }, MAIN_ID),
       useAi: async (draft, o) => {
         const fields = aiCandidate(p.settings, draft);
         const ai = aiOf(fields);
-        const hasKey = !!draft.key || p.aiService.aiKeyUse(ai, fields.aiPreset).state === "ok";
+        const hasKey = !!draft.key || p.aiService.aiKeyUse(ai, fields.aiPreset, MAIN_ID).state === "ok";
         if (!aiReady(ai, hasKey, aiKeyNeeded(fields))) return false;
         // The key first: if the secret storage fails nothing else has been written.
         if (draft.key) {
@@ -148,7 +149,7 @@ export class SetupService {
           // Bound to the address of the chosen provider, and only if the settings are that address now; otherwise the key is
           // "unconfirmed" (no old binding stays with the new secret).
           const origin = keyOrigin(ai);
-          p.aiService.bindAiKey(!!origin && keyOrigin(p.aiService.ai()) === origin);
+          p.aiService.bindAiKey(!!origin && keyOrigin(p.aiService.ai(MAIN_ID)) === origin, MAIN_ID);
         }
         const next = o?.keepWay ? null : aiUseWay(p.settings.processor, p.processorInfo().ready);
         if (next) await p.save({ processor: next });

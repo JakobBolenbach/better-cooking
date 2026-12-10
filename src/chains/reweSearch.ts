@@ -105,6 +105,8 @@ export function parseProducts(body: string, today: string): ReweHit[] | null {
 interface Run {
   urls: string[];
   products: Map<string, FetchedProduct>;
+  /** Keys of the items whose answer was read (#483). */
+  asked: string[];
   offers: Map<string, FetchedProduct>;
   misses: string[];
   unreadable: number;
@@ -176,6 +178,7 @@ function finish(run: Run): ChainOutcome {
     ...(run.offers.size ? { dayOffers: [...run.offers.values()] } : {}),
     urls: run.urls,
     misses: run.misses,
+    asked: run.asked,
     ...(run.unreadable ? { note: `REWE: ${run.unreadable} search answer(s) could not be read.` } : {}),
   };
 }
@@ -192,11 +195,22 @@ export async function fetchReweRegular(
 ): Promise<ChainOutcome> {
   const id = parseMarketId(market?.id);
   if (!id) return { status: "error", products: [], urls: [], note: "REWE: no valid market was chosen." };
-  const run: Run = { urls: [], products: new Map(), offers: new Map(), misses: [], unreadable: 0, parsed: 0 };
+  const run: Run = {
+    urls: [],
+    products: new Map(),
+    asked: [],
+    offers: new Map(),
+    misses: [],
+    unreadable: 0,
+    parsed: 0,
+  };
   try {
     for (const [i, item] of wanted.entries()) {
+      const unreadable = run.unreadable;
       const stop = await searchItem(item, id, wanted.length - 1 - i, get, run, today);
       if (stop) return stop;
+      // An answer that could not be read told nothing: the item counts as not asked.
+      if (run.unreadable === unreadable) run.asked.push(item.key);
     }
   } catch (e) {
     const failed = failedOutcome(e, run.urls);
@@ -208,6 +222,7 @@ export async function fetchReweRegular(
           status: "partial",
           products: [...run.products.values()],
           misses: run.misses,
+          asked: run.asked,
           ...(run.offers.size ? { dayOffers: [...run.offers.values()] } : {}),
         }
       : failed;
