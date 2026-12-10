@@ -75,15 +75,17 @@ export function fakePlugin(o: FakeOptions = {}) {
     noteFormat: (): NoteFormat => makeNoteFormat(settings.noteFormat === "en" ? "en" : "de").format,
     extraProperties: () => [] as [string, string][],
     secret: (id: string) => secrets.get(id) ?? null,
-    ai,
-    aiKeyUse,
-    aiAvailable,
-    bindAiKey: (saved: boolean) => local.set("better-cooking-ai-key-host", saved ? keyOrigin(ai()) || null : null),
+    aiService: {
+      ai,
+      aiKeyUse,
+      aiAvailable,
+      bindAiKey: (saved: boolean) => local.set("better-cooking-ai-key-host", saved ? keyOrigin(ai()) || null : null),
+      testAi: vi.fn((c?: unknown): Promise<TestResult> => {
+        tests.push(c);
+        return Promise.resolve({ ok: true, kind: "ok", message: "Works: the AI answered with JSON." });
+      }),
+    },
     processorInfo: (): { ready: Ready } => ({ ready: { claude: !!o.claude, github: false, ai: aiAvailable() } }),
-    testAi: vi.fn((c?: unknown): Promise<TestResult> => {
-      tests.push(c);
-      return Promise.resolve({ ok: true, kind: "ok", message: "Works: the AI answered with JSON." });
-    }),
     changeFolder: vi.fn((folder: string) => {
       saves.push({ folder });
       settings = { ...settings, folder, folderAuto: false };

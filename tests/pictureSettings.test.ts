@@ -59,7 +59,7 @@ describe("the settings rows", () => {
   });
 });
 
-describe("the answer to the cost question (pictureAnswer, used by BetterCookingPlugin.answerPictures)", () => {
+describe("the answer to the cost question (pictureAnswer, used by AiService.answerPictures)", () => {
   it("binds the answer to the current provider and drops the image model of the old one", () => {
     const s = { ...DEFAULTS, ...staleForGemini };
     const patch = pictureAnswer(ai(s), s, false);

@@ -50,7 +50,7 @@ export async function importSocialPost(
         folder,
         format,
         extraProperties: p.extraProperties(format),
-        ai: route.ai ? { settings: p.ai(), key: p.aiKey() } : undefined,
+        ai: route.ai ? { settings: p.aiService.ai(), key: p.aiService.aiKey() } : undefined,
         recipes,
         followLinks: readPageLocally(p.settings.readWebsitesLocally, !!info.active),
         fallback: !!route.fallback,
