@@ -1,6 +1,7 @@
-// A picture pasted onto the import step of the receipts, in the real Obsidian (issue #504). The picture is put on the system clipboard with Electron's own
-// `clipboard.writeImage` and pasted with a real Ctrl+V; where the key press raises no paste event in the headless run, the same paste is sent as a synthetic
-// event with the picture (the run says which one it was). What proves the paste: the page's own message about a picture (no AI is set up in this vault, and
+// A picture pasted onto the import step of the receipts, in the real Obsidian (issues #504, #548). The picture is put on the system clipboard with Electron's own
+// `clipboard.writeImage` and pasted with a real Ctrl+V, after a click on plain text of the page, after a click on the drop zone and a dismissed file chooser, and
+// with the focus on the leaf around the page; a synthetic paste event is never a pass. Once more with the paste event swallowed before the page sees it, so that
+// only the key fallback (`navigator.clipboard.read()`) can take the picture. What proves the paste: the page's own message about a picture (no AI is set up in this vault, and
 // the intro of the page does not say it), which only a read of the picture gives. The negative case: the same paste into a note that is open in another pane
 // must not be taken (the page is not the tab in front) and must not be stopped.
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
@@ -23,54 +24,59 @@ const putPicture = (page) =>
     }
   });
 
-/** The paste as an event, for where the key press does not raise one: a File on the clipboard data, sent at `sel`. */
-const syntheticPaste = (page, sel) =>
-  page.evaluate(async (sel) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 8;
-    const png = await new Promise((r) => c.toBlob(r, "image/png"));
-    const data = new DataTransfer();
-    data.items.add(new File([png], "image.png", { type: "image/png" }));
-    document
-      .querySelector(sel)
-      .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
-  }, sel);
+/** The real Ctrl+V now; whether the page took the picture within a few seconds. */
+async function keyTakes(page) {
+  await page.keyboard.press("Control+V");
+  return page
+    .waitForFunction(
+      (sel) => /This is a picture|Das ist ein Bild/.test(document.querySelector(sel)?.textContent ?? ""),
+      `${VIEW} .rz-bon-import`,
+      { timeout: 4000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+}
+
+/** Where the paste event of the key lands and what is focused, for the log (a miss can then be told from a listener that ignored it). */
+const watchPaste = (page) =>
+  page.evaluate(() => {
+    window.__pasteSeen = [];
+    const d = (n) => `${n?.nodeName}.${String(n?.className).slice(0, 40)}`;
+    document.addEventListener(
+      "paste",
+      (e) => window.__pasteSeen.push(`target ${d(e.target)}, focus ${d(document.activeElement)}`),
+      {
+        capture: true,
+      },
+    );
+  });
 
 export async function checkReceiptPaste({ page, problems, freshImport }) {
   const real = await putPicture(page);
   console.log(`paste: the picture is on the system clipboard: ${real}`);
-  // 1. Onto the import step, as the tab in front, with nothing focused.
-  await freshImport(page);
-  const before = await importText(page);
-  if (TAKEN.test(before)) problems.push("the import step already says it read a picture before the paste");
-  await page.locator(`${VIEW} .rz-bon-import .rz-ue-info`).click();
-  let via = "Ctrl+V";
-  if (real) await page.keyboard.press("Control+V");
-  const taken = () =>
-    page.waitForFunction(
-      (sel) => /This is a picture|Das ist ein Bild/.test(document.querySelector(sel)?.textContent ?? ""),
-      `${VIEW} .rz-bon-import`,
-      {
-        timeout: real ? 4000 : 100,
-      },
-    );
-  let ok = await taken().then(
-    () => true,
-    () => false,
-  );
-  if (!ok) {
-    via = "a synthetic paste event";
-    await syntheticPaste(page, `${VIEW} .rz-bon-import`);
-    ok = await taken().then(
-      () => true,
-      () => false,
-    );
-  }
-  console.log(`paste onto the import step: taken ${ok}, by ${via}`);
-  if (!ok) problems.push("a pasted picture was not taken like a picked one");
-  // The card of the chosen file shows it, in place of the drop zone; Remove gives the zone back (#537).
+  if (!real) problems.push("the picture could not be put on the system clipboard, the paste checks prove nothing");
   const card = page.locator(`${VIEW} .rz-bon-gewaehlt`);
   const zone = page.locator(`${VIEW} .rz-bon-zone`);
+  const taken = async (what, act) => {
+    await freshImport(page);
+    if (TAKEN.test(await importText(page)))
+      problems.push(`${what}: the import step says it read a picture before the paste`);
+    await act();
+    const ok = real && (await keyTakes(page));
+    console.log(
+      `paste ${what}: taken ${ok} (paste events: ${JSON.stringify(await page.evaluate(() => window.__pasteSeen))})`,
+    );
+    if (!ok) problems.push(`Ctrl+V ${what} did not take the picture`);
+    return ok;
+  };
+  await freshImport(page);
+  await watchPaste(page);
+  const text = () => page.locator(`${VIEW} .rz-bon-import .rz-ue-info`).click();
+  // 1. Onto the import step: a click on plain text of the page, then the key (what the owner does).
+  await taken("after a click on plain text of the page", text);
+  // The card of the chosen file shows it, in place of the drop zone; Remove gives the zone back (#537).
   console.log(`chosen-file card after the paste: ${await card.count()}, drop zone: ${await zone.count()}`);
   if ((await card.count()) !== 1) problems.push("no card of the chosen file after a paste");
   if ((await zone.count()) !== 0) problems.push("the drop zone stays while a file is chosen");
@@ -79,47 +85,53 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
   await card.locator("button").click();
   if ((await zone.count()) !== 1 || (await card.count()) !== 0) problems.push("Remove did not give the drop zone back");
 
-  // 1b. Focus on the leaf around the page (what Obsidian leaves after a click on the page), not inside it (#537).
-  await freshImport(page);
-  await page.evaluate((sel) => {
-    const el = document.querySelector(sel);
-    el.tabIndex = -1;
-    el.focus();
-  }, VIEW);
-  const focusOnLeaf = await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW);
-  // Where the real key's paste event lands (the log says it, so that a miss can be told from a listener that ignored it).
-  await page.evaluate(() => {
-    window.__pasteSeen = [];
-    document.addEventListener(
-      "paste",
-      (e) => window.__pasteSeen.push(`${e.target?.nodeName}.${String(e.target?.className).slice(0, 60)}`),
-      { capture: true },
-    );
+  // 1b. After the drop zone opened the file chooser of the device and it was dismissed (no file given), then a click on plain text, then nothing but the key.
+  await taken("after the file chooser was dismissed", async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
+    await zone.click();
+    await chooser;
+    await page.waitForTimeout(300);
   });
-  await page.waitForTimeout(300);
-  if (real) await page.keyboard.press("Control+V");
-  let aroundOk = real
-    ? await taken().then(
-        () => true,
-        () => false,
-      )
-    : false;
-  const byKey = aroundOk;
-  console.log(`paste events seen after the key: ${JSON.stringify(await page.evaluate(() => window.__pasteSeen))}`);
-  if (!aroundOk) {
-    await syntheticPaste(page, VIEW);
-    aroundOk = await taken().then(
-      () => true,
-      () => false,
-    );
-  }
-  console.log(
-    `paste with the focus on the leaf (focused: ${focusOnLeaf}): taken ${aroundOk}, by ${byKey ? "Ctrl+V" : "a synthetic paste event"}`,
-  );
-  if (!focusOnLeaf) problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
-  // A synthetic event is no proof of what Obsidian's focus does with the real key: where the clipboard was real, the key must have worked.
-  if (real && !byKey) problems.push("Ctrl+V with the focus on the leaf was not taken (only the synthetic event was)");
-  if (!aroundOk) problems.push("a paste with the focus on the leaf around the page was not taken");
+  await taken("after a click on plain text following the dismissed file chooser", async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
+    await zone.click();
+    await chooser;
+    await text();
+  });
+  // 1c. Focus on the leaf around the page (what Obsidian leaves after a click on the page), not inside it (#537).
+  await taken("with the focus on the leaf around the page", async () => {
+    await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      el.tabIndex = -1;
+      el.focus();
+    }, VIEW);
+    if (!(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW)))
+      problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
+  });
+  // 1d. The paste event swallowed before the page sees it (as where the platform raises none): only the key fallback can take the picture (#548).
+  await freshImport(page);
+  await page.evaluate(() => {
+    window.__swallow = (e) => e.stopImmediatePropagation();
+    window.addEventListener("paste", window.__swallow, true);
+  });
+  await taken("by the key fallback alone (the paste event swallowed)", text);
+  await page.evaluate(() => window.removeEventListener("paste", window.__swallow, true));
+  // The focus: a pointerdown on plain text puts it on the page root, which has no ring.
+  await freshImport(page);
+  await text();
+  const root = await page.evaluate((sel) => {
+    const a = document.activeElement;
+    const css = a ? getComputedStyle(a) : undefined;
+    return {
+      tab: a?.getAttribute("tabindex"),
+      inPage: !!a?.closest(sel),
+      ring: (css?.outlineStyle !== "none" && css?.outlineWidth !== "0px") || (css?.boxShadow ?? "none") !== "none",
+    };
+  }, VIEW);
+  console.log(`focus after a click on plain text: ${JSON.stringify(root)}`);
+  if (root.tab !== "-1" || !root.inPage)
+    problems.push("a click on plain text did not leave the focus on the page root");
+  if (root.ring) problems.push("the page root shows a focus ring");
 
   // 2. Into a note in another pane: not taken, and the page is not the tab in front.
   await freshImport(page);
@@ -142,7 +154,6 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
   await editor.waitFor({ timeout: 10000 });
   await editor.click();
   if (real) await page.keyboard.press("Control+V");
-  else await syntheticPaste(page, ".workspace-leaf.mod-active .cm-content");
   await page.waitForTimeout(1000);
   if (TAKEN.test(await importText(page)))
     problems.push("a picture pasted into a note in another pane was taken by the import page");

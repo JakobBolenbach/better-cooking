@@ -1,68 +1,12 @@
 // @vitest-environment jsdom
 // A picture pasted onto the import page (issue #504): taken like a picked file, the offer of the own AI before any request, text left alone, the messages of the
 // drop, and the button "Paste picture" of a phone. Invented data only.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
-import { h, render } from "preact";
-import { forgetRefusal } from "../src/ui/receiptPasteArea";
-import { ReceiptsPage } from "../src/ui/receiptsPage";
-import type { ReceiptsApi } from "../src/ui/receiptsUi";
-import { useGuide } from "./setupHarness";
+import { render } from "preact";
+import { api, fake, setNavigator, usePasteKit } from "./receiptsPasteKit";
 
-const g = useGuide();
-const picture = { name: "image.png", data: new ArrayBuffer(4), kind: "image" as const, fileKind: "png" as const };
-
-const api = (over: Partial<ReceiptsApi> = {}) =>
-  ({
-    keepOriginalPreset: false,
-    pickFromVault: vi.fn(async () => undefined),
-    readFile: vi.fn(async () => ({
-      ok: false as const,
-      message: "This is a picture.",
-      aiSource: picture,
-      quiet: true,
-    })),
-    aiInfo: () => ({ state: "ready" as const, provider: "Google Gemini", model: "gem-1", unsure: false }),
-    readWithAi: vi.fn(),
-    readText: vi.fn(),
-    duplicate: vi.fn(async () => undefined),
-    save: vi.fn(),
-    priceBookStop: vi.fn(async () => undefined),
-    openNote: vi.fn(),
-    drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" },
-    ...over,
-  }) as unknown as ReceiptsApi;
-
-const mount = (a: ReceiptsApi) => {
-  g.root.classList.add("rz-app");
-  return act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined }), g.root));
-};
-const fake = (name: string) => ({ name, size: 4, type: "image/png", arrayBuffer: async () => new ArrayBuffer(4) });
-/** A synthetic paste event with a clipboard, fired at `el` (bubbling to the document, as a real one). */
-const paste = async (el: Element, data: { files?: unknown[]; types?: string[]; getData?: () => string }) => {
-  const e = new Event("paste", { bubbles: true, cancelable: true });
-  Object.defineProperty(e, "clipboardData", { value: { files: [], types: [], ...data } });
-  await act(async () => {
-    el.dispatchEvent(e);
-    await new Promise((r) => setTimeout(r, 0));
-  });
-  return e;
-};
-const byLabel = (label: string) =>
-  [...g.root.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);
-
-/** The window's own navigator is the one the button reads (the page may live in a popout window). */
-const setNavigator = (over: Record<string, unknown>) => {
-  const nav = document.defaultView!.navigator;
-  for (const [k, v] of Object.entries(over)) Object.defineProperty(nav, k, { value: v, configurable: true });
-};
-afterEach(() => {
-  const nav = document.defaultView!.navigator;
-  for (const k of ["clipboard", "permissions"]) delete (nav as unknown as Record<string, unknown>)[k];
-  forgetRefusal();
-  document.querySelectorAll(".workspace-leaf, .modal-container").forEach((e) => e.remove());
-});
-
+const { g, mount, paste, byLabel } = usePasteKit();
 describe("pasting a picture onto the import step", () => {
   it("takes it like a picked file and offers the own AI, sending nothing before the click", async () => {
     const a = api();
@@ -161,7 +105,7 @@ describe("pasting a picture onto the import step", () => {
 });
 
 describe("the button Paste picture", () => {
-  const blob = { size: 4, arrayBuffer: async () => new ArrayBuffer(4) };
+  const blob = { size: 4, arrayBuffer: async () => new ArrayBuffer(4), text: async () => "" };
   const tap = async () => {
     await act(async () => {
       byLabel("Paste picture")!.click();
@@ -189,49 +133,97 @@ describe("the button Paste picture", () => {
     expect(a.readFile).toHaveBeenCalledTimes(1);
     expect(g.root.textContent).toContain("Google Gemini");
   });
-  it("says what to do where the platform does not let the page read the clipboard, and is not offered again", async () => {
-    setNavigator({});
+  it("does nothing visible when the user dismisses the system's bubble (a slow rejection), and the button stays", async () => {
+    const slow = async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      throw new Error("NotAllowedError");
+    };
+    setNavigator({ clipboard: { read: slow } });
     const a = api({ drop: undefined });
     await mount(a);
-    await tap();
+    await act(async () => {
+      byLabel("Paste picture")!.click();
+      await new Promise((r) => setTimeout(r, 500));
+    });
     expect(a.readFile).not.toHaveBeenCalled();
-    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain(
-      "does not let Better Cooking read the clipboard",
-    );
-    expect(byLabel("Paste picture")).toBeUndefined();
-    // In its place stands a paste target, not nothing (#537).
-    const target = g.root.querySelector<HTMLElement>("[data-paste-target]")!;
-    expect(target.getAttribute("contenteditable")).toBe("true");
-    expect(target.getAttribute("role")).toBe("textbox");
-    expect(target.getAttribute("inputmode")).toBe("none");
-    expect(target.getAttribute("aria-label")).toBe("Long-press here and choose Paste");
-    expect(target.className).not.toContain("rz-bon-ziel");
+    expect(g.root.querySelector('[role="alert"]')).toBeNull();
+    expect(g.root.querySelector(".rz-bon-leise")).toBeNull();
+    expect(byLabel("Paste picture")!.disabled).toBe(false);
+    expect(g.root.querySelector("[data-paste-target]")).toBeNull();
   });
-  it("takes a picture pasted into the paste target, and hands a text to the text field", async () => {
-    setNavigator({});
+  it("turns into the paste surface, without a word, when the platform refuses at once", async () => {
+    setNavigator({ clipboard: { read: async () => Promise.reject(new Error("NotAllowedError")) } });
+    await mount(api({ drop: undefined }));
+    await tap();
+    expect(byLabel("Paste picture")).toBeUndefined();
+    expect(g.root.querySelector("[data-paste-target]")).not.toBeNull();
+    expect(g.root.querySelector('[role="alert"], .rz-bon-leise, .rz-hinweis')).toBeNull();
+  });
+  it("turns into the paste surface at once where the permission is known to be denied", async () => {
+    const read = vi.fn();
+    setNavigator({ clipboard: { read }, permissions: { query: async () => ({ state: "denied" }) } });
+    await mount(api({ drop: undefined }));
+    await tap();
+    expect(read).not.toHaveBeenCalled();
+    expect(g.root.querySelector("[data-paste-target]")).not.toBeNull();
+  });
+  it("says so quietly when the clipboard holds no picture, announces it, and drops it with the next try", async () => {
+    let types = ["text/plain"];
+    setNavigator({ clipboard: { read: async () => [{ types, getType: async () => blob }] } });
     const a = api({ drop: undefined });
     await mount(a);
     await tap();
+    const line = g.root.querySelector(".rz-bon-leise");
+    expect(line?.textContent).toBe("There is no picture on the clipboard.");
+    expect(line?.className).toContain("rz-leise");
+    expect(g.root.querySelector('.rz-sr[role="status"]')?.textContent).toBe("There is no picture on the clipboard.");
+    expect(g.root.querySelector(".rz-hinweis-warn")).toBeNull();
+    types = ["image/png"];
+    await tap();
+    expect(g.root.querySelector(".rz-bon-leise")).toBeNull();
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("drops the quiet line when a text is pasted into the page", async () => {
+    setNavigator({ clipboard: { read: async () => [{ types: ["text/plain"], getType: async () => blob }] } });
+    await mount(api({ drop: undefined }));
+    await tap();
+    expect(g.root.querySelector(".rz-bon-leise")).not.toBeNull();
+    await paste(g.root.querySelector(".rz-bon-import")!, { types: ["text/plain"], getData: () => "REWE 1,00" });
+    expect(g.root.querySelector(".rz-bon-leise")).toBeNull();
+  });
+  it("is an editable surface that looks like the button only where there is no clipboard.read", async () => {
+    setNavigator({});
+    await mount(api({ drop: undefined }));
+    expect(byLabel("Paste picture")).toBeUndefined();
+    const surface = g.root.querySelector<HTMLElement>("[data-paste-target]")!;
+    expect(surface.getAttribute("contenteditable")).toBe("true");
+    expect(surface.getAttribute("role")).toBe("textbox");
+    expect(surface.getAttribute("inputmode")).toBe("none");
+    expect(surface.getAttribute("aria-label")).toBe("Paste picture");
+    expect(surface.getAttribute("data-label")).toBe("Paste picture");
+    expect(surface.className).toContain("rz-knopf");
+    expect(surface.textContent).toBe("");
+    // No instruction text anywhere.
+    expect(g.root.textContent).not.toMatch(/long-press|Long-press/i);
+    surface.textContent = "x";
+    await act(async () => void surface.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(surface.textContent).toBe("");
+  });
+  it("takes a picture pasted into the surface, and hands a text to the text field", async () => {
+    setNavigator({});
+    const a = api({ drop: undefined });
+    await mount(a);
     const target = g.root.querySelector("[data-paste-target]")!;
     const text = await paste(target, { types: ["text/plain"], getData: () => "REWE 1,00" });
     expect(text.defaultPrevented).toBe(true);
     expect(g.root.querySelector("textarea")?.value).toBe("REWE 1,00");
-    // A picture copied in Safari carries its address as text: the picture wins in the target.
+    // A picture copied in Safari carries its address as text: the picture wins in the surface.
     await paste(g.root.querySelector("[data-paste-target]")!, {
       files: [fake("image.png")],
       types: ["text/plain", "Files"],
       getData: () => "https://example.org/a.png",
     });
     expect(a.readFile).toHaveBeenCalledTimes(1);
-  });
-  it("is blocked at once where the permission is known to be denied", async () => {
-    const read = vi.fn();
-    setNavigator({ clipboard: { read }, permissions: { query: async () => ({ state: "denied" }) } });
-    await mount(api({ drop: undefined }));
-    await tap();
-    expect(read).not.toHaveBeenCalled();
-    expect(byLabel("Paste picture")).toBeUndefined();
-    expect(g.root.querySelector("[data-paste-target]")).not.toBeNull();
   });
   it("takes nothing from an answer that comes after the page has gone", async () => {
     let answer: (v: unknown) => void = () => undefined;

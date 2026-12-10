@@ -1,7 +1,6 @@
 // A picture pasted onto the import step of the receipts (ADR 0014, issue #504): which files a paste carries, when the paste is ours and not the text field's, and
-// the read of the clipboard by the button "Paste picture" (a phone, where the field takes no picture). A pasted file is then handled like a dropped one
+// the read of the clipboard by the button "Paste picture" (a phone) and by the key fallback (#548). A pasted file is then handled like a dropped one
 // (`decideDrop`, `pickedOf`, the one read path of the page); nothing is read or sent here. Pure; tested in tests/receiptPaste.test.ts.
-import { tr } from "./i18n";
 import type { DroppedFile, DropChoice } from "./receiptDrop";
 import { decideDrop } from "./receiptDrop";
 import { MIME } from "./receiptFile";
@@ -79,42 +78,75 @@ export interface PermissionsLike {
   query: (d: PermissionDescriptor) => Promise<{ state: string }>;
 }
 
-export type PictureChoice = DropChoice & { blocked?: boolean };
-
-const blocked = (): PictureChoice => ({ ok: false, message: tr("receiptsPasteBlocked"), blocked: true });
+/** What `navigator.clipboard.read()` gave: the pictures (named like a pasted one) and the text, empty when there is none. */
+export interface ClipboardContent {
+  files: DroppedFile[];
+  text: string;
+}
 
 /**
- * The button "Paste picture": the pictures on the clipboard, read only on the tap. None gives a message that says what to do; so does a platform without
- * `clipboard.read` or a refused permission (Obsidian on a phone may do either): that one is `blocked`, so that the page offers a paste target (a field to long-press) in place of the button.
+ * A read that failed: "refused" by the platform without any dialog (the permission is known to be denied, or the read was rejected at once, as Android does),
+ * so that a button would do nothing for good; "dismissed" after a bubble the user could see (iOS asks "Paste" and a tap elsewhere rejects the read).
  */
-export async function clipboardPicture(
+export type ClipboardRead = ClipboardContent | { failed: "refused" | "dismissed" };
+
+/** A read rejected sooner than this had no dialog behind it: a refusal, not a dismissal. */
+export const QUICK_REFUSAL_MS = 300;
+
+/** Reads the clipboard through `navigator.clipboard.read()`; a read that cannot be made or fails says why in `failed`, no message is made here. */
+export async function readClipboard(
   clipboard: ClipboardLike | undefined,
   permissions?: PermissionsLike,
-): Promise<PictureChoice> {
-  if (!clipboard?.read) return blocked();
-  // Where the platform can say it beforehand, a refusal is known without the prompt that would come with the read.
+  now: () => number = Date.now,
+): Promise<ClipboardRead> {
+  if (!clipboard?.read) return { failed: "refused" };
   const state = await permissions?.query({ name: "clipboard-read" as PermissionName }).then(
     (r) => r.state,
     () => undefined,
   );
-  if (state === "denied") return blocked();
-  let items;
+  if (state === "denied") return { failed: "refused" };
+  const out: ClipboardContent = { files: [], text: "" };
+  const started = now();
   try {
-    items = await clipboard.read();
-  } catch {
-    return blocked();
-  }
-  const files: DroppedFile[] = [];
-  for (const item of items) {
-    const type = item.types.find((t) => t.startsWith("image/"));
-    if (!type) continue;
-    try {
-      const blob = await item.getType(type);
-      files.push(named({ name: "", type, size: blob.size, arrayBuffer: () => blob.arrayBuffer() }));
-    } catch {
-      return blocked();
+    for (const item of await clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith("image/"));
+      if (type) {
+        const blob = await item.getType(type);
+        out.files.push(named({ name: "", type, size: blob.size, arrayBuffer: () => blob.arrayBuffer() }));
+      }
+      // An item may hold a picture and its text (a copy from Office): both are kept.
+      if (item.types.includes("text/plain") && !out.text) out.text = await (await item.getType("text/plain")).text();
     }
+  } catch {
+    return { failed: now() - started < QUICK_REFUSAL_MS ? "refused" : "dismissed" };
   }
-  if (files.length === 0) return { ok: false, message: tr("receiptsPasteNone") };
-  return decideDrop(files, []);
+  return out;
+}
+
+/** What the button "Paste picture" makes of a read: "none" for a clipboard without a picture (a text next to it does not matter), "refused" or nothing for a failed read, else the choice of a drop. */
+export function pictureOf(read: ClipboardRead): DropChoice | "none" | "refused" | undefined {
+  if ("failed" in read) return read.failed === "refused" ? "refused" : undefined;
+  return read.files.length === 0 ? "none" : decideDrop(read.files, []);
+}
+
+/**
+ * Ctrl+V on Windows and Linux, Cmd+V on a Mac: exactly one of the two keys, not Alt (Shift is "paste as plain text" and counts). The letter is `key`, or the
+ * physical key `KeyV` where the layout's letter is not a Latin one (Ctrl+М on a Russian layout).
+ */
+export const isPasteKey = (e: {
+  key: string;
+  code?: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+}): boolean =>
+  e.ctrlKey !== e.metaKey &&
+  !e.altKey &&
+  (e.key.toLowerCase() === "v" || (e.code === "KeyV" && !/^[a-z]$/i.test(e.key)));
+
+/** What a Ctrl+V whose paste event never came makes of the clipboard it read: a text first (as `pasteKind` does for a mixed clipboard), else a picture taken like a dropped file. */
+export function keyPasteOf(read: ClipboardRead): { text: string } | { choice: DropChoice } | undefined {
+  if ("failed" in read) return undefined;
+  if (read.text.trim() !== "") return { text: read.text };
+  return read.files.length > 0 ? { choice: decideDrop(read.files, []) } : undefined;
 }

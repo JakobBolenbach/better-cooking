@@ -6087,20 +6087,22 @@ settings:
   margin: 0;
   font-size: 13px;
 }
-/* The paste target of a phone that may not read the clipboard: an editable element that stays empty; its hint is the text of the empty element. */
+/* The same control as the button where a phone cannot read the clipboard: an editable element that stays empty; its label is the text of the empty element. */
 .rz-bon-einfuegen {
-  flex: 1 1 14rem;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px dashed var(--k-linie-stark);
-  border-radius: var(--k-r-m);
-  color: var(--k-tinte-weich);
-  font-size: 14px;
+  cursor: pointer;
+  -webkit-user-select: text;
+  user-select: text;
 }
 .rz-bon-einfuegen:empty::before {
-  content: attr(data-hint);
+  content: attr(data-label);
+}
+.rz-bon-leise {
+  margin: 0;
+  font-size: 13px;
+}
+/* The page takes the focus on a click (so that Ctrl+V lands in it); no ring for that. */
+.rz-root .rz-bon-seite-fokus:focus {
+  outline: none;
 }
 .rz-root .rz-bon-einfuegen:focus-visible {
   outline: 2px solid var(--k-akzent);

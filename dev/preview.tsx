@@ -515,7 +515,7 @@ const near: NearApi = previewNear({
 if (pricesApi.requests) Object.assign(near, { requests: pricesApi.requests });
 // ?preisvergleich=aus: the experimental price comparison is off, as in a new install (ADR 0020). The preview has it on, so the pages of the plan stay reachable.
 const priceOn = q.get("preisvergleich") !== "aus";
-const receiptsApi = previewReceipts({ mode: q.get("bons"), priceBook: priceOn });
+const receiptsApi = previewReceipts({ mode: q.get("bons"), priceBook: priceOn, mobile: q.has("mobil") });
 const receiptHistoryApi = previewReceiptHistory({ mode: q.get("verlauf") });
 const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => renderPreview() });
 const settings = previewSettings({
