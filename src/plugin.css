@@ -6036,6 +6036,10 @@ settings:
 .rz-bon-einfuegen:empty::before {
   content: attr(data-label);
 }
+.rz-bon-leise {
+  margin: 0;
+  font-size: 13px;
+}
 /* The page takes the focus on a click (so that Ctrl+V lands in it); no ring for that. */
 .rz-root .rz-bon-seite-fokus:focus {
   outline: none;

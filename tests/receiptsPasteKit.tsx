@@ -2,6 +2,7 @@
 import { afterEach, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
+import { forgetRefusal } from "../src/ui/receiptPasteArea";
 import { ReceiptsPage } from "../src/ui/receiptsPage";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { useGuide } from "./setupHarness";
@@ -62,7 +63,9 @@ export function usePasteKit() {
   const byLabel = (label: string) =>
     [...g.root.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);
   afterEach(() => {
-    delete (document.defaultView!.navigator as unknown as Record<string, unknown>).clipboard;
+    const nav = document.defaultView!.navigator as unknown as Record<string, unknown>;
+    for (const k of ["clipboard", "permissions"]) delete nav[k];
+    forgetRefusal();
     document.querySelectorAll(".workspace-leaf, .modal-container, .rz-fenster-grund").forEach((e) => e.remove());
   });
   return { g, mount, paste, byLabel };

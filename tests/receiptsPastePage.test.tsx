@@ -133,30 +133,63 @@ describe("the button Paste picture", () => {
     expect(a.readFile).toHaveBeenCalledTimes(1);
     expect(g.root.textContent).toContain("Google Gemini");
   });
-  it("does nothing visible when the read is refused or dismissed, and the button stays", async () => {
-    setNavigator({ clipboard: { read: async () => Promise.reject(new Error("NotAllowedError")) } });
+  it("does nothing visible when the user dismisses the system's bubble (a slow rejection), and the button stays", async () => {
+    const slow = async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      throw new Error("NotAllowedError");
+    };
+    setNavigator({ clipboard: { read: slow } });
     const a = api({ drop: undefined });
     await mount(a);
-    await tap();
+    await act(async () => {
+      byLabel("Paste picture")!.click();
+      await new Promise((r) => setTimeout(r, 500));
+    });
     expect(a.readFile).not.toHaveBeenCalled();
     expect(g.root.querySelector('[role="alert"]')).toBeNull();
-    expect(g.root.querySelector(".rz-leise[role=status]")).toBeNull();
+    expect(g.root.querySelector(".rz-bon-leise")).toBeNull();
     expect(byLabel("Paste picture")!.disabled).toBe(false);
     expect(g.root.querySelector("[data-paste-target]")).toBeNull();
   });
-  it("says so quietly when the clipboard holds no picture, and not any more after the next try", async () => {
+  it("turns into the paste surface, without a word, when the platform refuses at once", async () => {
+    setNavigator({ clipboard: { read: async () => Promise.reject(new Error("NotAllowedError")) } });
+    await mount(api({ drop: undefined }));
+    await tap();
+    expect(byLabel("Paste picture")).toBeUndefined();
+    expect(g.root.querySelector("[data-paste-target]")).not.toBeNull();
+    expect(g.root.querySelector('[role="alert"], .rz-bon-leise, .rz-hinweis')).toBeNull();
+  });
+  it("turns into the paste surface at once where the permission is known to be denied", async () => {
+    const read = vi.fn();
+    setNavigator({ clipboard: { read }, permissions: { query: async () => ({ state: "denied" }) } });
+    await mount(api({ drop: undefined }));
+    await tap();
+    expect(read).not.toHaveBeenCalled();
+    expect(g.root.querySelector("[data-paste-target]")).not.toBeNull();
+  });
+  it("says so quietly when the clipboard holds no picture, announces it, and drops it with the next try", async () => {
     let types = ["text/plain"];
     setNavigator({ clipboard: { read: async () => [{ types, getType: async () => blob }] } });
     const a = api({ drop: undefined });
     await mount(a);
     await tap();
-    const line = g.root.querySelector(".rz-leise[role=status]");
+    const line = g.root.querySelector(".rz-bon-leise");
     expect(line?.textContent).toBe("There is no picture on the clipboard.");
+    expect(line?.className).toContain("rz-leise");
+    expect(g.root.querySelector('.rz-sr[role="status"]')?.textContent).toBe("There is no picture on the clipboard.");
     expect(g.root.querySelector(".rz-hinweis-warn")).toBeNull();
     types = ["image/png"];
     await tap();
-    expect(g.root.querySelector(".rz-leise[role=status]")).toBeNull();
+    expect(g.root.querySelector(".rz-bon-leise")).toBeNull();
     expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("drops the quiet line when a text is pasted into the page", async () => {
+    setNavigator({ clipboard: { read: async () => [{ types: ["text/plain"], getType: async () => blob }] } });
+    await mount(api({ drop: undefined }));
+    await tap();
+    expect(g.root.querySelector(".rz-bon-leise")).not.toBeNull();
+    await paste(g.root.querySelector(".rz-bon-import")!, { types: ["text/plain"], getData: () => "REWE 1,00" });
+    expect(g.root.querySelector(".rz-bon-leise")).toBeNull();
   });
   it("is an editable surface that looks like the button only where there is no clipboard.read", async () => {
     setNavigator({});

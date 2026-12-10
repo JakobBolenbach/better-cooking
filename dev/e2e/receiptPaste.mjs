@@ -125,7 +125,7 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
     return {
       tab: a?.getAttribute("tabindex"),
       inPage: !!a?.closest(sel),
-      ring: css?.outlineStyle !== "none" && css?.outlineWidth !== "0px",
+      ring: (css?.outlineStyle !== "none" && css?.outlineWidth !== "0px") || (css?.boxShadow ?? "none") !== "none",
     };
   }, VIEW);
   console.log(`focus after a click on plain text: ${JSON.stringify(root)}`);

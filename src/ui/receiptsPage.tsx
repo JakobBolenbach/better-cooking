@@ -108,15 +108,17 @@ function ImportStep(p: {
   const aiPrimary = !!pending && !visionBlock(ai);
   const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, read.refuse);
-  const choose = (c: DropChoice) => {
-    setNoPicture(false);
-    applyChoice(c, (f) => openFile(f, true), read.refuse);
-  };
+  const choose = (c: DropChoice) => applyChoice(c, (f) => openFile(f, true), read.refuse);
+  // The quiet line is gone with the next read, text or removal.
+  useEffect(() => {
+    if (busy) setNoPicture(false);
+  }, [busy]);
   /** One quiet line when the paste button found no picture on the clipboard; gone with the next try or choice. */
   const [noPicture, setNoPicture] = useState(false);
   const chosen: Chosen | undefined = pending ? { source: pending, pasted } : undefined;
   const removed = useFocusAfterRemove(drop.ref, !!chosen);
   usePaste(drop.ref, busy, choose, (t) => {
+    setNoPicture(false);
     setText(t);
     setPasteOpen(true);
   });
@@ -124,11 +126,13 @@ function ImportStep(p: {
     <div class="rz-bon-import" ref={drop.ref} {...drop.handlers}>
       <p class="rz-ue-info">{tr(ai.state === "ready" ? "receiptsIntro" : "receiptsIntroNoAi")}</p>
       <p class="rz-sr" role="status">
-        {chosen
-          ? tr(chosen.source.kind === "pdf" ? "receiptsChosenPdf" : "receiptsChosenPicture", {
-              name: chosenName(chosen),
-            })
-          : ""}
+        {noPicture
+          ? tr("receiptsPasteNone")
+          : chosen
+            ? tr(chosen.source.kind === "pdf" ? "receiptsChosenPdf" : "receiptsChosenPicture", {
+                name: chosenName(chosen),
+              })
+            : ""}
       </p>
       {chosen ? (
         <>
@@ -137,6 +141,7 @@ function ImportStep(p: {
             busy={busy}
             over={drop.over}
             onRemove={() => {
+              setNoPicture(false);
               removed();
               read.clear();
             }}
@@ -165,7 +170,7 @@ function ImportStep(p: {
             onNone={setNoPicture}
           />
           {noPicture && (
-            <p class="rz-leise" role="status">
+            <p class="rz-leise rz-bon-leise" aria-hidden="true">
               {tr("receiptsPasteNone")}
             </p>
           )}
