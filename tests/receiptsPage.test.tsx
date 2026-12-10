@@ -897,7 +897,7 @@ describe("the date of a draft and the replaced draft", () => {
     expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(false);
   });
 
-  it("empties the field itself when the time is cleared, also one that is half typed, and keeps the focus in the row", async () => {
+  it("empties the field itself when the time is cleared, also one that is half typed, and puts the focus on the row, never in the input", async () => {
     await openDraft({});
     const time = cell("Time");
     Object.defineProperty(time, "validity", { value: { badInput: true }, configurable: true });
@@ -907,7 +907,29 @@ describe("the date of a draft and the replaced draft", () => {
     await tap(g.root.querySelector('button[aria-label="Remove time"]'));
     expect(cell("Time").value).toBe("");
     expect(cell("Time").defaultValue).toBe("");
-    expect(g.root.ownerDocument.activeElement).toBe(cell("Time"));
+    expect(g.root.ownerDocument.activeElement).not.toBe(cell("Time"));
+    expect(g.root.ownerDocument.activeElement).toBe(cell("Time").closest(".rz-bon-zelle-reihe"));
+  });
+
+  it("ignores a change that a picker, still open at the tap on the clear button, sends after it, and says the time was removed", async () => {
+    const a = await openDraft({});
+    const old = cell("Time");
+    const focus = vi.spyOn(old, "focus");
+    old.focus();
+    focus.mockClear();
+    expect(g.root.ownerDocument.activeElement).toBe(old);
+    await tap(g.root.querySelector('button[aria-label="Remove time"]'));
+    await act(async () => {
+      old.value = "12:34";
+      old.dispatchEvent(new Event("change", { bubbles: true }));
+      old.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(focus).not.toHaveBeenCalled();
+    expect(cell("Time").value).toBe("");
+    expect(g.root.querySelector(".rz-bon-kopfzeile-text")?.textContent).not.toContain("12:34");
+    expect(g.root.querySelector('.rz-bon-zelle-reihe [role="status"]')?.textContent).toBe("Time removed");
+    await tap(saveButton());
+    expect(a.save.mock.calls.at(-1)?.[1].time).toBeUndefined();
   });
 
   it("shows and saves the AI read after it replaces the general read, not the first read", async () => {

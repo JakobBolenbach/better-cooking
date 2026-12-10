@@ -5573,6 +5573,9 @@ settings:
   align-items: flex-end;
   gap: 4px;
 }
+.rz-bon-zelle-reihe:focus:not(:focus-visible) {
+  outline: none;
+}
 .rz-bon-zelle-reihe > .rz-bon-zelle {
   flex: 1;
 }

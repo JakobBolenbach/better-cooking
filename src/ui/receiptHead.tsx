@@ -75,6 +75,7 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
             value={r.time && validTime(r.time) ? r.time : ""}
             kind="time"
             clear={tr("receiptsTimeClear")}
+            cleared={tr("receiptsTimeCleared")}
             bad={(!!r.time && !validTime(r.time)) || half.time}
             onEdit={edit("time", (v) => ({ ...r, time: pickedTime(v) }))}
           />
