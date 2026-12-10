@@ -6,6 +6,7 @@ import { pagesFor, recipesFor, requireNotes, shootEditor } from "./pages.mjs";
 import { checkPickersInPopout } from "./receiptPicker.mjs";
 import { checkReceiptDrop } from "./receiptDrop.mjs";
 import { checkReceiptImage } from "./receiptImage.mjs";
+import { checkSelectColors } from "./selectColors.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
@@ -230,6 +231,14 @@ export async function shoot({ port, outDir, lang, runDir }) {
     console.error(`receipts picture route: ${e.message}`);
     problems.push(`receipts picture route: ${e.message}`);
   }
+  // The open list of a select box: option colors in every Obsidian theme, plugin mode and palette (#560).
+  try {
+    await checkSelectColors({ page });
+  } catch (e) {
+    console.error(`select box colors: ${e.message}`);
+    problems.push(`select box colors: ${e.message}`);
+  }
+  await page.evaluate(() => app.changeTheme("moonstone"));
   await round(page, out, "desktop-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));
   await round(page, out, "desktop-dark", lang, problems);

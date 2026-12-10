@@ -75,8 +75,8 @@ Four steps instead of one size per component:
 
 Obsidian styles `input` and `select` itself. The preview does not show that; only `pnpm e2e` does.
 
-- Checkbox: `accent-color` is ignored in Obsidian and the box turns purple. Set Obsidian's variables on it: `--checkbox-color: var(--k-akzent)` and `--checkbox-color-hover: var(--k-akzent-hover)`. Target (#509): one rule for `.rz-root input[type="checkbox"]`. Today only `accent-color` is set (three places in `plugin.css`), so checkboxes show Obsidian's colour in real Obsidian.
-- Select: do not use the `background` shorthand, it removes Obsidian's arrow image. Set `background-color` only, so a select keeps its arrow and is not mistaken for a text field. The receipt line selects break this today (#509).
+- Checkbox: `accent-color` is ignored in Obsidian and the box turns purple. Set Obsidian's variables on it: `--checkbox-color: var(--k-akzent)` and `--checkbox-color-hover: var(--k-akzent-hover)`. The plugin sets them once on `.rz-root` (#509).
+- Select: do not use the `background` shorthand, it removes Obsidian's arrow image. Set `background-color` only, so a select keeps its arrow and is not mistaken for a text field. The options of the open list get `--k-flaeche` and `--k-tinte` too (rule `.rz-root select option`), because Obsidian colors `.dropdown option` by its own theme (#560).
 - Fields and touch targets are 44 px high (`min-height: 44px`), with the radius of `.rz-feld input`.
 - Use a segmented choice or a clear label instead of a three-way dropdown that needs an explanation line.
 
