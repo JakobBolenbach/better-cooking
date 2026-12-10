@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **A price fetch cut at the request limit or cancelled keeps what it knew about the items it never asked (#483).** Experimental price comparison: a run that stopped part way through the regular prices (a spent request limit, a cancel, a lost connection) used to forget the remembered "not found" of every item on the list, also of those it never got to, so the next run asked them all again (at REWE and Globus one request per item). Now only the items whose answer was read count as asked; an answer that could not be read counts as not asked.
+
 ## [1.3.0] - 2026-12-10
 
 Receipts from any chain with a purchase history, "What can I cook?" with ideas from your AI, settings in the view, a shopping list sorted by category, loyalty cards with QR codes, and the price comparison as an experimental switch, off by default.

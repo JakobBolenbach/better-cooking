@@ -191,6 +191,8 @@ describe("fetchReweRegular", () => {
       const out = await fetchReweRegular(MARKET, [want("a", "Butter"), want("b", "Zwiebeln")], get, TODAY);
       expect(out.status).toBe("partial");
       expect(out.products.length).toBeGreaterThan(0);
+      // Only the item whose answer was read counts as asked (#483).
+      expect(out.asked).toEqual(["a"]);
     }
   });
   it("is offline, not partial, when the first answer is already lost", async () => {
@@ -220,6 +222,7 @@ describe("fetchReweRegular", () => {
     const out = await fetchReweRegular(MARKET, [want("a", "Butter"), want("b", "Zwiebeln")], get, TODAY);
     expect(out.status).toBe("partial");
     expect(out.misses).toEqual([]);
+    expect(out.asked).toEqual(["a"]);
   });
   it("says to search for the market again when its search answers 404 or 410, with no rows and no miss", async () => {
     const { get } = fakeGet({}, ORIGIN);
