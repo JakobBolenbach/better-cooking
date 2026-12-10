@@ -41,6 +41,8 @@ import type { ImportResult, LocalMiss, Recipe } from "./types";
 import type { ActiveProcessor } from "./processor";
 import { processorInfoOf } from "./processorInfo";
 import { AiService } from "./aiService";
+import { AI_KEY_ID } from "./ai";
+import { flatEdit, keptKeyProfile } from "./aiProfiles";
 import type { Idea } from "./suggestAi";
 import { importRecipe, saveIdea, sendJob, translateRecipe, type SentJob } from "./recipeImport";
 import { registerCommands } from "./commands";
@@ -195,8 +197,11 @@ export default class BetterCookingPlugin extends Plugin {
     // A new installation writes notes in the language it is used in: the concrete language is set in memory (nothing is
     // written at load) and stored with the first real save, so the notes stay the same on every device; "like the
     // interface" is an explicit choice (and may differ per device).
-    if (!hasSettings) this.settings.noteFormat = language();
+    // A new installation starts with no own AI (ADR 0022); the first-start guide makes the first one.
+    if (!hasSettings) this.settings = { ...this.settings, noteFormat: language(), aiProfiles: [] };
     this.settingsSync.setBase(this.settings);
+    // Not in the base, so a merge with the file keeps the profile `main` as new here (ADR 0022, src/aiProfiles.ts).
+    this.settings = keptKeyProfile(this.settings, !!this.secret(AI_KEY_ID));
     addIcon(ICON, ICON_SVG);
     this.registerView(VIEW_TYPE, (leaf) => new BetterCookingView(leaf, this));
     this.addRibbonIcon(ICON, tr("openRecipes"), () => void this.open()).addClass("eigenes-plugin");
@@ -260,7 +265,8 @@ export default class BetterCookingPlugin extends Plugin {
 
   async save(change: Partial<Settings>) {
     // A Stores note found next to the shopping list stays where it is when the list moves.
-    const fresh = this.lists.pinBeside(change);
+    // A change of the flat AI keys edits the default AI profile (ADR 0022, src/aiProfiles.ts).
+    const fresh = flatEdit(this.settings, this.lists.pinBeside(change));
     this.settings = { ...this.settings, ...fresh };
     if ("language" in fresh) this.applyLanguage();
     if ("shopExperimental" in fresh) stopIfOff(this.settings, this.priceFetch, this.near);

@@ -38,6 +38,8 @@ export const LOCAL_KEYS = {
   newInstallLayout: "better-cooking-new-install-layout",
   /** The notice that offers the move command into `Better Cooking/` was shown on this device (ADR 0015, Engineer choice 6). Not a sign of an older version. */
   moveOffered: "better-cooking-move-offered",
+  /** Several own AIs (ADR 0022 decision 2): the AI chosen last per kind of action on this device, one JSON object. The key of each profile is bound under `better-cooking-ai-key-host-<id>` (src/aiProfiles.ts). Not a sign of an older version. */
+  aiChoice: "better-cooking-ai-choice",
 } as const;
 
 /** Keys that versions before 1.1 write. A value under one of them means the device was used before. */
