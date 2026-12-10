@@ -285,6 +285,9 @@ describe("the open list of a select box (#560)", () => {
       const b = rules.find((r) => r.selector.split(",").some((s) => s.trim() === sel))?.body ?? "";
       expect(b).toMatch(/background-color:\s*var\(--k-flaeche\)/);
       expect(b).toMatch(/(^|[\s;])color:\s*var\(--k-tinte\)/);
+      // Obsidian's ".dropdown option" is (0,1,1); ours must win without !important.
+      const [i, c, e] = specificity(sel);
+      expect(i * 10000 + c * 100 + e).toBeGreaterThan(0 * 10000 + 1 * 100 + 1);
     }
   });
 });

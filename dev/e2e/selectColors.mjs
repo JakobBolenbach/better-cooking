@@ -27,14 +27,14 @@ export async function checkSelectColors({ page }) {
           const root = document.querySelector(`${view} [data-rz-theme]`) ?? document.querySelector("[data-rz-theme]");
           root.setAttribute("data-rz-theme", m);
           root.setAttribute("data-rz-palette", p);
+          // Only opaque rgb()/rgba() is measured; anything else (color(), transparency) counts as a problem below.
           const lum = (rgb) => {
-            const c = rgb
-              .match(/[\d.]+/g)
-              .slice(0, 3)
-              .map((v) => {
-                const x = Number(v) / 255;
-                return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-              });
+            const m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(rgb);
+            if (!m || (m[4] !== undefined && Number(m[4]) !== 1)) return NaN;
+            const c = m.slice(1, 4).map((v) => {
+              const x = Number(v) / 255;
+              return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+            });
             return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
           };
           return [...root.querySelectorAll("select")].map((s) => {
@@ -54,7 +54,7 @@ export async function checkSelectColors({ page }) {
       );
       boxes = Math.max(boxes, rows.length);
       for (const r of rows)
-        if (!r.sameBg || !r.sameFg || r.ratio < 4.5)
+        if (!r.sameBg || !r.sameFg || !(r.ratio >= 4.5))
           bad.push(
             `Obsidian ${obsidianTheme}, plugin ${mode}/${palette}: option ${r.fg} on ${r.bg}, ${r.ratio.toFixed(2)}:1`,
           );
