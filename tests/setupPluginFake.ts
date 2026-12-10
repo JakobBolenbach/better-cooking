@@ -77,6 +77,7 @@ export function fakePlugin(o: FakeOptions = {}) {
     secret: (id: string) => secrets.get(id) ?? null,
     aiService: {
       defaultId: () => "main",
+      ready: () => aiAvailable(),
       flat: () => ({
         aiProvider: settings.aiProvider,
         aiEndpoint: settings.aiEndpoint,
