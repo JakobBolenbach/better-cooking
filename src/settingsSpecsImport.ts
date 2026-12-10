@@ -140,6 +140,7 @@ export const IMPORT_SPECS: SettingSpec[] = [
   {
     id: "aiList",
     category: "ai",
+    brief: "aiListBrief",
     name: "aiListName",
     desc: () => tr("aiListDesc"),
     aliases: ["Gemini", "Anthropic", "OpenAI"],

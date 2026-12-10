@@ -1,5 +1,5 @@
 // The plugin as `SettingsStore` (src/settingsStore.ts): what the settings tab and the page "Settings" of the view read and write.
-import { profileOfSecret, secretIdOf, splitFlat } from "./aiProfiles";
+import { profileOfSecret, secretIdOf } from "./aiProfiles";
 import type BetterCookingPlugin from "./main";
 import { AI_KEY_ID } from "./ai";
 import { aiKeyNeeded, currentPreset } from "./aiPresets";
@@ -7,6 +7,7 @@ import { presetHint } from "./aiPresetHint";
 import { tr } from "./i18n";
 import { processorName } from "./processor";
 import { storeSecret } from "./secretSave";
+import { aiListApi, editedAiSettings } from "./settingsAiList";
 import type { SettingsStore } from "./settingsStore";
 
 /**
@@ -19,12 +20,11 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
   /** The secret id the row means: the AI key row (`AI_KEY_ID`) is the key of the AI being edited. */
   const slot = (id: string) => (id === AI_KEY_ID ? secretIdOf(editing()) : id);
   return {
-    settings: () => ({ ...p.settings, ...p.aiService.flat(editing()) }),
-    save: async (patch) => {
-      const { flat, rest } = splitFlat(patch);
-      if (Object.keys(flat).length) await p.aiService.saveFlat(editing(), flat);
-      if (Object.keys(rest).length || !Object.keys(flat).length) await p.save(rest);
-    },
+    ...editedAiSettings(
+      () => p.settings,
+      (patch) => p.save(patch),
+      p.aiService,
+    ),
     secretSaved: (id) => !!p.secret(slot(id)),
     setSecret: (id, name, value) => {
       const secret = slot(id);
@@ -66,6 +66,7 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
       p.aiService.bindAiKey(true, editing());
       void p.save({});
     },
+    aiList: () => aiListApi(p.aiService),
     noteLang: () => p.noteLang(),
     noteFormat: () => p.noteFormat(),
   };

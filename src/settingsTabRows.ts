@@ -15,7 +15,7 @@ import {
 } from "./settingsSpec";
 import { specsIn } from "./settingsSpecs";
 import { presetRow, testRow } from "./settingsAi";
-import { aiListRow } from "./settingsAiList";
+import { aiListRow } from "./settingsAiListTab";
 import { folderRow, secretRow, type Group, type Row, type RowContext } from "./settingsRows";
 import { tr } from "./i18n";
 

@@ -5,6 +5,7 @@ import type { Settings } from "./settings";
 import type { ListKind } from "./listNoteResolve";
 import type { NoteFormat, NoteLang } from "./noteFormat";
 import type { TimerVolume } from "./timerSound";
+import type { AiListApi } from "./settingsAiList";
 
 export interface SettingsStore {
   /** The settings as they are now (read at every draw). */
@@ -32,6 +33,8 @@ export interface SettingsStore {
   aiKeyNotice(): { text: string; confirmable: boolean } | null;
   /** The saved AI key is confirmed for the address now set. */
   confirmAiKey(): void;
+  /** The list "My AIs" (ADR 0022); unset in a store of a test or the preview without it. */
+  aiList?(): AiListApi;
   noteLang(): NoteLang;
   noteFormat(): NoteFormat;
 }

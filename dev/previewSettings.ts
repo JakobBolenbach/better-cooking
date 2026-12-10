@@ -7,6 +7,21 @@ import { CATEGORIES, type SettingsStart } from "../src/settingsCategories";
 import type { SettingsStore } from "../src/settingsStore";
 import type { TimerVolume } from "../src/timerSound";
 import { toast } from "./previewToast";
+import {
+  MAIN_ID,
+  MAX_PROFILES,
+  NO_FLAT_AI,
+  defaultProfile,
+  flatOf,
+  listPatch,
+  newProfile,
+  profileEdit,
+  profileFromFlat,
+  profileLabels,
+  removedPatch,
+  secretIdOf,
+} from "../src/aiProfiles";
+import { aiListApi, editedAiSettings } from "../src/settingsAiList";
 
 /** ?einstellungen=<category> or ?einstellungen=video (the explanation "How video reading works"). */
 export const previewCategory = (param: string | null): SettingsStart | undefined =>
@@ -16,18 +31,76 @@ export function previewSettings(o: {
   existing: boolean;
   render: () => void;
   patch?: Partial<Settings>;
+  /** Two AIs in the list "My AIs" (`&kis=2`). */
+  ais?: boolean;
 }): SettingsStore {
   let settings: Settings = { ...DEFAULTS, folder: "Recipes", processor: o.existing ? "claude" : "auto", ...o.patch };
   let volume: TimerVolume = "normal";
   let fetchAuto = true;
   const secrets = new Set<string>(o.existing ? ["rezepte-claude-token"] : []);
-  return {
-    settings: () => settings,
-    save: (patch) => {
-      settings = { ...settings, ...patch };
-      o.render();
-      return Promise.resolve();
+  // &kis=2 shows the list "My AIs" with two AIs (ADR 0022): Gemini as the default with a key, and Anthropic without one.
+  if (o.ais)
+    settings = {
+      ...settings,
+      aiProfiles: [
+        profileFromFlat({
+          ...NO_FLAT_AI,
+          aiPreset: "gemini",
+          aiProvider: "openai",
+          aiEndpoint: "https://generativelanguage.googleapis.com/v1beta/openai",
+          aiModel: "gemini-flash",
+        }),
+        { ...profileFromFlat({ ...NO_FLAT_AI, aiPreset: "anthropic", aiModel: "claude-haiku" }, "ab12cd34") },
+      ],
+      aiDefault: "main",
+    };
+  if (o.ais) secrets.add("better-cooking-ai-key");
+  const write = (patch: Partial<Settings>) => {
+    settings = { ...settings, ...patch };
+    o.render();
+    return Promise.resolve();
+  };
+  // The list's service in memory, from the same pure rules as the plugin's (src/aiProfiles.ts); the key binding is not imitated.
+  let editing = "";
+  const profiles = () => settings.aiProfiles ?? [];
+  const def = () => defaultProfile(profiles(), settings.aiDefault)?.id ?? MAIN_ID;
+  const ai = {
+    profiles,
+    defaultId: def,
+    editingId: () => (profiles().some((x) => x.id === editing) ? editing : def()),
+    labels: () => profileLabels(profiles()),
+    flat: (id: string) => {
+      const x = profiles().find((y) => y.id === id);
+      return x ? flatOf(x) : NO_FLAT_AI;
     },
+    keyState: (id: string) => (secrets.has(secretIdOf(id)) ? ("ok" as const) : ("none" as const)),
+    keySources: () => [] as string[],
+    canAdd: () => profiles().length < MAX_PROFILES,
+    add: async () => {
+      const fresh = newProfile(profiles());
+      await write(listPatch([...profiles(), fresh], settings.aiDefault || fresh.id));
+      editing = fresh.id;
+      return fresh.id;
+    },
+    edit: (id: string) => {
+      editing = id;
+      o.render();
+    },
+    setDefault: (id: string) => write({ aiDefault: id }),
+    remove: async (id: string) => {
+      secrets.delete(secretIdOf(id));
+      await write(removedPatch(settings, id));
+      return true;
+    },
+    copyKey: () => false,
+    saveFlat: async (id: string, change: Partial<Settings>) => {
+      const patch = profileEdit(settings, id, change);
+      if (Object.keys(patch).length) await write(patch);
+    },
+  };
+  return {
+    ...editedAiSettings(() => settings, write, ai),
+    aiList: () => aiListApi(ai),
     secretSaved: (id) => secrets.has(id),
     setSecret: (id, name, value) => {
       if (value) secrets.add(id);

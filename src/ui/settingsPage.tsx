@@ -3,6 +3,7 @@
 // changes of the first-start guide (change AI, import way, recipe folder: SetupPage with `only`, the same step components) stand at
 // the top of the category they belong to; "Run the setup again" is an option of "Advanced". All options come from the one
 // definition the settings tab uses (src/settingsSpec.ts); opening or going back saves nothing, a field saves as it is changed.
+import { AiList } from "./aiList";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Disclosure } from "./disclosure";
 import { CHANGE_STEPS, changeFacts, changeLine, type ChangeStep } from "../setupChange";
@@ -132,6 +133,7 @@ function CategoryPage(
       <p class="rz-setup-ergebnis ok" aria-hidden="true">
         {p.saved ? tr("setupChangeSaved") : ""}
       </p>
+      {p.category === "ai" && <AiList api={p.store.aiList?.()} onChanged={() => again((n) => n + 1)} />}
       {steps && <GuidedRows {...p} steps={steps} />}
       {p.category === "ai" && <VideoHelpRow onOpen={p.onVideo} />}
       <div class="rz-set-felder">

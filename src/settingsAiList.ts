@@ -1,14 +1,12 @@
 // The list "My AIs" of the settings (ADR 0022 decision 3, plan step 3): one row per AI with its name, provider and model, a
 // mark for the default and the state of its key on this device; Edit (the AI rows below then show that AI), Set as default,
 // Remove (with a confirmation; it also removes the key on this device) and "Add an AI" (at most 5). The tab draws it here
-// (`aiListRow`), the page "Settings" of the view with src/ui/aiList.tsx; both read `AiListApi`.
-import type { Setting } from "obsidian";
+// (`aiListRow` in src/settingsAiListTab.ts), the page "Settings" of the view with src/ui/aiList.tsx; both read `AiListApi`.
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
 import type { AiService } from "./aiService";
 import { tr } from "./i18n";
-import type { Row, RowContext } from "./settingsRows";
-import { settingDesc } from "./settingsSpec";
-import { specById } from "./settingsSpecs";
+import { splitFlat, type FlatAi } from "./aiProfiles";
+import type { Settings } from "./settings";
 
 /** One AI as the list shows it. */
 export interface AiRow {
@@ -45,8 +43,26 @@ const KEY_LINE = {
   unconfirmed: "aiListKeyUnconfirmed",
 } as const;
 
-/** The list of the plugin's AI service. */
-export function aiListApi(svc: AiService): AiListApi {
+/** What the list needs of the AI service (src/aiService.ts; the preview brings its own). */
+export type AiListService = Pick<
+  AiService,
+  | "labels"
+  | "defaultId"
+  | "editingId"
+  | "profiles"
+  | "flat"
+  | "keyState"
+  | "keySources"
+  | "canAdd"
+  | "add"
+  | "edit"
+  | "setDefault"
+  | "remove"
+  | "copyKey"
+>;
+
+/** The list of an AI service. */
+export function aiListApi(svc: AiListService): AiListApi {
   return {
     rows: () => {
       const labels = svc.labels();
@@ -60,9 +76,7 @@ export function aiListApi(svc: AiService): AiListApi {
         return {
           id: x.id,
           label: labels.get(x.id) ?? x.id,
-          detail: setUp
-            ? [presetName(currentPreset(f)), x.model].filter(Boolean).join(" · ")
-            : tr("aiListNotSetUp"),
+          detail: setUp ? [presetName(currentPreset(f)), x.model].filter(Boolean).join(" · ") : tr("aiListNotSetUp"),
           key: line ? tr(line) : "",
           keyWarn: !!line && aiKeyNeeded(f),
           isDefault: x.id === def,
@@ -80,62 +94,21 @@ export function aiListApi(svc: AiService): AiListApi {
   };
 }
 
-/** The settings tab: the list in the description of one row, "Add an AI" as its button. */
-export function aiListRow(ctx: RowContext): Row {
-  const api = aiListApi(ctx.plugin.aiService);
+/**
+ * The settings as the AI rows see them (plan step 3): the values of the AI selected in the list in the flat keys, and a save
+ * that sends a change of them to that AI and the rest to the settings. The plugin's store and the preview use it.
+ */
+export function editedAiSettings(
+  settings: () => Settings,
+  save: (patch: Partial<Settings>) => Promise<void>,
+  ai: { editingId(): string; flat(id: string): FlatAi; saveFlat(id: string, change: Partial<FlatAi>): Promise<void> },
+) {
   return {
-    name: tr(specById("aiList").name),
-    desc: settingDesc(specById("aiList"), ctx.store),
-    render: (s: Setting) => {
-      s.descEl.createDiv({ cls: "bc-ai-liste" }, (list) => {
-        for (const r of api.rows()) drawRow(list, r, api, ctx);
-      });
-      if (api.rows().length > 1) {
-        const editing = api.rows().find((r) => r.editing);
-        s.descEl.createDiv({ cls: "bc-ai-bearbeitet", text: tr("aiListEditing", { name: editing?.label ?? "" }) });
-      }
-      s.addButton((b) =>
-        b
-          .setButtonText(tr("aiListAdd"))
-          .setDisabled(!api.canAdd())
-          .setTooltip(api.canAdd() ? "" : tr("aiListLimit"))
-          .onClick(async () => {
-            await api.add();
-            ctx.redraw();
-          }),
-      );
+    settings: (): Settings => ({ ...settings(), ...ai.flat(ai.editingId()) }),
+    save: async (patch: Partial<Settings>) => {
+      const { flat, rest } = splitFlat(patch);
+      if (Object.keys(flat).length) await ai.saveFlat(ai.editingId(), flat);
+      if (Object.keys(rest).length || !Object.keys(flat).length) await save(rest);
     },
   };
-}
-
-/** One AI in the tab: name, mark, detail and key line, and its buttons. */
-function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
-  list.createDiv({ cls: `bc-ai-zeile${r.editing ? " is-editing" : ""}` }, (row) => {
-    const text = row.createDiv({ cls: "bc-ai-text" });
-    text.createSpan({ cls: "bc-ai-name", text: r.label });
-    if (r.isDefault) text.createSpan({ cls: "bc-ai-standard", text: ` · ${tr("aiListDefault")}` });
-    text.createDiv({ text: r.detail });
-    if (r.key) text.createDiv({ cls: r.keyWarn ? "mod-warning" : "", text: r.key });
-    const buttons = row.createDiv({ cls: "bc-ai-knoepfe" });
-    const button = (label: string, run: () => unknown, cta = false) => {
-      const b = buttons.createEl("button", { text: label });
-      if (cta) b.addClass("mod-cta");
-      b.addEventListener("click", () => void Promise.resolve(run()).then(() => ctx.redraw()));
-      return b;
-    };
-    if (!r.editing) button(tr("aiListEdit"), () => api.edit(r.id));
-    if (!r.isDefault) button(tr("aiListMakeDefault"), () => api.setDefault(r.id));
-    for (const src of r.sources)
-      if (r.key) button(tr("aiListUseKey", { name: src.label }), () => api.copyKey(src.id, r.id));
-    const remove = buttons.createEl("button", { text: tr("aiListRemove"), cls: "mod-warning" });
-    remove.addEventListener("click", () => {
-      // A second click confirms: the key on this device goes with it and cannot be recovered.
-      if (remove.dataset.confirm !== "1") {
-        remove.dataset.confirm = "1";
-        remove.setText(tr("aiListRemoveConfirm", { name: r.label }));
-        return;
-      }
-      void api.remove(r.id).then(() => ctx.redraw());
-    });
-  });
 }

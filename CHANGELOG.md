@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+
+- **More than one AI (#519, ADR 0022).** Settings → **AI and import** has a list **My AIs**: add up to 5 AIs (for example Gemini and Anthropic, or two models of one provider), each with its own key, choose one as the default, edit or remove each. The fields below the list and **Change AI** edit the AI selected in the list. Every AI action uses the default; if the default has no key on this device, the first AI that has one. Each key is stored on this device only and sent only to its own AI's address; **Use the key of …** copies a saved key to a second AI of the same provider. Your AI from before stays as it is, with its key, and needs no step. Removing an AI removes its key on this device; nothing else removes a key. Older versions on another device see only the AI from before 1.4 (if you keep it), and a change they make to it is not taken over.
+
 ### Fixed
 
 - **A price fetch cut at the request limit or cancelled keeps what it knew about the items it never asked (#483).** Experimental price comparison: a run that stopped part way through the regular prices (a spent request limit, a cancel, a lost connection) used to forget the remembered "not found" of every item on the list, also of those it never got to, so the next run asked them all again (at REWE and Globus one request per item). Now only the items whose answer was read count as asked; an answer that could not be read counts as not asked.
