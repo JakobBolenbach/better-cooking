@@ -57,6 +57,15 @@ export class AiService {
     return this.profiles().find((x) => this.ready(x.id))?.id ?? def;
   }
 
+  /**
+   * The AI an action sends to, in one piece: the profile, its address and model, and its key (only if bound to that
+   * address). Callers take `ai` and `key` from one call, so a key never meets another profile's address (ADR 0022
+   * decision 6), whatever changes between two calls.
+   */
+  use(id: string = this.useId()): { id: string; ai: AiSettings; key: string | null } {
+    return { id, ai: this.ai(id), key: this.aiKey(id) };
+  }
+
   /** The settings of a profile in the shape of the flat keys (empty for an id that is not set up). */
   flat(id: string = this.useId()): FlatAi {
     const profile = this.profiles().find((x) => x.id === id);
@@ -122,7 +131,8 @@ export class AiService {
           this.p.secret(secretIdOf(id)),
           this.p.app.loadLocalStorage(bindingKeyOf(id)),
           ai,
-          f.aiPreset,
+          // The silent binding of a key from before presets holds only for `main`, as in `aiKeyUse`.
+          f.aiPreset || (id === MAIN_ID ? "" : "other"),
           candidate.key,
         )
       : this.aiKeyUse(undefined, undefined, id);
@@ -136,12 +146,14 @@ export class AiService {
 
   /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
   readHave(text: string, lang: NoteLang) {
-    return haveWithAi(this.ai(), this.aiKey(), text, lang);
+    const u = this.use();
+    return haveWithAi(u.ai, u.key, text, lang);
   }
 
   /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the own AI (only on the user's click). */
   suggestRecipes(items: string[], given: string[]) {
-    return suggestWithAi(this.ai(), this.aiKey(), items, this.p.noteFormat().lang, given);
+    const u = this.use();
+    return suggestWithAi(u.ai, u.key, items, this.p.noteFormat().lang, given);
   }
 
   /** What to ask before the first picture of the own AI (its price); undefined: nothing to ask (ADR 0013). */

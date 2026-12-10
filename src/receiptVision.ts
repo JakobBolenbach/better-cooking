@@ -21,9 +21,12 @@ import type { Settings } from "./settings";
 
 /** What the plugin gives: the settings, the AI settings and the key bound to their address (null when there is none or it belongs to another provider). */
 export interface VisionHost {
-  settings: () => Pick<Settings, "aiProvider" | "aiEndpoint" | "aiModel" | "aiPreset">;
-  ai: () => AiSettings;
-  aiKey: () => string | null;
+  /** The AI the receipt goes to in one piece (src/aiService.ts `use`): its settings in the flat shape, address and model, and its key. */
+  use: () => {
+    settings: Pick<Settings, "aiProvider" | "aiEndpoint" | "aiModel" | "aiPreset">;
+    ai: AiSettings;
+    key: string | null;
+  };
 }
 
 /** The provider by name: the preset's product name; for an address of the user's own, its host. */
@@ -41,10 +44,9 @@ export function providerOf(s: Pick<Settings, "aiProvider" | "aiEndpoint" | "aiPr
 }
 
 export function visionInfo(h: VisionHost): VisionInfo {
-  const s = h.settings();
-  const ai = h.ai();
+  const { settings: s, ai, key } = h.use();
   const base = { provider: providerOf(s, ai), model: ai.model.trim() };
-  if (!aiReady(ai, !!h.aiKey(), aiKeyNeeded(s))) return { ...base, state: "none", unsure: false };
+  if (!aiReady(ai, !!key, aiKeyNeeded(s))) return { ...base, state: "none", unsure: false };
   const support = visionSupport(s);
   return { ...base, state: support === "no" ? "no-images" : "ready", unsure: support === "unknown" };
 }
@@ -55,9 +57,9 @@ const requestBytes = (): number => (Platform?.isMobile ? MOBILE_REQUEST_BYTES : 
 
 /** One request with the strips; the text of the answer or a message in the UI language. */
 export async function askWithStrips(h: VisionHost, strips: Strip[]) {
-  const ai = h.ai();
+  const { ai, key } = h.use();
   const content = visionContent(ai.provider, strips, receiptUserText(strips.length));
-  const request = aiRequest(ai, h.aiKey(), content, RECEIPT_INSTRUCTIONS, 8192, temperatureAllowed(ai));
+  const request = aiRequest(ai, key, content, RECEIPT_INSTRUCTIONS, 8192, temperatureAllowed(ai));
   const sent = await sendOnce(request);
   if ("failed" in sent)
     return { ok: false as const, message: tr("noConnection", { error: errorText(sent.failed, 80) }) };
