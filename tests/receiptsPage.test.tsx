@@ -806,6 +806,37 @@ describe("the date of a draft and the replaced draft", () => {
     expect(time.classList.contains("rz-bon-falsch")).toBe(false);
   });
 
+  it("clears the time with its button and saves the receipt without one, and the field stays empty", async () => {
+    const a = await openDraft({});
+    expect(cell("Time").value).toBe("12:34");
+    await tap(g.root.querySelector('button[aria-label="Remove time"]'));
+    expect(cell("Time").value).toBe("");
+    expect(g.root.querySelector('button[aria-label="Remove time"]')).toBeNull();
+    expect(g.root.querySelector(".rz-bon-kopfzeile-text")?.textContent).not.toContain("12:34");
+    await tap(saveButton());
+    expect(a.save.mock.calls.at(-1)?.[1].time).toBeUndefined();
+  });
+
+  it("clears a time that was marked half typed, and takes a reset that comes as a change event", async () => {
+    await openDraft({});
+    const time = cell("Time");
+    Object.defineProperty(time, "validity", { value: { badInput: true }, configurable: true });
+    await type(time, "");
+    expect(time.classList.contains("rz-bon-falsch")).toBe(true);
+    await tap(g.root.querySelector('button[aria-label="Remove time"]'));
+    expect(cell("Time").classList.contains("rz-bon-falsch")).toBe(false);
+    expect(cell("Time").value).toBe("");
+    Object.defineProperty(time, "validity", { value: { badInput: false }, configurable: true });
+    await type(cell("Time"), "13:05");
+    expect(g.root.querySelector(".rz-bon-kopfzeile-text")?.textContent).toContain("13:05");
+    const t = cell("Time");
+    await act(async () => {
+      t.value = "";
+      t.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(g.root.querySelector(".rz-bon-kopfzeile-text")?.textContent).not.toContain("13:05");
+  });
+
   it("shows and saves the AI read after it replaces the general read, not the first read", async () => {
     const first = {
       ...rewe(),

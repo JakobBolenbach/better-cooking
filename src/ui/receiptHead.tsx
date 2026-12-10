@@ -28,39 +28,61 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   const { r } = p;
   const sep = decimalSeparator() as "," | ".";
   const fold = useFold(headStartsOpen(r));
-  // A picker that is half typed (a segment emptied in Chrome) hands over "" and `validity.badInput`: that is no "no time", the old value stays and the field is marked.
+  // Whether a date or time picker is half typed (a segment emptied in Chrome): that is no "no time".
   const [half, setHalf] = useState({ date: false, time: false });
   const today = todayIso();
-  const text = (
+  const field = (
     label: string,
     value: string,
     set: (v: string) => Receipt,
-    mode?: "decimal",
-    list?: string,
-    bad?: boolean,
-    kind: "text" | "date" | "time" = "text",
-  ) => (
-    <label class="rz-feld rz-bon-zelle">
-      <span class="rz-feld-name">{label}</span>
-      <input
-        type={kind}
-        inputMode={mode}
-        list={list}
-        class={bad ? "rz-bon-falsch" : undefined}
-        defaultValue={value}
-        min={kind === "date" ? "2000-01-01" : undefined}
-        max={kind === "date" ? addDays(today, 1) : undefined}
-        onInput={(e) => {
-          const el = e.target as HTMLInputElement;
-          if (kind !== "text") {
-            setHalf((h) => ({ ...h, [kind]: el.validity.badInput }));
-            if (el.validity.badInput) return;
-          }
-          p.onChange(set(el.value));
-        }}
-      />
-    </label>
-  );
+    o: { mode?: "decimal"; list?: string; bad?: boolean; kind?: "text" | "date" | "time"; clear?: string } = {},
+  ) => {
+    const kind = o.kind ?? "text";
+    // A picker that is half typed hands over "" with `badInput`: the old value stays (the effect below does not write over it) and the field is marked.
+    const take = (el: HTMLInputElement) => {
+      if (kind !== "text") {
+        setHalf((h) => ({ ...h, [kind]: el.validity.badInput }));
+        if (el.validity.badInput) return;
+      }
+      p.onChange(set(el.value));
+    };
+    return (
+      <div class={`rz-bon-zelle-reihe${o.clear ? " rz-bon-zeit" : ""}`}>
+        <label class="rz-feld rz-bon-zelle">
+          <span class="rz-feld-name">{label}</span>
+          <input
+            type={kind}
+            inputMode={o.mode}
+            list={o.list}
+            class={o.bad ? "rz-bon-falsch" : undefined}
+            defaultValue={value}
+            ref={(el) => {
+              // The value follows the receipt (a controlled field), except while a picker is half typed.
+              if (el && kind !== "text" && el.value !== value && !el.validity.badInput) el.value = value;
+            }}
+            min={kind === "date" ? "2000-01-01" : undefined}
+            max={kind === "date" ? addDays(today, 1) : undefined}
+            onInput={(e) => take(e.currentTarget)}
+            onChange={(e) => kind !== "text" && take(e.currentTarget)}
+          />
+        </label>
+        {o.clear && value !== "" && (
+          <button
+            type="button"
+            class="rz-symbol rz-bon-leeren"
+            aria-label={o.clear}
+            title={o.clear}
+            onClick={() => {
+              setHalf((h) => ({ ...h, time: false }));
+              p.onChange(set(""));
+            }}
+          >
+            <Icon n="x" large={16} />
+          </button>
+        )}
+      </div>
+    );
+  };
   return (
     <section class="rz-bon-kopfzeile">
       <div class="rz-bon-kopfzeile-zeile">
@@ -78,34 +100,30 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
         </button>
       </div>
       <FoldBody fold={fold}>
-        <div class="rz-bon-felder">
-          {text(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), undefined, "rz-bon-laeden")}
-          {text(
-            tr("receiptsDate"),
-            validDate(r.date) ? r.date : "",
-            (v) => ({ ...r, date: pickedDate(v) }),
-            undefined,
-            undefined,
-            dateProblem(r.date, today) !== undefined || half.date,
-            "date",
-          )}
-          {text(
+        <div class="rz-bon-felder rz-bon-kopffelder">
+          {field(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), { list: "rz-bon-laeden" })}
+          {field(tr("receiptsDate"), validDate(r.date) ? r.date : "", (v) => ({ ...r, date: pickedDate(v) }), {
+            bad: dateProblem(r.date, today) !== undefined || half.date,
+            kind: "date",
+          })}
+          {field(
             tr("receiptsTime"),
             r.time && validTime(r.time) ? r.time : "",
             (v) => ({ ...r, time: pickedTime(v) }),
-            undefined,
-            undefined,
-            (!!r.time && !validTime(r.time)) || half.time,
-            "time",
+            {
+              bad: (!!r.time && !validTime(r.time)) || half.time,
+              kind: "time",
+              clear: tr("receiptsTimeClear"),
+            },
           )}
-          {text(
+          {field(
             tr("receiptsTotal"),
             formatCents(r.totalCents, sep),
             (v) => {
               const c = moneyCell(v);
               return typeof c === "number" ? { ...r, totalCents: c } : r;
             },
-            "decimal",
+            { mode: "decimal" },
           )}
           <datalist id="rz-bon-laeden">
             {COMMON_CHAINS.map((c) => (

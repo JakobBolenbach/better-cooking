@@ -5541,13 +5541,64 @@ settings:
 .rz-root .rz-bon-zelle input[type="time"] {
   min-height: 40px;
 }
-/* The system pickers take the field style of `.rz-feld input[type="text"]`; the dark palette needs the picker icon drawn light. */
-.rz-root .rz-bon-zelle :is(input[type="date"], input[type="time"]) {
+/* The four fields of the head (store, date, time, total) are one style: 44 px high, same font, padding, border and radius, the name above. The system pickers
+   drop their own look (appearance) and keep the picker icon of the platform; the dark palette needs that icon drawn light. */
+.rz-bon-kopffelder {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr);
+}
+.rz-bon-kopffelder > :first-child,
+.rz-bon-kopffelder > :nth-child(4) {
+  grid-column: 1 / -1;
+}
+@container rz (min-width: 560px) {
+  .rz-bon-kopffelder {
+    grid-template-columns: 1.4fr 1.2fr 1.5fr 1fr;
+  }
+  .rz-bon-kopffelder > :first-child,
+  .rz-bon-kopffelder > :nth-child(4) {
+    grid-column: auto;
+  }
+}
+.rz-bon-zelle-reihe {
   min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.rz-bon-zelle-reihe > .rz-bon-zelle {
+  flex: 1;
+}
+.rz-root .rz-bon-kopffelder input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--k-linie-stark);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.25;
+  text-align: start;
+  -webkit-appearance: none;
+  appearance: none;
   color-scheme: light;
 }
-.rz-root[data-rz-theme="dunkel"] .rz-bon-zelle :is(input[type="date"], input[type="time"]) {
+.rz-root[data-rz-theme="dunkel"] .rz-bon-kopffelder input {
   color-scheme: dark;
+}
+.rz-root .rz-bon-kopffelder input::-webkit-date-and-time-value {
+  text-align: start;
+  min-height: 1.25em;
+}
+.rz-root .rz-bon-kopffelder input::-webkit-datetime-edit {
+  padding: 0;
+}
+.rz-root .rz-bon-leeren {
+  flex: none;
 }
 .rz-root .rz-bon-zelle select.dropdown {
   min-height: 40px;
