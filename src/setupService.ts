@@ -107,7 +107,7 @@ export class SetupService {
           state: use.state,
           host: use.host,
           ready: p.aiService.aiAvailable(),
-          model: p.settings.aiModel,
+          model: p.aiService.flat(p.aiService.defaultId()).aiModel,
         };
       },
       setLanguage: (language) => void p.save({ language }),

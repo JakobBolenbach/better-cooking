@@ -63,7 +63,7 @@ export async function saveIdea(
       idea,
       p.extraProperties(format),
       format,
-      pictureSettings(p.aiService.ai(), p.settings),
+      pictureSettings(p.aiService.ai(), p.aiService.pictures()),
     );
     if (r.status === "fehler") return { ok: false, message: r.message };
     const saved = r.state === "fertig" ? tr("cookIdeaSaved", { title: r.title }) : savedMessage(r);
