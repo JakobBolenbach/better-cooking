@@ -43,6 +43,7 @@ export const receiptsDe = {
   receiptsDate: "Datum",
   receiptsTime: "Uhrzeit",
   receiptsTimeClear: "Uhrzeit entfernen",
+  receiptsTimeCleared: "Uhrzeit entfernt",
   receiptsTotal: "Summe laut Bon",
   receiptsSumOk: "Summe stimmt: {total}",
   receiptsSumOff: "Die Zeilen weichen um {diff} von der Summe ab ({sum} statt {total}).",
