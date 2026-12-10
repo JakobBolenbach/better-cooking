@@ -235,6 +235,7 @@ describe("fetchGlobusRegular", () => {
     const partial = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], limit.get, TODAY, COVER);
     expect(partial.status).toBe("partial");
     expect(partial.products.length).toBeGreaterThan(0);
+    expect(partial.asked).toEqual(["a"]);
     const blocked = fakeGet({ [url("Butter")]: BUTTER, [url("Mehl")]: new FetchFailure("blocked", "429") }, BASE);
     const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], blocked.get, TODAY, COVER);
     expect(out).toMatchObject({ status: "blocked", products: [] });
