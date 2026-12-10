@@ -20,7 +20,7 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
         name,
         value,
         // The key of the own AI is bound to the address it was saved for.
-        id === AI_KEY_ID ? (v) => p.bindAiKey(!!v) : undefined,
+        id === AI_KEY_ID ? (v) => p.aiService.bindAiKey(!!v) : undefined,
         value ? tr("setSecretStored", { name }) : undefined,
       ),
     volume: () => p.timers.volume(),
@@ -38,12 +38,12 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
     },
     listPath: (kind) => p.lists.choice(kind).path,
     aiKeyNotice: () => {
-      const hint = presetHint(currentPreset(p.settings), p.aiKeyUse(), aiKeyNeeded(p.settings));
+      const hint = presetHint(currentPreset(p.settings), p.aiService.aiKeyUse(), aiKeyNeeded(p.settings));
       const text = hint.unconfirmed ?? hint.warning;
       return text ? { text, confirmable: !!hint.unconfirmed } : null;
     },
     confirmAiKey: () => {
-      p.bindAiKey(true);
+      p.aiService.bindAiKey(true);
       void p.save({});
     },
     noteLang: () => p.noteLang(),

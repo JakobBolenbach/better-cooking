@@ -100,13 +100,18 @@ export class Refetcher {
     let fresh: Fresh | undefined;
     const local = recipeFromHtml(html, old.source!, format.lang);
     if (local) fresh = { ...local, via: "page" };
-    else if (useAi && this.plugin.aiAvailable()) {
-      const r = await recipeWithAi(this.plugin.ai(), this.plugin.aiKey(), { url: old.source, html }, format);
+    else if (useAi && this.plugin.aiService.aiAvailable()) {
+      const r = await recipeWithAi(
+        this.plugin.aiService.ai(),
+        this.plugin.aiService.aiKey(),
+        { url: old.source, html },
+        format,
+      );
       if ("error" in r) return { ok: false, message: r.error };
       fresh = { ...r, via: "ai" };
     }
     if (stale()) return { ok: false, message: "" };
-    if (!fresh) return { ok: false, message: tr("refetchNoRecipe"), canUseAi: this.plugin.aiAvailable() };
+    if (!fresh) return { ok: false, message: tr("refetchNoRecipe"), canUseAi: this.plugin.aiService.aiAvailable() };
     return this.settle(path, text, old, fresh);
   }
 

@@ -49,7 +49,7 @@ export function testRow(ctx: RowContext): Row {
         b.setButtonText(tr("setAiTestButton")).onClick(async () => {
           b.setDisabled(true).setButtonText(tr("setAiTestRunning"));
           out.setText("");
-          const r = await p.testAi();
+          const r = await p.aiService.testAi();
           out.setText(r.message);
           out.toggleClass("mod-warning", !r.ok);
           out.toggleClass("mod-success", r.ok);
@@ -73,10 +73,10 @@ export function presetRow(ctx: RowContext): Row {
           s.descEl,
           settingDesc(specById("aiPreset"), ctx.store),
           currentPreset(p.settings),
-          p.aiKeyUse(),
+          p.aiService.aiKeyUse(),
           aiKeyNeeded(p.settings),
           () => {
-            p.bindAiKey(true);
+            p.aiService.bindAiKey(true);
             ctx.refresh();
           },
         );

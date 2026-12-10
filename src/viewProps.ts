@@ -202,15 +202,19 @@ function recipeProps({ v, s, p }: Ctx) {
       const r = s.recipes.find((x) => x.path === path);
       if (r) void p.lists.addToShoppingList([{ recipe: r, factor, skipped: skip }], s.recipes);
     },
-    canTranslate: p.aiAvailable(),
-    cookRead: cookReader(p),
-    cookIdeas: p.aiAvailable()
+    canTranslate: p.aiService.aiAvailable(),
+    cookRead: cookReader({
+      aiAvailable: () => p.aiService.aiAvailable(),
+      readHave: (text, lang) => p.aiService.readHave(text, lang),
+      noteFormat: () => p.noteFormat(),
+    }),
+    cookIdeas: p.aiService.aiAvailable()
       ? {
-          suggest: (items: string[], given: string[]) => p.suggestRecipes(items, given),
+          suggest: (items: string[], given: string[]) => p.aiService.suggestRecipes(items, given),
           save: (idea: Idea) => p.saveIdea(idea),
           picture: {
-            question: () => p.pictureQuestion(),
-            answer: (on: boolean) => p.answerPictures(on),
+            question: () => p.aiService.pictureQuestion(),
+            answer: (on: boolean) => p.aiService.answerPictures(on),
           },
         }
       : undefined,
