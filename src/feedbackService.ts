@@ -57,7 +57,8 @@ export async function freshWithFeedback(
   way: Extract<FeedbackWay, { via: "ai" }>,
 ): Promise<{ recipe: SchemaRecipe; coverUrl?: string; used: FeedbackMaterial } | { error: string }> {
   const { source, used } = await sourceFor(old, way.material);
-  const r = await recipeWithAi(p.aiService.ai(), p.aiService.aiKey(), source, p.noteFormat(), {
+  const u = p.aiService.use();
+  const r = await recipeWithAi(u.ai, u.key, source, p.noteFormat(), {
     text: feedback,
     current: currentRecipe(old),
   });

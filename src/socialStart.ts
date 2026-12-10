@@ -2,6 +2,7 @@
 // the local reading (src/socialImport.ts) and what comes of it for the caller. For a first version (#133, ADR 0007) it
 // also reserves the improvement job before the note is written, sends it afterwards, and closes the note if that fails.
 // Depends on Obsidian through the plugin.
+import type { AiSettings } from "./ai";
 import { Notice } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import type { Detection } from "./source";
@@ -24,6 +25,9 @@ import { errorText } from "./failedText";
  * purpose and "Erste Fassung sofort" is off. Gives the final answer (`done`), or the processor that takes over (with
  * the local reason after a failed reading, #156), or undefined for anything that is no social media link.
  */
+/** The own AI of the social media import: address and key of one AI (src/aiService.ts `use`). */
+const useAi = (u: { ai: AiSettings; key: string | null }) => ({ settings: u.ai, key: u.key });
+
 export async function importSocialPost(
   p: BetterCookingPlugin,
   e: Detection,
@@ -50,7 +54,7 @@ export async function importSocialPost(
         folder,
         format,
         extraProperties: p.extraProperties(format),
-        ai: route.ai ? { settings: p.aiService.ai(), key: p.aiService.aiKey() } : undefined,
+        ai: route.ai ? useAi(p.aiService.use()) : undefined,
         recipes,
         followLinks: readPageLocally(p.settings.readWebsitesLocally, !!info.active),
         fallback: !!route.fallback,

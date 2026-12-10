@@ -111,7 +111,7 @@ export class SetupService {
           needsKey: aiKeyNeeded(fields),
           state: use.state,
           host: use.host,
-          ready: p.aiService.aiAvailable(),
+          ready: p.aiService.ready(editing()),
           model: edited().aiModel,
         };
       },

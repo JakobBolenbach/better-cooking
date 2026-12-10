@@ -222,3 +222,33 @@ describe("the list of AIs (plan step 3)", () => {
     expect(ai.keyState("ab12cd34")).toBe("none");
   });
 });
+
+describe("review round 1 of #566", () => {
+  it("gives address and key in one piece, of the same AI", () => {
+    const { ai } = service([profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")], {
+      def: "ab12cd34",
+      secrets: { "better-cooking-ai-key": "k1" },
+      local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
+    });
+    expect(ai.use()).toEqual({ id: "main", ai: ai.ai("main"), key: "k1" });
+    expect(ai.use("ab12cd34")).toMatchObject({ id: "ab12cd34", key: null });
+  });
+
+  it("does not bind a key silently for the test of a candidate of another AI than main", async () => {
+    const old = { ...gemini, aiPreset: "" };
+    const { ai } = service([profileFromFlat(old, "ab12cd34")], { secrets: { "better-cooking-ai-key-ab12cd34": "k2" } });
+    const r = await ai.testAi({ fields: old, key: "" }, "ab12cd34");
+    expect(r.ok).toBe(false);
+  });
+
+  it("writes the picture answer to the AI in use and leaves main and the mirror", async () => {
+    const { ai, settings } = service([profileFromFlat(anthropic, "main"), profileFromFlat(gemini, "ab12cd34")], {
+      secrets: { "better-cooking-ai-key-ab12cd34": "k2" },
+      local: { "better-cooking-ai-key-host-ab12cd34": GEMINI_ORIGIN },
+    });
+    await ai.answerPictures(false);
+    expect(settings().aiProfiles?.find((p) => p.id === "ab12cd34")?.pictures).toBe("off");
+    expect(settings().aiProfiles?.find((p) => p.id === "main")?.pictures).toBe("ask");
+    expect(settings().aiPictures).toBe("ask");
+  });
+});

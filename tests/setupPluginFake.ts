@@ -79,6 +79,7 @@ export function fakePlugin(o: FakeOptions = {}) {
       defaultId: () => "main",
       editingId: () => "main",
       saveFlat: (_id: string, change: Partial<Settings>) => plugin.save(change),
+      ready: () => aiAvailable(),
       flat: () => ({
         aiProvider: settings.aiProvider,
         aiEndpoint: settings.aiEndpoint,

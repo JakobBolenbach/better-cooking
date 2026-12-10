@@ -28,16 +28,9 @@ export async function translateRecipe(
   language: string,
 ): Promise<{ ok: boolean; message?: string; path?: string }> {
   const format = p.noteFormat();
-  const r = await translateWithAi(
-    p.app,
-    await p.writeFolder(),
-    p.aiService.ai(),
-    p.aiService.aiKey(),
-    original,
-    language,
-    p.extraProperties(format),
-    format,
-  );
+  const folder = await p.writeFolder();
+  const u = p.aiService.use();
+  const r = await translateWithAi(p.app, folder, u.ai, u.key, original, language, p.extraProperties(format), format);
   if (r.status === "fehler") return { ok: false, message: r.message };
   new Notice(tr("translated", { title: r.title }));
   return { ok: true, path: r.path };
@@ -55,15 +48,18 @@ export async function saveIdea(
   savingIdea = true;
   try {
     const format = p.noteFormat();
+    const folder = await p.writeFolder();
+    // The text and the cover picture of one click come from the same AI (ADR 0022 decision 2).
+    const u = p.aiService.use();
     const r = await saveIdeaWithAi(
       p.app,
-      await p.writeFolder(),
-      p.aiService.ai(),
-      p.aiService.aiKey(),
+      folder,
+      u.ai,
+      u.key,
       idea,
       p.extraProperties(format),
       format,
-      pictureSettings(p.aiService.ai(), p.aiService.pictures()),
+      pictureSettings(u.ai, p.aiService.pictures(u.id)),
     );
     if (r.status === "fehler") return { ok: false, message: r.message };
     const saved = r.state === "fertig" ? tr("cookIdeaSaved", { title: r.title }) : savedMessage(r);
@@ -119,15 +115,8 @@ export async function importRecipe(
   if (pasted) return pasted;
   if (processor === "ai") {
     const source = e.kind === "text" ? { text: input } : { url: e.url, html };
-    const r = await importWithAi(
-      p.app,
-      folder,
-      p.aiService.ai(),
-      p.aiService.aiKey(),
-      source,
-      p.extraProperties(format),
-      format,
-    );
+    const u = p.aiService.use();
+    const r = await importWithAi(p.app, folder, u.ai, u.key, source, p.extraProperties(format), format);
     if (r.status === "fehler") return { ok: false, message: r.message };
     await p.rememberCover(r.path, r.coverUrl);
     return { ok: true, message: savedMessage(r) };
