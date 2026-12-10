@@ -44,6 +44,7 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsDate: "Date",
   receiptsTime: "Time",
   receiptsTimeClear: "Remove time",
+  receiptsTimeCleared: "Time removed",
   receiptsTotal: "Total on the receipt",
   receiptsSumOk: "Total matches: {total}",
   receiptsSumOff: "The lines differ from the total by {diff} ({sum} instead of {total}).",

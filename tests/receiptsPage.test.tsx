@@ -911,14 +911,23 @@ describe("the date of a draft and the replaced draft", () => {
     expect(g.root.ownerDocument.activeElement).toBe(cell("Time").closest(".rz-bon-zelle-reihe"));
   });
 
-  it("does not focus the time input after the clear, as that opens the picker of a phone, which would bring a time back", async () => {
+  it("ignores a change that a picker, still open at the tap on the clear button, sends after it, and says the time was removed", async () => {
     const a = await openDraft({});
-    const time = cell("Time");
-    const focus = vi.spyOn(time, "focus");
+    const old = cell("Time");
+    const focus = vi.spyOn(old, "focus");
+    old.focus();
+    focus.mockClear();
+    expect(g.root.ownerDocument.activeElement).toBe(old);
     await tap(g.root.querySelector('button[aria-label="Remove time"]'));
+    await act(async () => {
+      old.value = "12:34";
+      old.dispatchEvent(new Event("change", { bubbles: true }));
+      old.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     expect(focus).not.toHaveBeenCalled();
     expect(cell("Time").value).toBe("");
-    expect(g.root.ownerDocument.activeElement).not.toBe(cell("Time"));
+    expect(g.root.querySelector(".rz-bon-kopfzeile-text")?.textContent).not.toContain("12:34");
+    expect(g.root.querySelector('.rz-bon-zelle-reihe [role="status"]')?.textContent).toBe("Time removed");
     await tap(saveButton());
     expect(a.save.mock.calls.at(-1)?.[1].time).toBeUndefined();
   });
