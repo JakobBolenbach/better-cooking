@@ -311,7 +311,7 @@ describe("review", () => {
     await toReview(api());
     expect(band()?.textContent).not.toContain("tax table");
     await type(cell("Total", 0), "4,00");
-    expect(band()?.textContent).toContain("tax table does not match the lines of class");
+    expect(band()?.textContent).toContain("tax table does not match class");
   });
 
   it("shows a matching total as a success band and a difference as the amount", async () => {
@@ -319,7 +319,7 @@ describe("review", () => {
     expect(band()?.classList.contains("rz-hinweis-ok")).toBe(true);
     expect(band()?.textContent).toBe("Total matches: €9.35");
     await type(cell("Total", 0), "4,00");
-    expect(band()?.textContent).toContain("by €0.84: they add up to €10.19, the receipt says €9.35");
+    expect(band()?.textContent).toContain("by €0.84 (€10.19 instead of €9.35)");
   });
 
   it("names a duplicate and still allows saving", async () => {
@@ -574,7 +574,7 @@ describe("the AI route for a picture", () => {
     await mount(a);
     await tap(byLabel("Choose from Obsidian"));
     await tap(byLabel("Read with my AI"));
-    expect(g.root.textContent).toContain("Compare them with the receipt before you save");
+    expect(g.root.textContent).toContain("Read by your AI, please compare with the receipt");
   });
 });
 
@@ -624,9 +624,9 @@ describe("review of a receipt the general reader read", () => {
   it("says in the same box that the chain reader could not read the bon", async () => {
     const text = REWE_BON.replace("Datum:   04.12.2026\nUhrzeit: 12:34:56 Uhr", "Bondatum: 04.12.2026 12:34");
     await toGeneric(api(), text);
-    expect(g.root.textContent).toContain("The REWE reader could not read this receipt");
+    expect(g.root.textContent).toContain("The REWE reader failed, the general reader read it.");
     expect(g.root.querySelectorAll(".rz-hinweis").length).toBe(1);
-    expect(band()?.textContent).toContain("The REWE reader could not read this receipt");
+    expect(band()?.textContent).toContain("The REWE reader failed, the general reader read it.");
   });
 
   it("does not say it for a REWE bon", async () => {
@@ -700,6 +700,25 @@ Datum: 05.12.2026
     expect(byLabel("Read with my AI")).toBeUndefined();
     expect(g.root.textContent).not.toContain("To read pictures you need");
   });
+  it("keeps the band green for an AI read with a matching sum and a date, with one neutral line about where the lines come from", async () => {
+    const ai = readReceiptText(REWE_BON);
+    if (!ai.ok) throw new Error("fixture");
+    const a = generic(
+      {},
+      {
+        readWithAi: vi.fn(async () => ({
+          ok: true as const,
+          draft: { receipt: ai.receipt, source: "ai-photo" as const, packHints: ai.receipt.lines.map(() => "") },
+        })),
+      },
+    );
+    await open(a);
+    await tap(byLabel("Read with my AI"));
+    expect(band()?.classList.contains("rz-hinweis-ok")).toBe(true);
+    expect(band()?.classList.contains("rz-hinweis-warn")).toBe(false);
+    expect(band()?.querySelectorAll(".rz-bon-band-note")).toHaveLength(1);
+    expect(band()?.textContent).toContain("Read by your AI");
+  });
   it("replaces the draft with the AI read, and says where the strips meet in the same box as the check note", async () => {
     const ai = readReceiptText(REWE_BON);
     if (!ai.ok) throw new Error("fixture");
@@ -719,10 +738,10 @@ Datum: 05.12.2026
     await open(a);
     await tap(byLabel("Read with my AI"));
     const boxes = [...g.root.querySelectorAll(".rz-hinweis-warn")].filter((b) =>
-      b.textContent?.includes("Compare them with the receipt"),
+      b.textContent?.includes("Read by your AI"),
     );
     expect(boxes).toHaveLength(1);
-    expect(boxes[0].textContent).toContain("lines may be doubled or missing");
+    expect(boxes[0].textContent).toContain("a line may be doubled or missing");
   });
 });
 
@@ -751,7 +770,7 @@ describe("the date of a draft and the replaced draft", () => {
     it(`marks a missing date of ${name}, blocks Save and takes a picked date`, async () => {
       const receipt = { ...rewe(), date: "", parser };
       await open(withDraft({ receipt, source, packHints: receipt.lines.map(() => "") }));
-      expect(g.root.textContent).toContain("Date missing or not readable");
+      expect(g.root.textContent).toContain("Date missing, please pick it");
       expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(true);
       expect(saveButton().disabled).toBe(true);
       await type(cell("Date"), "2026-12-09");
@@ -783,7 +802,7 @@ describe("the date of a draft and the replaced draft", () => {
     await openDraft({ date: "2999-01-01" });
     expect(cell("Date").classList.contains("rz-bon-falsch")).toBe(true);
     expect(g.root.textContent).toContain("before 2000 or after tomorrow");
-    expect(g.root.textContent).not.toContain("Date missing or not readable");
+    expect(g.root.textContent).not.toContain("Date missing, please pick it");
     expect(saveButton().disabled).toBe(true);
     await type(cell("Date"), "1999-05-05");
     expect(saveButton().disabled).toBe(true);

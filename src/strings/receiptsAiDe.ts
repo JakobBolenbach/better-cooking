@@ -46,8 +46,6 @@ export const receiptsAiDe = {
   receiptsAiTooLong:
     "Die Antwort der KI wurde abgeschnitten, der Bon ist zu lang für eine Anfrage. Teile das Bild oder schneide es zu. Es wird nichts erneut gesendet.",
   receiptsAiBusy: "Die KI liest gerade einen Bon. Warte, bis sie fertig ist.",
-  receiptsAiEdge:
-    "An den Schnittstellen der Abschnitte können Zeilen doppelt stehen oder fehlen, vor allem bei einer Abweichung.",
-  receiptsAiCheck:
-    "Diese Zeilen hat deine KI aus dem Bild gelesen und können falsch sein. Vergleiche sie mit dem Kassenbon, bevor du speicherst.",
+  receiptsAiEdge: "An den Schnittstellen kann eine Zeile doppelt sein oder fehlen.",
+  receiptsAiCheck: "Von deiner KI gelesen, bitte mit dem Bon vergleichen.",
 };
