@@ -1,7 +1,7 @@
 // Preview of the page "Receipts" (ADR 0014): ?bons=1 opens the import, ?bons=pruefen the review of an invented REWE bon (with a pack size suggested for the
 // oat drink), ?bons=abweichung the review of a bon with a line missing and a duplicate, ?bons=original a file with the box "Keep the original", ?bons=penny
 // the Penny bon (no stop of its chain is in use, so the price book box is off with the reason), ?bons=allgemein the review of a bon of no known chain read by the general reader (the store is asked for), ?bons=preisbuch the review of a REWE bon with lines confirmed
-// as regular price (the box is on and counts them), ?bons=ohnedatum the review of an AI read without a date (the field is marked). The reader is the real one (src/receipts/); nothing is written, "Save" answers with an example path.
+// as regular price (the box is on and counts them), ?bons=ki the review of an AI read with a matching sum and a date (green band, one neutral line), ?bons=ohnedatum the review of an AI read without a date (the field is marked). The reader is the real one (src/receipts/); nothing is written, "Save" answers with an example path.
 import { buildMemory, propose } from "../src/receiptMatch";
 import type { ReceiptDraft } from "../src/receiptsService";
 import { readReceiptText } from "../src/receipts/readReceipt";
@@ -53,6 +53,7 @@ export function previewReceiptStart(mode: string | null): ReceiptDraft | undefin
   if (mode === "penny") return draftOf(PENNY_BON, false);
   if (mode === "allgemein") return draftOf(UNKNOWN_STORE_BON, false);
   if (mode === "preisbuch") return draftOf(REWE_BON, false, true);
+  if (mode === "ki") return { ...draftOf(REWE_BON, false), source: "ai-photo" };
   if (mode === "ohnedatum") {
     const d = draftOf(REWE_BON, false);
     return { ...d, source: "ai-photo", receipt: { ...d.receipt, date: "" } };

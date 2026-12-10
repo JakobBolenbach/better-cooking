@@ -5614,10 +5614,20 @@ settings:
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .rz-bon-band-text p {
   margin: 0;
 }
+/* A note (where the lines come from) is quieter than a finding and never turns the band yellow. */
+.rz-bon-band-note {
+  font-size: 13px;
+}
+.rz-bon-band-mehr summary {
+  min-height: 44px;
+}
+
 .rz-bon-liste {
   display: flex;
   flex-direction: column;
