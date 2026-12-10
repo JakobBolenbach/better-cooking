@@ -6,6 +6,7 @@ import type { Job, JobErrorKey } from "./types";
 import type { Settings } from "./settings";
 import type { ListRecipes, RecipeRecord } from "./listRecipes";
 import { AI_PICTURES, type AiPictures } from "./aiImage";
+import { MAIN_ID, NO_FLAT_AI, cleanAiProfiles, flatSetUp, profileFromFlat, type FlatAi } from "./aiProfiles";
 import { isSafeKey, hasOwn } from "./ownKeys";
 import { LANGUAGE_SETTINGS, NOTE_LANG_SETTINGS, type LanguageSetting, type NoteLangSetting } from "./i18n";
 
@@ -139,6 +140,33 @@ function resetOldCosts(s: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+/** The flat AI keys as saved, each one only if it has the right type (the defaults otherwise). */
+function flatAiOf(s: Record<string, unknown>): FlatAi {
+  const out: Record<string, unknown> = { ...NO_FLAT_AI };
+  for (const [k, v] of Object.entries(NO_FLAT_AI)) if (typeof s[k] === typeof v) out[k] = s[k];
+  if (s.aiProvider !== "anthropic" && s.aiProvider !== "openai") out.aiProvider = NO_FLAT_AI.aiProvider;
+  return out as unknown as FlatAi;
+}
+
+/**
+ * Several own AIs (ADR 0022): a saved list is checked (untrusted file); without the key `aiProfiles` (a data.json from
+ * before 1.4) the AI of the flat keys becomes the profile `main`, if something of it was set up. `[]` stays `[]`, so a
+ * removed AI does not come back from the flat keys. A bad `aiDefault` becomes the first profile.
+ */
+function aiProfilesOf(s: Record<string, unknown>) {
+  if (s.aiProfiles !== undefined) s.aiProfiles = cleanAiProfiles(s.aiProfiles);
+  else {
+    const flat = flatAiOf(s);
+    const main = flatSetUp(flat) ? cleanAiProfiles([profileFromFlat(flat)]) : [];
+    if (main.length) [s.aiProfiles, s.aiDefault] = [main, MAIN_ID];
+  }
+  const profiles = (s.aiProfiles ?? []) as { id: string }[];
+  if (!profiles.some((p) => p.id === s.aiDefault)) {
+    if (profiles.length) s.aiDefault = profiles[0].id;
+    else delete s.aiDefault;
+  }
+}
+
 /** Saved settings in any version to the current shape (renamed keys, defaults for older installations). */
 export function migrateSettings(raw: unknown): Partial<Settings> {
   if (!isObject(raw)) return {};
@@ -161,5 +189,6 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
   if (!AI_PICTURES.includes(s.aiPictures as AiPictures)) delete s.aiPictures;
   if (typeof s.aiPicturesFor !== "string") delete s.aiPicturesFor;
   if (!LANGUAGE_SETTINGS.includes(s.language as LanguageSetting)) delete s.language;
+  aiProfilesOf(s);
   return resetOldCosts(s);
 }

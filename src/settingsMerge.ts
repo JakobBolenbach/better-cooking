@@ -72,6 +72,7 @@ function mergeJobs(base: Settings["jobs"], local: Settings["jobs"], file: Settin
  *   the file (the other device saved later).
  * - `jobs` by ID, `coverUrls` by note path and `listRecipes` by list and recipe note path: see `mergeItems`; a job
  *   marked `discarded` on either side stays marked (`mergeJobs`, #160).
+ * - `aiProfiles` by id (`mergeItems`); more than `MAX_PROFILES` may result for a while, nothing is dropped.
  * - `cookingTapHintSeen` and `timerPhoneHintSeen`: seen on any device counts as seen; `setupSeen`: the highest version seen.
  */
 export function merge3(base: Settings, local: Settings, file: Settings): Settings {
@@ -97,6 +98,13 @@ export function merge3(base: Settings, local: Settings, file: Settings): Setting
       return [list, [[recipe, v]]];
     }),
   );
+  // Own AIs by id (ADR 0022): a profile added on two devices keeps both; one removed elsewhere falls away here.
+  if (base.aiProfiles || local.aiProfiles || file.aiProfiles)
+    out.aiProfiles = mergeItems(
+      byId(base.aiProfiles ?? []),
+      byId(local.aiProfiles ?? []),
+      byId(file.aiProfiles ?? []),
+    ).map(([, p]) => p);
   out.cookingTapHintSeen = local.cookingTapHintSeen || file.cookingTapHintSeen;
   out.shopCostsReset = local.shopCostsReset || file.shopCostsReset;
   out.timerPhoneHintSeen = local.timerPhoneHintSeen || file.timerPhoneHintSeen;

@@ -66,6 +66,8 @@ export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
   aiPictures: "ai",
   aiImageModel: "ai",
   aiPicturesFor: "ai",
+  aiProfiles: "internal",
+  aiDefault: "internal",
   findPhotos: "ai",
   cookingTapHintSeen: "internal",
   shopCostsReset: "internal",

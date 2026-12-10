@@ -5,6 +5,7 @@ import { DEFAULT_REPO, DEFAULT_ROUTINE, type Processor } from "./processor";
 import type { LanguageSetting, NoteLangSetting } from "./i18n";
 import type { AiProvider } from "./ai";
 import type { AiPictures } from "./aiImage";
+import type { AiProfile } from "./aiProfiles";
 import type { ListRecipes } from "./listRecipes";
 import { DEFAULT_SHOP_SETTINGS } from "./shopPrices";
 
@@ -80,6 +81,15 @@ export interface Settings {
   aiPicturesFor: string;
   /** Search a freely licensed photo on Openverse when the own AI makes no picture (ADR 0013). */
   findPhotos: boolean;
+  /**
+   * The own AIs the user set up (ADR 0022, src/aiProfiles.ts); the keys are in the secret storage, one per profile.
+   * Absent (undefined) only in a data.json from before 1.4: the migration makes the profile `main` from the flat keys
+   * above. Once the plugin reads the profiles (ADR 0022 plan step 2) the flat keys are only a mirror of `main` for older
+   * versions on other devices; until then the plugin still reads them, and `flatEdit` keeps `main` equal to them.
+   */
+  aiProfiles?: AiProfile[];
+  /** The id of the default profile; a bad value counts as the first profile. */
+  aiDefault: string;
   /** The one-time hint on tapping left or right in cooking mode was shown (issue #57). */
   cookingTapHintSeen: boolean;
   /** The one-time hint that timers ring on a phone only while Obsidian is open was shown (issue #58). */
@@ -135,6 +145,8 @@ export const DEFAULTS: Settings = {
   aiPictures: "ask",
   aiImageModel: "",
   aiPicturesFor: "",
+  aiProfiles: undefined,
+  aiDefault: "",
   findPhotos: true,
   cookingTapHintSeen: false,
   timerPhoneHintSeen: false,
