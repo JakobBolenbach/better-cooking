@@ -192,7 +192,7 @@ export interface ChainOutcome {
   complete?: boolean;
   /** Offers: regular rows (`FetchedProduct.id` and price) that the page showed again in this read (Fristo: its permanent prices); the seen day of a stored row with the same price is renewed so the note's baseline for the whole list stays fresh. */
   seenAgain?: { id: string; price: number }[];
-  /** Regular prices: keys of the wanted items whose answer was read in this run (REWE, Globus), so that a run cut at a limit or by a cancel clears the remembered misses of those only (#483). */
+  /** Regular prices: keys of the wanted items whose answer was read in this run (REWE, Globus), so that a run cut at a limit or by a cancel, or one that asked nothing, clears the remembered misses of those only (#483). Set, it counts for `ok` runs too. */
   asked?: string[];
   /** Regular prices: keys of items whose page showed an offer price or no price today (no row, no miss): remembered as a short miss (7 days), so that they do not use the budget of every run and the items behind them come to be read. */
   later?: string[];

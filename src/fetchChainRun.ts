@@ -128,9 +128,10 @@ async function attempt(get: PriceGet, work: () => Promise<ChainOutcome>): Promis
 }
 
 /**
- * The wanted items a `partial` regular part really asked: those the chain lists in `asked`, and those with a row (`item`), a miss or a
- * short miss (`later`). An item asked whose answer gave none of these counts as not asked, which keeps its remembered miss (the safe
- * side: it is asked again later).
+ * The wanted items a regular part really asked: those the chain lists in `asked`, and those with a row (`item`), a miss or a short miss
+ * (`later`). An item asked whose answer gave none of these counts as not asked and keeps its remembered miss: no knowledge is lost, and
+ * the item is asked again by "Fetch again" or when the miss ends. At Aldi a page that showed an offer price, a miss held back and the
+ * second item of a shared product give none of these, so after a cut run they count as not asked (only a forced run is affected).
  */
 export function askedOf(wanted: readonly WantedItem[], regular: ChainOutcome): WantedItem[] {
   const keys = new Set([
@@ -175,9 +176,10 @@ export async function runChain(
     // No connection in the regular part is a gap, the offers stay; a refusal, a changed page or an error there void the run (ADR "Errors").
     if (gaveRows(offers) && regular.status === "offline")
       regular = { ...regular, status: "partial", products: [], note: regular.note ?? "regular prices not read" };
-    // A `partial` regular part (a gap, a spent request limit, a cancel) reports only the items it really asked, so that the remembered
-    // misses of the others are not erased (#483; a forced run asks for them again).
-    const wanted = regular.status === "partial" ? askedOf(plan.wanted, regular) : plan.wanted;
+    // A `partial` regular part (a gap, a spent request limit, a cancel), and any part of a chain that says what it asked (`asked`: REWE,
+    // Globus, which asks nothing while its flyer is not this week's), reports only the items it really asked, so that the remembered
+    // misses of the others are not erased (#483).
+    const wanted = regular.status === "partial" || regular.asked ? askedOf(plan.wanted, regular) : plan.wanted;
     return { chain, market, today, stamp, offers, offersCut, regular, wanted };
   }
   return { chain, market, today, stamp, offers, offersCut, regular, wanted: [] };

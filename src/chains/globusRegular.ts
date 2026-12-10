@@ -239,6 +239,7 @@ export async function fetchGlobusRegular(
         products: [],
         urls: run.urls,
         misses: [],
+        asked: [],
         note: "Globus: the flyer is not this week's yet or already next week's, so offer prices cannot be told from regular ones; asked again next time.",
       };
     searching = true;

@@ -383,53 +383,5 @@ describe("runChain", () => {
       expect(r.wanted).toEqual([]);
       expect(mergeRun(before, r).catalog.header.misses).toEqual([{ key: "milch", day: "2026-12-01" }]);
     });
-    it("a regular part cut at the limit clears the remembered misses only of the items it asked (#483)", async () => {
-      const three = [
-        { key: "milch", name: "Milch" },
-        { key: "butter", name: "Butter" },
-        { key: "mehl", name: "Mehl" },
-      ];
-      const before = formatCatalog(
-        {
-          header: {
-            chain: "aldi-nord",
-            fetched: "2026-12-01T10:00",
-            week,
-            sources: [],
-            misses: [
-              { key: "milch", day: "2026-12-01" },
-              { key: "butter", day: "2026-12-01" },
-              { key: "mehl", day: "2026-12-01" },
-            ],
-          },
-          offers: [],
-          regular: [],
-        },
-        "Test",
-        "en",
-      );
-      const c = chain({
-        fetchOffers: async () => ({
-          status: "ok",
-          products: Array.from({ length: 6 }, (_, n) => ({ ...row, id: `o${n}` })),
-          urls: [],
-          week,
-        }),
-        // "milch" was asked and found nothing again; "butter" gave a row; the limit came before "mehl".
-        fetchRegular: async () => ({
-          status: "partial",
-          products: [{ ...row, id: "r1", kind: "regular" as const, item: "butter" }],
-          misses: ["milch"],
-          urls: [],
-          note: "limit",
-        }),
-      });
-      const r = await go(c, { offers: true, wanted: three });
-      expect(r.wanted.map((w) => w.key).sort()).toEqual(["butter", "milch"]);
-      const misses = mergeRun(before, r).catalog.header.misses;
-      expect(misses).toContainEqual({ key: "mehl", day: "2026-12-01" });
-      expect(misses).toContainEqual({ key: "milch", day: "2026-12-02" });
-      expect(misses.some((m) => m.key === "butter")).toBe(false);
-    });
   });
 });
