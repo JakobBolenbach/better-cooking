@@ -145,9 +145,10 @@ export default class BetterCookingPlugin extends Plugin {
     lists: this.lists,
     stores: this.stores,
     vision: receiptVision({
-      settings: () => this.settings,
-      ai: () => this.aiService.ai(),
-      aiKey: () => this.aiService.aiKey(),
+      use: () => {
+        const u = this.aiService.use();
+        return { ...u, settings: this.aiService.flat(u.id) };
+      },
     }),
   });
   /** The history of the receipts, read only (ADR 0014, src/receiptHistoryService.ts). */

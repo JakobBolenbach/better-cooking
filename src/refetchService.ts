@@ -101,12 +101,8 @@ export class Refetcher {
     const local = recipeFromHtml(html, old.source!, format.lang);
     if (local) fresh = { ...local, via: "page" };
     else if (useAi && this.plugin.aiService.aiAvailable()) {
-      const r = await recipeWithAi(
-        this.plugin.aiService.ai(),
-        this.plugin.aiService.aiKey(),
-        { url: old.source, html },
-        format,
-      );
+      const u = this.plugin.aiService.use();
+      const r = await recipeWithAi(u.ai, u.key, { url: old.source, html }, format);
       if ("error" in r) return { ok: false, message: r.error };
       fresh = { ...r, via: "ai" };
     }

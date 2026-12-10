@@ -20,7 +20,7 @@ import { RECEIPT_INSTRUCTIONS } from "../src/receipts/aiPrompt";
 import { askWithStrips, receiptVision, visionInfo, type VisionHost } from "../src/receiptVision";
 
 const strips = [1, 2].map((n) => ({ mime: "image/jpeg" as const, data: new Uint8Array([0xff, 0xd8, 0xff, n]) }));
-const host = (over: Partial<VisionHost & { s: Record<string, string> }> = {}): VisionHost => {
+const host = (over: { s?: Record<string, string>; key?: string | null } = {}): VisionHost => {
   const s = {
     aiProvider: "openai" as const,
     aiEndpoint: "https://api.example.org/v1",
@@ -29,9 +29,11 @@ const host = (over: Partial<VisionHost & { s: Record<string, string> }> = {}): V
     ...(over.s ?? {}),
   };
   return {
-    settings: () => s,
-    ai: () => ({ provider: s.aiProvider, endpoint: s.aiEndpoint, model: s.aiModel }),
-    aiKey: () => ("aiKey" in over ? (over.aiKey?.() ?? null) : "secret-key"),
+    use: () => ({
+      settings: s,
+      ai: { provider: s.aiProvider, endpoint: s.aiEndpoint, model: s.aiModel },
+      key: "key" in over ? (over.key ?? null) : "secret-key",
+    }),
   };
 };
 
@@ -118,7 +120,7 @@ describe("visionInfo", () => {
   });
   it("is none without a key where one is needed, and without a model", () => {
     const cloud = { aiEndpoint: "https://api.openai.com/v1", aiPreset: "openai" };
-    expect(visionInfo(host({ s: cloud, aiKey: () => null })).state).toBe("none");
+    expect(visionInfo(host({ s: cloud, key: null })).state).toBe("none");
     expect(visionInfo(host({ s: { ...cloud, aiModel: " " } })).state).toBe("none");
   });
   it("is no-images for a text model of Groq", () => {

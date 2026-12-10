@@ -76,6 +76,17 @@ export function fakePlugin(o: FakeOptions = {}) {
     extraProperties: () => [] as [string, string][],
     secret: (id: string) => secrets.get(id) ?? null,
     aiService: {
+      defaultId: () => "main",
+      ready: () => aiAvailable(),
+      flat: () => ({
+        aiProvider: settings.aiProvider,
+        aiEndpoint: settings.aiEndpoint,
+        aiModel: settings.aiModel,
+        aiPreset: settings.aiPreset,
+        aiPictures: settings.aiPictures,
+        aiImageModel: settings.aiImageModel,
+        aiPicturesFor: settings.aiPicturesFor,
+      }),
       ai,
       aiKeyUse,
       aiAvailable,
