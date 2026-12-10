@@ -178,16 +178,21 @@ export function keptKeyProfile<S extends FlatAi & { aiProfiles?: AiProfile[]; ai
   s: S,
   hasKey: boolean,
 ): S {
-  return !s.aiProfiles && hasKey ? { ...s, aiProfiles: [profileFromFlat(s)], aiDefault: MAIN_ID } : s;
+  if (s.aiProfiles || !hasKey) return s;
+  // Checked like a list from the file: a flat address that is not valid makes no profile (it would be dropped on reading).
+  const main = cleanAiProfiles([profileFromFlat(s)]);
+  return main.length ? { ...s, aiProfiles: main, aiDefault: MAIN_ID } : s;
 }
 
 const FLAT_KEYS = Object.keys(NO_FLAT_AI) as (keyof FlatAi)[];
 
 /**
  * A change of the flat AI keys (the settings tab, the first-start guide and the picture question write them, until they
- * edit profiles themselves) applied to the default profile, so the profiles stay the truth: the profile is changed, or
- * `main` is made when there is none and the change sets something up. The result carries the profiles and the mirror.
- * A change without a flat AI key is returned as it is.
+ * edit profiles themselves) applied to the profile `main`, whose mirror the flat keys are, so the profiles stay the truth:
+ * `main` is changed, made when there is none and the change sets something up, or removed when the change leaves nothing
+ * of it set up. The result carries the profiles, the default and the mirror. A change without a flat AI key is returned
+ * as it is. The flat keys of the settings are not read here: once the list exists an edit of them on an older version is
+ * not taken over (ADR 0022 decision 1).
  */
 export function flatEdit<S extends FlatAi & { aiProfiles?: AiProfile[]; aiDefault: string }>(
   settings: S,
@@ -195,13 +200,15 @@ export function flatEdit<S extends FlatAi & { aiProfiles?: AiProfile[]; aiDefaul
 ): Partial<S> {
   if (!FLAT_KEYS.some((k) => k in change) || "aiProfiles" in change) return change;
   const profiles = settings.aiProfiles ?? [];
-  const target = defaultProfile(profiles, settings.aiDefault);
-  const flat = { ...(target ? flatOf(target) : settings), ...pickFlat(change) };
+  const main = profiles.find((p) => p.id === MAIN_ID);
+  const flat = { ...(main ? flatOf(main) : settings.aiProfiles ? NO_FLAT_AI : settings), ...pickFlat(change) };
   let next: AiProfile[];
-  if (target) next = profiles.map((p) => (p.id === target.id ? edited(p, flat) : p));
-  else if (flatSetUp(flat)) next = [profileFromFlat(flat)];
-  else return change;
-  const aiDefault = target ? settings.aiDefault : MAIN_ID;
+  if (!flatSetUp(flat)) {
+    if (!main) return change;
+    next = profiles.filter((p) => p.id !== MAIN_ID);
+  } else if (main) next = profiles.map((p) => (p.id === MAIN_ID ? edited(p, flat) : p));
+  else next = [...profiles, profileFromFlat(flat)];
+  const aiDefault = next.some((p) => p.id === settings.aiDefault) ? settings.aiDefault : (next[0]?.id ?? "");
   return { ...change, aiProfiles: next, aiDefault, ...mirrorOf(next) };
 }
 

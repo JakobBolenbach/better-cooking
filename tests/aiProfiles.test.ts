@@ -20,7 +20,7 @@ import {
 } from "../src/aiProfiles";
 import { migrateSettings } from "../src/migrate";
 import { DEFAULTS, type Settings } from "../src/settings";
-import { merge3 } from "../src/settingsMerge";
+import { applyExternal, merge3 } from "../src/settingsMerge";
 
 const gemini: FlatAi = {
   ...NO_FLAT_AI,
@@ -240,5 +240,41 @@ describe("a key of an earlier version without an AI in the settings", () => {
     expect(keptKeyProfile(s, false)).toBe(s);
     const none: Settings = { ...DEFAULTS, aiProfiles: [] };
     expect(keptKeyProfile(none, true)).toBe(none);
+  });
+});
+
+describe("review round 1 of #565", () => {
+  const settings = (o: Partial<Settings>): Settings => ({ ...DEFAULTS, ...o });
+
+  it("edits main, the profile the flat keys mirror, also when another profile is the default", () => {
+    const s = settings({ ...gemini, aiProfiles: [profile("ab12cd34"), profile("main")], aiDefault: "ab12cd34" });
+    const out = flatEdit(s, { aiModel: "gemini-pro" });
+    expect(out.aiProfiles?.find((p) => p.id === "main")?.model).toBe("gemini-pro");
+    expect(out.aiProfiles?.find((p) => p.id === "ab12cd34")?.model).toBe("gemini-flash");
+    expect(out.aiModel).toBe("gemini-pro");
+    expect(out.aiDefault).toBe("ab12cd34");
+  });
+
+  it("removes main when the change leaves nothing of it set up, and clears the mirror", () => {
+    const s = settings({ ...gemini, aiProfiles: [profile("main")], aiDefault: "main" });
+    const out = flatEdit(s, { aiPreset: "", aiEndpoint: "", aiModel: "" });
+    expect(out.aiProfiles).toEqual([]);
+    expect(out.aiDefault).toBe("");
+    expect(out.aiModel).toBe("");
+  });
+
+  it("makes no profile of a kept key whose flat address is not valid", () => {
+    const s: Settings = { ...DEFAULTS, aiEndpoint: "javascript:alert(1)", aiModel: "m" };
+    expect(keptKeyProfile(s, true)).toBe(s);
+  });
+
+  it("a file from before 1.4 and main made here: the merge keeps main and takes the file's other changes", () => {
+    const base: Settings = { ...DEFAULTS, ...migrateSettings({ folder: "R" }) };
+    const here = keptKeyProfile(base, true);
+    const file = { folder: "Recipes" };
+    const out = applyExternal(base, { ...DEFAULTS, ...here }, file);
+    expect(out?.settings.aiProfiles?.map((p) => p.id)).toEqual(["main"]);
+    expect(out?.settings.folder).toBe("Recipes");
+    expect(out?.behind).toBe(true);
   });
 });
