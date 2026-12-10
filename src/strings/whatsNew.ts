@@ -7,7 +7,7 @@ export const RELEASES: Release[] = [
   {
     version: "1.3.0",
     en: [
-      'Receipts: "Import a receipt" reads the receipt of any store from a PDF or pasted text on your device, and a photo or screenshot with your own AI. On a computer you can also drag the file onto the page or paste a screenshot; on a phone "Paste picture" takes a copied screenshot, or you long-press the paste field and choose Paste. You check the lines, and the "Purchase history", right from the shopping list, lists your receipts and shows what you spent per month, store and category.',
+      'Receipts: "Import a receipt" reads the receipt of any store from a PDF or pasted text on your device, and a photo or screenshot with your own AI. On a computer you can also drag the file onto the page or paste a screenshot; on a phone "Paste picture" takes a copied screenshot. You check the lines, and the "Purchase history", right from the shopping list, lists your receipts and shows what you spent per month, store and category.',
       '"What can I cook?": write or dictate what you have in plain sentences. You see which of your recipes fit and what is missing, and your own AI suggests new recipes you can save.',
       "Recipes you save from AI ideas get a picture: from your AI if it can draw, else a free photo.",
       "The shopping list is sorted by category, or A to Z and Z to A. Tap a recipe at the top to see only its items.",
@@ -18,7 +18,7 @@ export const RELEASES: Release[] = [
       "The price comparison with a shopping plan is experimental. You can switch it on under Settings → Shopping list and stores.",
     ],
     de: [
-      "Kassenbons: „Kassenbon importieren“ liest den Bon jedes Ladens aus einem PDF oder eingefügtem Text auf deinem Gerät, und ein Foto oder einen Screenshot mit deiner eigenen KI. Am Computer kannst du die Datei auch auf die Seite ziehen oder einen Screenshot einfügen; am Handy übernimmt „Bild einfügen“ einen kopierten Screenshot, oder du tippst lange auf das Einfügefeld und wählst Einfügen. Du prüfst die Zeilen. Den „Einkaufsverlauf“ erreichst du direkt von der Einkaufsliste: Er listet deine Bons und zeigt, was du je Monat, Laden und Kategorie ausgegeben hast.",
+      "Kassenbons: „Kassenbon importieren“ liest den Bon jedes Ladens aus einem PDF oder eingefügtem Text auf deinem Gerät, und ein Foto oder einen Screenshot mit deiner eigenen KI. Am Computer kannst du die Datei auch auf die Seite ziehen oder einen Screenshot einfügen; am Handy übernimmt „Bild einfügen“ einen kopierten Screenshot. Du prüfst die Zeilen. Den „Einkaufsverlauf“ erreichst du direkt von der Einkaufsliste: Er listet deine Bons und zeigt, was du je Monat, Laden und Kategorie ausgegeben hast.",
       "„Was koche ich?“: Schreib oder diktier in ganzen Sätzen, was du da hast. Du siehst, welche deiner Rezepte passen und was fehlt, und deine KI schlägt neue Rezepte vor, die du speichern kannst.",
       "Rezepte, die du aus KI-Ideen speicherst, bekommen ein Bild: von deiner KI, wenn sie zeichnen kann, sonst ein freies Foto.",
       "Die Einkaufsliste ist nach Kategorie sortiert, oder von A bis Z und Z bis A. Ein Tipp auf ein Rezept oben zeigt nur dessen Zutaten.",
