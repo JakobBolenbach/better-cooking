@@ -100,13 +100,13 @@ export class SetupService {
       },
       ai: (preset) => {
         const fields = preset ? aiCandidate(p.settings, { preset }) : p.settings;
-        const use = p.aiKeyUse(aiOf(fields), fields.aiPreset);
+        const use = p.aiService.aiKeyUse(aiOf(fields), fields.aiPreset);
         return {
           preset: currentPreset(fields).id,
           needsKey: aiKeyNeeded(fields),
           state: use.state,
           host: use.host,
-          ready: p.aiAvailable(),
+          ready: p.aiService.aiAvailable(),
           model: p.settings.aiModel,
         };
       },
@@ -128,14 +128,14 @@ export class SetupService {
         if (next) void p.save({ processor: next });
       },
       confirmKey: () => {
-        p.bindAiKey(true);
+        p.aiService.bindAiKey(true);
         void p.save({});
       },
-      testAi: (draft) => p.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }),
+      testAi: (draft) => p.aiService.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }),
       useAi: async (draft, o) => {
         const fields = aiCandidate(p.settings, draft);
         const ai = aiOf(fields);
-        const hasKey = !!draft.key || p.aiKeyUse(ai, fields.aiPreset).state === "ok";
+        const hasKey = !!draft.key || p.aiService.aiKeyUse(ai, fields.aiPreset).state === "ok";
         if (!aiReady(ai, hasKey, aiKeyNeeded(fields))) return false;
         // The key first: if the secret storage fails nothing else has been written.
         if (draft.key) {
@@ -148,7 +148,7 @@ export class SetupService {
           // Bound to the address of the chosen provider, and only if the settings are that address now; otherwise the key is
           // "unconfirmed" (no old binding stays with the new secret).
           const origin = keyOrigin(ai);
-          p.bindAiKey(!!origin && keyOrigin(p.ai()) === origin);
+          p.aiService.bindAiKey(!!origin && keyOrigin(p.aiService.ai()) === origin);
         }
         const next = o?.keepWay ? null : aiUseWay(p.settings.processor, p.processorInfo().ready);
         if (next) await p.save({ processor: next });

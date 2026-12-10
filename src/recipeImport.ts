@@ -31,8 +31,8 @@ export async function translateRecipe(
   const r = await translateWithAi(
     p.app,
     await p.writeFolder(),
-    p.ai(),
-    p.aiKey(),
+    p.aiService.ai(),
+    p.aiService.aiKey(),
     original,
     language,
     p.extraProperties(format),
@@ -58,12 +58,12 @@ export async function saveIdea(
     const r = await saveIdeaWithAi(
       p.app,
       await p.writeFolder(),
-      p.ai(),
-      p.aiKey(),
+      p.aiService.ai(),
+      p.aiService.aiKey(),
       idea,
       p.extraProperties(format),
       format,
-      pictureSettings(p.ai(), p.settings),
+      pictureSettings(p.aiService.ai(), p.settings),
     );
     if (r.status === "fehler") return { ok: false, message: r.message };
     const saved = r.state === "fertig" ? tr("cookIdeaSaved", { title: r.title }) : savedMessage(r);
@@ -119,7 +119,15 @@ export async function importRecipe(
   if (pasted) return pasted;
   if (processor === "ai") {
     const source = e.kind === "text" ? { text: input } : { url: e.url, html };
-    const r = await importWithAi(p.app, folder, p.ai(), p.aiKey(), source, p.extraProperties(format), format);
+    const r = await importWithAi(
+      p.app,
+      folder,
+      p.aiService.ai(),
+      p.aiService.aiKey(),
+      source,
+      p.extraProperties(format),
+      format,
+    );
     if (r.status === "fehler") return { ok: false, message: r.message };
     await p.rememberCover(r.path, r.coverUrl);
     return { ok: true, message: savedMessage(r) };

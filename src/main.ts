@@ -11,7 +11,7 @@ import { SettingsSync } from "./settingsSync";
 import { SettingsViews } from "./settingsViews";
 import { shopSettingsOf } from "./shopPlanItems";
 import { resolveLanguage, resolveNoteLang, setLanguage, language, tr, type Lang } from "./i18n";
-import { makeNoteFormat, ownFieldNames, type NoteFormat, type NoteLang } from "./noteFormat";
+import { makeNoteFormat, ownFieldNames, type NoteFormat } from "./noteFormat";
 import { ListNotes } from "./listNotes";
 import { Migration } from "./migrateService";
 import { PriceCatalogs } from "./priceCatalogService";
@@ -48,13 +48,7 @@ import {
   type Ready,
   type ActiveProcessor,
 } from "./processor";
-import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
-import { pictureAnswer, pictureChoice, pictureQuestion } from "./aiImage";
-import { AI_KEY_HOST_STORAGE, candidateKeyUse, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
-import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
-import type { TestResult } from "./aiTest";
-import type { AiFields } from "./setup";
-import { haveWithAi, suggestWithAi, testConnection } from "./aiImport";
+import { AiService } from "./aiService";
 import type { Idea } from "./suggestAi";
 import { socialRoute } from "./socialFlow";
 import { importRecipe, saveIdea, sendJob, translateRecipe, type SentJob } from "./recipeImport";
@@ -74,6 +68,8 @@ import { receiptVision } from "./receiptVision";
 import { watchReceipts } from "./receiptWatch";
 
 export default class BetterCookingPlugin extends Plugin {
+  /** The own AI: its settings, its key, the connection test (src/aiService.ts). */
+  aiService = new AiService(this);
   /** Shopping list and meal plan notes. */
   lists = new ListNotes(this);
   /** The fetched-prices notes of the stores (ADR 0012, src/priceCatalogService.ts). */
@@ -155,7 +151,11 @@ export default class BetterCookingPlugin extends Plugin {
     settings: () => this.settings,
     lists: this.lists,
     stores: this.stores,
-    vision: receiptVision({ settings: () => this.settings, ai: () => this.ai(), aiKey: () => this.aiKey() }),
+    vision: receiptVision({
+      settings: () => this.settings,
+      ai: () => this.aiService.ai(),
+      aiKey: () => this.aiService.aiKey(),
+    }),
   });
   /** The history of the receipts, read only (ADR 0014, src/receiptHistoryService.ts). */
   receiptHistory = new ReceiptHistoryService(this.receipts);
@@ -355,87 +355,17 @@ export default class BetterCookingPlugin extends Plugin {
     return {
       claude: !!this.secret(CLAUDE_TOKEN_ID) && routineValid(e.routine),
       github: !!this.secret(GITHUB_TOKEN_ID) && repoValid(e.repo),
-      ai: aiReady(this.ai(), !!this.aiKey(), aiKeyNeeded(this.settings)),
+      ai: this.aiService.aiAvailable(),
     };
-  }
-
-  /**
-   * The saved AI key and whether it may go to the address now in the settings (bound to its host, #197); or to another
-   * address (`ai`, `preset`: a candidate the first-start guide tests before it saves anything).
-   */
-  aiKeyUse(ai: AiSettings = this.ai(), preset: string = this.settings.aiPreset): KeyUse {
-    const use = keyUse(this.secret(AI_KEY_ID), this.app.loadLocalStorage(AI_KEY_HOST_STORAGE), ai, preset);
-    // A key from before the binding, with no provider chosen yet (settings from before presets): the address it was set up with.
-    if (use.bindTo) this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, use.bindTo);
-    return use;
-  }
-
-  /**
-   * The connection test (#197), one tiny request, only on the user's click: for the settings now, or for a candidate that
-   * is not saved (`key`: a key typed but not saved; without one the saved key goes only to the origin it is bound to).
-   * Used by the settings tab and the first-start guide.
-   */
-  testAi(candidate?: { fields: AiFields; key: string }): Promise<TestResult> {
-    const f = candidate?.fields ?? this.settings;
-    const ai = { provider: f.aiProvider, endpoint: f.aiEndpoint, model: f.aiModel };
-    const use = candidate
-      ? candidateKeyUse(
-          this.secret(AI_KEY_ID),
-          this.app.loadLocalStorage(AI_KEY_HOST_STORAGE),
-          ai,
-          f.aiPreset,
-          candidate.key,
-        )
-      : this.aiKeyUse();
-    return testConnection(ai, use, aiKeyNeeded(f), presetName(currentPreset(f)));
-  }
-
-  /** The key to send to the AI; null if there is none or it belongs to another provider. */
-  aiKey(): string | null {
-    return this.aiKeyUse().key;
-  }
-
-  /** A new key was saved or confirmed (`true`), or removed (`false`): it belongs to the address now in the settings. */
-  bindAiKey(saved: boolean) {
-    this.app.saveLocalStorage(AI_KEY_HOST_STORAGE, saved ? keyOrigin(this.ai()) || null : null);
-  }
-
-  ai(): AiSettings {
-    return { provider: this.settings.aiProvider, endpoint: this.settings.aiEndpoint, model: this.settings.aiModel };
   }
 
   extraProperties(format: NoteFormat) {
     return readExtraProperties(this.settings.extraProperties, ownFieldNames(format)).properties;
   }
 
-  /** The own AI can be used, whatever the processor setting says (translations, #10). */
-  aiAvailable(): boolean {
-    return aiReady(this.ai(), !!this.aiKey(), aiKeyNeeded(this.settings));
-  }
-
-  /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
-  readHave(text: string, lang: NoteLang) {
-    return haveWithAi(this.ai(), this.aiKey(), text, lang);
-  }
-
-  /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the own AI (only on the user's click). */
-  suggestRecipes(items: string[], given: string[]) {
-    return suggestWithAi(this.ai(), this.aiKey(), items, this.noteFormat().lang, given);
-  }
-
   /** Saves a recipe idea as a new note with the full recipe from the own AI; returns its path. */
   saveIdea(idea: Idea) {
     return saveIdea(this, idea);
-  }
-
-  /** What to ask before the first picture of the own AI (its price); undefined: nothing to ask (ADR 0013). */
-  pictureQuestion() {
-    return pictureQuestion(this.ai(), pictureChoice(this.ai(), this.settings).mode);
-  }
-
-  /** The user's answer to the cost question: remembered in the setting "Pictures from your AI". */
-  async answerPictures(on: boolean) {
-    await this.save(pictureAnswer(this.ai(), this.settings, on));
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */

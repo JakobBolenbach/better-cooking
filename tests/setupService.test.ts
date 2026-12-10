@@ -188,7 +188,7 @@ describe("the own AI", () => {
     expect(saves).toEqual([]);
     expect(secretWrites).toEqual([]);
     expect(plugin.settings.aiEndpoint).toBe("");
-    const [candidate] = plugin.testAi.mock.calls[0] as [{ fields: Record<string, string>; key: string }];
+    const [candidate] = plugin.aiService.testAi.mock.calls[0] as [{ fields: Record<string, string>; key: string }];
     expect(candidate.key).toBe("key-1");
     expect(candidate.fields).toMatchObject({ aiEndpoint: "https://api.mistral.ai/v1", aiPreset: "mistral" });
   });
@@ -228,7 +228,7 @@ describe("the own AI", () => {
     expect(same.secretWrites).toEqual([]);
     const test = fakePlugin({ settings: openai, key: { value: "k", origin: "https://api.openai.com" } });
     await test.service.host().testAi({ preset: "mistral", key: "" });
-    expect(test.plugin.testAi).toHaveBeenCalledWith(expect.objectContaining({ key: "" }));
+    expect(test.plugin.aiService.testAi).toHaveBeenCalledWith(expect.objectContaining({ key: "" }));
   });
   it("a new key never keeps the old binding: if the settings are not the chosen address after saving, it is unconfirmed", async () => {
     const t = fakePlugin({ settings: openai, key: { value: "old", origin: "https://api.openai.com" } });
@@ -237,7 +237,7 @@ describe("the own AI", () => {
     expect(await t.service.host().useAi({ preset: "mistral", key: "new-key" })).toBe(true);
     expect(t.secrets.get("better-cooking-ai-key")).toBe("new-key");
     expect(t.local.get("better-cooking-ai-key-host")).toBeNull();
-    expect(t.plugin.aiKeyUse().state).not.toBe("ok");
+    expect(t.plugin.aiService.aiKeyUse().state).not.toBe("ok");
   });
   it("when the secret storage fails nothing else is written and the answer is no", async () => {
     const t = fakePlugin({ settings: { ...openai, processor: "none" } });
