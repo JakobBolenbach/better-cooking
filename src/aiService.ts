@@ -9,12 +9,18 @@ import { candidateKeyUse, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding"
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
 import {
   MAIN_ID,
+  MAX_PROFILES,
   NO_FLAT_AI,
   aiOf,
   bindingKeyOf,
   defaultProfile,
   flatOf,
+  listPatch,
   mirrorOf,
+  newProfile,
+  profileEdit,
+  profileLabels,
+  removedPatch,
   secretIdOf,
   type AiProfile,
   type FlatAi,
@@ -24,10 +30,11 @@ import { haveWithAi, suggestWithAi, testConnection } from "./aiImport";
 import type { NoteFormat, NoteLang } from "./noteFormat";
 import type { Settings } from "./settings";
 import type { AiFields } from "./setup";
+import { trySetSecret } from "./secretStore";
 
 /** What the service needs of the plugin. */
 export interface AiHost {
-  app: Pick<App, "loadLocalStorage" | "saveLocalStorage">;
+  app: Pick<App, "loadLocalStorage" | "saveLocalStorage" | "secretStorage">;
   readonly settings: Settings;
   secret(id: string): string | null;
   save(change: Partial<Settings>): Promise<void>;
@@ -35,6 +42,9 @@ export interface AiHost {
 }
 
 export class AiService {
+  /** The profile the settings rows and the guided change edit (on this screen, not saved); "" is the default. */
+  private editing = "";
+
   constructor(private p: AiHost) {}
 
   /** The AIs the user set up, in the order of the list. */
@@ -154,6 +164,83 @@ export class AiService {
     const id = this.useId();
     const s = pictureAnswer(this.ai(id), this.flat(id), on);
     await this.saveProfile(id, { pictures: s.aiPictures, imageModel: s.aiImageModel, picturesFor: s.aiPicturesFor });
+  }
+
+  /** The profile the settings rows edit: the one chosen with "Edit", else the default. */
+  editingId(): string {
+    return this.profiles().some((x) => x.id === this.editing) ? this.editing : this.defaultId();
+  }
+
+  /** Chooses the profile the settings rows edit. */
+  edit(id: string) {
+    this.editing = id;
+  }
+
+  /** The names shown for the profiles (src/aiProfiles.ts `profileLabels`). */
+  labels(): Map<string, string> {
+    return profileLabels(this.profiles());
+  }
+
+  /** The state of a profile's key on this device, for the list: none needed, saved and bound, missing, or bound elsewhere. */
+  keyState(id: string): "free" | KeyUse["state"] {
+    return aiKeyNeeded(this.flat(id)) ? this.aiKeyUse(undefined, undefined, id).state : "free";
+  }
+
+  /** A change of a profile's settings in the shape of the flat keys (the settings rows, the guided change). */
+  async saveFlat(id: string, change: Partial<FlatAi>) {
+    const patch = profileEdit(this.p.settings, id, change);
+    if (Object.keys(patch).length) await this.p.save(patch);
+  }
+
+  /** Another AI can be added (at most `MAX_PROFILES`, ADR 0022 decision 3). */
+  canAdd(): boolean {
+    return this.profiles().length < MAX_PROFILES;
+  }
+
+  /** Adds an AI with nothing set up yet and chooses it for editing; returns its id, or undefined at the limit. */
+  async add(): Promise<string | undefined> {
+    if (!this.canAdd()) return undefined;
+    const fresh = newProfile(this.profiles());
+    await this.p.save(listPatch([...this.profiles(), fresh], this.p.settings.aiDefault || fresh.id));
+    this.editing = fresh.id;
+    return fresh.id;
+  }
+
+  async setDefault(id: string) {
+    if (this.profiles().some((x) => x.id === id)) await this.p.save({ aiDefault: id });
+  }
+
+  /**
+   * Removes an AI on the user's click, with its key and the key's binding on this device: the only place that deletes a key
+   * (ADR 0022 decision 1; a profile that disappears by sync keeps its key). False if the secret storage refused.
+   */
+  async remove(id: string): Promise<boolean> {
+    if (!this.writeSecret(secretIdOf(id), "")) return false;
+    this.p.app.saveLocalStorage(bindingKeyOf(id), null);
+    if (this.editing === id) this.editing = "";
+    await this.p.save(removedPatch(this.p.settings, id));
+    return true;
+  }
+
+  /** The other AIs whose key may be copied to `id`: a key bound here, and the same address origin (ADR 0022 decision 1). */
+  keySources(id: string): string[] {
+    const origin = keyOrigin(this.ai(id));
+    return this.profiles()
+      .filter((x) => x.id !== id && !!origin && keyOrigin(this.ai(x.id)) === origin && !!this.aiKey(x.id))
+      .map((x) => x.id);
+  }
+
+  /** "Use the key of <other AI>": copies the key into the slot of `to` and binds it there. False if not allowed or refused. */
+  copyKey(from: string, to: string): boolean {
+    const key = this.keySources(to).includes(from) ? this.aiKey(from) : null;
+    if (!key || !this.writeSecret(secretIdOf(to), key)) return false;
+    this.bindAiKey(true, to);
+    return true;
+  }
+
+  /** Writes a secret ("" removes it); false if the secret storage refused. */
+  private writeSecret(id: string, value: string): boolean {
+    return trySetSecret(this.p.app.secretStorage, id, value);
   }
 
   /** Changes one profile and writes the mirror of `main` for older versions. */

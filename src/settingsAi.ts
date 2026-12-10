@@ -1,6 +1,5 @@
 // The two rows of the own AI that only the settings tab draws itself (issue #5, presets and connection test #197): the provider list with its
 // hint and the connection test. The other AI settings are drawn from the definitions (src/settingsSpecsImport.ts).
-import { MAIN_ID } from "./aiProfiles";
 import {
   AI_PRESETS,
   aiKeyNeeded,
@@ -50,7 +49,7 @@ export function testRow(ctx: RowContext): Row {
         b.setButtonText(tr("setAiTestButton")).onClick(async () => {
           b.setDisabled(true).setButtonText(tr("setAiTestRunning"));
           out.setText("");
-          const r = await p.aiService.testAi(undefined, MAIN_ID);
+          const r = await p.aiService.testAi(undefined, p.aiService.editingId());
           out.setText(r.message);
           out.toggleClass("mod-warning", !r.ok);
           out.toggleClass("mod-success", r.ok);
@@ -73,11 +72,11 @@ export function presetRow(ctx: RowContext): Row {
         describePreset(
           s.descEl,
           settingDesc(specById("aiPreset"), ctx.store),
-          currentPreset(p.settings),
-          p.aiService.aiKeyUse(undefined, undefined, MAIN_ID),
-          aiKeyNeeded(p.settings),
+          currentPreset(ctx.store.settings()),
+          p.aiService.aiKeyUse(undefined, undefined, p.aiService.editingId()),
+          aiKeyNeeded(ctx.store.settings()),
           () => {
-            p.aiService.bindAiKey(true, MAIN_ID);
+            p.aiService.bindAiKey(true, p.aiService.editingId());
             ctx.refresh();
           },
         );
@@ -86,11 +85,11 @@ export function presetRow(ctx: RowContext): Row {
       s.addDropdown((d) =>
         d
           .addOptions(Object.fromEntries(AI_PRESETS.map((x) => [x.id, presetName(x)])))
-          .setValue(currentPreset(p.settings).id)
+          .setValue(currentPreset(ctx.store.settings()).id)
           .onChange(async (v) => {
             const preset = presetById(v);
             if (!preset) return;
-            await p.save(presetSettings(preset));
+            await ctx.store.save(presetSettings(preset));
             ctx.redraw();
           }),
       );

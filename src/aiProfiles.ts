@@ -184,7 +184,13 @@ export function keptKeyProfile<S extends FlatAi & { aiProfiles?: AiProfile[]; ai
   return main.length ? { ...s, aiProfiles: main, aiDefault: MAIN_ID } : s;
 }
 
-const FLAT_KEYS = Object.keys(NO_FLAT_AI) as (keyof FlatAi)[];
+export const FLAT_KEYS = Object.keys(NO_FLAT_AI) as (keyof FlatAi)[];
+
+/** A settings patch split into the flat AI keys (which belong to a profile) and the rest. */
+export function splitFlat<S extends Partial<FlatAi>>(patch: S): { flat: Partial<FlatAi>; rest: Omit<S, keyof FlatAi> } {
+  const rest = Object.fromEntries(Object.entries(patch).filter(([k]) => !(FLAT_KEYS as string[]).includes(k)));
+  return { flat: pickFlat(patch), rest: rest as Omit<S, keyof FlatAi> };
+}
 
 /**
  * A change of the flat AI keys (the settings tab, the first-start guide and the picture question write them, until they
@@ -202,14 +208,78 @@ export function flatEdit<S extends FlatAi & { aiProfiles?: AiProfile[]; aiDefaul
   const profiles = settings.aiProfiles ?? [];
   const main = profiles.find((p) => p.id === MAIN_ID);
   const flat = { ...(main ? flatOf(main) : settings.aiProfiles ? NO_FLAT_AI : settings), ...pickFlat(change) };
-  let next: AiProfile[];
-  if (!flatSetUp(flat)) {
-    if (!main) return change;
-    next = profiles.filter((p) => p.id !== MAIN_ID);
-  } else if (main) next = profiles.map((p) => (p.id === MAIN_ID ? edited(p, flat) : p));
-  else next = [...profiles, profileFromFlat(flat)];
-  const aiDefault = next.some((p) => p.id === settings.aiDefault) ? settings.aiDefault : (next[0]?.id ?? "");
-  return { ...change, aiProfiles: next, aiDefault, ...mirrorOf(next) };
+  if (!flatSetUp(flat) && main) {
+    const next = profiles.filter((p) => p.id !== MAIN_ID);
+    return { ...change, ...listPatch(next, settings.aiDefault) };
+  }
+  return { ...change, ...profileEdit(settings, MAIN_ID, pickFlat(change)) };
+}
+
+/** The list, a default that is in it (else the first) and the mirror of `main`: what a change of the profiles writes. */
+export function listPatch(next: AiProfile[], def: string): { aiProfiles: AiProfile[]; aiDefault: string } & FlatAi {
+  const aiDefault = next.some((p) => p.id === def) ? def : (next[0]?.id ?? "");
+  return { aiProfiles: next, aiDefault, ...mirrorOf(next) };
+}
+
+/**
+ * A change of the settings of one profile in the shape of the flat keys (the settings rows and the first-start guide edit
+ * the profile chosen for editing this way): the profile is changed, or made with this id when it is not there and the
+ * change sets something up. Returns the patch for the settings; empty when nothing changes.
+ */
+export function profileEdit(
+  settings: { aiProfiles?: AiProfile[]; aiDefault: string } & FlatAi,
+  id: string,
+  change: Partial<FlatAi>,
+): Partial<{ aiProfiles: AiProfile[]; aiDefault: string } & FlatAi> {
+  const profiles = settings.aiProfiles ?? [];
+  const old = profiles.find((p) => p.id === id);
+  const flat = { ...(old ? flatOf(old) : settings.aiProfiles ? NO_FLAT_AI : settings), ...pickFlat(change) };
+  if (old)
+    return listPatch(
+      profiles.map((p) => (p.id === id ? edited(p, flat) : p)),
+      settings.aiDefault,
+    );
+  if (!flatSetUp(flat)) return {};
+  return listPatch([...profiles, profileFromFlat(flat, id)], profiles.length ? settings.aiDefault : id);
+}
+
+/** A new profile with nothing set up yet; its name is empty, so it shows the suggestion of the preset chosen later. */
+export function newProfile(profiles: readonly AiProfile[], random: () => number = Math.random): AiProfile {
+  const id = newProfileId(
+    profiles.map((p) => p.id),
+    random,
+  );
+  return { ...profileFromFlat(NO_FLAT_AI, id), name: "" };
+}
+
+/** The list without a profile, as a patch (the default moves to the first remaining one). */
+export const removedPatch = (s: { aiProfiles?: AiProfile[]; aiDefault: string }, id: string) =>
+  listPatch(
+    (s.aiProfiles ?? []).filter((p) => p.id !== id),
+    s.aiDefault,
+  );
+
+/**
+ * The names shown in the list and the picker: the profile's name, or the suggestion of its preset when it has none; equal
+ * names (after a merge, or two profiles of one provider) are told apart by the model, else by a number (ADR 0022 decision 1).
+ */
+export function profileLabels(profiles: readonly AiProfile[]): Map<string, string> {
+  const base = profiles.map((p) => p.name || suggestedName(flatOf(p)));
+  return new Map(
+    profiles.map((p, i) => {
+      const same = profiles.filter((_, j) => base[j] === base[i]);
+      if (same.length === 1) return [p.id, base[i]];
+      const byModel = same.filter((q) => q.model === p.model).length === 1 && p.model;
+      return [p.id, byModel ? `${base[i]} (${p.model})` : `${base[i]} ${same.indexOf(p) + 1}`];
+    }),
+  );
+}
+
+/** The profile id a secret storage id belongs to (`better-cooking-ai-key` is `main`); undefined for any other secret. */
+export function profileOfSecret(secretId: string): string | undefined {
+  if (secretId === AI_KEY_ID) return MAIN_ID;
+  const id = secretId.startsWith(`${AI_KEY_ID}-`) ? secretId.slice(AI_KEY_ID.length + 1) : "";
+  return profileIdValid(id) && id !== MAIN_ID ? id : undefined;
 }
 
 function pickFlat(change: Partial<FlatAi>): Partial<FlatAi> {

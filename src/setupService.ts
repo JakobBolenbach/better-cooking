@@ -4,9 +4,9 @@
 // src/setup.ts. Nothing is sent by the guide itself: the connection test runs only when the user presses its button.
 import { Notice } from "obsidian";
 import type BetterCookingPlugin from "./main";
-import { AI_KEY_ID, aiReady, type AiSettings } from "./ai";
+import { aiReady, type AiSettings } from "./ai";
 import { keyOrigin } from "./aiKeyBinding";
-import { MAIN_ID } from "./aiProfiles";
+import { secretIdOf } from "./aiProfiles";
 import { aiKeyNeeded, currentPreset } from "./aiPresets";
 import { exampleRecipe } from "./exampleRecipe";
 import { exampleCover } from "./exampleCover";
@@ -51,6 +51,10 @@ export class SetupService {
 
   host(): SetupHost {
     const p = this.plugin;
+    // The guide and the guided change "Change AI" edit the AI chosen in the list "My AIs" (ADR 0022 plan step 3); a new
+    // installation has none, so the first AI is made as `main`.
+    const editing = () => p.aiService.editingId();
+    const edited = () => ({ ...p.settings, ...p.aiService.flat(editing()) });
     const vault = p.app.vault;
     const exists = (path: string) => !folderMissing(path, !!vault.getFolderByPath(path));
     return {
@@ -100,15 +104,15 @@ export class SetupService {
         return total === 0 && !p.settings.folderAuto && folder !== auto && !exists(auto) ? auto : null;
       },
       ai: (preset) => {
-        const fields = preset ? aiCandidate(p.settings, { preset }) : p.settings;
-        const use = p.aiService.aiKeyUse(aiOf(fields), fields.aiPreset, MAIN_ID);
+        const fields = preset ? aiCandidate(edited(), { preset }) : edited();
+        const use = p.aiService.aiKeyUse(aiOf(fields), fields.aiPreset, editing());
         return {
           preset: currentPreset(fields).id,
           needsKey: aiKeyNeeded(fields),
           state: use.state,
           host: use.host,
           ready: p.aiService.aiAvailable(),
-          model: p.aiService.flat(MAIN_ID).aiModel,
+          model: edited().aiModel,
         };
       },
       setLanguage: (language) => void p.save({ language }),
@@ -129,27 +133,29 @@ export class SetupService {
         if (next) void p.save({ processor: next });
       },
       confirmKey: () => {
-        p.aiService.bindAiKey(true, MAIN_ID);
+        p.aiService.bindAiKey(true, editing());
         void p.save({});
       },
-      testAi: (draft) => p.aiService.testAi({ fields: aiCandidate(p.settings, draft), key: draft.key }, MAIN_ID),
+      testAi: (draft) => p.aiService.testAi({ fields: aiCandidate(edited(), draft), key: draft.key }, editing()),
       useAi: async (draft, o) => {
-        const fields = aiCandidate(p.settings, draft);
+        const id = editing();
+        const fields = aiCandidate(edited(), draft);
         const ai = aiOf(fields);
-        const hasKey = !!draft.key || p.aiService.aiKeyUse(ai, fields.aiPreset, MAIN_ID).state === "ok";
+        const hasKey = !!draft.key || p.aiService.aiKeyUse(ai, fields.aiPreset, id).state === "ok";
         if (!aiReady(ai, hasKey, aiKeyNeeded(fields))) return false;
         // The key first: if the secret storage fails nothing else has been written.
         if (draft.key) {
           const name = tr("setAiKey");
-          if (!storeSecret(p, AI_KEY_ID, name, draft.key, undefined, tr("setSecretStored", { name }))) return false;
+          if (!storeSecret(p, secretIdOf(id), name, draft.key, undefined, tr("setSecretStored", { name })))
+            return false;
         }
-        const write = aiPresetWrite(p.settings, draft);
-        if (write) await p.save(write);
+        const write = aiPresetWrite(edited(), draft);
+        if (write) await p.aiService.saveFlat(id, write);
         if (draft.key) {
           // Bound to the address of the chosen provider, and only if the settings are that address now; otherwise the key is
           // "unconfirmed" (no old binding stays with the new secret).
           const origin = keyOrigin(ai);
-          p.aiService.bindAiKey(!!origin && keyOrigin(p.aiService.ai(MAIN_ID)) === origin, MAIN_ID);
+          p.aiService.bindAiKey(!!origin && keyOrigin(p.aiService.ai(id)) === origin, id);
         }
         const next = o?.keepWay ? null : aiUseWay(p.settings.processor, p.processorInfo().ready);
         if (next) await p.save({ processor: next });
