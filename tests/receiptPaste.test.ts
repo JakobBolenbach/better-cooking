@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  clipboardPicture,
   decidePaste,
   isGenericPastedName,
+  isPasteKey,
+  keyPasteOf,
   pastedFiles,
   pasteIsMine,
   pasteKind,
+  pictureOf,
+  readClipboard,
 } from "../src/receiptPaste";
 
 const file = (name: string, size = 6, type = "image/png") => ({
@@ -57,33 +60,49 @@ describe("a picture pasted onto the import step", () => {
   });
 });
 
-describe("the button Paste picture", () => {
-  const blob = (n: number) => ({ size: n, arrayBuffer: async () => new ArrayBuffer(n) }) as unknown as Blob;
+describe("reading the clipboard (the button Paste picture, the key fallback)", () => {
+  const blob = (n: number, text = "") =>
+    ({ size: n, arrayBuffer: async () => new ArrayBuffer(n), text: async () => text }) as unknown as Blob;
   const clip = (...items: string[][]) => ({
-    read: async () => items.map((types) => ({ types, getType: async () => blob(4) })),
+    read: async () => items.map((types) => ({ types, getType: async () => blob(4, "REWE 1,00") })),
   });
   it("takes the one picture on the clipboard", async () => {
-    const r = await clipboardPicture(clip(["text/plain", "image/png"]));
-    expect(r.ok && r.file.name).toBe("pasted.png");
-    expect(r.ok && r.file.size).toBe(4);
+    const r = pictureOf(await readClipboard(clip(["text/plain", "image/png"])));
+    expect(r !== "none" && r?.ok && r.file.name).toBe("pasted.png");
+    expect(r !== "none" && r?.ok && r.file.size).toBe(4);
   });
-  it("is blocked, so that the page stops offering it, where the platform refuses beforehand", async () => {
-    const r = await clipboardPicture(clip(["image/png"]), { query: async () => ({ state: "denied" }) });
-    expect(!r.ok && r.blocked).toBe(true);
-    const granted = await clipboardPicture(clip(["image/png"]), { query: async () => ({ state: "granted" }) });
-    expect(granted.ok).toBe(true);
-    const none = await clipboardPicture(clip(["text/plain"]));
-    expect(!none.ok && none.blocked).toBeUndefined();
+  it("gives nothing, and no message, where the read is refused, dismissed or missing", async () => {
+    expect(pictureOf(await readClipboard({ read: async () => Promise.reject(new Error("NotAllowedError")) }))).toBe(
+      undefined,
+    );
+    expect(pictureOf(await readClipboard({}))).toBe(undefined);
+    expect(pictureOf(await readClipboard(undefined))).toBe(undefined);
+    const broken = {
+      read: async () => [{ types: ["image/png"], getType: async () => Promise.reject(new Error("x")) }],
+    };
+    expect(pictureOf(await readClipboard(broken))).toBe(undefined);
   });
-  it("says what to do when there is no picture, several, or the platform does not allow it", async () => {
-    const none = await clipboardPicture(clip(["text/plain"]));
-    expect(!none.ok && none.message).toMatch(/no picture on the clipboard|kein Bild/);
-    const many = await clipboardPicture(clip(["image/png"], ["image/png"]));
-    expect(!many.ok && many.message).toMatch(/one receipt at a time|nach dem anderen/);
-    const unsupported = await clipboardPicture({});
-    expect(!unsupported.ok && unsupported.message).toMatch(/does not let|lässt/);
-    const denied = await clipboardPicture({ read: async () => Promise.reject(new Error("NotAllowedError")) });
-    expect(!denied.ok && denied.message).toMatch(/does not let|lässt/);
+  it("says none for a clipboard without a picture, and refuses several as a drop does", async () => {
+    expect(pictureOf(await readClipboard(clip(["text/plain"])))).toBe("none");
+    const many = pictureOf(await readClipboard(clip(["image/png"], ["image/png"])));
+    expect(many !== "none" && many && !many.ok && many.message).toMatch(/one receipt at a time|nach dem anderen/);
+  });
+  it("makes a text of a key paste the text field's, else the picture, else nothing", async () => {
+    expect(keyPasteOf(await readClipboard(clip(["text/plain"])))).toEqual({ text: "REWE 1,00" });
+    expect(keyPasteOf(await readClipboard(clip(["image/png"])))).toMatchObject({ choice: { ok: true } });
+    expect(keyPasteOf(await readClipboard(clip(["text/html"])))).toBeUndefined();
+    expect(keyPasteOf(undefined)).toBeUndefined();
+  });
+});
+
+describe("isPasteKey (#548)", () => {
+  const key = (o: object) => ({ key: "v", ctrlKey: false, metaKey: false, altKey: false, ...o });
+  it("is Ctrl+V and Cmd+V, in either case, not V alone or with Alt", () => {
+    expect(isPasteKey(key({ ctrlKey: true }))).toBe(true);
+    expect(isPasteKey(key({ metaKey: true, key: "V" }))).toBe(true);
+    expect(isPasteKey(key({}))).toBe(false);
+    expect(isPasteKey(key({ ctrlKey: true, altKey: true }))).toBe(false);
+    expect(isPasteKey(key({ ctrlKey: true, key: "c" }))).toBe(false);
   });
 });
 

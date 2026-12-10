@@ -4,7 +4,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
-import { forgetRefusal } from "../src/ui/receiptPasteArea";
 import { ReceiptsPage } from "../src/ui/receiptsPage";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { useGuide } from "./setupHarness";
@@ -59,7 +58,6 @@ const setNavigator = (over: Record<string, unknown>) => {
 afterEach(() => {
   const nav = document.defaultView!.navigator;
   for (const k of ["clipboard", "permissions"]) delete (nav as unknown as Record<string, unknown>)[k];
-  forgetRefusal();
   document.querySelectorAll(".workspace-leaf, .modal-container").forEach((e) => e.remove());
 });
 
@@ -161,7 +159,7 @@ describe("pasting a picture onto the import step", () => {
 });
 
 describe("the button Paste picture", () => {
-  const blob = { size: 4, arrayBuffer: async () => new ArrayBuffer(4) };
+  const blob = { size: 4, arrayBuffer: async () => new ArrayBuffer(4), text: async () => "" };
   const tap = async () => {
     await act(async () => {
       byLabel("Paste picture")!.click();
@@ -189,49 +187,64 @@ describe("the button Paste picture", () => {
     expect(a.readFile).toHaveBeenCalledTimes(1);
     expect(g.root.textContent).toContain("Google Gemini");
   });
-  it("says what to do where the platform does not let the page read the clipboard, and is not offered again", async () => {
-    setNavigator({});
+  it("does nothing visible when the read is refused or dismissed, and the button stays", async () => {
+    setNavigator({ clipboard: { read: async () => Promise.reject(new Error("NotAllowedError")) } });
     const a = api({ drop: undefined });
     await mount(a);
     await tap();
     expect(a.readFile).not.toHaveBeenCalled();
-    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain(
-      "does not let Better Cooking read the clipboard",
-    );
-    expect(byLabel("Paste picture")).toBeUndefined();
-    // In its place stands a paste target, not nothing (#537).
-    const target = g.root.querySelector<HTMLElement>("[data-paste-target]")!;
-    expect(target.getAttribute("contenteditable")).toBe("true");
-    expect(target.getAttribute("role")).toBe("textbox");
-    expect(target.getAttribute("inputmode")).toBe("none");
-    expect(target.getAttribute("aria-label")).toBe("Long-press here and choose Paste");
-    expect(target.className).not.toContain("rz-bon-ziel");
+    expect(g.root.querySelector('[role="alert"]')).toBeNull();
+    expect(g.root.querySelector(".rz-leise[role=status]")).toBeNull();
+    expect(byLabel("Paste picture")!.disabled).toBe(false);
+    expect(g.root.querySelector("[data-paste-target]")).toBeNull();
   });
-  it("takes a picture pasted into the paste target, and hands a text to the text field", async () => {
-    setNavigator({});
+  it("says so quietly when the clipboard holds no picture, and not any more after the next try", async () => {
+    let types = ["text/plain"];
+    setNavigator({ clipboard: { read: async () => [{ types, getType: async () => blob }] } });
     const a = api({ drop: undefined });
     await mount(a);
     await tap();
+    const line = g.root.querySelector(".rz-leise[role=status]");
+    expect(line?.textContent).toBe("There is no picture on the clipboard.");
+    expect(g.root.querySelector(".rz-hinweis-warn")).toBeNull();
+    types = ["image/png"];
+    await tap();
+    expect(g.root.querySelector(".rz-leise[role=status]")).toBeNull();
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("is an editable surface that looks like the button only where there is no clipboard.read", async () => {
+    setNavigator({});
+    await mount(api({ drop: undefined }));
+    expect(byLabel("Paste picture")).toBeUndefined();
+    const surface = g.root.querySelector<HTMLElement>("[data-paste-target]")!;
+    expect(surface.getAttribute("contenteditable")).toBe("true");
+    expect(surface.getAttribute("role")).toBe("textbox");
+    expect(surface.getAttribute("inputmode")).toBe("none");
+    expect(surface.getAttribute("aria-label")).toBe("Paste picture");
+    expect(surface.getAttribute("data-label")).toBe("Paste picture");
+    expect(surface.className).toContain("rz-knopf");
+    expect(surface.textContent).toBe("");
+    // No instruction text anywhere.
+    expect(g.root.textContent).not.toMatch(/long-press|Long-press/i);
+    surface.textContent = "x";
+    await act(async () => void surface.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(surface.textContent).toBe("");
+  });
+  it("takes a picture pasted into the surface, and hands a text to the text field", async () => {
+    setNavigator({});
+    const a = api({ drop: undefined });
+    await mount(a);
     const target = g.root.querySelector("[data-paste-target]")!;
     const text = await paste(target, { types: ["text/plain"], getData: () => "REWE 1,00" });
     expect(text.defaultPrevented).toBe(true);
     expect(g.root.querySelector("textarea")?.value).toBe("REWE 1,00");
-    // A picture copied in Safari carries its address as text: the picture wins in the target.
+    // A picture copied in Safari carries its address as text: the picture wins in the surface.
     await paste(g.root.querySelector("[data-paste-target]")!, {
       files: [fake("image.png")],
       types: ["text/plain", "Files"],
       getData: () => "https://example.org/a.png",
     });
     expect(a.readFile).toHaveBeenCalledTimes(1);
-  });
-  it("is blocked at once where the permission is known to be denied", async () => {
-    const read = vi.fn();
-    setNavigator({ clipboard: { read }, permissions: { query: async () => ({ state: "denied" }) } });
-    await mount(api({ drop: undefined }));
-    await tap();
-    expect(read).not.toHaveBeenCalled();
-    expect(byLabel("Paste picture")).toBeUndefined();
-    expect(g.root.querySelector("[data-paste-target]")).not.toBeNull();
   });
   it("takes nothing from an answer that comes after the page has gone", async () => {
     let answer: (v: unknown) => void = () => undefined;
@@ -350,5 +363,112 @@ describe("the chosen file and where a paste is taken (#537)", () => {
     await act(async () => zone.click());
     expect(click).toHaveBeenCalledTimes(3);
     await act(async () => done({ ok: false, message: "x" }));
+  });
+});
+
+describe("Ctrl+V whatever was clicked last (#548)", () => {
+  const blob = { size: 4, arrayBuffer: async () => new ArrayBuffer(4), text: async () => "" };
+  const picture = { read: vi.fn(async () => [{ types: ["image/png"], getType: async () => blob }]) };
+  const key = async (target: Element, init: KeyboardEventInit = {}) => {
+    const e = new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true, cancelable: true, ...init });
+    await act(async () => {
+      target.dispatchEvent(e);
+      await new Promise((r) => setTimeout(r, 250));
+    });
+  };
+  const inLeaf = () => {
+    const leaf = document.createElement("div");
+    leaf.className = "workspace-leaf mod-active";
+    g.root.replaceWith(leaf);
+    leaf.append(g.root);
+    return leaf;
+  };
+  it("focuses the page root on a pointerdown outside fields and buttons, without scrolling, and leaves those alone", async () => {
+    await mount(api());
+    const page = g.root.querySelector<HTMLElement>(".rz-bon-seite")!;
+    expect(page.getAttribute("tabindex")).toBe("-1");
+    const focus = vi.spyOn(page, "focus");
+    const down = (el: Element) => el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await act(async () => void down(g.root.querySelector(".rz-ue-info")!));
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(page);
+    focus.mockClear();
+    await act(async () => (g.root.querySelector(".rz-bon-text button") as HTMLElement).click());
+    for (const el of [g.root.querySelector("textarea")!, g.root.querySelector(".rz-bon-text button")!]) {
+      await act(async () => void down(el));
+    }
+    expect(focus).not.toHaveBeenCalled();
+  });
+  it("reads the clipboard when the key is not followed by a paste event, and takes the picture", async () => {
+    setNavigator({ clipboard: picture });
+    inLeaf();
+    const a = api();
+    await mount(a);
+    await key(g.root.querySelector(".rz-ue-info")!);
+    expect(picture.read).toHaveBeenCalledTimes(1);
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("does not read when the paste event follows the key", async () => {
+    picture.read.mockClear();
+    setNavigator({ clipboard: picture });
+    inLeaf();
+    const a = api();
+    await mount(a);
+    const el = g.root.querySelector(".rz-ue-info")!;
+    const down = new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true, cancelable: true });
+    await act(async () => {
+      el.dispatchEvent(down);
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await paste(el, { files: [fake("image.png")], types: ["Files"] });
+    await new Promise((r) => setTimeout(r, 250));
+    expect(picture.read).not.toHaveBeenCalled();
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("opens the text field with a text read from the clipboard", async () => {
+    setNavigator({
+      clipboard: {
+        read: async () => [{ types: ["text/plain"], getType: async () => ({ text: async () => "REWE 1,00" }) }],
+      },
+    });
+    inLeaf();
+    await mount(api());
+    await key(g.root.querySelector(".rz-ue-info")!);
+    expect(g.root.querySelector("textarea")?.value).toBe("REWE 1,00");
+  });
+  it("does not read in a field, in a tab not in front, with a dialog open, while busy, or for another key", async () => {
+    picture.read.mockClear();
+    setNavigator({ clipboard: picture });
+    const leaf = inLeaf();
+    let done: (v: unknown) => void = () => undefined;
+    const a = api({ readFile: vi.fn(() => new Promise((r) => (done = r))) as never });
+    await mount(a);
+    await act(async () => (g.root.querySelector(".rz-bon-text button") as HTMLElement).click());
+    await key(g.root.querySelector("textarea")!);
+    leaf.classList.remove("mod-active");
+    await key(g.root.querySelector(".rz-ue-info")!);
+    leaf.classList.add("mod-active");
+    const modal = document.createElement("div");
+    modal.className = "modal-container";
+    document.body.append(modal);
+    await key(g.root.querySelector(".rz-ue-info")!);
+    modal.remove();
+    await key(g.root.querySelector(".rz-ue-info")!, { key: "c" });
+    await key(g.root.querySelector(".rz-ue-info")!, { ctrlKey: false });
+    expect(picture.read).not.toHaveBeenCalled();
+    // Busy: a read is on its way.
+    await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("image.png")], types: ["Files"] });
+    await key(g.root.querySelector(".rz-ue-info")!);
+    expect(picture.read).not.toHaveBeenCalled();
+    await act(async () => done({ ok: false, message: "x" }));
+  });
+  it("does nothing, visibly, when the clipboard cannot be read", async () => {
+    setNavigator({ clipboard: { read: async () => Promise.reject(new Error("NotAllowedError")) } });
+    inLeaf();
+    const a = api();
+    await mount(a);
+    await key(g.root.querySelector(".rz-ue-info")!);
+    expect(a.readFile).not.toHaveBeenCalled();
+    expect(g.root.querySelector('[role="alert"]')).toBeNull();
   });
 });

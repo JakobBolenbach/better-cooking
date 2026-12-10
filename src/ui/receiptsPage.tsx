@@ -108,7 +108,12 @@ function ImportStep(p: {
   const aiPrimary = !!pending && !visionBlock(ai);
   const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
   const drop = useDrop(p.api.drop, busy, openFile, read.refuse);
-  const choose = (c: DropChoice) => applyChoice(c, (f) => openFile(f, true), read.refuse);
+  const choose = (c: DropChoice) => {
+    setNoPicture(false);
+    applyChoice(c, (f) => openFile(f, true), read.refuse);
+  };
+  /** One quiet line when the paste button found no picture on the clipboard; gone with the next try or choice. */
+  const [noPicture, setNoPicture] = useState(false);
   const chosen: Chosen | undefined = pending ? { source: pending, pasted } : undefined;
   const removed = useFocusAfterRemove(drop.ref, !!chosen);
   usePaste(drop.ref, busy, choose, (t) => {
@@ -157,7 +162,13 @@ function ImportStep(p: {
             readPicked={readPicked}
             openFile={openFile}
             onPasted={choose}
+            onNone={setNoPicture}
           />
+          {noPicture && (
+            <p class="rz-leise" role="status">
+              {tr("receiptsPasteNone")}
+            </p>
+          )}
           <PasteText
             open={pasteOpen}
             onOpen={setPasteOpen}

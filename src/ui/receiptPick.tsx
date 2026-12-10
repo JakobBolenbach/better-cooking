@@ -20,6 +20,8 @@ export function PickRow(p: {
   readPicked: (f: PickedFile) => Promise<ReadOutcome>;
   openFile: (f: PickedFile) => unknown;
   onPasted: (c: DropChoice) => void;
+  /** The clipboard has no picture (true), or a new try starts (false). */
+  onNone: (none: boolean) => void;
 }) {
   return (
     <div class="rz-bon-wahl">
@@ -55,7 +57,7 @@ export function PickRow(p: {
         <Icon n="bild" large={16} />
         {tr("receiptsFromDevice")}
       </button>
-      {!p.api.drop && <PastePictureButton busy={p.busy} onChoice={p.onPasted} />}
+      {!p.api.drop && <PastePictureButton busy={p.busy} onChoice={p.onPasted} onNone={p.onNone} />}
     </div>
   );
 }
