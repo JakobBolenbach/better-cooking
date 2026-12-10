@@ -5536,9 +5536,9 @@ settings:
 .rz-bon-zelle {
   min-width: 0;
 }
-.rz-root .rz-bon-zelle input[type="text"],
-.rz-root .rz-bon-zelle input[type="date"],
-.rz-root .rz-bon-zelle input[type="time"] {
+.rz-root .rz-bon-felder:not(.rz-bon-kopffelder) .rz-bon-zelle input[type="text"],
+.rz-root .rz-bon-felder:not(.rz-bon-kopffelder) .rz-bon-zelle input[type="date"],
+.rz-root .rz-bon-felder:not(.rz-bon-kopffelder) .rz-bon-zelle input[type="time"] {
   min-height: 40px;
 }
 /* The four fields of the head (store, date, time, total) are one style: 44 px high, same font, padding, border and radius, the name above. The system pickers
@@ -5550,7 +5550,7 @@ settings:
 .rz-bon-kopffelder > :nth-child(4) {
   grid-column: 1 / -1;
 }
-@container rz (min-width: 560px) {
+@container rz (min-width: 860px) {
   .rz-bon-kopffelder {
     grid-template-columns: 1.4fr 1.2fr 1.5fr 1fr;
   }
@@ -5571,16 +5571,10 @@ settings:
 .rz-root .rz-bon-kopffelder input {
   box-sizing: border-box;
   display: block;
-  width: 100%;
   min-width: 0;
   height: 44px;
   min-height: 44px;
   margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--k-linie-stark);
-  border-radius: 12px;
-  font: inherit;
-  font-size: 16px;
   line-height: 1.25;
   text-align: start;
   -webkit-appearance: none;
@@ -5599,6 +5593,10 @@ settings:
 }
 .rz-root .rz-bon-leeren {
   flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
 }
 .rz-root .rz-bon-zelle select.dropdown {
   min-height: 40px;

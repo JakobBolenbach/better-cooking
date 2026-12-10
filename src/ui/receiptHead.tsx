@@ -13,6 +13,7 @@ import type { Receipt } from "../receipts/types";
 import { formatEuro } from "../storesView";
 import { Icon } from "./icons";
 import { FoldBody, useFold } from "./receiptFold";
+import { HeadField } from "./receiptHeadField";
 
 /** The head as it reads: store, date, time and total; what is missing is said in its place. */
 export function headSummary(r: Receipt): string[] {
@@ -31,57 +32,10 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
   // Whether a date or time picker is half typed (a segment emptied in Chrome): that is no "no time".
   const [half, setHalf] = useState({ date: false, time: false });
   const today = todayIso();
-  const field = (
-    label: string,
-    value: string,
-    set: (v: string) => Receipt,
-    o: { mode?: "decimal"; list?: string; bad?: boolean; kind?: "text" | "date" | "time"; clear?: string } = {},
-  ) => {
-    const kind = o.kind ?? "text";
-    // A picker that is half typed hands over "" with `badInput`: the old value stays (the effect below does not write over it) and the field is marked.
-    const take = (el: HTMLInputElement) => {
-      if (kind !== "text") {
-        setHalf((h) => ({ ...h, [kind]: el.validity.badInput }));
-        if (el.validity.badInput) return;
-      }
-      p.onChange(set(el.value));
-    };
-    return (
-      <div class={`rz-bon-zelle-reihe${o.clear ? " rz-bon-zeit" : ""}`}>
-        <label class="rz-feld rz-bon-zelle">
-          <span class="rz-feld-name">{label}</span>
-          <input
-            type={kind}
-            inputMode={o.mode}
-            list={o.list}
-            class={o.bad ? "rz-bon-falsch" : undefined}
-            defaultValue={value}
-            ref={(el) => {
-              // The value follows the receipt (a controlled field), except while a picker is half typed.
-              if (el && kind !== "text" && el.value !== value && !el.validity.badInput) el.value = value;
-            }}
-            min={kind === "date" ? "2000-01-01" : undefined}
-            max={kind === "date" ? addDays(today, 1) : undefined}
-            onInput={(e) => take(e.currentTarget)}
-            onChange={(e) => kind !== "text" && take(e.currentTarget)}
-          />
-        </label>
-        {o.clear && value !== "" && (
-          <button
-            type="button"
-            class="rz-symbol rz-bon-leeren"
-            aria-label={o.clear}
-            title={o.clear}
-            onClick={() => {
-              setHalf((h) => ({ ...h, time: false }));
-              p.onChange(set(""));
-            }}
-          >
-            <Icon n="x" large={16} />
-          </button>
-        )}
-      </div>
-    );
+  // A picker that is half typed hands over "" with `validity.badInput`: the old value stays and the field is marked.
+  const edit = (kind: "date" | "time", set: (v: string) => Receipt) => (v: string, bad: boolean) => {
+    setHalf((h) => ({ ...h, [kind]: bad }));
+    if (!bad) p.onChange(set(v));
   };
   return (
     <section class="rz-bon-kopfzeile">
@@ -101,30 +55,38 @@ export function Header(p: { r: Receipt; onChange: (r: Receipt) => void }) {
       </div>
       <FoldBody fold={fold}>
         <div class="rz-bon-felder rz-bon-kopffelder">
-          {field(tr("receiptsChain"), r.chain, (v) => ({ ...r, chain: v }), { list: "rz-bon-laeden" })}
-          {field(tr("receiptsDate"), validDate(r.date) ? r.date : "", (v) => ({ ...r, date: pickedDate(v) }), {
-            bad: dateProblem(r.date, today) !== undefined || half.date,
-            kind: "date",
-          })}
-          {field(
-            tr("receiptsTime"),
-            r.time && validTime(r.time) ? r.time : "",
-            (v) => ({ ...r, time: pickedTime(v) }),
-            {
-              bad: (!!r.time && !validTime(r.time)) || half.time,
-              kind: "time",
-              clear: tr("receiptsTimeClear"),
-            },
-          )}
-          {field(
-            tr("receiptsTotal"),
-            formatCents(r.totalCents, sep),
-            (v) => {
+          <HeadField
+            label={tr("receiptsChain")}
+            value={r.chain}
+            list="rz-bon-laeden"
+            onEdit={(v) => p.onChange({ ...r, chain: v })}
+          />
+          <HeadField
+            label={tr("receiptsDate")}
+            value={validDate(r.date) ? r.date : ""}
+            kind="date"
+            min="2000-01-01"
+            max={addDays(today, 1)}
+            bad={dateProblem(r.date, today) !== undefined || half.date}
+            onEdit={edit("date", (v) => ({ ...r, date: pickedDate(v) }))}
+          />
+          <HeadField
+            label={tr("receiptsTime")}
+            value={r.time && validTime(r.time) ? r.time : ""}
+            kind="time"
+            clear={tr("receiptsTimeClear")}
+            bad={(!!r.time && !validTime(r.time)) || half.time}
+            onEdit={edit("time", (v) => ({ ...r, time: pickedTime(v) }))}
+          />
+          <HeadField
+            label={tr("receiptsTotal")}
+            value={formatCents(r.totalCents, sep)}
+            mode="decimal"
+            onEdit={(v) => {
               const c = moneyCell(v);
-              return typeof c === "number" ? { ...r, totalCents: c } : r;
-            },
-            { mode: "decimal" },
-          )}
+              if (typeof c === "number") p.onChange({ ...r, totalCents: c });
+            }}
+          />
           <datalist id="rz-bon-laeden">
             {COMMON_CHAINS.map((c) => (
               <option key={c} value={c} />
