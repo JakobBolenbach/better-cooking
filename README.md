@@ -2,7 +2,7 @@
 
 Browse, search and cook your recipe notes in [Obsidian](https://obsidian.md): a card overview, instant search, a recipe page with a servings calculator, a step-by-step cooking mode with timers, and import from a link.
 
-> **Status: 1.0.** Everything listed under Features works and is used daily. The note format is stable; any change is announced in the [changelog](CHANGELOG.md). The recipe folder is configurable, the note format is documented in [docs/recipe-format.md](docs/recipe-format.md), and the interface is available in English and German, following Obsidian's language.
+> **Status: 1.3.** Everything listed under Features works and is used daily. The note format is stable; any change is announced in the [changelog](CHANGELOG.md). The recipe folder is configurable, the note format is documented in [docs/recipe-format.md](docs/recipe-format.md), and the interface is available in English and German, following Obsidian's language.
 
 <p>
   <img src="docs/images/overview.webp" alt="Overview with recipe cards, a sidebar with lists and categories, and links to the shopping list and the meal plan" width="100%">
