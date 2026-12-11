@@ -15,10 +15,11 @@ export function ImportFooter(p: {
 }) {
   return (
     <>
+      {/* The choice first: on a narrow dialog it takes a row of its own and Close stays beside Fetch (as in Translate). */}
+      {p.ownAi && <AiPicker pick={p.ai.pick} choose={p.ai.choose} id="rz-import-ki" name={tr("aiPickRead")} />}
       <button type="button" class="rz-knopf" onClick={p.onClose}>
         {tr("close")}
       </button>
-      {p.ownAi && <AiPicker pick={p.ai.pick} choose={p.ai.choose} id="rz-import-ki" name={tr("aiPickRead")} />}
       <button
         type="button"
         class="rz-knopf rz-knopf-haupt"
