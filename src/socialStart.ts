@@ -48,7 +48,6 @@ export async function importSocialPost(
   if (!route) return undefined;
   if (route.via === "facebook") return { done: { ok: false, message: tr("socialFacebook") } };
   if (route.via === "processor") return { processor: route.processor };
-  if (route.ai && !ai.ok) return { done: { ok: false, message: ai.message } };
   // Only a route with a rule for a first version has a job for it.
   const processor = route.run ? route.fallback : null;
   const job = processor ? newJobId() : undefined;
@@ -60,7 +59,7 @@ export async function importSocialPost(
         folder,
         format,
         extraProperties: p.extraProperties(format),
-        ai: route.ai && ai.ok ? useAi(ai.u) : undefined,
+        ai: route.ai ? (ai.ok ? useAi(ai.u) : { error: ai.message }) : undefined,
         recipes,
         followLinks: readPageLocally(p.settings.readWebsitesLocally, !!info.active),
         fallback: !!route.fallback,

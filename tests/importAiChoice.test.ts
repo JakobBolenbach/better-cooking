@@ -136,10 +136,10 @@ describe("the social media import with the chosen AI", () => {
     expect(c.ai.key).toBe("k2");
   });
 
-  it("stops before it reads anything when the chosen AI is gone", async () => {
-    const r = await importRecipe(plugin({ "better-cooking-ai-key": "k1" }, route).p, REEL, [], "ab12cd34");
-    expect(r.ok).toBe(false);
-    expect(calls.social).not.toHaveBeenCalled();
+  it("hands on the message for a chosen AI that is gone, to be given only where the AI is needed", async () => {
+    await importRecipe(plugin({ "better-cooking-ai-key": "k1" }, route).p, REEL, [], "ab12cd34");
+    const c = calls.social.mock.calls[0][0] as { ai: { error: string } };
+    expect(c.ai.error).toContain("chosen AI");
   });
 
   it("does not ask for an AI where the route reads without one", async () => {
@@ -177,6 +177,14 @@ describe("Fetch again with the chosen AI", () => {
     expect(key).toBe("k2");
   });
 
+  it("fixes the AI before anything is awaited: a key removed meanwhile changes nothing", async () => {
+    const keys = { ...both } as Record<string, string>;
+    const running = new Refetcher(withAi(keys).plugin as never).preview(NOTE, true, "ab12cd34");
+    delete keys["better-cooking-ai-key-ab12cd34"];
+    await running;
+    expect(calls.recipeAi.mock.calls[0][1]).toBe("k2");
+  });
+
   it("stops with a message for a chosen AI that is gone", async () => {
     const s = withAi({ "better-cooking-ai-key": "k1" });
     const r = await new Refetcher(s.plugin as never).preview(NOTE, true, "ab12cd34");
@@ -208,6 +216,18 @@ describe("feedback with the chosen AI", () => {
     const [ai, key] = calls.recipeAi.mock.calls[0] as unknown[];
     expect(ai).toMatchObject({ model: "pro" });
     expect(key).toBe("k2");
+  });
+
+  it("fixes the AI before anything is awaited: a key removed meanwhile changes nothing", async () => {
+    const keys = { ...both } as Record<string, string>;
+    const running = new Refetcher(withAi(keys).plugin as never).previewFeedback(
+      NOTE,
+      "The salt is missing",
+      "ab12cd34",
+    );
+    delete keys["better-cooking-ai-key-ab12cd34"];
+    await running;
+    expect(calls.recipeAi.mock.calls[0][1]).toBe("k2");
   });
 
   it("stops with a message for a chosen AI that is gone, and sends nothing", async () => {
