@@ -539,7 +539,7 @@ You can set up more than one AI, for example Gemini with one key and Anthropic w
 
 - **Add an AI** adds one (at most 5) and selects it; the fields below it (provider, address, model, key, test, pictures) and **Change AI** then belong to that AI. Tap another AI in the list (in Obsidian's settings: **Edit**) to change that one.
 - The star (**Set as default**) makes an AI the default.
-- The bin (**Remove**) asks once more and then removes the AI together with its key on this device. Its key is never removed any other way.
+- The bin (**Remove**) asks once more and then removes the AI together with its key on this device. A key is removed only by your own click on this device (the bin, or **Remove** at the key field), never by a sync.
 - Each AI has its own key, stored on this device only and sent only to that AI's address. For a second model of the same provider, **Use the key of …** copies the key you already saved.
 - The list syncs with your settings, the keys do not: on another device an AI shows "No key on this device" until you enter its key there. If the default AI has no key on a device, actions there use the first AI that has one.
 
