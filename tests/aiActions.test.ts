@@ -124,9 +124,9 @@ function callSites(read_: (file: string) => string = read, list: string[] = file
 describe("the actions that start a request to the own AI", () => {
   it("each has a kind: every call site is listed with its number of calls, none is left over", () => {
     const actual = Object.fromEntries([...callSites()].sort());
-    const listed = Object.fromEntries(
+    const listed: Record<string, number> = Object.fromEntries(
       Object.entries(ACTIONS)
-        .map(([k, v]) => [k, v.n])
+        .map(([k, v]): [string, number] => [k, v.n])
         .sort(),
     );
     expect(actual).toEqual(listed);

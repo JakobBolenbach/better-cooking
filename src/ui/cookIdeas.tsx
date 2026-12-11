@@ -86,7 +86,9 @@ export function CookIdeas(p: {
   const write = async (idea: Idea, n: number) => {
     if (lock.current) return;
     let task: Promise<void> | undefined;
-    p.choice.run((aiNow) => (task = writeWith(idea, n, aiNow)));
+    p.choice.run((aiNow) => {
+      task = writeWith(idea, n, aiNow);
+    });
     await task;
   };
   const writeWith = async (idea: Idea, n: number, aiNow: string | undefined) => {
