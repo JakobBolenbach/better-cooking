@@ -138,6 +138,16 @@ export const IMPORT_SPECS: SettingSpec[] = [
   },
   toggle("syncWhileImporting", "ai", "setSync", "briefSync", "setSyncDesc", { visible: viaGit }),
   {
+    id: "aiList",
+    category: "ai",
+    brief: "aiListBrief",
+    name: "aiListName",
+    desc: () => tr("aiListDesc"),
+    aliases: ["Gemini", "Anthropic", "OpenAI"],
+    keys: ["aiProfiles", "aiDefault"],
+    type: "custom",
+  },
+  {
     id: "aiPreset",
     category: "ai",
     name: "setAiPreset",

@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+// The list "My AIs" in Obsidian's settings tab (ADR 0022 plan step 3): the rows, the buttons and the focus after a change, on
+// the real AI service and the fake Setting.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("obsidian", () => import("./stubs/obsidianFake"));
+
+import { Setting, notices } from "./stubs/obsidianFake";
+import { installDomPolyfill } from "../dev/domPolyfill";
+import { AiService, type AiHost } from "../src/aiService";
+import { NO_FLAT_AI, profileFromFlat } from "../src/aiProfiles";
+import { DEFAULTS, type Settings } from "../src/settings";
+import { makeNoteFormat } from "../src/noteFormat";
+import { setLanguage } from "../src/i18n";
+import { aiListApi } from "../src/settingsAiList";
+import { aiListRow } from "../src/settingsAiListTab";
+import type { RowContext } from "../src/settingsRows";
+import { fakeStore } from "./settingsStoreFake";
+
+installDomPolyfill();
+(HTMLElement.prototype as { setText?: (t: string) => void }).setText = function (this: HTMLElement, t: string) {
+  this.textContent = t;
+};
+Object.assign(window, { activeDocument: document, activeWindow: window });
+
+const gemini = {
+  ...NO_FLAT_AI,
+  aiPreset: "gemini",
+  aiProvider: "openai" as const,
+  aiEndpoint: "https://generativelanguage.googleapis.com/v1beta/openai",
+  aiModel: "gemini-flash",
+};
+const anthropic = { ...NO_FLAT_AI, aiPreset: "anthropic", aiModel: "claude-x" };
+
+function setup() {
+  let settings: Settings = {
+    ...DEFAULTS,
+    aiProfiles: [profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")],
+    aiDefault: "main",
+  };
+  const secrets = new Map([["better-cooking-ai-key", "k1"]]);
+  const local = new Map<string, unknown>([["better-cooking-ai-key-host", "https://generativelanguage.googleapis.com"]]);
+  const lock = { on: false };
+  const host: AiHost = {
+    app: {
+      loadLocalStorage: (k: string) => local.get(k),
+      saveLocalStorage: (k: string, v: unknown) => void local.set(k, v),
+      secretStorage: {
+        setSecret: (id: string, v: string) => {
+          if (lock.on) throw new Error("locked");
+          if (v) secrets.set(id, v);
+          else secrets.delete(id);
+        },
+      } as never,
+    },
+    get settings() {
+      return settings;
+    },
+    secret: (id) => secrets.get(id) ?? null,
+    save: (change) => {
+      settings = { ...settings, ...change };
+      return Promise.resolve();
+    },
+    noteFormat: () => makeNoteFormat("en").format,
+  };
+  const svc = new AiService(host);
+  const container = document.createElement("div");
+  document.body.replaceChildren(container);
+  let redraws = 0;
+  const store = {
+    ...fakeStore(),
+    aiList: () => aiListApi(svc, (m) => void notices.push(m)),
+  };
+  const ctx = { store, redraw: () => redraws++ } as unknown as RowContext;
+  const draw = () => {
+    container.replaceChildren();
+    const setting = new Setting(container);
+    aiListRow(ctx).render(setting as never);
+    return setting;
+  };
+  const buttons = () => [...container.querySelectorAll("button")];
+  /** Presses the button with this text, in the row of one AI (the first row with it if none is named). */
+  const press = async (text: string, id = "") => {
+    const scope = id ? container.querySelector(`[data-ki="${id}"]`)! : container;
+    [...scope.querySelectorAll("button")].find((b) => b.textContent === text)!.click();
+    await vi.advanceTimersByTimeAsync(5);
+  };
+  return { svc, secrets, lock, draw, container, buttons, press, settings: () => settings, redraws: () => redraws };
+}
+
+beforeEach(() => {
+  setLanguage("en");
+  notices.length = 0;
+  vi.useFakeTimers();
+});
+
+describe("the list in the settings tab", () => {
+  it("draws a row per AI with its marks and the key line, and Add an AI as a button", () => {
+    const t = setup();
+    const s = t.draw();
+    const rows = [...t.container.querySelectorAll(".rz-tab-ki-zeile")];
+    expect(rows.map((r) => r.querySelector(".rz-tab-ki-name")?.textContent)).toEqual(["Google Gemini", "Anthropic"]);
+    expect(rows[0].textContent).toContain("Default");
+    expect(rows[1].textContent).toContain("No key on this device");
+    expect(s.controls[0].text).toBe("Add an AI");
+    expect(s.controls[0].buttonEl.dataset.kiAdd).toBe("");
+  });
+
+  it("Edit chooses the AI for the rows below, Set as default makes it the default, and each draws the tab again", async () => {
+    const t = setup();
+    t.draw();
+    await t.press("Edit");
+    expect(t.svc.editingId()).toBe("ab12cd34");
+    await t.press("Set as default");
+    expect(t.settings().aiDefault).toBe("ab12cd34");
+    expect(t.redraws()).toBe(2);
+  });
+
+  it("Remove asks once more, and then removes the AI", async () => {
+    const t = setup();
+    t.draw();
+    await t.press("Remove", "ab12cd34");
+    expect(t.svc.profiles()).toHaveLength(2);
+    await t.press("Remove Anthropic and its key", "ab12cd34");
+    expect(t.svc.profiles().map((p) => p.id)).toEqual(["main"]);
+  });
+
+  it("puts the focus on the row of the AI after Set as default, and on Add an AI after Remove", async () => {
+    const t = setup();
+    const s = t.draw();
+    t.container.appendChild(s.controls[0].buttonEl);
+    await t.press("Set as default", "ab12cd34");
+    expect(document.activeElement?.closest('[data-ki="ab12cd34"]')).toBeTruthy();
+    // The tab is drawn again by the real tab; here the same elements stay, so the add button is the one that gets the focus.
+    await t.press("Remove", "ab12cd34");
+    await t.press("Remove Anthropic and its key", "ab12cd34");
+    expect(document.activeElement).toBe(s.controls[0].buttonEl);
+  });
+
+  it("tells the user when the secret storage refuses, and leaves the AI and its key", async () => {
+    const t = setup();
+    t.draw();
+    t.lock.on = true;
+    await t.press("Remove", "ab12cd34");
+    await t.press("Remove Anthropic and its key", "ab12cd34");
+    expect(notices).toEqual(["AI key could not be removed. The AI stays in the list."]);
+    expect(t.svc.profiles()).toHaveLength(2);
+    expect(t.secrets.get("better-cooking-ai-key")).toBe("k1");
+  });
+
+  it("offers Use the key of … only for an AI of the same address without a key", async () => {
+    const t = setup();
+    await t.svc.saveFlat("ab12cd34", { aiPreset: "gemini", aiProvider: "openai", aiEndpoint: gemini.aiEndpoint });
+    t.draw();
+    await t.press("Use the key of Google Gemini (gemini-flash)");
+    expect(t.secrets.get("better-cooking-ai-key-ab12cd34")).toBe("k1");
+  });
+});

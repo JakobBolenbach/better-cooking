@@ -533,6 +533,18 @@ Free use depends on the provider and changes often; check its terms. The OpenRou
 
 Settings saved before presets existed keep working: the provider is recognised from the interface type and the address, or shown as Other.
 
+### More than one AI
+
+You can set up more than one AI, for example Gemini with one key and Anthropic with another, or two models of one provider. Settings → **AI and import** → **My AIs** lists them: each with its provider and model, the mark **Default** on the one every AI action uses, and a note when its key is missing on this device.
+
+- **Add an AI** adds one (at most 5) and selects it; the fields below it (provider, address, model, key, test, pictures) and **Change AI** then belong to that AI. Tap another AI in the list (in Obsidian's settings: **Edit**) to change that one.
+- The star (**Set as default**) makes an AI the default.
+- The bin (**Remove**) asks once more and then removes the AI together with its key on this device. A key is removed only by your own click on this device (the bin, or **Remove** at the key field), never by a sync.
+- Each AI has its own key, stored on this device only and sent only to that AI's address. For a second model of the same provider, **Use the key of …** copies the key you already saved.
+- The list syncs with your settings, the keys do not: on another device an AI shows "No key on this device" until you enter its key there. If the default AI has no key on a device, actions there use the first AI that has one.
+
+Older versions of Better Cooking on another device see only the AI that was there before 1.4 (or none if you removed it), and a change they make to it is not taken over.
+
 ## Privacy, network and costs
 
 Better Cooking works fully offline. It uses the network only after an action from you: an import (loading the page or post you pasted and its cover image, or sending the text to your AI, Claude or GitHub), **Fetch again**, feedback, **Translate**, **Improve with …**, and **Pull now** (which runs the pull of Obsidian Git), plus the optional automatic pulls of **Sync during an import** while an import you started waits. It talks only to the addresses you gave or services you set up. There is no telemetry and no tracking. Keys and tokens live in Obsidian's secret storage, never in your vault. The complete list of what is loaded or sent and when is in the README section [Network use, accounts and privacy](../README.md#network-use-accounts-and-privacy).

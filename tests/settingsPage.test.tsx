@@ -11,6 +11,7 @@ import { App } from "../src/ui/App";
 import { CATEGORIES, GUIDED } from "../src/settingsCategories";
 import { SETTING_SPECS, specsIn } from "../src/settingsSpecs";
 import { settingValue } from "../src/settingsSpec";
+import type { AiListApi, AiRow } from "../src/settingsAiList";
 import { setLanguage, tr } from "../src/i18n";
 import { host, props, useGuide } from "./setupHarness";
 import { fakeStore, type FakeStore } from "./settingsStoreFake";
@@ -504,5 +505,90 @@ describe("Esc", () => {
     expect(g.root.querySelector(".rz-setup-aendern")).toBeTruthy();
     await esc();
     expect(g.root.querySelector(".rz-setup-aendern")).toBeNull();
+  });
+});
+
+describe("the AI chosen in the list My AIs", () => {
+  /** A list of two AIs; `edit` chooses one, `leave` is counted. */
+  const withList = () => {
+    let editing = "a";
+    const leave = vi.fn(() => {
+      editing = "a";
+    });
+    const row = (id: string): AiRow => ({
+      id,
+      label: id === "a" ? "Alpha" : "Beta",
+      detail: "Gemini · m",
+      key: "",
+      keyWarn: false,
+      isDefault: id === "a",
+      editing: id === editing,
+      sources: [],
+    });
+    const api: AiListApi = {
+      rows: () => [row("a"), row("b")],
+      editing: () => editing,
+      leave,
+      canAdd: () => true,
+      add: () => Promise.resolve(),
+      edit: (id) => {
+        editing = id;
+      },
+      setDefault: () => Promise.resolve(),
+      remove: () => Promise.resolve(true),
+      copyKey: () => true,
+    };
+    return { store: { ...fakeStore(), aiList: () => api } as FakeStore, leave };
+  };
+
+  it("stays chosen for a guided change on the page and is dropped when the category is left", async () => {
+    const { store, leave } = withList();
+    await mount(store);
+    await openCategory("ai");
+    await act(() => void g.root.querySelector<HTMLElement>('section [data-row="ai"]')!.click());
+    expect(leave).not.toHaveBeenCalled();
+    await g.click("Back");
+    expect(leave).not.toHaveBeenCalled();
+    await act(() => void g.root.querySelector<HTMLButtonElement>(".rz-ue-titelzeile button")!.click());
+    expect(title()).toBe("Settings");
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it("is dropped when the whole page is closed", async () => {
+    const { store, leave } = withList();
+    await mount(store, { page: "settings" }, { settingsStart: "ai" });
+    await act(() => render(null, g.root));
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not dropped by leaving another category", async () => {
+    const { store, leave } = withList();
+    await mount(store);
+    await openCategory("look");
+    await act(() => render(null, g.root));
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it("takes a draft that could not be saved away with it: it does not go to the next AI", async () => {
+    vi.useFakeTimers();
+    try {
+      const { store } = withList();
+      await mount(store, { page: "settings" }, { settingsStart: "ai" });
+      await act(() => {
+        const t = field("aiEndpoint") as HTMLInputElement;
+        t.value = "ftp://not-valid";
+        t.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => {
+        g.root.querySelector<HTMLElement>('[data-ki="b"]')!.click();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect((field("aiEndpoint") as HTMLInputElement).value).toBe("");
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+      await act(() => void window.dispatchEvent(new Event("pagehide")));
+      expect(store.saves).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

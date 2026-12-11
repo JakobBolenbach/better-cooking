@@ -51,6 +51,11 @@ export interface SetupHost {
    * a key is needed for that provider (a saved key counts only for the address it is bound to).
    */
   ai: (preset?: string) => AiSummary;
+  /**
+   * The whole guide opens (not a single step of "Setup"): it sets up the default AI, so an AI chosen in the list "My AIs"
+   * is no longer the one edited (ADR 0022 plan step 3).
+   */
+  wholeGuide?: () => void;
   setLanguage: (l: LanguageSetting) => void;
   setNoteFormat: (n: NoteLangSetting) => void;
   /** Another recipe folder, created first if `create` is set; false if that failed. */

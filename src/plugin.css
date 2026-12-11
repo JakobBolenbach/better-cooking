@@ -658,6 +658,92 @@ settings:
   flex-direction: column;
   gap: 2px;
 }
+/* The list "My AIs" in the settings of the view (src/ui/aiList.tsx, ADR 0022). */
+.rz-ki-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rz-ki-zeile {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rz-root .rz-ki-zeile > .rz-nav-zeile {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+}
+/* A long name with the mark "Default" wraps inside its row instead of running under the star and the bin (390 px). */
+.rz-root .rz-ki-zeile .rz-setup-zeile-text {
+  min-width: 0;
+}
+.rz-root .rz-ki-zeile .rz-nav-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rz-ki-standard {
+  color: var(--k-akzent);
+  font-weight: 600;
+}
+.rz-ki-warn {
+  color: var(--k-warn);
+}
+.rz-root .rz-ki-loeschen {
+  color: var(--k-gefahr);
+}
+.rz-ki-quellen,
+.rz-ki-unten {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rz-ki-quellen {
+  flex-basis: 100%;
+  padding-left: 38px;
+  /* After the star and the bin, so they stay in the row of their AI. */
+  order: 1;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.rz-root .rz-ki-quellen .rz-knopf {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  text-align: left;
+}
+/* The same list in Obsidian's settings tab (src/settingsAiList.ts): Obsidian's own controls, only the layout. */
+.rz-tab-ki-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.rz-tab-ki-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rz-tab-ki-zeile.is-editing .rz-tab-ki-name {
+  text-decoration: underline;
+}
+.rz-tab-ki-name {
+  font-weight: 600;
+}
+.rz-tab-ki-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rz-tab-ki-bearbeitet {
+  margin-top: 8px;
+}
 .rz-nav-kopf {
   font-size: 12px;
   font-weight: 600;

@@ -23,15 +23,21 @@ function service(
   let settings: Settings = { ...DEFAULTS, aiProfiles: profiles, aiDefault: o.def ?? profiles[0]?.id ?? "" };
   const local = new Map<string, unknown>(Object.entries(o.local ?? {}));
   const saves: Partial<Settings>[] = [];
+  const secrets = new Map<string, string>(Object.entries(o.secrets ?? {}));
   const host: AiHost = {
     app: {
       loadLocalStorage: (k: string) => local.get(k),
       saveLocalStorage: (k: string, v: unknown) => void local.set(k, v),
+      secretStorage: {
+        setSecret: (id: string, v: string) => void (v ? secrets.set(id, v) : secrets.delete(id)),
+        getSecret: (id: string) => secrets.get(id) ?? null,
+        listSecrets: () => [...secrets.keys()],
+      } as never,
     },
     get settings() {
       return settings;
     },
-    secret: (id) => o.secrets?.[id] ?? null,
+    secret: (id) => secrets.get(id) ?? null,
     save: (change) => {
       saves.push(change);
       settings = { ...settings, ...change };
@@ -39,7 +45,7 @@ function service(
     },
     noteFormat: () => makeNoteFormat("de").format,
   };
-  return { ai: new AiService(host), local, saves, settings: () => settings };
+  return { ai: new AiService(host), local, saves, secrets, settings: () => settings };
 }
 
 describe("which AI an action uses", () => {
@@ -135,6 +141,118 @@ describe("pictures", () => {
     await ai.answerPictures(true);
     expect(settings().aiProfiles?.[0]).toMatchObject({ pictures: "on", picturesFor: GEMINI_ORIGIN });
     expect(settings().aiPictures).toBe("on");
+  });
+});
+
+describe("the list of AIs (plan step 3)", () => {
+  const ready = {
+    secrets: { "better-cooking-ai-key": "k1" },
+    local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
+  };
+
+  it("adds an AI with nothing set up, chooses it for editing and keeps the default", async () => {
+    const { ai, settings } = service([profileFromFlat(gemini, "main")], ready);
+    const id = await ai.add();
+    expect(settings().aiProfiles?.map((p) => p.id)).toEqual(["main", id]);
+    expect(settings().aiDefault).toBe("main");
+    expect(ai.editingId()).toBe(id);
+    expect(ai.labels().get(id!)).toBe("New AI");
+  });
+
+  it("makes the first AI of an empty list main, as the fields and the guide do, and a later one a random id", async () => {
+    const { ai, settings } = service([]);
+    expect(await ai.add()).toBe("main");
+    expect(settings().aiDefault).toBe("main");
+    const second = await ai.add();
+    expect(second).not.toBe("main");
+    expect(ai.profiles().map((p) => p.id)).toEqual(["main", second]);
+  });
+
+  it("makes main again when main was removed and no AI has that id", async () => {
+    const { ai } = service([profileFromFlat(anthropic, "ab12cd34")]);
+    expect(await ai.add()).toBe("main");
+  });
+
+  it("names an AI that is not set up yet neutrally, and by its preset once it is", async () => {
+    const { ai } = service([profileFromFlat(gemini, "main")], ready);
+    const id = (await ai.add())!;
+    expect(ai.labels().get(id)).toBe("New AI");
+    await ai.saveFlat(id, { aiPreset: "anthropic", aiProvider: "anthropic", aiModel: "claude-x" });
+    expect(ai.labels().get(id)).toBe("Anthropic");
+  });
+
+  it("goes back to the default AI when editing stops", async () => {
+    const { ai } = service([profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")]);
+    ai.edit("ab12cd34");
+    expect(ai.editingId()).toBe("ab12cd34");
+    ai.stopEditing();
+    expect(ai.editingId()).toBe("main");
+    await ai.add();
+    ai.stopEditing();
+    expect(ai.editingId()).toBe("main");
+  });
+
+  it("adds at most five", async () => {
+    const { ai, settings } = service([profileFromFlat(gemini, "main")]);
+    for (let n = 0; n < 6; n++) await ai.add();
+    expect(settings().aiProfiles).toHaveLength(5);
+    expect(ai.canAdd()).toBe(false);
+  });
+
+  it("edits the chosen profile and leaves the others", async () => {
+    const { ai, settings } = service([profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")]);
+    ai.edit("ab12cd34");
+    await ai.saveFlat(ai.editingId(), { aiModel: "claude-y" });
+    expect(settings().aiProfiles?.map((p) => p.model)).toEqual(["gemini-flash", "claude-y"]);
+    expect(settings().aiModel).toBe("gemini-flash");
+  });
+
+  it("removes an AI with its key and binding, and moves the default", async () => {
+    const { ai, settings, secrets, local } = service(
+      [profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")],
+      {
+        def: "ab12cd34",
+        secrets: { "better-cooking-ai-key-ab12cd34": "k2", "better-cooking-ai-key": "k1" },
+        local: { "better-cooking-ai-key-host-ab12cd34": "https://api.anthropic.com" },
+      },
+    );
+    expect(await ai.remove("ab12cd34")).toBe(true);
+    expect(settings().aiProfiles?.map((p) => p.id)).toEqual(["main"]);
+    expect(settings().aiDefault).toBe("main");
+    expect(secrets.has("better-cooking-ai-key-ab12cd34")).toBe(false);
+    expect(secrets.get("better-cooking-ai-key")).toBe("k1");
+    expect(local.get("better-cooking-ai-key-host-ab12cd34")).toBeNull();
+  });
+
+  it("removing main clears the mirror for older versions", async () => {
+    const { ai, settings } = service([profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")], ready);
+    await ai.remove("main");
+    expect(settings().aiModel).toBe("");
+    expect(settings().aiDefault).toBe("ab12cd34");
+  });
+
+  it("copies a key only between AIs of the same origin", () => {
+    const second = { ...profileFromFlat(gemini, "ab12cd34"), model: "gemini-pro" };
+    const third = profileFromFlat(anthropic, "cd34ef56");
+    const { ai, secrets } = service([profileFromFlat(gemini, "main"), second, third], ready);
+    expect(ai.keySources("ab12cd34")).toEqual(["main"]);
+    expect(ai.keySources("cd34ef56")).toEqual([]);
+    expect(ai.copyKey("main", "cd34ef56")).toBe(false);
+    expect(ai.copyKey("main", "ab12cd34")).toBe(true);
+    expect(secrets.get("better-cooking-ai-key-ab12cd34")).toBe("k1");
+    expect(ai.aiKey("ab12cd34")).toBe("k1");
+  });
+
+  it("tells equal names apart by the model", () => {
+    const second = { ...profileFromFlat(gemini, "ab12cd34"), model: "gemini-pro" };
+    const { ai } = service([profileFromFlat(gemini, "main"), second]);
+    expect([...ai.labels().values()]).toEqual(["Google Gemini (gemini-flash)", "Google Gemini (gemini-pro)"]);
+  });
+
+  it("tells the key state per AI", () => {
+    const { ai } = service([profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")], ready);
+    expect(ai.keyState("main")).toBe("ok");
+    expect(ai.keyState("ab12cd34")).toBe("none");
   });
 });
 

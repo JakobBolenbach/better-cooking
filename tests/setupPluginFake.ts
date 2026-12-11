@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { fakeVault } from "./vaultFake";
 import { DEFAULTS, type Settings } from "../src/settings";
 import { AI_KEY_ID, aiReady, type AiSettings } from "../src/ai";
+import { MAIN_ID, bindingKeyOf, secretIdOf } from "../src/aiProfiles";
 import { keyOrigin, keyUse, type KeyUse } from "../src/aiKeyBinding";
 import { aiKeyNeeded } from "../src/aiPresets";
 import { makeNoteFormat, type NoteFormat } from "../src/noteFormat";
@@ -21,6 +22,8 @@ export interface FakeOptions {
   key?: { value: string; origin?: string };
   /** The guide is for an existing user. */
   returning?: boolean;
+  /** The AI the guide edits (the one chosen in the list "My AIs"); `main` if not given. Any other AI starts empty. */
+  editing?: string;
 }
 
 export function fakePlugin(o: FakeOptions = {}) {
@@ -32,14 +35,24 @@ export function fakePlugin(o: FakeOptions = {}) {
   const tests: unknown[] = [];
   // An existing device (explicit folder) unless a test asks for a new install's `folderAuto: true`.
   let settings: Settings = { ...DEFAULTS, folderAuto: false, noteFormat: "de", ...o.settings };
-  const ai = (): AiSettings => ({
-    provider: settings.aiProvider,
-    endpoint: settings.aiEndpoint,
-    model: settings.aiModel,
-  });
-  const aiKeyUse = (a = ai(), preset = settings.aiPreset): KeyUse =>
-    keyUse(secrets.get(AI_KEY_ID) ?? null, local.get("better-cooking-ai-key-host"), a, preset);
-  const aiAvailable = (): boolean => aiReady(ai(), !!aiKeyUse().key, aiKeyNeeded(settings));
+  // The AIs other than `main`: their flat keys (those of `main` are the settings), and every write of a profile, with its id.
+  const others = new Map<string, Partial<Settings>>();
+  const flatSaves: [string, Partial<Settings>][] = [];
+  let editing = o.editing;
+  const flatOf = (id: string): Settings => (id === MAIN_ID ? settings : { ...DEFAULTS, ...others.get(id) });
+  const ai = (id = MAIN_ID): AiSettings => {
+    const f = flatOf(id);
+    return { provider: f.aiProvider, endpoint: f.aiEndpoint, model: f.aiModel };
+  };
+  const aiKeyUse = (a?: AiSettings, preset?: string, id = MAIN_ID): KeyUse =>
+    keyUse(
+      secrets.get(secretIdOf(id)) ?? null,
+      local.get(bindingKeyOf(id)),
+      a ?? ai(id),
+      preset ?? flatOf(id).aiPreset,
+    );
+  const aiAvailable = (id = MAIN_ID): boolean =>
+    aiReady(ai(id), !!aiKeyUse(undefined, undefined, id).key, aiKeyNeeded(flatOf(id)));
   const plugin = {
     get settings() {
       return settings;
@@ -77,20 +90,34 @@ export function fakePlugin(o: FakeOptions = {}) {
     secret: (id: string) => secrets.get(id) ?? null,
     aiService: {
       defaultId: () => "main",
-      ready: () => aiAvailable(),
-      flat: () => ({
-        aiProvider: settings.aiProvider,
-        aiEndpoint: settings.aiEndpoint,
-        aiModel: settings.aiModel,
-        aiPreset: settings.aiPreset,
-        aiPictures: settings.aiPictures,
-        aiImageModel: settings.aiImageModel,
-        aiPicturesFor: settings.aiPicturesFor,
-      }),
+      editingId: () => editing ?? MAIN_ID,
+      stopEditing: () => {
+        editing = undefined;
+      },
+      saveFlat: (id: string, change: Partial<Settings>) => {
+        flatSaves.push([id, change]);
+        if (id === MAIN_ID) return plugin.save(change);
+        others.set(id, { ...others.get(id), ...change });
+        return Promise.resolve();
+      },
+      ready: aiAvailable,
+      flat: (id = MAIN_ID) => {
+        const f = flatOf(id);
+        return {
+          aiProvider: f.aiProvider,
+          aiEndpoint: f.aiEndpoint,
+          aiModel: f.aiModel,
+          aiPreset: f.aiPreset,
+          aiPictures: f.aiPictures,
+          aiImageModel: f.aiImageModel,
+          aiPicturesFor: f.aiPicturesFor,
+        };
+      },
       ai,
       aiKeyUse,
       aiAvailable,
-      bindAiKey: (saved: boolean) => local.set("better-cooking-ai-key-host", saved ? keyOrigin(ai()) || null : null),
+      bindAiKey: (saved: boolean, id = MAIN_ID) =>
+        local.set(bindingKeyOf(id), saved ? keyOrigin(ai(id)) || null : null),
       testAi: vi.fn((c?: unknown): Promise<TestResult> => {
         tests.push(c);
         return Promise.resolve({ ok: true, kind: "ok", message: "Works: the AI answered with JSON." });
@@ -110,5 +137,5 @@ export function fakePlugin(o: FakeOptions = {}) {
     open: vi.fn(),
   };
   const service = new SetupService(plugin as never, !o.returning);
-  return { plugin, service, files, texts, saves, secrets, secretWrites, local, tests };
+  return { plugin, service, files, texts, saves, secrets, secretWrites, local, tests, flatSaves, others };
 }

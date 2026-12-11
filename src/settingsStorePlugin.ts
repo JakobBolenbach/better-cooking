@@ -1,5 +1,6 @@
 // The plugin as `SettingsStore` (src/settingsStore.ts): what the settings tab and the page "Settings" of the view read and write.
-import { MAIN_ID } from "./aiProfiles";
+import { Notice } from "obsidian";
+import { profileOfSecret, secretIdOf } from "./aiProfiles";
 import type BetterCookingPlugin from "./main";
 import { AI_KEY_ID } from "./ai";
 import { aiKeyNeeded, currentPreset } from "./aiPresets";
@@ -7,23 +8,38 @@ import { presetHint } from "./aiPresetHint";
 import { tr } from "./i18n";
 import { processorName } from "./processor";
 import { storeSecret } from "./secretSave";
+import { aiListApi, editedAiSettings } from "./settingsAiList";
 import type { SettingsStore } from "./settingsStore";
 
+/**
+ * The AI rows (provider, address, model, key, pictures, test) show and edit the AI chosen for editing in the list "My AIs"
+ * (ADR 0022 plan step 3): the settings carry its values in the flat keys, a change of them goes to that profile, and the
+ * key row reads and writes its secret slot.
+ */
 export function pluginStore(p: BetterCookingPlugin): SettingsStore {
+  const editing = () => p.aiService.editingId();
+  /** The secret id the row means: the AI key row (`AI_KEY_ID`) is the key of the AI being edited. */
+  const slot = (id: string) => (id === AI_KEY_ID ? secretIdOf(editing()) : id);
   return {
-    settings: () => p.settings,
-    save: (patch) => p.save(patch),
-    secretSaved: (id) => !!p.secret(id),
-    setSecret: (id, name, value) =>
-      storeSecret(
+    ...editedAiSettings(
+      () => p.settings,
+      (patch) => p.save(patch),
+      p.aiService,
+    ),
+    secretSaved: (id) => !!p.secret(slot(id)),
+    setSecret: (id, name, value) => {
+      const secret = slot(id);
+      const profile = profileOfSecret(secret);
+      return storeSecret(
         p,
-        id,
+        secret,
         name,
         value,
-        // The key of the own AI is bound to the address it was saved for.
-        id === AI_KEY_ID ? (v) => p.aiService.bindAiKey(!!v, MAIN_ID) : undefined,
+        // The key of an AI is bound to the address of that AI.
+        profile ? (v) => p.aiService.bindAiKey(!!v, profile) : undefined,
         value ? tr("setSecretStored", { name }) : undefined,
-      ),
+      );
+    },
     volume: () => p.timers.volume(),
     setVolume: (v) => p.timers.setVolume(v),
     testSound: () => p.timers.testSound(),
@@ -40,17 +56,18 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
     listPath: (kind) => p.lists.choice(kind).path,
     aiKeyNotice: () => {
       const hint = presetHint(
-        currentPreset(p.settings),
-        p.aiService.aiKeyUse(undefined, undefined, MAIN_ID),
-        aiKeyNeeded(p.settings),
+        currentPreset(p.aiService.flat(editing())),
+        p.aiService.aiKeyUse(undefined, undefined, editing()),
+        aiKeyNeeded(p.aiService.flat(editing())),
       );
       const text = hint.unconfirmed ?? hint.warning;
       return text ? { text, confirmable: !!hint.unconfirmed } : null;
     },
     confirmAiKey: () => {
-      p.aiService.bindAiKey(true, MAIN_ID);
+      p.aiService.bindAiKey(true, editing());
       void p.save({});
     },
+    aiList: () => aiListApi(p.aiService, (m) => new Notice(m)),
     noteLang: () => p.noteLang(),
     noteFormat: () => p.noteFormat(),
   };

@@ -41,11 +41,13 @@ export function useSetup(o: {
 }) {
   const { host } = o;
   // Leaving the page counts, and so does the view closing while the guide is shown.
-  const shown = useRef(o.page === "setup");
+  // Starts false, so a view that opens on the guide counts as opening it (the effect below runs once after mounting).
+  const shown = useRef(false);
   const hostRef = useRef(host);
   hostRef.current = host;
   useEffect(() => {
     if (shown.current && o.page !== "setup") hostRef.current?.seen();
+    if (!shown.current && o.page === "setup") hostRef.current?.wholeGuide?.();
     shown.current = o.page === "setup";
   }, [o.page]);
   useEffect(

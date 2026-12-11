@@ -8,10 +8,12 @@ import {
   bindingKeyOf,
   cleanAiProfiles,
   defaultProfile,
-  flatEdit,
+  profileEdit,
   keptKeyProfile,
   mirrorOf,
+  newProfile,
   newProfileId,
+  profileOfSecret,
   profileFromFlat,
   profileIdValid,
   secretIdOf,
@@ -52,6 +54,29 @@ describe("ids and stored names", () => {
     const id = newProfileId(["aaaaaaaa"], () => draws[n++ % draws.length]);
     expect(id).not.toBe("aaaaaaaa");
     expect(profileIdValid(id)).toBe(true);
+  });
+
+  it("makes a new profile main while no profile has that id, else a random id", () => {
+    expect(newProfile([]).id).toBe(MAIN_ID);
+    expect(newProfile([profileFromFlat(gemini, "ab12cd34")]).id).toBe(MAIN_ID);
+    const next = newProfile([profileFromFlat(gemini, MAIN_ID)]);
+    expect(next.id).not.toBe(MAIN_ID);
+    expect(profileIdValid(next.id)).toBe(true);
+  });
+
+  it("tells the profile a secret belongs to, and none for any other secret", () => {
+    expect(profileOfSecret("better-cooking-ai-key")).toBe(MAIN_ID);
+    expect(profileOfSecret("better-cooking-ai-key-ab12cd34")).toBe("ab12cd34");
+    // A profile that is not valid, `main` in the long form, and secrets of other features.
+    for (const other of [
+      "better-cooking-ai-key-AB12",
+      "better-cooking-ai-key-main",
+      "better-cooking-ai-key-",
+      "rezepte-claude-token",
+      "",
+    ])
+      expect(profileOfSecret(other), other).toBeUndefined();
+    for (const id of [MAIN_ID, "ab12cd34"]) expect(profileOfSecret(secretIdOf(id))).toBe(id);
   });
 
   it("keeps the old secret and binding names for main, one per id for the others", () => {
@@ -205,7 +230,7 @@ describe("mirror and edits through the flat keys", () => {
 
   it("changes the default profile and the mirror", () => {
     const s = settings({ ...gemini, aiProfiles: [profile("main")], aiDefault: "main" });
-    const out = flatEdit(s, { aiModel: "gemini-pro" });
+    const out = profileEdit(s, "main", { aiModel: "gemini-pro" });
     expect(out.aiProfiles?.[0].model).toBe("gemini-pro");
     expect(out.aiModel).toBe("gemini-pro");
     expect(out.aiProfiles?.[0].name).toBe("Google Gemini");
@@ -214,21 +239,19 @@ describe("mirror and edits through the flat keys", () => {
   it("lets a suggested name follow a new preset, but keeps a name the user gave", () => {
     const mistral = { aiPreset: "mistral", aiProvider: "openai" as const, aiEndpoint: "https://api.mistral.ai/v1" };
     const s = settings({ ...gemini, aiProfiles: [profile("main")], aiDefault: "main" });
-    expect(flatEdit(s, mistral).aiProfiles?.[0].name).toBe("Mistral");
+    expect(profileEdit(s, "main", mistral).aiProfiles?.[0].name).toBe("Mistral");
     const named = settings({ ...gemini, aiProfiles: [profile("main", { name: "Kitchen AI" })], aiDefault: "main" });
-    expect(flatEdit(named, mistral).aiProfiles?.[0].name).toBe("Kitchen AI");
+    expect(profileEdit(named, "main", mistral).aiProfiles?.[0].name).toBe("Kitchen AI");
   });
 
   it("makes main when there is no profile and the change sets an AI up", () => {
-    const out = flatEdit(settings({ aiProfiles: [] }), { aiPreset: "gemini", aiProvider: "openai", aiModel: "g" });
+    const out = profileEdit(settings({ aiProfiles: [] }), "main", {
+      aiPreset: "gemini",
+      aiProvider: "openai",
+      aiModel: "g",
+    });
     expect(out.aiProfiles?.map((p) => p.id)).toEqual(["main"]);
     expect(out.aiDefault).toBe("main");
-  });
-
-  it("returns a change without a flat AI key as it is", () => {
-    const s = settings({ aiProfiles: [profile("main")] });
-    expect(flatEdit(s, { folder: "X" })).toEqual({ folder: "X" });
-    expect(flatEdit(settings({}), { aiPictures: "off" })).toEqual({ aiPictures: "off" });
   });
 });
 
@@ -248,19 +271,11 @@ describe("review round 1 of #565", () => {
 
   it("edits main, the profile the flat keys mirror, also when another profile is the default", () => {
     const s = settings({ ...gemini, aiProfiles: [profile("ab12cd34"), profile("main")], aiDefault: "ab12cd34" });
-    const out = flatEdit(s, { aiModel: "gemini-pro" });
+    const out = profileEdit(s, "main", { aiModel: "gemini-pro" });
     expect(out.aiProfiles?.find((p) => p.id === "main")?.model).toBe("gemini-pro");
     expect(out.aiProfiles?.find((p) => p.id === "ab12cd34")?.model).toBe("gemini-flash");
     expect(out.aiModel).toBe("gemini-pro");
     expect(out.aiDefault).toBe("ab12cd34");
-  });
-
-  it("removes main when the change leaves nothing of it set up, and clears the mirror", () => {
-    const s = settings({ ...gemini, aiProfiles: [profile("main")], aiDefault: "main" });
-    const out = flatEdit(s, { aiPreset: "", aiEndpoint: "", aiModel: "" });
-    expect(out.aiProfiles).toEqual([]);
-    expect(out.aiDefault).toBe("");
-    expect(out.aiModel).toBe("");
   });
 
   it("makes no profile of a kept key whose flat address is not valid", () => {

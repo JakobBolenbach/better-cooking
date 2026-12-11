@@ -204,6 +204,27 @@ describe("the own AI", () => {
     expect(plugin.settings.processor).toBe("auto");
     expect(service.host().way).toBe("ai");
   });
+  it("Use this AI writes only the AI being edited (not main): its settings, its key slot and its binding", async () => {
+    const t = fakePlugin({ editing: "ab12cd34", key: { value: "key-main", origin: "https://api.openai.com" } });
+    expect(await t.service.host().useAi({ preset: "mistral", key: "key-b" }, { keepWay: true })).toBe(true);
+    expect(t.secretWrites).toEqual([["better-cooking-ai-key-ab12cd34", "key-b"]]);
+    expect(t.flatSaves.map(([id]) => id)).toEqual(["ab12cd34"]);
+    expect(t.others.get("ab12cd34")).toMatchObject({ aiPreset: "mistral", aiEndpoint: "https://api.mistral.ai/v1" });
+    expect(t.local.get("better-cooking-ai-key-host-ab12cd34")).toBe("https://api.mistral.ai");
+    // The first AI keeps its key, its binding and its settings.
+    expect(t.secrets.get("better-cooking-ai-key")).toBe("key-main");
+    expect(t.local.get("better-cooking-ai-key-host")).toBe("https://api.openai.com");
+    expect(t.plugin.settings.aiPreset).toBe("");
+  });
+  it("the whole guide sets up the default AI, not the one chosen in the list", async () => {
+    const t = fakePlugin({ editing: "ab12cd34", key: { value: "key-main", origin: "https://api.openai.com" } });
+    const host = t.service.host();
+    host.wholeGuide?.();
+    expect(await host.useAi({ preset: "mistral", key: "key-new" }, { keepWay: true })).toBe(true);
+    expect(t.flatSaves.map(([id]) => id)).toEqual(["main"]);
+    expect(t.secretWrites).toEqual([["better-cooking-ai-key", "key-new"]]);
+    expect(t.others.has("ab12cd34")).toBe(false);
+  });
   it("Use this AI writes the processor when another way is chosen", async () => {
     const { service, plugin } = fakePlugin({ settings: { processor: "none" } });
     expect(await service.host().useAi({ preset: "mistral", key: "key-123" })).toBe(true);
