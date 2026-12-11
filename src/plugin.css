@@ -696,6 +696,17 @@ settings:
 .rz-ki-quellen {
   flex-basis: 100%;
   padding-left: 38px;
+  /* After the star and the bin, so they stay in the row of their AI. */
+  order: 1;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.rz-root .rz-ki-quellen .rz-knopf {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  text-align: left;
 }
 /* The same list in Obsidian's settings tab (src/settingsAiList.ts): Obsidian's own controls, only the layout. */
 .rz-tab-ki-liste {

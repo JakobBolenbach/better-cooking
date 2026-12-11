@@ -156,7 +156,40 @@ describe("the list of AIs (plan step 3)", () => {
     expect(settings().aiProfiles?.map((p) => p.id)).toEqual(["main", id]);
     expect(settings().aiDefault).toBe("main");
     expect(ai.editingId()).toBe(id);
-    expect(ai.labels().get(id!)).toBe("Anthropic");
+    expect(ai.labels().get(id!)).toBe("New AI");
+  });
+
+  it("makes the first AI of an empty list main, as the fields and the guide do, and a later one a random id", async () => {
+    const { ai, settings } = service([]);
+    expect(await ai.add()).toBe("main");
+    expect(settings().aiDefault).toBe("main");
+    const second = await ai.add();
+    expect(second).not.toBe("main");
+    expect(ai.profiles().map((p) => p.id)).toEqual(["main", second]);
+  });
+
+  it("makes main again when main was removed and no AI has that id", async () => {
+    const { ai } = service([profileFromFlat(anthropic, "ab12cd34")]);
+    expect(await ai.add()).toBe("main");
+  });
+
+  it("names an AI that is not set up yet neutrally, and by its preset once it is", async () => {
+    const { ai } = service([profileFromFlat(gemini, "main")], ready);
+    const id = (await ai.add())!;
+    expect(ai.labels().get(id)).toBe("New AI");
+    await ai.saveFlat(id, { aiPreset: "anthropic", aiProvider: "anthropic", aiModel: "claude-x" });
+    expect(ai.labels().get(id)).toBe("Anthropic");
+  });
+
+  it("goes back to the default AI when editing stops", async () => {
+    const { ai } = service([profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")]);
+    ai.edit("ab12cd34");
+    expect(ai.editingId()).toBe("ab12cd34");
+    ai.stopEditing();
+    expect(ai.editingId()).toBe("main");
+    await ai.add();
+    ai.stopEditing();
+    expect(ai.editingId()).toBe("main");
   });
 
   it("adds at most five", async () => {

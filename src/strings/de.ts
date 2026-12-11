@@ -429,6 +429,7 @@ export const de = {
   aiListRemoveConfirm: "{name} mit Schlüssel entfernen",
   aiListUseKey: "Schlüssel von {name} nutzen",
   aiListNotSetUp: "Noch nicht eingerichtet",
+  aiListNewAi: "Neue KI",
   aiListNoKey: "Kein Schlüssel auf diesem Gerät",
   aiListKeyForeign: "Der Schlüssel gehört zu einer anderen Adresse",
   aiListKeyUnconfirmed: "Schlüssel noch nicht bestätigt",

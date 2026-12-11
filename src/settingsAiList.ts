@@ -2,10 +2,10 @@
 // mark for the default and the state of its key on this device; Edit (the AI rows below then show that AI), Set as default,
 // Remove (with a confirmation; it also removes the key on this device) and "Add an AI" (at most 5). The tab draws it here
 // (`aiListRow` in src/settingsAiListTab.ts), the page "Settings" of the view with src/ui/aiList.tsx; both read `AiListApi`.
-import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
+import { currentPreset, presetName } from "./aiPresets";
 import type { AiService } from "./aiService";
 import { tr } from "./i18n";
-import { splitFlat, type FlatAi } from "./aiProfiles";
+import { flatSetUp, splitFlat, type FlatAi } from "./aiProfiles";
 import type { Settings } from "./settings";
 
 /** One AI as the list shows it. */
@@ -26,6 +26,10 @@ export interface AiRow {
 
 export interface AiListApi {
   rows(): AiRow[];
+  /** The id of the AI the settings rows edit now. */
+  editing(): string;
+  /** The category is left: the AI rows go back to the default AI. */
+  leave(): void;
   canAdd(): boolean;
   add(): Promise<unknown>;
   edit(id: string): void;
@@ -49,6 +53,7 @@ export type AiListService = Pick<
   | "labels"
   | "defaultId"
   | "editingId"
+  | "stopEditing"
   | "profiles"
   | "flat"
   | "keyState"
@@ -61,8 +66,15 @@ export type AiListService = Pick<
   | "copyKey"
 >;
 
-/** The list of an AI service. */
-export function aiListApi(svc: AiListService): AiListApi {
+/**
+ * The list of an AI service. `failed` tells the user that the secret storage refused a change of a key (Remove, Use the key
+ * of …), which the buttons would otherwise leave unsaid.
+ */
+export function aiListApi(svc: AiListService, failed: (message: string) => void = () => undefined): AiListApi {
+  const tell = (done: boolean) => {
+    if (!done) failed(tr("setSecretFailed", { name: tr("setAiKey") }));
+    return done;
+  };
   return {
     rows: () => {
       const labels = svc.labels();
@@ -70,7 +82,7 @@ export function aiListApi(svc: AiListService): AiListApi {
       const editing = svc.editingId();
       return svc.profiles().map((x) => {
         const f = svc.flat(x.id);
-        const setUp = !!(x.preset || x.endpoint || x.model);
+        const setUp = flatSetUp(f);
         const state = setUp ? svc.keyState(x.id) : "ok";
         const line = KEY_LINE[state];
         return {
@@ -78,19 +90,21 @@ export function aiListApi(svc: AiListService): AiListApi {
           label: labels.get(x.id) ?? x.id,
           detail: setUp ? [presetName(currentPreset(f)), x.model].filter(Boolean).join(" · ") : tr("aiListNotSetUp"),
           key: line ? tr(line) : "",
-          keyWarn: !!line && aiKeyNeeded(f),
+          keyWarn: !!line,
           isDefault: x.id === def,
           editing: x.id === editing,
           sources: svc.keySources(x.id).map((id) => ({ id, label: labels.get(id) ?? id })),
         };
       });
     },
+    editing: () => svc.editingId(),
+    leave: () => svc.stopEditing(),
     canAdd: () => svc.canAdd(),
     add: () => svc.add(),
     edit: (id) => svc.edit(id),
     setDefault: (id) => svc.setDefault(id),
-    remove: (id) => svc.remove(id),
-    copyKey: (from, to) => svc.copyKey(from, to),
+    remove: async (id) => tell(await svc.remove(id)),
+    copyKey: (from, to) => tell(svc.copyKey(from, to)),
   };
 }
 

@@ -1,19 +1,27 @@
 // The list "My AIs" in Obsidian's settings tab (ADR 0022 plan step 3): the rows in the description of one setting, "Add an
 // AI" as its button. The view draws the same list with src/ui/aiList.tsx; both read `AiListApi` (src/settingsAiList.ts).
+// The tab is drawn anew after each change, so the focus is set again as in the view: after "Set as default" on the row of
+// that AI, after "Remove" on "Add an AI".
 import type { Setting } from "obsidian";
 import { tr } from "./i18n";
-import { aiListApi, type AiListApi, type AiRow } from "./settingsAiList";
+import type { AiListApi, AiRow } from "./settingsAiList";
 import type { Row, RowContext } from "./settingsRows";
 import { settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 
+/** Focuses an element once the tab is drawn again. */
+function focusLater(selector: string) {
+  window.setTimeout(() => activeDocument.querySelector<HTMLElement>(selector)?.focus(), 0);
+}
+
 /** The settings tab: the list in the description of one row, "Add an AI" as its button. */
 export function aiListRow(ctx: RowContext): Row {
-  const api = aiListApi(ctx.plugin.aiService);
+  const api = ctx.store.aiList?.();
   return {
     name: tr(specById("aiList").name),
     desc: settingDesc(specById("aiList"), ctx.store),
     render: (s: Setting) => {
+      if (!api) return;
       s.descEl.createDiv({ cls: "rz-tab-ki-liste" }, (list) => {
         for (const r of api.rows()) drawRow(list, r, api, ctx);
       });
@@ -21,37 +29,43 @@ export function aiListRow(ctx: RowContext): Row {
         const editing = api.rows().find((r) => r.editing);
         s.descEl.createDiv({ cls: "rz-tab-ki-bearbeitet", text: tr("aiListEditing", { name: editing?.label ?? "" }) });
       }
-      s.addButton((b) =>
-        b
-          .setButtonText(tr("aiListAdd"))
+      s.addButton((b) => {
+        b.setButtonText(tr("aiListAdd"))
           .setDisabled(!api.canAdd())
           .setTooltip(api.canAdd() ? "" : tr("aiListLimit"))
           .onClick(async () => {
             await api.add();
             ctx.redraw();
-          }),
-      );
+          });
+        b.buttonEl.dataset.kiAdd = "";
+      });
     },
   };
 }
 
 /** One AI in the tab: name, mark, detail and key line, and its buttons. */
 function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
-  list.createDiv({ cls: `rz-tab-ki-zeile${r.editing ? " is-editing" : ""}` }, (row) => {
+  list.createDiv({ cls: `rz-tab-ki-zeile${r.editing ? " is-editing" : ""}`, attr: { "data-ki": r.id } }, (row) => {
     const text = row.createDiv({ cls: "rz-tab-ki-text" });
     text.createSpan({ cls: "rz-tab-ki-name", text: r.label });
     if (r.isDefault) text.createSpan({ cls: "rz-tab-ki-standard", text: ` · ${tr("aiListDefault")}` });
     text.createDiv({ text: r.detail });
     if (r.key) text.createDiv({ cls: r.keyWarn ? "mod-warning" : "", text: r.key });
     const buttons = row.createDiv({ cls: "rz-tab-ki-knoepfe" });
-    const button = (label: string, run: () => unknown, cta = false) => {
+    const button = (label: string, run: () => unknown, after?: string) => {
       const b = buttons.createEl("button", { text: label });
-      if (cta) b.addClass("mod-cta");
-      b.addEventListener("click", () => void Promise.resolve(run()).then(() => ctx.redraw()));
+      b.addEventListener(
+        "click",
+        () =>
+          void Promise.resolve(run()).then((ok) => {
+            ctx.redraw();
+            if (after && ok !== false) focusLater(after);
+          }),
+      );
       return b;
     };
     if (!r.editing) button(tr("aiListEdit"), () => api.edit(r.id));
-    if (!r.isDefault) button(tr("aiListMakeDefault"), () => api.setDefault(r.id));
+    if (!r.isDefault) button(tr("aiListMakeDefault"), () => api.setDefault(r.id), `[data-ki="${r.id}"] button`);
     for (const src of r.sources)
       if (r.key) button(tr("aiListUseKey", { name: src.label }), () => api.copyKey(src.id, r.id));
     const remove = buttons.createEl("button", { text: tr("aiListRemove"), cls: "mod-warning" });
@@ -62,7 +76,10 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
         remove.setText(tr("aiListRemoveConfirm", { name: r.label }));
         return;
       }
-      void api.remove(r.id).then(() => ctx.redraw());
+      void api.remove(r.id).then((ok) => {
+        ctx.redraw();
+        if (ok) focusLater("[data-ki-add]");
+      });
     });
   });
 }

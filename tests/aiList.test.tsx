@@ -30,13 +30,19 @@ function realService() {
     aiDefault: "main",
   };
   const secrets = new Map([["better-cooking-ai-key", "k1"]]);
+  /** `on`: the secret storage refuses every write. */
+  const lock = { on: false };
   const local = new Map<string, unknown>([["better-cooking-ai-key-host", "https://generativelanguage.googleapis.com"]]);
   const host: AiHost = {
     app: {
       loadLocalStorage: (k: string) => local.get(k),
       saveLocalStorage: (k: string, v: unknown) => void local.set(k, v),
       secretStorage: {
-        setSecret: (id: string, v: string) => void (v ? secrets.set(id, v) : secrets.delete(id)),
+        setSecret: (id: string, v: string) => {
+          if (lock.on) throw new Error("locked");
+          if (v) secrets.set(id, v);
+          else secrets.delete(id);
+        },
       } as never,
     },
     get settings() {
@@ -49,7 +55,7 @@ function realService() {
     },
     noteFormat: () => makeNoteFormat("en").format,
   };
-  return { svc: new AiService(host), settings: () => settings };
+  return { svc: new AiService(host), settings: () => settings, lock, secrets };
 }
 
 describe("the rows of the list", () => {
@@ -62,6 +68,55 @@ describe("the rows of the list", () => {
       ["Anthropic", "Anthropic · claude-x", false, false, "No key on this device"],
     ]);
     expect(rows[1].keyWarn).toBe(true);
+  });
+
+  it("names a new AI neutrally and a second model of one provider apart", async () => {
+    setLanguage("de");
+    const { svc } = realService();
+    await aiListApi(svc).add();
+    expect(aiListApi(svc).rows()[2].label).toBe("Neue KI");
+    setLanguage("en");
+    expect(aiListApi(svc).rows()[2].label).toBe("New AI");
+  });
+
+  it("says nothing about a key for an AI that needs none", async () => {
+    const local = {
+      ...NO_FLAT_AI,
+      aiPreset: "ollama",
+      aiProvider: "openai" as const,
+      aiEndpoint: "http://localhost:11434/v1",
+      aiModel: "llama",
+    };
+    const { svc } = realService();
+    await svc.saveFlat("ab12cd34", local);
+    expect(aiListApi(svc).rows()[1]).toMatchObject({ key: "", keyWarn: false });
+  });
+
+  it("tells the user when the secret storage refuses to remove a key or to copy one, and changes nothing", async () => {
+    setLanguage("en");
+    const { svc, lock, secrets, settings } = realService();
+    await svc.saveFlat("ab12cd34", { aiPreset: "gemini", aiProvider: "openai", aiEndpoint: gemini.aiEndpoint });
+    const told: string[] = [];
+    const api = aiListApi(svc, (m) => told.push(m));
+    lock.on = true;
+    expect(api.copyKey("main", "ab12cd34")).toBe(false);
+    expect(await api.remove("ab12cd34")).toBe(false);
+    expect(told).toEqual(["AI key could not be saved.", "AI key could not be saved."]);
+    expect(settings().aiProfiles).toHaveLength(2);
+    expect(secrets.get("better-cooking-ai-key")).toBe("k1");
+    lock.on = false;
+    expect(api.copyKey("main", "ab12cd34")).toBe(true);
+    expect(await api.remove("ab12cd34")).toBe(true);
+    expect(told).toHaveLength(2);
+  });
+
+  it("goes back to the default AI when the list is left", () => {
+    const { svc } = realService();
+    const api = aiListApi(svc);
+    api.edit("ab12cd34");
+    expect(api.editing()).toBe("ab12cd34");
+    api.leave();
+    expect(api.editing()).toBe("main");
   });
 
   it("says a new AI is not set up yet", async () => {
@@ -96,6 +151,8 @@ describe("the list in the view", () => {
       copyKey: vi.fn(() => true),
     };
     const api = {
+      editing: () => "main",
+      leave: vi.fn(),
       rows: () => [row({}), row({ id: "ab12cd34", label: "Claude", isDefault: false, editing: false })],
       canAdd: () => true,
       ...spy,
@@ -140,6 +197,61 @@ describe("the list in the view", () => {
         .find((b) => b.textContent?.includes("Gemini"))!
         .getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+
+  const click = (el: Element | null | undefined) => act(async () => void (el as HTMLElement).click());
+  const byLabel = (label: string) => g.root.querySelector(`button[aria-label="${label}"]`);
+
+  it("keeps Add an AI focusable at the limit: aria-disabled, no disabled, and a click does nothing", async () => {
+    const { api, spy } = fake();
+    await act(() => render(h(AiList, { api: { ...api, canAdd: () => false }, onChanged: vi.fn() }), g.root));
+    const add = g.root.querySelector<HTMLButtonElement>("[data-ki-add]")!;
+    expect(add.disabled).toBe(false);
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    await click(add);
+    expect(spy.add).not.toHaveBeenCalled();
+    expect(g.text()).toContain("5");
+  });
+
+  it("puts the focus on the row of the AI after Set as default, and on Add an AI after Remove", async () => {
+    const { api } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Set as default: Claude"));
+    expect(document.activeElement).toBe(g.root.querySelector('[data-ki="ab12cd34"]'));
+    await click(byLabel("Remove: Claude"));
+    await click(byLabel("Remove Claude and its key"));
+    expect(document.activeElement).toBe(g.root.querySelector("[data-ki-add]"));
+  });
+
+  it("leaves the focus where it is when the secret storage refused the removal", async () => {
+    const { api, spy } = fake();
+    spy.remove.mockResolvedValue(false);
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Remove: Claude"));
+    const remove = byLabel("Remove Claude and its key") as HTMLElement;
+    remove.focus();
+    await click(remove);
+    expect(spy.remove).toHaveBeenCalled();
+    expect(document.activeElement).toBe(remove);
+  });
+
+  it("draws Use the key of … like the other small buttons", async () => {
+    const { api } = fake();
+    const rows = () => [
+      row({}),
+      row({
+        id: "ab12cd34",
+        label: "Claude",
+        isDefault: false,
+        editing: false,
+        key: "No key",
+        keyWarn: true,
+        sources: [{ id: "main", label: "Gemini" }],
+      }),
+    ];
+    await act(() => render(h(AiList, { api: { ...api, rows }, onChanged: vi.fn() }), g.root));
+    const use = [...g.root.querySelectorAll("button")].find((b) => b.textContent === "Use the key of Gemini")!;
+    expect(use.className).toBe("rz-knopf rz-knopf-klein");
   });
 
   it("has no buttons without the list API (a store of a test)", async () => {

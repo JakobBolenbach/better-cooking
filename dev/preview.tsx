@@ -521,7 +521,7 @@ const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => re
 const settings = previewSettings({
   existing: q.has("bestehend"),
   render: () => renderPreview(),
-  ais: q.get("kis") === "2",
+  ais: Number(q.get("kis")) || 0,
   patch: { shopExperimental: priceOn, ...(q.get("varianten") === "2" ? { shopMaxStores: 2 } : {}) },
 });
 function renderPreview() {

@@ -1,4 +1,5 @@
 // The plugin as `SettingsStore` (src/settingsStore.ts): what the settings tab and the page "Settings" of the view read and write.
+import { Notice } from "obsidian";
 import { profileOfSecret, secretIdOf } from "./aiProfiles";
 import type BetterCookingPlugin from "./main";
 import { AI_KEY_ID } from "./ai";
@@ -66,7 +67,7 @@ export function pluginStore(p: BetterCookingPlugin): SettingsStore {
       p.aiService.bindAiKey(true, editing());
       void p.save({});
     },
-    aiList: () => aiListApi(p.aiService),
+    aiList: () => aiListApi(p.aiService, (m) => new Notice(m)),
     noteLang: () => p.noteLang(),
     noteFormat: () => p.noteFormat(),
   };

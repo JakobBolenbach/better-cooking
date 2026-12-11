@@ -254,6 +254,11 @@ function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | nul
       setCategory(null);
     }
   };
+  // The AI chosen in the list "My AIs" is for this category only: leaving it (or the page) goes back to the default AI.
+  useEffect(() => {
+    if (category !== "ai") return;
+    return () => p.store.aiList?.().leave();
+  }, [category]);
   // Esc goes back one level (step, category, list) before it leaves the page.
   const inside = !!(step || category || video);
   useEffect(() => {

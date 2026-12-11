@@ -220,12 +220,14 @@ export function profileEdit(
   return listPatch([...profiles, profileFromFlat(flat, id)], profiles.length ? settings.aiDefault : id);
 }
 
-/** A new profile with nothing set up yet; its name is empty, so it shows the suggestion of the preset chosen later. */
+/**
+ * A new profile with nothing set up yet; its name is empty, so it shows the suggestion of the preset chosen later. It is
+ * `main` while no profile has that id (only `main` is mirrored for older versions, and the fields and the guide make `main`
+ * on an empty list too), else it has a random id.
+ */
 export function newProfile(profiles: readonly AiProfile[], random: () => number = Math.random): AiProfile {
-  const id = newProfileId(
-    profiles.map((p) => p.id),
-    random,
-  );
+  const taken = profiles.map((p) => p.id);
+  const id = taken.includes(MAIN_ID) ? newProfileId(taken, random) : MAIN_ID;
   return { ...profileFromFlat(NO_FLAT_AI, id), name: "" };
 }
 
@@ -237,11 +239,11 @@ export const removedPatch = (s: { aiProfiles?: AiProfile[]; aiDefault: string },
   );
 
 /**
- * The names shown in the list and the picker: the profile's name, or the suggestion of its preset when it has none; equal
+ * The names shown in the list and the picker: the profile's name, or the suggestion of its preset when it has none (`unset` while nothing is set up); equal
  * names (after a merge, or two profiles of one provider) are told apart by the model, else by a number (ADR 0022 decision 1).
  */
-export function profileLabels(profiles: readonly AiProfile[]): Map<string, string> {
-  const base = profiles.map((p) => p.name || suggestedName(flatOf(p)));
+export function profileLabels(profiles: readonly AiProfile[], unset = "New AI"): Map<string, string> {
+  const base = profiles.map((p) => p.name || (flatSetUp(flatOf(p)) ? suggestedName(flatOf(p)) : unset));
   return new Map(
     profiles.map((p, i) => {
       const same = profiles.filter((_, j) => base[j] === base[i]);

@@ -25,6 +25,7 @@ import {
   type AiProfile,
   type FlatAi,
 } from "./aiProfiles";
+import { tr } from "./i18n";
 import type { TestResult } from "./aiTest";
 import { haveWithAi, suggestWithAi, testConnection } from "./aiImport";
 import type { NoteFormat, NoteLang } from "./noteFormat";
@@ -188,9 +189,14 @@ export class AiService {
     this.editing = id;
   }
 
+  /** The settings category is left: the rows edit the default AI again (the choice does not outlast the screen). */
+  stopEditing() {
+    this.editing = "";
+  }
+
   /** The names shown for the profiles (src/aiProfiles.ts `profileLabels`). */
   labels(): Map<string, string> {
-    return profileLabels(this.profiles());
+    return profileLabels(this.profiles(), tr("aiListNewAi"));
   }
 
   /** The state of a profile's key on this device, for the list: none needed, saved and bound, missing, or bound elsewhere. */

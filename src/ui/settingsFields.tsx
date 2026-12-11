@@ -45,9 +45,16 @@ const describedBy = (id: string, brief: boolean) => `${brief ? `${id}-d ` : ""}$
  * text that is not valid yet is left alone and only judged when the field is left), and at once when the field is left, the page
  * is closed (unmount) or the app goes to the background (`pagehide`, `visibilitychange`), so a draft is not lost. `save` resolves
  * to whether the text was written; a text that was not written stays in the field, and so stays pending for the next flush.
+ * `scope` says whose value the field shows (the AI being edited): when it changes, a draft that was not written is dropped, so
+ * it does not go to the other AI.
  */
-function useDraft(shown: string, save: (text: string, final: boolean) => Promise<boolean> | boolean) {
-  const [draft, setDraft] = useState<string | null>(null);
+function useDraft(
+  shown: string,
+  save: (text: string, final: boolean) => Promise<boolean> | boolean,
+  scope = "",
+  onScope?: () => void,
+) {
+  const [draft, setDraft] = useState<{ scope: string; text: string } | null>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
   /** The save that runs now, and the result of the last one: a flush with nothing new answers with these. */
@@ -73,6 +80,15 @@ function useDraft(shown: string, save: (text: string, final: boolean) => Promise
     if (ok && pending.current === text) pending.current = null;
     return ok;
   };
+  const was = useRef(scope);
+  useEffect(() => {
+    if (was.current === scope) return;
+    was.current = scope;
+    window.clearTimeout(timer.current);
+    pending.current = null;
+    lastOk.current = true;
+    onScope?.();
+  }, [scope]);
   useEffect(() => {
     const away = () => void flush();
     const hidden = () => activeDocument.visibilityState === "hidden" && away();
@@ -85,9 +101,9 @@ function useDraft(shown: string, save: (text: string, final: boolean) => Promise
     };
   }, []);
   return {
-    text: draft ?? shown,
+    text: draft && draft.scope === scope ? draft.text : shown,
     type: (text: string) => {
-      setDraft(text);
+      setDraft({ scope, text });
       pending.current = text;
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(false), SAVE_AFTER_MS);
@@ -98,6 +114,9 @@ function useDraft(shown: string, save: (text: string, final: boolean) => Promise
     },
   };
 }
+
+/** The AI the AI rows show now (""  for a store without the list): the scope of a draft. */
+const editedAi = (store: SettingsStore) => store.aiList?.().editing() ?? "";
 
 /** The short sentence, "More" with the long explanation, and the line for a hint that is announced when it changes. */
 function Frame(p: {
@@ -224,14 +243,19 @@ function TextField(p: Of<"text">) {
   const id = idOf(p.spec);
   const [hint, setHint] = useState("");
   const stored = String(settingValue(p.spec, p.store));
-  const d = useDraft(stored, async (text, final) => {
-    if (text === stored) return true;
-    const r = await commitSetting(p.spec, p.store, text);
-    // While typing, a text that is not valid yet says nothing; it is judged when the field is left.
-    if (r.saved || final) setHint(r.hint ?? "");
-    if (r.saved) p.onSaved();
-    return r.saved;
-  });
+  const d = useDraft(
+    stored,
+    async (text, final) => {
+      if (text === stored) return true;
+      const r = await commitSetting(p.spec, p.store, text);
+      // While typing, a text that is not valid yet says nothing; it is judged when the field is left.
+      if (r.saved || final) setHint(r.hint ?? "");
+      if (r.saved) p.onSaved();
+      return r.saved;
+    },
+    editedAi(p.store),
+    () => setHint(""),
+  );
   return (
     <div class="rz-feld rz-set-feld">
       <Label spec={p.spec} />
@@ -260,12 +284,17 @@ function Lines(p: Of<"lines">) {
   const stored = String(settingValue(p.spec, p.store));
   // The warnings are announced when the text is saved, not on every key.
   const [hint, setHint] = useState<string | null>(null);
-  const d = useDraft(stored, async (text) => {
-    if (text !== stored) await commitSetting(p.spec, p.store, text);
-    setHint(p.spec.hints(p.store, text).join(" "));
-    p.onSaved();
-    return true;
-  });
+  const d = useDraft(
+    stored,
+    async (text) => {
+      if (text !== stored) await commitSetting(p.spec, p.store, text);
+      setHint(p.spec.hints(p.store, text).join(" "));
+      p.onSaved();
+      return true;
+    },
+    editedAi(p.store),
+    () => setHint(null),
+  );
   return (
     <div class="rz-feld rz-set-feld">
       <Label spec={p.spec} />

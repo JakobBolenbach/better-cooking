@@ -32,6 +32,11 @@ export class BetterCookingSettingTab extends PluginSettingTab {
     };
   }
 
+  /** The tab is left: the AI rows edit the default AI again next time (the choice of an AI in the list does not outlast it). */
+  hide() {
+    this.ctx.plugin.aiService.stopEditing();
+  }
+
   getSettingDefinitions(): SettingDefinitionItem[] {
     this.refreshers = [];
     return this.groups().map((g) => ({

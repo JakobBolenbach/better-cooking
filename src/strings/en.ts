@@ -416,6 +416,7 @@ export const en: Record<Key, string> = {
   aiListRemoveConfirm: "Remove {name} and its key",
   aiListUseKey: "Use the key of {name}",
   aiListNotSetUp: "Not set up yet",
+  aiListNewAi: "New AI",
   aiListNoKey: "No key on this device",
   aiListKeyForeign: "The key belongs to another address",
   aiListKeyUnconfirmed: "Key not confirmed yet",

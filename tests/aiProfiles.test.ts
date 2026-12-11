@@ -11,7 +11,9 @@ import {
   profileEdit,
   keptKeyProfile,
   mirrorOf,
+  newProfile,
   newProfileId,
+  profileOfSecret,
   profileFromFlat,
   profileIdValid,
   secretIdOf,
@@ -52,6 +54,29 @@ describe("ids and stored names", () => {
     const id = newProfileId(["aaaaaaaa"], () => draws[n++ % draws.length]);
     expect(id).not.toBe("aaaaaaaa");
     expect(profileIdValid(id)).toBe(true);
+  });
+
+  it("makes a new profile main while no profile has that id, else a random id", () => {
+    expect(newProfile([]).id).toBe(MAIN_ID);
+    expect(newProfile([profileFromFlat(gemini, "ab12cd34")]).id).toBe(MAIN_ID);
+    const next = newProfile([profileFromFlat(gemini, MAIN_ID)]);
+    expect(next.id).not.toBe(MAIN_ID);
+    expect(profileIdValid(next.id)).toBe(true);
+  });
+
+  it("tells the profile a secret belongs to, and none for any other secret", () => {
+    expect(profileOfSecret("better-cooking-ai-key")).toBe(MAIN_ID);
+    expect(profileOfSecret("better-cooking-ai-key-ab12cd34")).toBe("ab12cd34");
+    // A profile that is not valid, `main` in the long form, and secrets of other features.
+    for (const other of [
+      "better-cooking-ai-key-AB12",
+      "better-cooking-ai-key-main",
+      "better-cooking-ai-key-",
+      "rezepte-claude-token",
+      "",
+    ])
+      expect(profileOfSecret(other), other).toBeUndefined();
+    for (const id of [MAIN_ID, "ab12cd34"]) expect(profileOfSecret(secretIdOf(id))).toBe(id);
   });
 
   it("keeps the old secret and binding names for main, one per id for the others", () => {

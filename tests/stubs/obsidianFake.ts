@@ -62,6 +62,9 @@ export class FakeControl {
   setDisabled() {
     return this;
   }
+  setTooltip() {
+    return this;
+  }
   onChange(f: (v: never) => unknown) {
     this.handler = f;
     return this;
