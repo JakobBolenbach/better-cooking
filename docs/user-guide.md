@@ -174,7 +174,7 @@ Tap a duration in a step to start a timer. Several timers can run at once.
 
 ## Adding recipes (import)
 
-Press **Fetch recipe** in the sidebar (or run the command **Fetch recipe from link or text**) and paste a link or the recipe text. The dialog tells you what it detected and how the recipe will be read, before you start. If the same source is already in your collection, it says so and offers **Open** or **Fetch again anyway**.
+Press **Fetch recipe** in the sidebar (or run the command **Fetch recipe from link or text**) and paste a link or the recipe text. The dialog tells you what it detected and how the recipe will be read, before you start. If the same source is already in your collection, it says so and offers **Open** or **Fetch again anyway**. Where your own AI reads (a pasted text, a page without recipe data, a social media post with the AI), and you have set up more than one AI, **with: …** stands beside **Fetch**; the AI you choose there gets the text, and no other. The choice is remembered on this device. Where the AI is not used (a page with recipe data) nothing is shown, and nothing goes to an AI.
 
 ### Which way is used
 
@@ -280,7 +280,7 @@ An improvement is never a rewrite behind your back:
 
 **⋯ → Something wrong? Fetch again with feedback** lets you write what is wrong, up to 1000 characters, for example "The oven must be at 200 °C, not 180 °C." What happens depends on your setup:
 
-- **Your own AI is set up:** the AI reads the page (or the post's caption, or the note's own text) again together with your feedback. You see the usual change list and nothing is written until you tap **Update**.
+- **Your own AI is set up:** the AI reads the page (or the post's caption, or the note's own text) again together with your feedback. With more than one AI set up, **with: …** stands beside **Read again with my AI**; the AI you choose gets the text. You see the usual change list and nothing is written until you tap **Update**.
 - **Only Claude or GitHub:** the button **Send to Claude** (or **Send to GitHub Action**) starts an improvement with your feedback. The result arrives as an improvement as described above. Until then the recipe says "open".
 - **Nothing set up:** the dialog offers **Edit by hand**.
 
@@ -404,7 +404,7 @@ The plugin has no scanner and no text recognition of its own, so it cannot read 
 
 Both pickers take PNG, JPEG, WebP and, where your device decodes it, HEIC, besides PDF. Choose the picture and the page shows **Read with my AI**; **nothing is sent until you tap it**. The same offer appears for a PDF without a text layer and for a PDF with text that no layout of the plugin can read (the messages "The total was not found", "No item lines were found", "The plugin does not know this layout yet").
 
-- **What goes to your provider:** the picture, cut into at most 8 overlapping strips (crop the photo to the receipt first: it saves quota and reads more exactly), in one request to the provider you set up under **Settings**, **AI and import** (the page names it). The picture shows **everything printed on the receipt, the digits of your card, your loyalty number and the TSE data included**, and all of it goes to that provider; its terms apply and your quota is used. The plugin asks the AI for the lines only and never stores card digits, loyalty number, TSE data, cashier or address, except in the original picture or PDF if you keep it.
+- **What goes to your provider:** the picture, cut into at most 8 overlapping strips (crop the photo to the receipt first: it saves quota and reads more exactly), in one request to the AI you chose for it, out of those you set up under **Settings**, **AI and import** (the page names its provider and model; with more than one AI set up, **with: …** stands beside **Read with my AI** and lists the AIs that are ready here and take pictures, a model that may not take pictures is marked "not sure"; if your default has a model for text only, the first AI that takes pictures is preselected and a line says why). The picture shows **everything printed on the receipt, the digits of your card, your loyalty number and the TSE data included**, and all of it goes to that provider; its terms apply and your quota is used. The plugin asks the AI for the lines only and never stores card digits, loyalty number, TSE data, cashier or address, except in the original picture or PDF if you keep it.
 - **Which AI:** Anthropic, OpenAI or an OpenAI compatible address such as Gemini, with a model that takes pictures. If your model takes none (many local models, text models of Groq or Cohere), or no AI is set up, the page says so and nothing is sent. For a local or own server the plugin cannot know; the request is made and the provider's answer says if it failed.
 - **Limits:** a picture up to 15 MB; a very long picture is refused (more than 8 strips, about 8900 px at 1000 px width), and so is one that is still over 4 MB a strip or 12 MB in all (6 MB on a phone) after it was made smaller. If the answer of the AI is cut off, the receipt is too long for one request: split or crop the picture. One request per receipt and no automatic retry: if the answer is not a receipt, nothing is retried; tap again if you want another try.
 - **The review:** the lines are shown like those of a PDF and are only a proposal, with a note to compare them with the receipt. The check against the printed total works as before; the note says `ai-photo` as its source and the AI model as the reader. The original picture is kept only if you tick the box.
@@ -540,7 +540,7 @@ You can set up more than one AI, for example Gemini with one key and Anthropic w
 
 - **Add an AI** adds one (at most 5) and selects it; the fields below it (provider, address, model, key, test, pictures) and **Change AI** then belong to that AI. Tap another AI in the list (in Obsidian's settings: **Edit**) to change that one.
 - The star (**Set as default**) makes an AI the default.
-- Where an AI action offers a choice (translation and **What can I cook?** so far), **with: …** beside its button names the AI that gets your data. Without a choice the default is used; if it has no key on this device, the first AI that has one.
+- Where an AI action offers a choice (the import, **Fetch again** and the feedback, translation, **What can I cook?** and the receipt pictures), **with: …** beside its button names the AI that gets your data. Without a choice the default is used; if it has no key on this device, the first AI that has one.
 - The bin (**Remove**) asks once more and then removes the AI together with its key on this device. A key is removed only by your own click on this device (the bin, or **Remove** at the key field), never by a sync.
 - Each AI has its own key, stored on this device only and sent only to that AI's address. For a second model of the same provider, **Use the key of …** copies the key you already saved.
 - The list syncs with your settings, the keys do not: on another device an AI shows "No key on this device" until you enter its key there. If the default AI has no key on a device, actions there use the first AI that has one.
