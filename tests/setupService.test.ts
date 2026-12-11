@@ -258,7 +258,7 @@ describe("the own AI", () => {
     expect(await t.service.host().useAi({ preset: "mistral", key: "new-key" })).toBe(true);
     expect(t.secrets.get("better-cooking-ai-key")).toBe("new-key");
     expect(t.local.get("better-cooking-ai-key-host")).toBeNull();
-    expect(t.plugin.aiService.aiKeyUse().state).not.toBe("ok");
+    expect(t.plugin.aiService.aiKeyUse(undefined, undefined, "main").state).not.toBe("ok");
   });
   it("when the secret storage fails nothing else is written and the answer is no", async () => {
     const t = fakePlugin({ settings: { ...openai, processor: "none" } });
