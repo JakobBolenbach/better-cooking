@@ -343,13 +343,13 @@ export default class BetterCookingPlugin extends Plugin {
   }
 
   /** Saves a recipe idea as a new note with the full recipe from the own AI; returns its path. */
-  saveIdea(idea: Idea) {
-    return saveIdea(this, idea);
+  saveIdea(idea: Idea, aiId?: string) {
+    return saveIdea(this, idea, aiId);
   }
 
   /** Translates a recipe note with the own AI into a new note; returns its path. */
-  translateRecipe(original: Recipe, language: string) {
-    return translateRecipe(this, original, language);
+  translateRecipe(original: Recipe, language: string, aiId?: string) {
+    return translateRecipe(this, original, language, aiId);
   }
 
   /** Start a new recipe: read a recipe website itself, ask the own AI, or send a job to Claude or GitHub (src/recipeImport.ts). */

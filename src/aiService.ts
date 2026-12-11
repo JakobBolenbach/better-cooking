@@ -6,7 +6,10 @@ import type { App } from "obsidian";
 import { aiReady, type AiSettings } from "./ai";
 import { pictureAnswer, pictureChoice, pictureQuestion } from "./aiImage";
 import { candidateKeyUse, keyOrigin, keyUse, type KeyUse } from "./aiKeyBinding";
+import { AI_KINDS, pickFor, withChoice, readChoices, type AiKind, type AiPick } from "./aiChoice";
 import { aiKeyNeeded, currentPreset, presetName } from "./aiPresets";
+import { visionSupport } from "./aiVision";
+import { LOCAL_KEYS } from "./localKeys";
 import {
   MAIN_ID,
   MAX_PROFILES,
@@ -155,28 +158,58 @@ export class AiService {
     return { ...this.flat(id), findPhotos: this.p.settings.findPhotos };
   }
 
-  /** "What can I cook?" (#249): the ingredients named in a text, read by the own AI (only on the user's click). */
-  readHave(text: string, lang: NoteLang) {
-    const u = this.use();
+  /** The AI of a request: the one the picker named if it is still set up, else the one an action uses without a choice. */
+  resolve(id?: string): string {
+    return id && this.profiles().some((x) => x.id === id) ? id : this.useId();
+  }
+
+  /**
+   * The choice for a kind of action (ADR 0022 decision 2): which AIs fit, which is chosen (the one remembered on this device
+   * for the kind, else the default) and what the picker shows. Read again at every render and at the click.
+   */
+  choice(kind: AiKind): AiPick {
+    const labels = this.labels();
+    const all = this.profiles().map((x) => ({
+      id: x.id,
+      label: labels.get(x.id) ?? x.name,
+      ready: this.ready(x.id),
+      vision: visionSupport(this.flat(x.id)),
+    }));
+    return pickFor(kind, all, this.defaultId(), readChoices(this.p.app.loadLocalStorage(LOCAL_KEYS.aiChoice))[kind]);
+  }
+
+  /** The user chose an AI for a kind of action: remembered on this device (never in data.json). */
+  remember(kind: AiKind, id: string) {
+    if (!AI_KINDS.includes(kind) || !this.profiles().some((x) => x.id === id)) return;
+    this.p.app.saveLocalStorage(
+      LOCAL_KEYS.aiChoice,
+      withChoice(this.p.app.loadLocalStorage(LOCAL_KEYS.aiChoice), kind, id),
+    );
+  }
+
+  /** "What can I cook?" (#249): the ingredients named in a text, read by the chosen AI (only on the user's click). */
+  readHave(text: string, lang: NoteLang, id?: string) {
+    const u = this.use(this.resolve(id));
     return haveWithAi(u.ai, u.key, text, lang);
   }
 
-  /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the own AI (only on the user's click). */
-  suggestRecipes(items: string[], given: string[]) {
-    const u = this.use();
+  /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the chosen AI (only on the user's click). */
+  suggestRecipes(items: string[], given: string[], id?: string) {
+    const u = this.use(this.resolve(id));
     return suggestWithAi(u.ai, u.key, items, this.p.noteFormat().lang, given);
   }
 
-  /** What to ask before the first picture of the own AI (its price); undefined: nothing to ask (ADR 0013). */
-  pictureQuestion() {
-    return pictureQuestion(this.ai(), pictureChoice(this.ai(), this.flat()).mode);
+  /** What to ask before the first picture of the chosen AI (its price); undefined: nothing to ask (ADR 0013). */
+  pictureQuestion(id?: string) {
+    const u = this.resolve(id);
+    return pictureQuestion(this.ai(u), pictureChoice(this.ai(u), this.flat(u)).mode);
   }
 
   /** The user's answer to the cost question: remembered in the picture settings of the AI that asked. */
-  async answerPictures(on: boolean) {
-    const id = this.useId();
-    const s = pictureAnswer(this.ai(id), this.flat(id), on);
-    await this.saveProfile(id, { pictures: s.aiPictures, imageModel: s.aiImageModel, picturesFor: s.aiPicturesFor });
+  async answerPictures(on: boolean, id?: string) {
+    const u = this.resolve(id);
+    const s = pictureAnswer(this.ai(u), this.flat(u), on);
+    await this.saveProfile(u, { pictures: s.aiPictures, imageModel: s.aiImageModel, picturesFor: s.aiPicturesFor });
   }
 
   /** The profile the settings rows edit: the one chosen with "Edit", else the default. */

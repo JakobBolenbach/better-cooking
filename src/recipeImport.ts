@@ -21,15 +21,16 @@ import { tr } from "./i18n";
 /** The answer of a job request: `job` is the ID of the new job. */
 export type SentJob = { ok: boolean; warning?: boolean; message?: string; job?: string; unsure?: true };
 
-/** Translates a recipe note with the own AI into a new note; returns its path. */
+/** Translates a recipe note with the AI the user chose for it (`aiId`) into a new note; returns its path. */
 export async function translateRecipe(
   p: BetterCookingPlugin,
   original: Recipe,
   language: string,
+  aiId?: string,
 ): Promise<{ ok: boolean; message?: string; path?: string }> {
   const format = p.noteFormat();
   const folder = await p.writeFolder();
-  const u = p.aiService.use();
+  const u = p.aiService.use(p.aiService.resolve(aiId));
   const r = await translateWithAi(p.app, folder, u.ai, u.key, original, language, p.extraProperties(format), format);
   if (r.status === "fehler") return { ok: false, message: r.message };
   new Notice(tr("translated", { title: r.title }));
@@ -39,10 +40,11 @@ export async function translateRecipe(
 /** One idea is saved at a time (a second click, or the section left and opened again, must not write the note twice). */
 let savingIdea = false;
 
-/** Saves a recipe idea of the own AI as a new recipe note (#249); returns its path and what to tell the user. */
+/** Saves a recipe idea of the AI the user chose (`aiId`) as a new recipe note (#249); returns its path and what to tell the user. */
 export async function saveIdea(
   p: BetterCookingPlugin,
   idea: Idea,
+  aiId?: string,
 ): Promise<{ ok: boolean; message?: string; path?: string }> {
   if (savingIdea) return { ok: false, message: tr("cookIdeaBusy") };
   savingIdea = true;
@@ -50,7 +52,7 @@ export async function saveIdea(
     const format = p.noteFormat();
     const folder = await p.writeFolder();
     // The text and the cover picture of one click come from the same AI (ADR 0022 decision 2).
-    const u = p.aiService.use();
+    const u = p.aiService.use(p.aiService.resolve(aiId));
     const r = await saveIdeaWithAi(
       p.app,
       folder,
