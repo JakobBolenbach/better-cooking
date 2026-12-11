@@ -115,6 +115,7 @@ export class SetupService {
           model: edited().aiModel,
         };
       },
+      wholeGuide: () => p.aiService.stopEditing(),
       setLanguage: (language) => void p.save({ language }),
       setNoteFormat: (noteFormat) => void p.save({ noteFormat }),
       setFolder: async (path, create) => {

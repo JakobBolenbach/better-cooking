@@ -216,6 +216,15 @@ describe("the own AI", () => {
     expect(t.local.get("better-cooking-ai-key-host")).toBe("https://api.openai.com");
     expect(t.plugin.settings.aiPreset).toBe("");
   });
+  it("the whole guide sets up the default AI, not the one chosen in the list", async () => {
+    const t = fakePlugin({ editing: "ab12cd34", key: { value: "key-main", origin: "https://api.openai.com" } });
+    const host = t.service.host();
+    host.wholeGuide?.();
+    expect(await host.useAi({ preset: "mistral", key: "key-new" }, { keepWay: true })).toBe(true);
+    expect(t.flatSaves.map(([id]) => id)).toEqual(["main"]);
+    expect(t.secretWrites).toEqual([["better-cooking-ai-key", "key-new"]]);
+    expect(t.others.has("ab12cd34")).toBe(false);
+  });
   it("Use this AI writes the processor when another way is chosen", async () => {
     const { service, plugin } = fakePlugin({ settings: { processor: "none" } });
     expect(await service.host().useAi({ preset: "mistral", key: "key-123" })).toBe(true);

@@ -38,6 +38,7 @@ export function fakePlugin(o: FakeOptions = {}) {
   // The AIs other than `main`: their flat keys (those of `main` are the settings), and every write of a profile, with its id.
   const others = new Map<string, Partial<Settings>>();
   const flatSaves: [string, Partial<Settings>][] = [];
+  let editing = o.editing;
   const flatOf = (id: string): Settings => (id === MAIN_ID ? settings : { ...DEFAULTS, ...others.get(id) });
   const ai = (id = MAIN_ID): AiSettings => {
     const f = flatOf(id);
@@ -89,7 +90,10 @@ export function fakePlugin(o: FakeOptions = {}) {
     secret: (id: string) => secrets.get(id) ?? null,
     aiService: {
       defaultId: () => "main",
-      editingId: () => o.editing ?? MAIN_ID,
+      editingId: () => editing ?? MAIN_ID,
+      stopEditing: () => {
+        editing = undefined;
+      },
       saveFlat: (id: string, change: Partial<Settings>) => {
         flatSaves.push([id, change]);
         if (id === MAIN_ID) return plugin.save(change);
