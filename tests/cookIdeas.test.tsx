@@ -60,7 +60,7 @@ describe("ideas from your AI", () => {
     const { full } = await mount({});
     await type("I have some cream and spaghetti");
     await g.click("Suggest recipes");
-    expect(full.suggest).toHaveBeenCalledWith(["cream", "spaghetti"], []);
+    expect(full.suggest).toHaveBeenCalledWith(["cream", "spaghetti"], [], undefined);
     expect(titles()).toEqual(["One", "Two", "Three"]);
     const card = g.root.querySelector(".rz-da-idee")!.textContent;
     expect(card).toContain("One, quick.");
@@ -77,7 +77,7 @@ describe("ideas from your AI", () => {
     await type("cream");
     await g.click("Suggest recipes");
     await g.click("More suggestions");
-    expect(suggest).toHaveBeenLastCalledWith(["cream"], ["One", "Two"]);
+    expect(suggest).toHaveBeenLastCalledWith(["cream"], ["One", "Two"], undefined);
     expect(titles()).toEqual(["One", "Two", "Three"]);
   });
   it("shows an error and keeps the ideas", async () => {
@@ -109,7 +109,7 @@ describe("ideas from your AI", () => {
     await g.click("Suggest recipes");
     await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[1].click());
     await act(() => Promise.resolve());
-    expect(full.save).toHaveBeenCalledWith(idea("Two"));
+    expect(full.save).toHaveBeenCalledWith(idea("Two"), undefined);
     expect(p.onRecipe).toHaveBeenCalledWith("Recipes/New.md");
     expect(g.root.querySelector(".rz-sr")?.textContent).toBe("“Two” is saved as a recipe.");
   });
@@ -135,7 +135,7 @@ describe("ideas from your AI", () => {
     expect(titles()).toEqual([]);
     expect(g.button("Suggest recipes")).toBeDefined();
     await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenLastCalledWith(["cream", "eggs"], []);
+    expect(suggest).toHaveBeenLastCalledWith(["cream", "eggs"], [], undefined);
     await type("cream, eggs, ham");
     await act(async () => done({ ok: true, ideas: [idea("Late")] }));
     expect(titles()).toEqual([]);
@@ -246,7 +246,7 @@ describe("ideas from your AI", () => {
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
       await act(async () => undefined);
-      expect(pic.answer).toHaveBeenCalledWith(true);
+      expect(pic.answer).toHaveBeenCalledWith(true, undefined);
       expect(full.save).toHaveBeenCalledTimes(1);
       expect(g.root.querySelector(".rz-da-frage")).toBeNull();
     });
@@ -256,7 +256,7 @@ describe("ideas from your AI", () => {
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-idee button")[0].click());
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[1].click());
       await act(async () => undefined);
-      expect(pic.answer).toHaveBeenCalledWith(false);
+      expect(pic.answer).toHaveBeenCalledWith(false, undefined);
       expect(full.save).toHaveBeenCalledTimes(1);
     });
     it("a provider change while the question stands: the new price is shown and the answer is not taken yet", async () => {
@@ -277,7 +277,7 @@ describe("ideas from your AI", () => {
       expect(full.save).not.toHaveBeenCalled();
       await act(() => g.root.querySelectorAll<HTMLButtonElement>(".rz-da-frage button")[0].click());
       await act(async () => undefined);
-      expect(pic.answer).toHaveBeenCalledWith(true);
+      expect(pic.answer).toHaveBeenCalledWith(true, undefined);
       expect(full.save).toHaveBeenCalledTimes(1);
     });
     it("a provider that cannot make pictures any more: no answer is stored, the recipe is saved", async () => {

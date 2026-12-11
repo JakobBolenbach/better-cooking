@@ -14,6 +14,7 @@ import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
+import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useCookAiRead, type CookRead } from "./cookAiRead";
 
 export type { CookRead };
@@ -33,6 +34,8 @@ export function CookPage(p: {
   read?: CookRead;
   /** The ideas of the own AI below the results; unset without one (then there is no section). */
   ideas?: CookIdeasApi;
+  /** The choice of the AI for reading and for the ideas (ADR 0022); unset without a plugin. */
+  aiChoice?: AiChoiceApi;
   onBack: () => void;
 }) {
   const [input, setInput] = useState("");
@@ -40,7 +43,9 @@ export function CookPage(p: {
   const [said, setSaid] = useState("");
   // The chips the user took away; what the AI read is in `ai`.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()));
+  // One choice for reading and ideas (one kind): changing it at one of them changes the other.
+  const choice = useAiPick(p.aiChoice);
+  const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()), choice.now);
   const { aiItems, aiAdded } = ai;
   // Where the focus goes after a chip was taken away.
   const field = useRef<HTMLTextAreaElement>(null);
@@ -150,17 +155,18 @@ export function CookPage(p: {
       )}
       {p.read && (
         <div class="rz-da-ki">
+          <AiPicker pick={choice.pick} choose={choice.choose} id="rz-da-ki-wahl" name={tr("aiPickRead")} />
           <button
             type="button"
             class={ai.primary ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
             aria-disabled={ai.busy}
-            aria-describedby="rz-da-ki-hinweis"
+            aria-describedby={describedBy("rz-da-ki-hinweis", pickHint(choice.pick, "rz-da-ki-wahl"))}
             onClick={() => void ai.readWithAi()}
           >
             {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
           </button>
           <span id="rz-da-ki-hinweis" class="rz-leise">
-            {tr("cookAiNote")}
+            {tr(choice.pick && choice.pick.show !== "none" ? "cookAiNoteChosen" : "cookAiNote")}
           </span>
         </div>
       )}
@@ -217,7 +223,7 @@ export function CookPage(p: {
           );
         })}
       </ul>
-      {p.ideas && <CookIdeas api={p.ideas} items={items} onOpen={p.onRecipe} say={setSaid} />}
+      {p.ideas && <CookIdeas api={p.ideas} items={items} choice={choice} onOpen={p.onRecipe} say={setSaid} />}
     </div>
   );
 }

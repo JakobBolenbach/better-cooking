@@ -8,21 +8,30 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { readingKey } from "../haveCompare";
 import { tr } from "../i18n";
 import type { Idea } from "../suggestAi";
+import { AiPicker, describedBy, pickHint, type AiPickState } from "./aiPicker";
 import { PictureQuestion, usePictureQuestion, type PictureApi } from "./cookPictureQuestion";
 
 /** What the host gives the section: the own AI's two requests. */
 export interface CookIdeasApi {
-  suggest: (items: string[], given: string[]) => Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }>;
-  /** Saves an idea as a recipe note; the path of the new note. */
-  save: (idea: Idea) => Promise<{ ok: boolean; message?: string; path?: string }>;
+  suggest: (
+    items: string[],
+    given: string[],
+    aiId: string | undefined,
+  ) => Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }>;
+  /** Saves an idea as a recipe note; the path of the new note. Text and cover picture come from the AI `aiId` (ADR 0022 decision 2). */
+  save: (idea: Idea, aiId: string | undefined) => Promise<{ ok: boolean; message?: string; path?: string }>;
   /** Pictures from the own AI (ADR 0013): the question about the cost before the first one. */
   picture?: PictureApi;
 }
+
+const PICK_ID = "rz-da-ideen-wahl";
 
 export function CookIdeas(p: {
   api: CookIdeasApi;
   /** The ingredients understood now (the chips). */
   items: string[];
+  /** The choice of the AI (ADR 0022), shared with the reading of the page: the same kind of action. */
+  choice: AiPickState;
   onOpen: (path: string) => void;
   /** Announces a result for screen readers. */
   say: (text: string) => void;
@@ -52,6 +61,8 @@ export function CookIdeas(p: {
   }, [key]);
   const ask = async () => {
     if (lock.current || p.items.length === 0) return;
+    const aiNow = p.choice.now();
+    if (aiNow === null) return;
     lock.current = true;
     const asked = key;
     setBusy(true);
@@ -60,6 +71,7 @@ export function CookIdeas(p: {
       .suggest(
         p.items,
         ideas.map((i) => i.title),
+        aiNow,
       )
       .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     lock.current = false;
@@ -73,10 +85,12 @@ export function CookIdeas(p: {
   };
   const write = async (idea: Idea, n: number) => {
     if (lock.current) return;
+    const aiNow = p.choice.now();
+    if (aiNow === null) return;
     lock.current = true;
     setSaving(n);
     setError("");
-    const r = await p.api.save(idea).catch(() => ({ ok: false, message: tr("cookAiFailed"), path: undefined }));
+    const r = await p.api.save(idea, aiNow).catch(() => ({ ok: false, message: tr("cookAiFailed"), path: undefined }));
     lock.current = false;
     if (!alive.current) return;
     setSaving(null);
@@ -85,25 +99,36 @@ export function CookIdeas(p: {
       p.onOpen(r.path);
     } else setError(r.message ?? tr("cookAiFailed"));
   };
-  const q = usePictureQuestion({ picture: p.api.picture, locked: () => lock.current, write, say: p.say, reset: key });
+  // The question goes with the ingredients and when another AI is chosen (it was asked for the price of the first one).
+  const q = usePictureQuestion({
+    picture: p.api.picture,
+    aiId: p.choice.now,
+    locked: () => lock.current,
+    write,
+    say: p.say,
+    reset: `${key}\n${p.choice.pick?.id ?? ""}`,
+  });
   const working = busy || saving !== null;
+  const hint = pickHint(p.choice.pick, PICK_ID);
+  const chosen = !!p.choice.pick && p.choice.pick.show !== "none";
   return (
     <section class="rz-da-ideen" aria-labelledby="rz-da-ideen-titel">
       <h3 id="rz-da-ideen-titel" class="rz-da-ideen-titel" tabIndex={-1}>
         {tr("cookIdeasTitle")}
       </h3>
       <div class="rz-da-ki">
+        <AiPicker pick={p.choice.pick} choose={p.choice.choose} id={PICK_ID} name={tr("aiPickSuggest")} />
         <button
           type="button"
           class="rz-knopf rz-knopf-klein"
           aria-disabled={working || p.items.length === 0}
-          aria-describedby="rz-da-ideen-hinweis"
+          aria-describedby={describedBy("rz-da-ideen-hinweis", hint)}
           onClick={() => void ask()}
         >
           {busy ? tr("cookIdeasAsking") : ideas.length ? tr("cookIdeasMore") : tr("cookIdeasAsk")}
         </button>
         <span id="rz-da-ideen-hinweis" class="rz-leise">
-          {p.items.length === 0 ? tr("cookIdeasNeed") : tr("cookIdeasNote")}
+          {p.items.length === 0 ? tr("cookIdeasNeed") : tr(chosen ? "cookIdeasNoteChosen" : "cookIdeasNote")}
         </span>
       </div>
       {error && (
@@ -119,6 +144,7 @@ export function CookIdeas(p: {
             n={n}
             working={working}
             saving={saving === n}
+            hint={hint}
             onSave={() => void q.request(idea, n)}
           >
             {q.asking?.n === n && (
@@ -137,6 +163,8 @@ function IdeaCard(p: {
   n: number;
   working: boolean;
   saving: boolean;
+  /** The fixed line "with: X" of the choice, so a screen reader hears it at the button that sends. */
+  hint: string;
   onSave: () => void;
   children?: ComponentChildren;
 }) {
@@ -157,7 +185,7 @@ function IdeaCard(p: {
         <button
           type="button"
           class="rz-knopf rz-knopf-klein"
-          aria-describedby={`rz-da-idee-${n}`}
+          aria-describedby={describedBy(`rz-da-idee-${n}`, p.hint)}
           aria-disabled={p.working}
           onClick={p.onSave}
         >

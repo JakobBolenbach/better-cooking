@@ -138,7 +138,7 @@ describe("pictures", () => {
       secrets: { "better-cooking-ai-key": "k1" },
       local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
     });
-    await ai.answerPictures(true);
+    await ai.answerPictures(true, undefined);
     expect(settings().aiProfiles?.[0]).toMatchObject({ pictures: "on", picturesFor: GEMINI_ORIGIN });
     expect(settings().aiPictures).toBe("on");
   });
@@ -279,9 +279,108 @@ describe("review round 1 of #566", () => {
       secrets: { "better-cooking-ai-key-ab12cd34": "k2" },
       local: { "better-cooking-ai-key-host-ab12cd34": GEMINI_ORIGIN },
     });
-    await ai.answerPictures(false);
+    await ai.answerPictures(false, undefined);
     expect(settings().aiProfiles?.find((p) => p.id === "ab12cd34")?.pictures).toBe("off");
     expect(settings().aiProfiles?.find((p) => p.id === "main")?.pictures).toBe("ask");
     expect(settings().aiPictures).toBe("ask");
+  });
+});
+
+describe("the choice per action (ADR 0022 decision 2)", () => {
+  const both = () =>
+    service([profileFromFlat(gemini, "main"), profileFromFlat(anthropic, "ab12cd34")], {
+      secrets: { "better-cooking-ai-key": "k1", "better-cooking-ai-key-ab12cd34": "k2" },
+      local: {
+        "better-cooking-ai-key-host": GEMINI_ORIGIN,
+        "better-cooking-ai-key-host-ab12cd34": "https://api.anthropic.com",
+      },
+    });
+
+  it("offers the ready AIs with the default first and shows nothing for one", () => {
+    expect(both().ai.choice("translate")).toMatchObject({ id: "main", show: "select" });
+    expect(
+      both()
+        .ai.choice("translate")
+        .options.map((o) => o.id),
+    ).toEqual(["main", "ab12cd34"]);
+    expect(
+      service([profileFromFlat(gemini, "main")], { secrets: { "better-cooking-ai-key": "k1" } }).ai.choice("cook").show,
+    ).toBe("none");
+  });
+
+  it("remembers the choice per kind on this device, never in data.json", () => {
+    const { ai, local, saves } = both();
+    ai.remember("cook", "ab12cd34");
+    expect(ai.choice("cook").id).toBe("ab12cd34");
+    expect(ai.choice("translate").id).toBe("main");
+    expect(local.get("better-cooking-ai-choice")).toEqual({ cook: "ab12cd34" });
+    expect(saves).toEqual([]);
+  });
+
+  it("does not remember an AI that is not set up", () => {
+    const { ai, local } = both();
+    ai.remember("cook", "zzzzzzzz");
+    expect(local.has("better-cooking-ai-choice")).toBe(false);
+  });
+
+  it("falls back to the default when the remembered AI has no key any more, and when the stored value is bad", () => {
+    const { ai, local, secrets } = both();
+    ai.remember("cook", "ab12cd34");
+    secrets.delete("better-cooking-ai-key-ab12cd34");
+    expect(ai.choice("cook")).toMatchObject({ id: "main", show: "fixed" });
+    local.set("better-cooking-ai-choice", { cook: 5, translate: "../x" });
+    expect(ai.choice("translate").id).toBe("main");
+  });
+
+  it("takes a model that refuses pictures out of the receipt choice and names why", () => {
+    const text = {
+      ...NO_FLAT_AI,
+      aiPreset: "groq",
+      aiProvider: "openai" as const,
+      aiEndpoint: "https://api.groq.com/openai/v1",
+      aiModel: "llama-3.1-8b",
+    };
+    const { ai } = service([profileFromFlat(text, "main"), profileFromFlat(anthropic, "ab12cd34")], {
+      secrets: { "better-cooking-ai-key": "k1", "better-cooking-ai-key-ab12cd34": "k2" },
+      local: {
+        "better-cooking-ai-key-host": "https://api.groq.com",
+        "better-cooking-ai-key-host-ab12cd34": "https://api.anthropic.com",
+      },
+    });
+    expect(ai.choice("translate").options).toHaveLength(2);
+    expect(ai.choice("receipt")).toMatchObject({ id: "ab12cd34", show: "fixed", skipped: { reason: "noVision" } });
+  });
+
+  it("sends a request to the chosen AI with its own key, and to the usual one only when no choice was offered", () => {
+    const { ai } = both();
+    expect(ai.target("ab12cd34")).toMatchObject({ ok: true, u: { id: "ab12cd34", key: "k2" } });
+    expect(ai.target(undefined)).toMatchObject({ ok: true, u: { id: "main", key: "k1" } });
+  });
+
+  it("refuses a chosen AI that is gone or not ready, with a message, and never takes another one", async () => {
+    const { ai, secrets } = both();
+    expect(ai.target("zzzzzzzz")).toMatchObject({ ok: false });
+    secrets.delete("better-cooking-ai-key-ab12cd34");
+    const t = ai.target("ab12cd34");
+    expect(t).toMatchObject({ ok: false });
+    expect(t.ok ? "" : t.message).toContain("Anthropic");
+    expect(await ai.readHave("eggs", "de", "ab12cd34")).toMatchObject({ ok: false });
+    expect(await ai.suggestRecipes(["egg"], [], "zzzzzzzz")).toMatchObject({ ok: false });
+    expect(ai.pictureQuestion("ab12cd34")).toBeUndefined();
+  });
+
+  it("a synced address that left the key unbound makes the chosen AI not ready", () => {
+    const { ai, local } = both();
+    local.set("better-cooking-ai-key-host-ab12cd34", "https://other.example");
+    expect(ai.target("ab12cd34")).toMatchObject({ ok: false });
+  });
+
+  it("asks and answers the cost of pictures for the chosen AI", async () => {
+    const { ai, settings } = both();
+    await ai.answerPictures(false, "ab12cd34");
+    expect(settings().aiProfiles?.find((p) => p.id === "ab12cd34")?.pictures).toBe("off");
+    expect(settings().aiProfiles?.find((p) => p.id === "main")?.pictures).toBe("ask");
+    expect(ai.pictureQuestion("main")).toBeDefined();
+    expect(ai.pictureQuestion("ab12cd34")).toBeUndefined();
   });
 });

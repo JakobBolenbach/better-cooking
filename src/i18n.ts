@@ -17,7 +17,9 @@ import { whatsNewEn } from "./strings/whatsNewEn";
 import { setupDe } from "./strings/setupDe";
 import { setupEn } from "./strings/setupEn";
 import { cookDe } from "./strings/cookDe";
+import { aiPickDe } from "./strings/aiPickDe";
 import { pictureDe } from "./strings/pictureDe";
+import { aiPickEn } from "./strings/aiPickEn";
 import { pictureEn } from "./strings/pictureEn";
 import { cookEn } from "./strings/cookEn";
 import { aisleDe } from "./strings/aisleDe";
@@ -60,6 +62,7 @@ const de = {
   ...setupDe,
   ...cookDe,
   ...pictureDe,
+  ...aiPickDe,
   ...aisleDe,
   ...storesDe,
   ...shopPlanDe,
@@ -85,6 +88,7 @@ const en: Record<Key, string> = {
   ...setupEn,
   ...cookEn,
   ...pictureEn,
+  ...aiPickEn,
   ...aisleEn,
   ...storesEn,
   ...shopPlanEn,
@@ -111,6 +115,7 @@ export type Key =
   | keyof typeof setupDe
   | keyof typeof cookDe
   | keyof typeof pictureDe
+  | keyof typeof aiPickDe
   | keyof typeof aisleDe
   | keyof typeof storesDe
   | keyof typeof shopPlanDe

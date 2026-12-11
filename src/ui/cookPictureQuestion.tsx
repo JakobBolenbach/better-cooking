@@ -9,8 +9,9 @@ import type { Idea } from "../suggestAi";
 /** Pictures from the own AI: the question about the cost before the first one, and the answer to remember. */
 export interface PictureApi {
   /** The price to name, when the question is due (the provider can make pictures and the user has not answered); else undefined. */
-  question: () => { min: number; max: number } | undefined;
-  answer: (on: boolean) => Promise<void>;
+  question: (aiId: string | undefined) => { min: number; max: number } | undefined;
+  /** The answer counts for the AI `aiId` that asked (each AI has its own picture settings, ADR 0022). */
+  answer: (on: boolean, aiId: string | undefined) => Promise<void>;
 }
 
 interface Asking {
@@ -20,13 +21,15 @@ interface Asking {
 }
 
 /** The price to name now, or undefined when no question is due. */
-const priceNow = (picture?: PictureApi) => {
-  const due = picture?.question();
+const priceNow = (picture: PictureApi | undefined, aiId: string | undefined) => {
+  const due = picture?.question(aiId);
   return due && priceText(due);
 };
 
 export function usePictureQuestion(o: {
   picture?: PictureApi;
+  /** The AI chosen right now; the question and the answer are about this one. */
+  aiId?: () => string | undefined | null;
   /** A request is running: nothing starts. */
   locked: () => boolean;
   /** Saves the idea as a recipe. */
@@ -44,14 +47,18 @@ export function usePictureQuestion(o: {
   /** "Save as recipe" on an idea: the question first when it is due. */
   const request = async (idea: Idea, n: number) => {
     if (o.locked()) return;
-    const price = priceNow(o.picture);
+    const ai = o.aiId?.();
+    if (ai === null) return;
+    const price = priceNow(o.picture, ai);
     if (price) setAsking({ idea, n, price });
     else await o.write(idea, n);
   };
   const answer = async (on: boolean) => {
     if (!asking || o.locked()) return;
     const { idea, n } = asking;
-    const price = priceNow(o.picture);
+    const ai = o.aiId?.();
+    if (ai === null) return;
+    const price = priceNow(o.picture, ai);
     if (price && price !== asking.price) {
       // Another provider since the question was shown: the answer would count for a price the user has not seen.
       setAsking({ idea, n, price });
@@ -59,7 +66,7 @@ export function usePictureQuestion(o: {
       return;
     }
     setAsking(null);
-    if (price) await o.picture?.answer(on).catch(() => undefined);
+    if (price) await o.picture?.answer(on, ai).catch(() => undefined);
     await o.write(idea, n);
   };
   return { asking, request, answer, ref };

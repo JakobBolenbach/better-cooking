@@ -15,6 +15,7 @@
 // ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz|light: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
+import { previewAiChoice } from "./previewAiChoice";
 import { h, render } from "preact";
 import fixture from "bc-fixture";
 import { stepsAsData } from "../src/stepIngredients";
@@ -622,6 +623,8 @@ function renderPreview() {
       onUndoMade: (p: string) => fm(p, "zuletzt_gemacht", madeBefore.get(p) ?? null),
       canPrint: true,
       canTranslate: true,
+      // ?kis=1|2|3 (&kinur=1): the choice of the own AI beside the buttons of the translation and "What can I cook?" (ADR 0022).
+      aiChoice: previewAiChoice(Number(q.get("kis")) || 0, q.has("kinur")),
       // ?ki=1: "Read with my AI" on "What can I cook?" (the preview has no AI: it answers with the offline reading plus an egg, ?ki=fehler fails).
       cookRead: q.has("ki")
         ? (text: string) =>
