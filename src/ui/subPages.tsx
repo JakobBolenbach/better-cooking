@@ -26,6 +26,8 @@ import type { ShopPlanUi } from "./shopPlanUi";
 import type { StoresResult, StoresUi } from "./storesUi";
 import type { StoresEdit } from "../storesEdit";
 import type { CookIdeasApi } from "./cookIdeas";
+import type { AiKind } from "../aiChoice";
+import type { AiChoiceApi } from "./aiPicker";
 import type { PricesApi } from "../fetchProgress";
 import type { NearApi } from "../nearApi";
 import type { MigrateApi } from "../migrateService";
@@ -97,6 +99,8 @@ export interface SubPageProps {
   receiptHistoryYear?: number;
   /** The review the page "Receipts" opens on (the browser preview only; the plugin starts at the import). */
   receiptsStart?: ReceiptDraft;
+  /** The choice of the own AI at an action, per kind (ADR 0022); unset without a plugin (then the plugin's own rule applies). */
+  aiChoice?: (kind: AiKind) => AiChoiceApi;
   /** "Read with my AI" on the page "What can I cook?" (#249); unset without an own AI. */
   cookRead?: CookRead;
   /** "Ideas from your AI" on that page (#249); unset without an own AI. */
@@ -258,6 +262,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onShop={p.onShop}
         read={p.cookRead}
         ideas={p.cookIdeas}
+        aiChoice={p.aiChoice?.("cook")}
         onBack={p.onBack}
       />
     );

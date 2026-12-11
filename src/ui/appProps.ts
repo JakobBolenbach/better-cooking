@@ -65,7 +65,11 @@ export interface AppProps extends SubPageProps {
   onConfirmAssumptions?: (path: string, stepsHash: string) => Promise<boolean>;
   onAttempt: (path: string, v: AttemptInput) => Promise<boolean>;
   canTranslate?: boolean;
-  onTranslate?: (path: string, language: string) => Promise<{ ok: boolean; message?: string; path?: string }>;
+  onTranslate?: (
+    path: string,
+    language: string,
+    aiId?: string,
+  ) => Promise<{ ok: boolean; message?: string; path?: string }>;
   /** "Fetch again" (issue #63): read the source and say what would change; then write it. Unset without a plugin. */
   refetch?: RefetchApi;
   /** Feedback on a recipe (issue #120): "Something wrong? Fetch again with feedback". Unset without a plugin. */

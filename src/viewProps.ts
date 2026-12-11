@@ -39,6 +39,7 @@ import { BUBBLE_KEY } from "./timerBubble";
 import { RESUME_KEY, createResume } from "./cookingResume";
 import { keyFor, statusValueFor } from "./noteFormat";
 import { cookReader } from "./cookReader";
+import type { AiKind } from "./aiChoice";
 import { draggedVaultFiles, pickReceiptFromVault } from "./receiptPicker";
 
 /** What the view has read and what opened it. */
@@ -203,24 +204,28 @@ function recipeProps({ v, s, p }: Ctx) {
       if (r) void p.lists.addToShoppingList([{ recipe: r, factor, skipped: skip }], s.recipes);
     },
     canTranslate: p.aiService.aiAvailable(),
+    aiChoice: (kind: AiKind) => ({
+      read: () => p.aiService.choice(kind),
+      choose: (id: string) => p.aiService.remember(kind, id),
+    }),
     cookRead: cookReader({
       aiAvailable: () => p.aiService.aiAvailable(),
-      readHave: (text, lang) => p.aiService.readHave(text, lang),
+      readHave: (text, lang, aiId) => p.aiService.readHave(text, lang, aiId),
       noteFormat: () => p.noteFormat(),
     }),
     cookIdeas: p.aiService.aiAvailable()
       ? {
-          suggest: (items: string[], given: string[]) => p.aiService.suggestRecipes(items, given),
-          save: (idea: Idea) => p.saveIdea(idea),
+          suggest: (items: string[], given: string[], aiId?: string) => p.aiService.suggestRecipes(items, given, aiId),
+          save: (idea: Idea, aiId?: string) => p.saveIdea(idea, aiId),
           picture: {
-            question: () => p.aiService.pictureQuestion(),
-            answer: (on: boolean) => p.aiService.answerPictures(on),
+            question: (aiId?: string) => p.aiService.pictureQuestion(aiId),
+            answer: (on: boolean, aiId?: string) => p.aiService.answerPictures(on, aiId),
           },
         }
       : undefined,
-    onTranslate: async (path: string, language: string) => {
+    onTranslate: async (path: string, language: string, aiId?: string) => {
       const r = s.recipes.find((x) => x.path === path);
-      return r ? p.translateRecipe(r, language) : { ok: false };
+      return r ? p.translateRecipe(r, language, aiId) : { ok: false };
     },
     onPlan: (path: string, date: string, factor: number, onPage?: boolean) => {
       const r = s.recipes.find((x) => x.path === path);

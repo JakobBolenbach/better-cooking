@@ -5,8 +5,11 @@ import { compareReadings, isWeakReading, readingKey, readingLine } from "../have
 import { haveItems } from "../haveText";
 import { tr } from "../i18n";
 
-/** The own AI reads a text: the ingredients on hand, or a message in the UI language. */
-export type CookRead = (text: string) => Promise<{ ok: true; items: string[] } | { ok: false; message: string }>;
+/** The own AI reads a text: the ingredients on hand, or a message in the UI language. `aiId`: the AI the user chose. */
+export type CookRead = (
+  text: string,
+  aiId?: string,
+) => Promise<{ ok: true; items: string[] } | { ok: false; message: string }>;
 
 /** How long the text rests before the button is judged (typing a sentence must not make it jump between two looks). */
 export const SETTLE_MS = 700;
@@ -38,7 +41,13 @@ export interface CookAiState {
 }
 
 /** The state of the AI's reading for the text `input`; `onFresh` is called when a new reading of the AI replaces the chips. */
-export function useCookAiRead(read: CookRead | undefined, input: string, onFresh: () => void): CookAiState {
+export function useCookAiRead(
+  read: CookRead | undefined,
+  input: string,
+  onFresh: () => void,
+  /** The AI chosen right now (read at the click, so a choice counts only when the action starts). */
+  aiId: () => string | undefined = () => undefined,
+): CookAiState {
   const [aiItems, setAiItems] = useState<string[] | null>(null);
   const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState("");
@@ -91,7 +100,7 @@ export function useCookAiRead(read: CookRead | undefined, input: string, onFresh
     setBusy(true);
     setNote("");
     setError("");
-    const r = await read(asked).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
+    const r = await read(asked, aiId()).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     setBusy(false);
     setFrozen(null);
     // The text changed while the AI was reading: its answer belongs to the old text.

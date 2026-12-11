@@ -97,7 +97,7 @@ describe("read with my AI", () => {
     await mount(read);
     await type(sentence);
     await g.click("Read with my AI");
-    expect(read).toHaveBeenCalledWith(sentence);
+    expect(read).toHaveBeenCalledWith(sentence, undefined);
     expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Read by your AI:");
     expect(chips()).toEqual(["spaghetti", "ham"]);
     expect(titles()).toEqual(["Cream pasta", "Tomato pasta"]);

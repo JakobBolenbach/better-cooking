@@ -2,6 +2,7 @@
 import { useState } from "preact/hooks";
 import { Modal } from "./shared";
 import { Icon } from "./icons";
+import { AiPicker, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { tr } from "../i18n";
 import { failedText } from "../failedText";
 import type { RecipeView } from "../types";
@@ -10,12 +11,15 @@ const SUGGESTIONS = ["English", "Deutsch", "Español", "Français", "Italiano", 
 
 export function TranslateModal(p: {
   r: RecipeView;
-  onTranslate: (language: string) => Promise<{ ok: boolean; message?: string }>;
+  /** Translates into `language` with the AI the user chose (`aiId`, read at the click). */
+  onTranslate: (language: string, aiId?: string) => Promise<{ ok: boolean; message?: string }>;
+  aiChoice?: AiChoiceApi;
   onCloseView: () => void;
 }) {
   const [language, setLanguage] = useState("");
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState<string>();
+  const ai = useAiPick(p.aiChoice);
   return (
     <Modal
       title={tr("translateTitle")}
@@ -23,6 +27,7 @@ export function TranslateModal(p: {
       id="rz-uebersetzen-titel"
       footer={
         <>
+          <AiPicker pick={ai.pick} choose={ai.choose} id="rz-uebersetzen-ki" />
           <button type="button" class="rz-knopf" onClick={p.onCloseView}>
             {tr("cancel")}
           </button>
@@ -36,7 +41,7 @@ export function TranslateModal(p: {
                 setMessage(undefined);
                 let r: { ok: boolean; message?: string };
                 try {
-                  r = await p.onTranslate(language.trim());
+                  r = await p.onTranslate(language.trim(), ai.now());
                 } catch (e) {
                   r = { ok: false, message: failedText(e) };
                 } finally {

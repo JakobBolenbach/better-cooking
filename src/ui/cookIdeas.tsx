@@ -8,13 +8,18 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { readingKey } from "../haveCompare";
 import { tr } from "../i18n";
 import type { Idea } from "../suggestAi";
+import { AiPicker, type AiPickState } from "./aiPicker";
 import { PictureQuestion, usePictureQuestion, type PictureApi } from "./cookPictureQuestion";
 
 /** What the host gives the section: the own AI's two requests. */
 export interface CookIdeasApi {
-  suggest: (items: string[], given: string[]) => Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }>;
-  /** Saves an idea as a recipe note; the path of the new note. */
-  save: (idea: Idea) => Promise<{ ok: boolean; message?: string; path?: string }>;
+  suggest: (
+    items: string[],
+    given: string[],
+    aiId?: string,
+  ) => Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }>;
+  /** Saves an idea as a recipe note; the path of the new note. Text and cover picture come from the AI `aiId` (ADR 0022 decision 2). */
+  save: (idea: Idea, aiId?: string) => Promise<{ ok: boolean; message?: string; path?: string }>;
   /** Pictures from the own AI (ADR 0013): the question about the cost before the first one. */
   picture?: PictureApi;
 }
@@ -23,6 +28,8 @@ export function CookIdeas(p: {
   api: CookIdeasApi;
   /** The ingredients understood now (the chips). */
   items: string[];
+  /** The choice of the AI (ADR 0022), shared with the reading of the page: the same kind of action. */
+  choice: AiPickState;
   onOpen: (path: string) => void;
   /** Announces a result for screen readers. */
   say: (text: string) => void;
@@ -60,6 +67,7 @@ export function CookIdeas(p: {
       .suggest(
         p.items,
         ideas.map((i) => i.title),
+        p.choice.now(),
       )
       .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     lock.current = false;
@@ -76,7 +84,9 @@ export function CookIdeas(p: {
     lock.current = true;
     setSaving(n);
     setError("");
-    const r = await p.api.save(idea).catch(() => ({ ok: false, message: tr("cookAiFailed"), path: undefined }));
+    const r = await p.api
+      .save(idea, p.choice.now())
+      .catch(() => ({ ok: false, message: tr("cookAiFailed"), path: undefined }));
     lock.current = false;
     if (!alive.current) return;
     setSaving(null);
@@ -85,7 +95,15 @@ export function CookIdeas(p: {
       p.onOpen(r.path);
     } else setError(r.message ?? tr("cookAiFailed"));
   };
-  const q = usePictureQuestion({ picture: p.api.picture, locked: () => lock.current, write, say: p.say, reset: key });
+  // The question goes with the ingredients and when another AI is chosen (it was asked for the price of the first one).
+  const q = usePictureQuestion({
+    picture: p.api.picture,
+    aiId: p.choice.now,
+    locked: () => lock.current,
+    write,
+    say: p.say,
+    reset: `${key}\n${p.choice.pick?.id ?? ""}`,
+  });
   const working = busy || saving !== null;
   return (
     <section class="rz-da-ideen" aria-labelledby="rz-da-ideen-titel">
@@ -102,6 +120,7 @@ export function CookIdeas(p: {
         >
           {busy ? tr("cookIdeasAsking") : ideas.length ? tr("cookIdeasMore") : tr("cookIdeasAsk")}
         </button>
+        <AiPicker pick={p.choice.pick} choose={p.choice.choose} id="rz-da-ideen-wahl" />
         <span id="rz-da-ideen-hinweis" class="rz-leise">
           {p.items.length === 0 ? tr("cookIdeasNeed") : tr("cookIdeasNote")}
         </span>

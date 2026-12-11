@@ -3140,6 +3140,34 @@ settings:
   margin: 14px 0 0;
   font-size: 13px;
 }
+/* The choice of the own AI beside the button of an action (ADR 0022): "with:" and a compact select, or a fixed name. */
+.rz-root .rz-ki-wahl {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  font-size: 13px;
+  color: var(--k-tinte-weich);
+}
+.rz-root .rz-ki-wahl select.dropdown {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: 6px;
+  padding-inline-start: 12px;
+  font-size: 14px;
+}
+.rz-fenster-fuss .rz-ki-wahl {
+  margin-inline-end: auto;
+}
+.rz-root .rz-ki-wahl-fest {
+  color: var(--k-tinte);
+  font-weight: 600;
+}
+.rz-root .rz-ki-wahl-grund {
+  flex-basis: 100%;
+}
 .rz-da .rz-da-ki-ergebnis {
   margin: 8px 0 0;
   font-size: 14px;

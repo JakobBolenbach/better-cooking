@@ -14,6 +14,7 @@ import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
+import { AiPicker, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useCookAiRead, type CookRead } from "./cookAiRead";
 
 export type { CookRead };
@@ -33,6 +34,8 @@ export function CookPage(p: {
   read?: CookRead;
   /** The ideas of the own AI below the results; unset without one (then there is no section). */
   ideas?: CookIdeasApi;
+  /** The choice of the AI for reading and for the ideas (ADR 0022); unset without a plugin. */
+  aiChoice?: AiChoiceApi;
   onBack: () => void;
 }) {
   const [input, setInput] = useState("");
@@ -40,7 +43,9 @@ export function CookPage(p: {
   const [said, setSaid] = useState("");
   // The chips the user took away; what the AI read is in `ai`.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()));
+  // One choice for reading and ideas (one kind): changing it at one of them changes the other.
+  const choice = useAiPick(p.aiChoice);
+  const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()), choice.now);
   const { aiItems, aiAdded } = ai;
   // Where the focus goes after a chip was taken away.
   const field = useRef<HTMLTextAreaElement>(null);
@@ -159,6 +164,7 @@ export function CookPage(p: {
           >
             {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
           </button>
+          <AiPicker pick={choice.pick} choose={choice.choose} id="rz-da-ki-wahl" />
           <span id="rz-da-ki-hinweis" class="rz-leise">
             {tr("cookAiNote")}
           </span>
@@ -217,7 +223,7 @@ export function CookPage(p: {
           );
         })}
       </ul>
-      {p.ideas && <CookIdeas api={p.ideas} items={items} onOpen={p.onRecipe} say={setSaid} />}
+      {p.ideas && <CookIdeas api={p.ideas} items={items} choice={choice} onOpen={p.onRecipe} say={setSaid} />}
     </div>
   );
 }

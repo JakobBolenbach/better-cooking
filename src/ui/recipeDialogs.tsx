@@ -12,6 +12,7 @@ import { RecipeEditor } from "./recipeEditor";
 import type { EditApi, Saved } from "./editApi";
 import type { ImproveApi, ProposalView } from "./improveBanner";
 import type { MutableRef } from "preact/hooks";
+import type { AiChoiceApi } from "./aiPicker";
 import type { RecipeView, Status } from "../types";
 
 /** "menu" is the menu of the toolbar (it draws nothing here, the toolbar does). */
@@ -25,7 +26,13 @@ export function RecipeDialogs(p: {
   canPrint: boolean;
   onHint: (text: string) => void;
   onPlan: (path: string, date: string, factor: number) => void;
-  onTranslate?: (path: string, language: string) => Promise<{ ok: boolean; message?: string; path?: string }>;
+  onTranslate?: (
+    path: string,
+    language: string,
+    aiId?: string,
+  ) => Promise<{ ok: boolean; message?: string; path?: string }>;
+  /** The choice of the AI that translates (ADR 0022); unset without a plugin. */
+  aiChoice?: AiChoiceApi;
   refetch?: RefetchApi;
   feedback?: FeedbackApi;
   improve?: ImproveApi;
@@ -137,8 +144,9 @@ export function RecipeDialogs(p: {
     return (
       <TranslateModal
         r={r}
-        onTranslate={async (language) => {
-          const res = await translate(r.path, language);
+        aiChoice={p.aiChoice}
+        onTranslate={async (language, aiId) => {
+          const res = await translate(r.path, language, aiId);
           if (res.ok && current.current.mounted && current.current.path === r.path) {
             p.onClose();
             if (res.path) p.onOpen(res.path);
