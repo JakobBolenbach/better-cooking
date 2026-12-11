@@ -42,7 +42,7 @@ import type { ActiveProcessor } from "./processor";
 import { processorInfoOf } from "./processorInfo";
 import { AiService } from "./aiService";
 import { AI_KEY_ID } from "./ai";
-import { flatEdit, keptKeyProfile } from "./aiProfiles";
+import { keptKeyProfile } from "./aiProfiles";
 import type { Idea } from "./suggestAi";
 import { importRecipe, saveIdea, sendJob, translateRecipe, type SentJob } from "./recipeImport";
 import { registerCommands } from "./commands";
@@ -266,8 +266,7 @@ export default class BetterCookingPlugin extends Plugin {
 
   async save(change: Partial<Settings>) {
     // A Stores note found next to the shopping list stays where it is when the list moves.
-    // A change of the flat AI keys edits the default AI profile (ADR 0022, src/aiProfiles.ts).
-    const fresh = flatEdit(this.settings, this.lists.pinBeside(change));
+    const fresh = this.lists.pinBeside(change);
     this.settings = { ...this.settings, ...fresh };
     if ("language" in fresh) this.applyLanguage();
     if ("shopExperimental" in fresh) stopIfOff(this.settings, this.priceFetch, this.near);

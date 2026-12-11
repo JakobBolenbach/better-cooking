@@ -192,29 +192,6 @@ export function splitFlat<S extends Partial<FlatAi>>(patch: S): { flat: Partial<
   return { flat: pickFlat(patch), rest: rest as Omit<S, keyof FlatAi> };
 }
 
-/**
- * A change of the flat AI keys (the settings tab, the first-start guide and the picture question write them, until they
- * edit profiles themselves) applied to the profile `main`, whose mirror the flat keys are, so the profiles stay the truth:
- * `main` is changed, made when there is none and the change sets something up, or removed when the change leaves nothing
- * of it set up. The result carries the profiles, the default and the mirror. A change without a flat AI key is returned
- * as it is. The flat keys of the settings are not read here: once the list exists an edit of them on an older version is
- * not taken over (ADR 0022 decision 1).
- */
-export function flatEdit<S extends FlatAi & { aiProfiles?: AiProfile[]; aiDefault: string }>(
-  settings: S,
-  change: Partial<S>,
-): Partial<S> {
-  if (!FLAT_KEYS.some((k) => k in change) || "aiProfiles" in change) return change;
-  const profiles = settings.aiProfiles ?? [];
-  const main = profiles.find((p) => p.id === MAIN_ID);
-  const flat = { ...(main ? flatOf(main) : settings.aiProfiles ? NO_FLAT_AI : settings), ...pickFlat(change) };
-  if (!flatSetUp(flat) && main) {
-    const next = profiles.filter((p) => p.id !== MAIN_ID);
-    return { ...change, ...listPatch(next, settings.aiDefault) };
-  }
-  return { ...change, ...profileEdit(settings, MAIN_ID, pickFlat(change)) };
-}
-
 /** The list, a default that is in it (else the first) and the mirror of `main`: what a change of the profiles writes. */
 export function listPatch(next: AiProfile[], def: string): { aiProfiles: AiProfile[]; aiDefault: string } & FlatAi {
   const aiDefault = next.some((p) => p.id === def) ? def : (next[0]?.id ?? "");
