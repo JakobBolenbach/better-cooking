@@ -3176,6 +3176,13 @@ settings:
   gap: 8px 12px;
   margin: 8px 0 0;
 }
+/* Beside a button in the body of a dialog the parts of the choice are items of this row, and the reason has the line below it. */
+.rz-root .rz-ki-aktion .rz-ki-wahl {
+  display: contents;
+}
+.rz-root .rz-ki-aktion .rz-ki-wahl-grund {
+  order: 1;
+}
 .rz-root .rz-ki-wahl-fest {
   color: var(--k-tinte);
   font-weight: 600;
