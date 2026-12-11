@@ -21,12 +21,18 @@ import type { Settings } from "./settings";
 
 /** What the plugin gives: the settings, the AI settings and the key bound to their address (null when there is none or it belongs to another provider). */
 export interface VisionHost {
-  /** The AI the receipt goes to in one piece (src/aiService.ts `use`): its settings in the flat shape, address and model, and its key. */
-  use: () => {
-    settings: Pick<Settings, "aiProvider" | "aiEndpoint" | "aiModel" | "aiPreset">;
-    ai: AiSettings;
-    key: string | null;
-  };
+  /**
+   * The AI the receipt goes to in one piece (src/aiService.ts `target`): its settings in the flat shape, address and model, and
+   * its key; or why there is none (a chosen AI that is gone or not ready). Without an id the AI an action uses without a choice.
+   */
+  target: (aiId: string | undefined) => { ok: true; u: VisionTarget } | { ok: false; message: string };
+}
+
+/** One AI as the request needs it. */
+export interface VisionTarget {
+  settings: Pick<Settings, "aiProvider" | "aiEndpoint" | "aiModel" | "aiPreset">;
+  ai: AiSettings;
+  key: string | null;
 }
 
 /** The provider by name: the preset's product name; for an address of the user's own, its host. */
@@ -43,8 +49,13 @@ export function providerOf(s: Pick<Settings, "aiProvider" | "aiEndpoint" | "aiPr
   }
 }
 
-export function visionInfo(h: VisionHost): VisionInfo {
-  const { settings: s, ai, key } = h.use();
+/** What the page says before the click about the AI `aiId`: the same words for any AI. A chosen AI that is gone counts as none set up. */
+export function visionInfo(h: VisionHost, aiId: string | undefined): VisionInfo {
+  const t = h.target(aiId);
+  return t.ok ? infoOf(t.u) : { state: "none", provider: "", model: "", unsure: false };
+}
+
+function infoOf({ settings: s, ai, key }: VisionTarget): VisionInfo {
   const base = { provider: providerOf(s, ai), model: ai.model.trim() };
   if (!aiReady(ai, !!key, aiKeyNeeded(s))) return { ...base, state: "none", unsure: false };
   const support = visionSupport(s);
@@ -56,8 +67,7 @@ export const MOBILE_REQUEST_BYTES = 6_000_000;
 const requestBytes = (): number => (Platform?.isMobile ? MOBILE_REQUEST_BYTES : MAX_REQUEST_BYTES);
 
 /** One request with the strips; the text of the answer or a message in the UI language. */
-export async function askWithStrips(h: VisionHost, strips: Strip[]) {
-  const { ai, key } = h.use();
+export async function askWithStrips({ ai, key }: VisionTarget, strips: Strip[]) {
   const content = visionContent(ai.provider, strips, receiptUserText(strips.length));
   const request = aiRequest(ai, key, content, RECEIPT_INSTRUCTIONS, 8192, temperatureAllowed(ai));
   const sent = await sendOnce(request);
@@ -72,7 +82,12 @@ export async function askWithStrips(h: VisionHost, strips: Strip[]) {
 
 export function receiptVision(h: VisionHost): ReceiptVision {
   return {
-    info: () => visionInfo(h),
+    info: (aiId) => visionInfo(h, aiId),
+    open: (aiId) => {
+      // The AI is taken here, in one piece: the strips are cut later, and the settings may change meanwhile.
+      const t = h.target(aiId);
+      return t.ok ? { ok: true, info: infoOf(t.u), ask: (strips) => askWithStrips(t.u, strips) } : t;
+    },
     strips: async (what) => {
       if (what.kind === "pdf") {
         const rasters = await pdfRasters(what.data);
@@ -82,6 +97,5 @@ export function receiptVision(h: VisionHost): ReceiptVision {
       const rasters = kind && kind !== "pdf" ? await imageRasters(what.data, MIME[kind]) : undefined;
       return rasters ? stripsOf(rasters, requestBytes()) : { ok: false, reason: "decode" };
     },
-    ask: (strips) => askWithStrips(h, strips),
   };
 }

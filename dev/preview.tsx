@@ -10,12 +10,12 @@
 // ?karte=1 shows the stores map (#320) with placeholder tiles (karte=zu: before the tap on "Show map", karte=gesperrt: the tile server blocks).
 // ?nahe=1 opens the page "Stores & prices" with "Where do you shop?" (#330; nahe=leer: empty note with the hint, nahe=ort: place set, nahe=liste: place and stops, nahe=lidl: the stops with a Lidl store of unknown region, nahe=bestaetigt: the notice of the first search confirmed; combine with einkaufsplan=1&laeden=leer for the hint on the plan page). Place lookups: "50667 Köln", "Neustadt" (several), "Nirgendwo" (none), "Offline" (postcode fallback), "Fehler" (service failed).
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
-// ?bons=1 opens the page "Receipts" (bons=pruefen|abweichung|ki|ohnedatum|original|penny|allgemein|preisbuch: the review of an invented bon; bons=bild: the vault picker gives a picture and the page offers the AI route; bons=keineki: the same without an AI; see dev/previewReceipts.ts).
+// ?bons=1 opens the page "Receipts" (bons=pruefen|abweichung|ki|ohnedatum|original|penny|allgemein|preisbuch: the review of an invented bon; bons=bild: the vault picker gives a picture and the page offers the AI route; bons=keineki: the same without an AI; with ?kis=1|2|3 the box offers the choice of the AI, &kibild=nein|unsicher|keine for models that take no or maybe no pictures; see dev/previewReceipts.ts and dev/previewAiChoice.ts).
 // ?verlauf=1 opens the page "Purchase history" with a year of invented receipts (verlauf=leer|hinweise|lade|lesen, see dev/previewReceiptHistory.ts).
 // ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz|light: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
-import { previewAiChoice } from "./previewAiChoice";
+import { previewAiChoice, previewReceiptAi } from "./previewAiChoice";
 import { h, render } from "preact";
 import fixture from "bc-fixture";
 import { stepsAsData } from "../src/stepIngredients";
@@ -516,7 +516,12 @@ const near: NearApi = previewNear({
 if (pricesApi.requests) Object.assign(near, { requests: pricesApi.requests });
 // ?preisvergleich=aus: the experimental price comparison is off, as in a new install (ADR 0020). The preview has it on, so the pages of the plan stay reachable.
 const priceOn = q.get("preisvergleich") !== "aus";
-const receiptsApi = previewReceipts({ mode: q.get("bons"), priceBook: priceOn, mobile: q.has("mobil") });
+const receiptsApi = previewReceipts({
+  mode: q.get("bons"),
+  priceBook: priceOn,
+  mobile: q.has("mobil"),
+  ai: previewReceiptAi(Number(q.get("kis")) || 0, q.has("kinur"), q.get("kibild")),
+});
 const receiptHistoryApi = previewReceiptHistory({ mode: q.get("verlauf") });
 const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => renderPreview() });
 const settings = previewSettings({
@@ -626,7 +631,7 @@ function renderPreview() {
       canPrint: true,
       canTranslate: true,
       // ?kis=1|2|3 (&kinur=1): the choice of the own AI beside the buttons of the import (?import=1), "Fetch again" (&keinedaten=1), feedback, the translation and "What can I cook?" (ADR 0022).
-      aiChoice: previewAiChoice(Number(q.get("kis")) || 0, q.has("kinur")),
+      aiChoice: previewAiChoice(Number(q.get("kis")) || 0, q.has("kinur"), q.get("kibild")),
       // ?ki=1: "Read with my AI" on "What can I cook?" (the preview has no AI: it answers with the offline reading plus an egg, ?ki=fehler fails).
       cookRead: q.has("ki")
         ? (text: string) =>

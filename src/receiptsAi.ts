@@ -18,12 +18,23 @@ export interface VisionInfo {
 
 export type Pictured = { kind: "pdf" | "image"; data: ArrayBuffer };
 
-/** The platform side of the route. */
+/** The AI of one click, fixed in one piece (address, model and key of one AI): what the page said of it, and the request. */
+export type VisionRun =
+  | {
+      ok: true;
+      info: VisionInfo;
+      /** One request with the strips; the answer's text and the model that gave it, or a message in the UI language. */
+      ask: (strips: Strip[]) => Promise<{ ok: true; text: string; model: string } | { ok: false; message: string }>;
+    }
+  | { ok: false; message: string };
+
+/** The platform side of the route. `aiId`: the AI the user chose for the action (ADR 0022); undefined: none was offered. */
 export interface ReceiptVision {
-  info: () => VisionInfo;
+  /** What the page says before the click, for the AI `aiId`. */
+  info: (aiId: string | undefined) => VisionInfo;
+  /** Fixes the AI of the click; call it before the first await. A chosen AI that is gone or not ready gives a message. */
+  open: (aiId: string | undefined) => VisionRun;
   strips: (what: Pictured) => Promise<StripsResult | { ok: false; reason: "pdfDraw" }>;
-  /** One request with the strips; the answer's text and the model that gave it, or a message in the UI language. */
-  ask: (strips: Strip[]) => Promise<{ ok: true; text: string; model: string } | { ok: false; message: string }>;
 }
 
 const STRIP_KEYS: Record<StripFailure | "pdfDraw", Key> = {
@@ -51,14 +62,18 @@ export function visionBlock(info: VisionInfo): string | undefined {
 export async function readWithVision(
   vision: ReceiptVision | undefined,
   what: Pictured,
+  /** The AI the user chose for this click; the request goes to this one and no other, whatever the settings do meanwhile. */
+  aiId: string | undefined,
 ): Promise<{ ok: true; receipt: Receipt } | { ok: false; message: string }> {
-  const info = vision?.info();
-  const block = info ? visionBlock(info) : tr("receiptsAiNone");
-  if (!vision || block) return { ok: false, message: block ?? tr("receiptsAiNone") };
+  const run = vision?.open(aiId);
+  if (!vision || !run) return { ok: false, message: tr("receiptsAiNone") };
+  if (!run.ok) return { ok: false, message: run.message };
+  const block = visionBlock(run.info);
+  if (block) return { ok: false, message: block };
   const strips = await vision.strips(what);
   if (!strips.ok) return { ok: false, message: tr(STRIP_KEYS[strips.reason]) };
   if (!withinCaps(strips.strips)) return { ok: false, message: tr("receiptsAiTooBig") };
-  const answer = await vision.ask(strips.strips);
+  const answer = await run.ask(strips.strips);
   if (!answer.ok) return { ok: false, message: answer.message };
   const r = receiptFromAnswer(answer.text, answer.model);
   if (r.ok) return r;

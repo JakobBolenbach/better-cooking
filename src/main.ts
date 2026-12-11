@@ -145,9 +145,9 @@ export default class BetterCookingPlugin extends Plugin {
     lists: this.lists,
     stores: this.stores,
     vision: receiptVision({
-      use: () => {
-        const u = this.aiService.use(this.aiService.useId());
-        return { ...u, settings: this.aiService.flat(u.id) };
+      target: (aiId) => {
+        const t = this.aiService.target(aiId);
+        return t.ok ? { ok: true, u: { ...t.u, settings: this.aiService.flat(t.u.id) } } : t;
       },
     }),
   });

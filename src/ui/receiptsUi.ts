@@ -3,6 +3,7 @@
 import type { VisionInfo } from "../receiptsAi";
 import type { AiSource, ReadOutcome, ReceiptDraft, SaveOutcome } from "../receiptsService";
 import type { Receipt } from "../receipts/types";
+import type { AiChoiceApi } from "./aiPicker";
 
 /** A file the user picked: its name and size are known before its bytes are read. */
 export interface PickedFile {
@@ -25,10 +26,12 @@ export interface ReceiptsApi {
     vaultFiles: () => PickedFile[];
     /** The key of a paste on this system (Cmd+V or Ctrl+V), named in the zone. */ pasteKey: string;
   };
-  /** The user's own AI as the page names it before the click: provider, model, and whether the click can do anything. */
-  aiInfo: () => VisionInfo;
-  /** The AI route, only on the user's click: one request, the answer checked, a draft for the review. */
-  readWithAi: (source: AiSource) => Promise<ReadOutcome>;
+  /** The own AI `aiId` (the one shown in the choice) as the page names it before the click: provider, model, and whether the click can do anything. */
+  aiInfo: (aiId: string | undefined) => VisionInfo;
+  /** The choice of the AI that reads the pictures (ADR 0022, kind `receipt`); unset without a plugin (then the plugin's own rule applies). */
+  aiChoice?: AiChoiceApi;
+  /** The AI route, only on the user's click: one request to the AI the user chose (`aiId`, read at the click), the answer checked, a draft for the review. */
+  readWithAi: (source: AiSource, aiId: string | undefined) => Promise<ReadOutcome>;
   readText: (text: string) => Promise<ReadOutcome>;
   /** The path of a marked note with the same dedup hash in any place; undefined when there is none. */
   duplicate: (r: Receipt) => Promise<string | undefined>;
