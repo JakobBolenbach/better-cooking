@@ -86,20 +86,26 @@ describe("the list in the view", () => {
     sources: [],
     ...o,
   });
-  const fake = (): AiListApi & { [k: string]: ReturnType<typeof vi.fn> } =>
-    ({
-      rows: () => [row({}), row({ id: "ab12cd34", label: "Claude", isDefault: false, editing: false })],
-      canAdd: () => true,
+  // The spies stay separate from the API object, so the test checks them without detaching a method from it.
+  const fake = () => {
+    const spy = {
       add: vi.fn(() => Promise.resolve()),
       edit: vi.fn(),
       setDefault: vi.fn(() => Promise.resolve()),
       remove: vi.fn(() => Promise.resolve(true)),
       copyKey: vi.fn(() => true),
-    }) as never;
+    };
+    const api = {
+      rows: () => [row({}), row({ id: "ab12cd34", label: "Claude", isDefault: false, editing: false })],
+      canAdd: () => true,
+      ...spy,
+    } satisfies AiListApi;
+    return { api, spy };
+  };
 
   it("selects on a tap, sets the default with the star and removes only after a second tap", async () => {
     setLanguage("en");
-    const api = fake();
+    const { api, spy } = fake();
     const changed = vi.fn();
     await act(() => render(h(AiList, { api, onChanged: changed }), g.root));
     const buttons = () => [...g.root.querySelectorAll<HTMLButtonElement>("button")];
@@ -108,25 +114,25 @@ describe("the list in the view", () => {
         .find((b) => b.textContent?.includes("Claude"))!
         .click(),
     );
-    expect(api.edit).toHaveBeenCalledWith("ab12cd34");
+    expect(spy.edit).toHaveBeenCalledWith("ab12cd34");
     await act(() =>
       buttons()
         .find((b) => b.getAttribute("aria-label") === "Set as default: Claude")!
         .click(),
     );
-    expect(api.setDefault).toHaveBeenCalledWith("ab12cd34");
+    expect(spy.setDefault).toHaveBeenCalledWith("ab12cd34");
     await act(() =>
       buttons()
         .find((b) => b.getAttribute("aria-label") === "Remove: Claude")!
         .click(),
     );
-    expect(api.remove).not.toHaveBeenCalled();
+    expect(spy.remove).not.toHaveBeenCalled();
     await act(() =>
       buttons()
         .find((b) => b.getAttribute("aria-label") === "Remove Claude and its key")!
         .click(),
     );
-    expect(api.remove).toHaveBeenCalledWith("ab12cd34");
+    expect(spy.remove).toHaveBeenCalledWith("ab12cd34");
     // The default has no star; the AI being edited is pressed.
     expect(buttons().some((b) => b.getAttribute("aria-label") === "Set as default: Gemini")).toBe(false);
     expect(
