@@ -5,6 +5,19 @@ import type { Release } from "../whatsNew";
 
 export const RELEASES: Release[] = [
   {
+    version: "1.4.0",
+    en: [
+      'More than one AI: Settings → AI and import has a list "My AIs" with up to five AIs, for example Gemini and Anthropic or two models of one provider, each with its own key. One of them is your default. Your AI from before stays as it is, with its key.',
+      'Choose the AI where you use it: with more than one AI, "with: …" stands beside the button of each AI action (import, translation, "What can I cook?", "Fetch again", feedback and receipt pictures). Only the AI you choose gets the data, and the choice is remembered on this device.',
+      "For a receipt picture only AIs that can read pictures are offered.",
+    ],
+    de: [
+      "Mehrere KIs: Unter Einstellungen → KI und Import steht die Liste „Meine KIs“ mit bis zu fünf KIs, zum Beispiel Gemini und Anthropic oder zwei Modelle eines Anbieters, jede mit eigenem Schlüssel. Eine davon ist deine Standard-KI. Deine bisherige KI bleibt, wie sie ist, mit ihrem Schlüssel.",
+      "Die KI dort wählen, wo du sie nutzt: Mit mehreren KIs steht „mit: …“ neben dem Knopf jeder KI-Aktion (Import, Übersetzung, „Was koche ich?“, „Erneut holen“, Feedback und Kassenbon-Bilder). Nur die gewählte KI bekommt die Daten, und die Wahl merkt sich dieses Gerät.",
+      "Für ein Bild eines Kassenbons stehen nur KIs zur Wahl, die Bilder lesen können.",
+    ],
+  },
+  {
     version: "1.3.0",
     en: [
       'Receipts: "Import a receipt" reads the receipt of any store from a PDF or pasted text on your device, and a photo or screenshot with your own AI. On a computer you can also drag the file onto the page or paste a screenshot; on a phone "Paste picture" takes a copied screenshot. You check the lines, and the "Purchase history", right from the shopping list, lists your receipts and shows what you spent per month, store and category.',
