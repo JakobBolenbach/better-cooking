@@ -70,11 +70,18 @@ export async function saveIdea(
   }
 }
 
+/**
+ * Starts a new recipe on the user's click. `aiId` is the AI the user chose for the action (kind `import`), or undefined (no
+ * choice was offered). It is fixed here, before anything is awaited, and used only where the own AI reads: a chosen AI that is
+ * gone or not ready then stops that step with a message and sends nothing, never another AI (ADR 0022 decision 6).
+ */
 export async function importRecipe(
   p: BetterCookingPlugin,
   input: string,
-  recipes: { source?: string }[] = [],
+  recipes: { source?: string }[],
+  aiId: string | undefined,
 ): Promise<ImportResult> {
+  const t = p.aiService.target(aiId);
   const e = detectSource(input);
   if (e.kind === "leer") return { ok: false, message: tr("pasteLinkOrRecipe") };
   const info = p.processorInfo();
@@ -82,7 +89,7 @@ export async function importRecipe(
   const { ready, status } = info;
   const format = p.noteFormat();
   const folder = await p.writeFolder();
-  const social = await importSocialPost(p, e, info, format, recipes, folder);
+  const social = await importSocialPost(p, e, info, format, recipes, folder, t);
   if (social && "done" in social) return social.done;
   let local: (LocalMiss & { detail?: string }) | undefined;
   if (social) {
@@ -114,8 +121,8 @@ export async function importRecipe(
   if (pasted) return pasted;
   if (processor === "ai") {
     const source = e.kind === "text" ? { text: input } : { url: e.url, html };
-    const u = p.aiService.use();
-    const r = await importWithAi(p.app, folder, u.ai, u.key, source, p.extraProperties(format), format);
+    if (!t.ok) return { ok: false, message: t.message };
+    const r = await importWithAi(p.app, folder, t.u.ai, t.u.key, source, p.extraProperties(format), format);
     if (r.status === "fehler") return { ok: false, message: r.message };
     await p.rememberCover(r.path, r.coverUrl);
     return { ok: true, message: savedMessage(r) };

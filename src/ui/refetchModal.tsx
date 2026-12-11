@@ -15,7 +15,8 @@ export { changeText } from "./changeList";
 
 /** What the host (the plugin, or the preview) offers for "Fetch again". */
 export interface RefetchApi {
-  preview: (path: string, useAi?: boolean) => Promise<Preview>;
+  /** `aiId`: the AI the user chose for reading with the own AI (read at the click); undefined: none was offered. */
+  preview: (path: string, useAi?: boolean, aiId?: string) => Promise<Preview>;
   cancel: (path: string) => void;
   apply: (path: string, replace: Part[], skip?: Part[]) => Promise<Done>;
 }

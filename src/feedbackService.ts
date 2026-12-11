@@ -55,9 +55,10 @@ export async function freshWithFeedback(
   old: Recipe,
   feedback: string,
   way: Extract<FeedbackWay, { via: "ai" }>,
+  /** The AI the user chose, fixed at the click (src/aiService.ts `target`). */
+  u: ReturnType<BetterCookingPlugin["aiService"]["use"]>,
 ): Promise<{ recipe: SchemaRecipe; coverUrl?: string; used: FeedbackMaterial } | { error: string }> {
   const { source, used } = await sourceFor(old, way.material);
-  const u = p.aiService.use();
   const r = await recipeWithAi(u.ai, u.key, source, p.noteFormat(), {
     text: feedback,
     current: currentRecipe(old),
@@ -177,7 +178,7 @@ export function feedbackApi(
 ): FeedbackApi {
   return {
     way: (r) => feedbackWays(r, feedbackCtx(p)),
-    preview: (path, text) => refetcher.previewFeedback(path, text),
+    preview: (path, text, aiId) => refetcher.previewFeedback(path, text, aiId),
     send: async (path, text) => {
       const r = await sendFeedback(p, path, text);
       if (r.ok && r.message) notify(r.message);

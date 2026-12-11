@@ -263,7 +263,7 @@ describe("review round 1 of #566", () => {
       secrets: { "better-cooking-ai-key": "k1" },
       local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
     });
-    expect(ai.use()).toEqual({ id: "main", ai: ai.ai("main"), key: "k1" });
+    expect(ai.use(ai.useId())).toEqual({ id: "main", ai: ai.ai("main"), key: "k1" });
     expect(ai.use("ab12cd34")).toMatchObject({ id: "ab12cd34", key: null });
   });
 

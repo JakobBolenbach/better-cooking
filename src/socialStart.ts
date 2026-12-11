@@ -28,6 +28,9 @@ import { errorText } from "./failedText";
 /** The own AI of the social media import: address and key of one AI (src/aiService.ts `use`). */
 const useAi = (u: { ai: AiSettings; key: string | null }) => ({ settings: u.ai, key: u.key });
 
+/** The AI of the click (src/aiService.ts `target`), fixed before the import awaited anything. */
+type Target = ReturnType<BetterCookingPlugin["aiService"]["target"]>;
+
 export async function importSocialPost(
   p: BetterCookingPlugin,
   e: Detection,
@@ -36,6 +39,8 @@ export async function importSocialPost(
   recipes: { source?: string }[],
   /** The folder the import resolved before it read anything (`writeFolder`), so a layout that turns during the network read changes nothing. */
   folder: string,
+  /** The AI the user chose for this click; used only for a route that reads with the own AI. */
+  ai: Target,
 ): Promise<
   { done: ImportResult } | { processor: ActiveProcessor | null; local?: LocalMiss & { detail?: string } } | undefined
 > {
@@ -43,6 +48,7 @@ export async function importSocialPost(
   if (!route) return undefined;
   if (route.via === "facebook") return { done: { ok: false, message: tr("socialFacebook") } };
   if (route.via === "processor") return { processor: route.processor };
+  if (route.ai && !ai.ok) return { done: { ok: false, message: ai.message } };
   // Only a route with a rule for a first version has a job for it.
   const processor = route.run ? route.fallback : null;
   const job = processor ? newJobId() : undefined;
@@ -54,7 +60,7 @@ export async function importSocialPost(
         folder,
         format,
         extraProperties: p.extraProperties(format),
-        ai: route.ai ? useAi(p.aiService.use()) : undefined,
+        ai: route.ai && ai.ok ? useAi(ai.u) : undefined,
         recipes,
         followLinks: readPageLocally(p.settings.readWebsitesLocally, !!info.active),
         fallback: !!route.fallback,

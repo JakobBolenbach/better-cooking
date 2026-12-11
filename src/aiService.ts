@@ -76,7 +76,7 @@ export class AiService {
    * address). Callers take `ai` and `key` from one call, so a key never meets another profile's address (ADR 0022
    * decision 6), whatever changes between two calls.
    */
-  use(id: string = this.useId()): { id: string; ai: AiSettings; key: string | null } {
+  use(id: string): { id: string; ai: AiSettings; key: string | null } {
     return { id, ai: this.ai(id), key: this.aiKey(id) };
   }
 
@@ -164,7 +164,7 @@ export class AiService {
    * (a synced address left its key unbound) gives a message and nothing is sent, never another AI (ADR 0022 decision 6).
    */
   target(id: string | undefined): { ok: true; u: ReturnType<AiService["use"]> } | { ok: false; message: string } {
-    if (id === undefined) return { ok: true, u: this.use() };
+    if (id === undefined) return { ok: true, u: this.use(this.useId()) };
     if (this.profiles().some((x) => x.id === id) && this.ready(id)) return { ok: true, u: this.use(id) };
     const name = this.labels().get(id);
     return { ok: false, message: name ? tr("aiPickGone", { name }) : tr("aiPickGoneNoName") };

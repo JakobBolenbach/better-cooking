@@ -11,7 +11,7 @@ import type { RecipeView } from "../types";
 export interface FeedbackApi {
   way: (r: RecipeView) => FeedbackWay;
   /** The own AI reads the recipe again with the feedback; writes nothing. */
-  preview: (path: string, text: string) => Promise<Preview>;
+  preview: (path: string, text: string, aiId?: string) => Promise<Preview>;
   /** Claude or GitHub: an improvement job with the feedback. */
   send: (path: string, text: string) => Promise<{ ok: boolean; message?: string }>;
   /** The processor "Improve with …" goes to for this recipe (#171), if the button is offered. */

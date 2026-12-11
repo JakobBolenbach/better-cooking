@@ -241,7 +241,7 @@ function recipeProps({ v, s, p }: Ctx) {
     feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
     deleteRecipe: p.deleter.api(),
     edit: p.editor.api(),
-    onImport: (input: string) => p.importRecipe(input, s.recipes),
+    onImport: (input: string, aiId?: string) => p.importRecipe(input, s.recipes, aiId),
   } satisfies Partial<AppProps>;
 }
 

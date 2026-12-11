@@ -146,7 +146,7 @@ export default class BetterCookingPlugin extends Plugin {
     stores: this.stores,
     vision: receiptVision({
       use: () => {
-        const u = this.aiService.use();
+        const u = this.aiService.use(this.aiService.useId());
         return { ...u, settings: this.aiService.flat(u.id) };
       },
     }),
@@ -353,8 +353,8 @@ export default class BetterCookingPlugin extends Plugin {
   }
 
   /** Start a new recipe: read a recipe website itself, ask the own AI, or send a job to Claude or GitHub (src/recipeImport.ts). */
-  importRecipe(input: string, recipes: { source?: string }[] = []): Promise<ImportResult> {
-    return importRecipe(this, input, recipes);
+  importRecipe(input: string, recipes: { source?: string }[], aiId: string | undefined): Promise<ImportResult> {
+    return importRecipe(this, input, recipes, aiId);
   }
 
   /** Sends a job to Claude or GitHub and remembers it until its note arrives. */
