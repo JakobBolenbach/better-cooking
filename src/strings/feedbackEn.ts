@@ -16,6 +16,14 @@ export const feedbackEn: Record<keyof typeof feedbackDe, string> = {
     "Your feedback goes to your own AI together with the post’s caption (read again) and the recipe as it is now. It may take facts from your feedback. Nothing is written until you tap “Update”, and the old version is backed up.",
   feedbackIntroNote:
     "Your AI revises the text of the note. Your feedback goes to it together with the recipe as it is now, and it may take facts from it. Nothing is written until you tap “Update”, and the old version is backed up.",
+  feedbackIntroPageChosen:
+    "Your feedback goes to the chosen AI together with the text of {host} and the recipe as it is now. It may take facts from your feedback, such as a temperature. Then you see what would change. Nothing is written until you tap “Update”, and the old version is backed up.",
+  feedbackIntroCaptionChosen:
+    "Your feedback goes to the chosen AI together with the post’s caption (read again) and the recipe as it is now. It may take facts from your feedback. Nothing is written until you tap “Update”, and the old version is backed up.",
+  feedbackIntroNoteChosen:
+    "The chosen AI revises the text of the note. Your feedback goes to it together with the recipe as it is now, and it may take facts from it. Nothing is written until you tap “Update”, and the old version is backed up.",
+  feedbackIntroFacebookChosen:
+    "Facebook is not read. The chosen AI revises the text of the note. Your feedback goes to it together with the recipe as it is now, and it may take facts from it. Nothing is written until you tap “Update”, and the old version is backed up.",
   feedbackViaPage: "Read again from the text of the page, with your feedback.",
   feedbackViaCaption: "Read again from the post’s caption, with your feedback.",
   feedbackViaNote: "The source could not be read or there is none: your AI revised the text of the note.",

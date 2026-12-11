@@ -392,6 +392,7 @@ export const de = {
   importPlaceholder: "https://… (Rezeptseite, Instagram, TikTok, YouTube) oder ein Rezept einfügen",
   detected: "Erkannt: {label}",
   viaPlugin: "direkt im Plugin, ohne KI",
+  viaPluginOwnAi: "direkt im Plugin; ohne Rezeptdaten mit deiner KI",
   viaClaude: "verarbeitet von Claude",
   viaGithub: "verarbeitet von der GitHub-Action",
   viaNone: "kein Verarbeiter eingerichtet",

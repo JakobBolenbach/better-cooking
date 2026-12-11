@@ -93,6 +93,11 @@ describe("the import dialog", () => {
     expect(onImport).toHaveBeenCalledWith("https://example.org/r", ID_B);
   });
 
+  it("says in its pill that the AI reads only without recipe data, where the picker is shown for a website", async () => {
+    await open(two());
+    expect(g.text()).toContain("directly in the plugin; without recipe data, with your AI");
+  });
+
   it("shows the picker for a social media link that is read with the own AI", async () => {
     const route = () => ({ via: "local", ai: true, fallback: null });
     const onImport = await open(two(), { processor: null, route, input: "https://www.instagram.com/reel/abc123/" });
@@ -197,6 +202,7 @@ describe("feedback", () => {
         g.root,
       ),
     );
+    expect(g.text()).toContain("goes to the chosen AI");
     await type(g.root.querySelector("textarea")!, "Oven at 200 C");
     await choose(ID_B);
     expect(preview).not.toHaveBeenCalled();

@@ -17,11 +17,12 @@ export interface AiChoiceApi {
  * `now()` is the id the action uses (undefined without a host: the plugin's own rule applies), or `null` when what the click
  * finds is not what was shown (another open view changed the remembered choice): the screen is drawn again and the caller
  * sends nothing, so what is shown and what is sent never differ. `shown: false`: this screen does not show the picker now (the
- * action uses the AI only on some routes), so there is nothing to compare with: the remembered choice or the default counts.
+ * action uses the AI only on some routes; with `canShow` false the draw does not even work the choice out), so there is nothing to compare with: the remembered choice or the default counts.
  */
-export function useAiPick(api?: AiChoiceApi) {
+export function useAiPick(api?: AiChoiceApi, canShow = true) {
   const [, redraw] = useState(0);
-  const pick = api?.read();
+  // The choice is worked out at every draw only where the picker can be shown (`canShow`); the click reads it afresh anyway.
+  const pick = canShow ? api?.read() : undefined;
   const now = (shown = true): string | undefined | null => {
     const fresh = api?.read();
     if (shown && pick && pick.show !== "none" && fresh?.id !== pick.id) {

@@ -381,6 +381,7 @@ export const en: Record<Key, string> = {
   importPlaceholder: "https://… (recipe website, Instagram, TikTok, YouTube) or paste a recipe",
   detected: "Detected: {label}",
   viaPlugin: "directly in the plugin, no AI",
+  viaPluginOwnAi: "directly in the plugin; without recipe data, with your AI",
   viaClaude: "processed by Claude",
   viaGithub: "processed by the GitHub Action",
   viaNone: "no processor set up",

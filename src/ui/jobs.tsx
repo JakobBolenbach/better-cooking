@@ -115,7 +115,7 @@ export function ImportModal(p: {
   const locked = e.kind === "leer" || running || (!via && !direct) || (!!duplicate && !anyway) || !!openEquals;
   // The own AI reads on this route (the picker stands beside the button); on any other route it is not used and not shown.
   const ownAi = e.kind !== "leer" && (via === "ai" || !!local?.ai);
-  const ai = useAiPick(p.aiChoice);
+  const ai = useAiPick(p.aiChoice, ownAi);
   const NEEDS: Record<string, string> = { schema: tr("needSchema"), apify: tr("needApify"), ki: tr("needAi") };
   const ICON: Record<string, IconName> = {
     instagram: "bild",
@@ -224,7 +224,7 @@ export function ImportModal(p: {
               ))}
               <span class="rz-pille rz-pille-weg">
                 {direct
-                  ? `${local?.ai ? tr("viaPluginAi") : tr("viaPlugin")}${local?.fallback ? tr("viaThen", { processor: processorName(local.fallback) }) : ""}`
+                  ? `${local?.ai ? tr("viaPluginAi") : via === "ai" && !local ? tr("viaPluginOwnAi") : tr("viaPlugin")}${local?.fallback ? tr("viaThen", { processor: processorName(local.fallback) }) : ""}`
                   : via === "claude"
                     ? tr("viaClaude")
                     : via === "github"

@@ -27,14 +27,15 @@ export const hasFeedback = (text: string) => cleanFeedback(text) !== "";
 type Offered = Exclude<FeedbackWay, { via: "off" }>;
 
 /** What happens with the feedback, in one paragraph, honest about what is sent where. */
-function introOf(way: Exclude<Offered, { via: "none" }>, host: string): string {
+function introOf(way: Exclude<Offered, { via: "none" }>, host: string, chosen: boolean): string {
+  const c = chosen ? "Chosen" : "";
   if (way.via === "processor")
     return tr(way.input === "link" ? "feedbackProcessorLink" : "feedbackProcessorText", {
       name: processorName(way.processor),
     });
-  if (way.unread === "facebook") return tr("feedbackIntroFacebook");
-  if (way.material === "page") return tr("feedbackIntroPage", { host });
-  return tr(way.material === "caption" ? "feedbackIntroCaption" : "feedbackIntroNote");
+  if (way.unread === "facebook") return tr(`feedbackIntroFacebook${c}`);
+  if (way.material === "page") return tr(`feedbackIntroPage${c}`, { host });
+  return tr(way.material === "caption" ? `feedbackIntroCaption${c}` : `feedbackIntroNote${c}`);
 }
 
 export function FeedbackPanel(p: {
@@ -69,7 +70,7 @@ export function FeedbackPanel(p: {
     );
   return (
     <>
-      <p class="rz-leise">{introOf(way, p.host)}</p>
+      <p class="rz-leise">{introOf(way, p.host, !!p.ai.pick && p.ai.pick.show !== "none")}</p>
       <div class="rz-feld">
         <label class="rz-feld-name" for="rz-hinweis-feld">
           {tr(way.via === "processor" ? "feedbackLabelOptional" : "feedbackLabel")}
