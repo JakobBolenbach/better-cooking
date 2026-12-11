@@ -96,11 +96,8 @@ export function FeedbackPanel(p: {
             class="rz-knopf rz-knopf-haupt"
             disabled={p.busy || !hasFeedback(p.text)}
             aria-describedby={describedBy(pickHint(p.ai.pick, "rz-hinweis-ki"))}
-            onClick={() => {
-              // The choice is read at the click; a stale one is drawn again and nothing is sent.
-              const aiNow = p.ai.now();
-              if (aiNow !== null) p.onRead(aiNow);
-            }}
+            // The choice is read at the click; a stale one is drawn again and nothing is sent.
+            onClick={() => p.ai.run(p.onRead)}
           >
             {p.busy ? <Icon n="lader" large={16} className="rz-dreht" /> : <Icon n="funken" large={16} />}
             {p.busy ? tr("feedbackAiReading") : tr("feedbackAi")}

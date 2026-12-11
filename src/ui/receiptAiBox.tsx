@@ -42,11 +42,8 @@ export function ReceiptAiBox(p: {
           class="rz-knopf rz-knopf-haupt"
           disabled={p.busy}
           aria-describedby={describedBy(pickHint(p.ai.pick, "rz-bon-ki-wahl"))}
-          onClick={() => {
-            // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
-            const aiNow = p.ai.now();
-            if (aiNow !== null) p.onRead(aiNow);
-          }}
+          // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
+          onClick={() => p.ai.run(p.onRead)}
         >
           {p.busy ? tr("receiptsAiReading") : tr("receiptsAiButton")}
         </button>

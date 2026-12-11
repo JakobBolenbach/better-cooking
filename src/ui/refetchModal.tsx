@@ -46,10 +46,7 @@ export function RefetchModal(p: {
   const ai = useAiPick(p.aiChoice);
   const read = (useAi?: boolean, aiId?: string) => s.read(() => p.onPreview(useAi, aiId));
   /** The click on "Read with own AI": the choice is read now; a stale one is drawn again and nothing is sent. */
-  const readWithAi = () => {
-    const aiNow = ai.now();
-    if (aiNow !== null) read(true, aiNow);
-  };
+  const readWithAi = () => ai.run((aiNow) => read(true, aiNow));
   useEffect(() => {
     if (can.ok) read();
   }, [p.r.path]);

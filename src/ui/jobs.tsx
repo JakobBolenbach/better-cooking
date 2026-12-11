@@ -126,11 +126,11 @@ export function ImportModal(p: {
     webseite: "link",
     text: "notiz",
   };
-  const submit = async () => {
-    if (locked) return;
-    // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
-    const aiNow = ai.now(ownAi);
-    if (aiNow === null) return;
+  /** The click: the choice is read now (`run`); a stale one is drawn again and nothing is sent. */
+  const submit = () => {
+    if (!locked) ai.run((aiNow) => void send(aiNow), ownAi);
+  };
+  const send = async (aiNow: string | undefined) => {
     setRunning(true);
     setMessage(null);
     let r: ImportResult;
@@ -165,7 +165,7 @@ export function ImportModal(p: {
           locked={locked}
           running={running}
           onClose={p.onCloseView}
-          onFetch={() => void submit()}
+          onFetch={submit}
         />
       }
     >
@@ -181,7 +181,7 @@ export function ImportModal(p: {
             setMessage(null);
           }}
           onKeyDown={(ev) => {
-            if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) void submit();
+            if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) submit();
           }}
         />
       </label>

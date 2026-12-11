@@ -22,15 +22,24 @@ export interface AiChoiceApi {
 export function useAiPick(api?: AiChoiceApi) {
   const [, redraw] = useState(0);
   const pick = api?.read();
+  const now = (shown = true): string | undefined | null => {
+    const fresh = api?.read();
+    if (shown && pick && pick.show !== "none" && fresh?.id !== pick.id) {
+      redraw((n) => n + 1);
+      return null;
+    }
+    return fresh?.id;
+  };
   return {
     pick,
-    now: (shown = true): string | undefined | null => {
-      const fresh = api?.read();
-      if (shown && pick && pick.show !== "none" && fresh?.id !== pick.id) {
-        redraw((n) => n + 1);
-        return null;
-      }
-      return fresh?.id;
+    now,
+    /**
+     * Runs the action that starts a request with the choice read at this click (`now`): nothing runs, and the screen is drawn
+     * again, when the choice shown was stale.
+     */
+    run: (action: (aiId: string | undefined) => void, shown = true) => {
+      const aiId = now(shown);
+      if (aiId !== null) action(aiId);
     },
     choose: (id: string) => {
       api?.choose(id);
