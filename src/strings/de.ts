@@ -638,6 +638,7 @@ export const de = {
   setSecretReplace: "•••••••• (neu eintragen zum Ersetzen)",
   setSecretStored: "{name} gespeichert.",
   setSecretFailed: "{name} konnte nicht gespeichert werden.",
+  aiListRemoveFailed: "{name} konnte nicht entfernt werden. Die KI bleibt in der Liste.",
   setRemove: "Entfernen",
   // note format
   setLanguage: "Sprache",

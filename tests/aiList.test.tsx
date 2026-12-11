@@ -101,7 +101,7 @@ describe("the rows of the list", () => {
     lock.on = true;
     expect(api.copyKey("main", "ab12cd34")).toBe(false);
     expect(await api.remove("ab12cd34")).toBe(false);
-    expect(told).toEqual(["AI key could not be saved.", "AI key could not be saved."]);
+    expect(told).toEqual(["AI key could not be saved.", "AI key could not be removed. The AI stays in the list."]);
     expect(settings().aiProfiles).toHaveLength(2);
     expect(secrets.get("better-cooking-ai-key")).toBe("k1");
     lock.on = false;

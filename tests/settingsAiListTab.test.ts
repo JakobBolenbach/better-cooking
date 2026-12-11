@@ -143,7 +143,7 @@ describe("the list in the settings tab", () => {
     t.lock.on = true;
     await t.press("Remove", "ab12cd34");
     await t.press("Remove Anthropic and its key", "ab12cd34");
-    expect(notices).toEqual(["AI key could not be saved."]);
+    expect(notices).toEqual(["AI key could not be removed. The AI stays in the list."]);
     expect(t.svc.profiles()).toHaveLength(2);
     expect(t.secrets.get("better-cooking-ai-key")).toBe("k1");
   });

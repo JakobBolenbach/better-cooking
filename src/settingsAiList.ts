@@ -71,8 +71,8 @@ export type AiListService = Pick<
  * of …), which the buttons would otherwise leave unsaid.
  */
 export function aiListApi(svc: AiListService, failed: (message: string) => void = () => undefined): AiListApi {
-  const tell = (done: boolean) => {
-    if (!done) failed(tr("setSecretFailed", { name: tr("setAiKey") }));
+  const tell = (done: boolean, key: "aiListRemoveFailed" | "setSecretFailed") => {
+    if (!done) failed(tr(key, { name: tr("setAiKey") }));
     return done;
   };
   return {
@@ -103,8 +103,8 @@ export function aiListApi(svc: AiListService, failed: (message: string) => void 
     add: () => svc.add(),
     edit: (id) => svc.edit(id),
     setDefault: (id) => svc.setDefault(id),
-    remove: async (id) => tell(await svc.remove(id)),
-    copyKey: (from, to) => tell(svc.copyKey(from, to)),
+    remove: async (id) => tell(await svc.remove(id), "aiListRemoveFailed"),
+    copyKey: (from, to) => tell(svc.copyKey(from, to), "setSecretFailed"),
   };
 }
 

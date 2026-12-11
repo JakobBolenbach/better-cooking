@@ -613,6 +613,7 @@ export const en: Record<Key, string> = {
   setSecretReplace: "•••••••• (enter a new one to replace)",
   setSecretStored: "{name} saved.",
   setSecretFailed: "{name} could not be saved.",
+  aiListRemoveFailed: "{name} could not be removed. The AI stays in the list.",
   setRemove: "Remove",
   setLanguage: "Language",
   setLanguageDesc:
