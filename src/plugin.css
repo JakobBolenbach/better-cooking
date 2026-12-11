@@ -676,6 +676,14 @@ settings:
   min-width: 0;
   min-height: 44px;
 }
+/* A long name with the mark "Default" wraps inside its row instead of running under the star and the bin (390 px). */
+.rz-root .rz-ki-zeile .rz-setup-zeile-text {
+  min-width: 0;
+}
+.rz-root .rz-ki-zeile .rz-nav-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .rz-ki-standard {
   color: var(--k-akzent);
   font-weight: 600;
