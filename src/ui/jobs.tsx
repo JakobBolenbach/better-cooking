@@ -13,7 +13,8 @@ import { failedText } from "../failedText";
 import { syncButtonJob, syncHintDue, type SyncRun } from "../importSync";
 import { NoGitHint, type SyncProp } from "./syncButton";
 import { JobButtons } from "./jobButtons";
-import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
+import { useAiPick, type AiChoiceApi } from "./aiPicker";
+import { ImportFooter } from "./importFooter";
 import { removable, type JobActions } from "./jobActions";
 
 /** "Pull now" for a card: the hint on every card, the button only on the first running one (issue #82). */
@@ -158,22 +159,14 @@ export function ImportModal(p: {
       onCloseView={p.onCloseView}
       id="rz-import-titel"
       footer={
-        <>
-          <button type="button" class="rz-knopf" onClick={p.onCloseView}>
-            {tr("close")}
-          </button>
-          {ownAi && <AiPicker pick={ai.pick} choose={ai.choose} id="rz-import-ki" name={tr("aiPickRead")} />}
-          <button
-            type="button"
-            class="rz-knopf rz-knopf-haupt"
-            disabled={locked}
-            aria-describedby={describedBy(ownAi ? pickHint(ai.pick, "rz-import-ki") : "")}
-            onClick={() => void submit()}
-          >
-            {running ? <Icon n="lader" large={16} className="rz-dreht" /> : <Icon n="funken" large={16} />}
-            {tr("fetch")}
-          </button>
-        </>
+        <ImportFooter
+          ownAi={ownAi}
+          ai={ai}
+          locked={locked}
+          running={running}
+          onClose={p.onCloseView}
+          onFetch={() => void submit()}
+        />
       }
     >
       <label class="rz-feld">
