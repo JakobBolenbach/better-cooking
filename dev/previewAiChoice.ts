@@ -2,7 +2,7 @@
 // (src/aiChoice.ts), over fake AIs. &kis=2: Gemini and Anthropic, both ready; &kis=3 adds a Gemini model without a key (not
 // offered); &kinur=1 leaves one ready (the fixed line "with: X"). &kibild=nein: the default (Gemini) has a model for text
 // only, so the receipt pictures take the next one and say why; &kibild=unsicher: the second AI may not take pictures
-// ("not sure"); &kibild=keine: no AI takes pictures (the receipt box keeps its message). The choice is kept in memory only.
+// ("not sure"); &kibild=ohnekey: the default has no key here and the second AI is for text only; &kibild=keine: no AI takes pictures (the receipt box keeps its message). The choice is kept in memory only.
 import { pickFor, type AiInfo, type AiKind } from "../src/aiChoice";
 import type { VisionInfo } from "../src/receiptsAi";
 import type { AiChoiceApi } from "../src/ui/aiPicker";
@@ -19,12 +19,17 @@ function ais(count: number, onlyOne: boolean, pictures: Pictures): AiInfo[] {
   const no = pictures === "keine";
   return (
     [
-      { id: "main", label: "Google Gemini", ready: true, vision: no || pictures === "nein" ? "no" : "yes" },
+      {
+        id: "main",
+        label: "Google Gemini",
+        ready: pictures !== "ohnekey",
+        vision: no || pictures === "nein" ? "no" : "yes",
+      },
       {
         id: "ab12cd34",
         label: "Anthropic",
         ready: !onlyOne,
-        vision: no ? "no" : pictures === "unsicher" ? "unknown" : "yes",
+        vision: no || pictures === "ohnekey" ? "no" : pictures === "unsicher" ? "unknown" : "yes",
       },
       { id: "cd34ef56", label: "Google Gemini (gemini-pro)", ready: false, vision: "yes" },
     ] satisfies AiInfo[]

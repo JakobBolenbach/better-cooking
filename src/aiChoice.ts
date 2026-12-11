@@ -32,7 +32,7 @@ export type SkipReason = "notReady" | "noVision";
 
 export interface AiPick {
   kind: AiKind;
-  /** The AI the action uses when it starts now; the default's id when none fits (the existing messages then stand). */
+  /** The AI the action uses when it starts now; when none fits, the first AI that is ready (else the default), so the existing messages stand and name the model that takes no pictures. */
   id: string;
   /** "none": nothing is shown (one AI set up, or none fits); "fixed": the line "with: X"; "select": the list. */
   show: "none" | "fixed" | "select";
@@ -61,8 +61,10 @@ export function pickFor(kind: AiKind, all: readonly AiInfo[], defaultId: string,
     !kept && chosen && chosen.id !== defaultId && missed
       ? { label: missed.label, reason: missed.ready ? ("noVision" as const) : ("notReady" as const) }
       : undefined;
+  // None fits: the id of the first AI that is ready (the one whose model takes no pictures, so the screen can say so), else the default's.
+  const fallback = ordered.find((a) => a.ready)?.id ?? defaultId;
   const show = all.length <= 1 || options.length === 0 ? "none" : options.length === 1 ? "fixed" : "select";
-  return { kind, id: chosen?.id ?? defaultId, show, options, ...(skipped ? { skipped } : {}) };
+  return { kind, id: chosen?.id ?? fallback, show, options, ...(skipped ? { skipped } : {}) };
 }
 
 /** The remembered choices of a stored value (untrusted: anything may be there): an id per kind, only well-formed ones. */

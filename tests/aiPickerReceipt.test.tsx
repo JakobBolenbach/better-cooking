@@ -119,6 +119,16 @@ describe("the box of the receipt pictures", () => {
     expect(g.text()).not.toContain("Read with my AI");
   });
 
+  it("talks about the model that takes no pictures when the default has no key here and the other AI is for text only", async () => {
+    const t = await open([info(A, { ready: false }), info(B, { vision: "no" })], {
+      [A]: vision("Alpha", "none"),
+      [B]: vision("Beta", "no-images"),
+    });
+    expect(t.api.aiInfo).toHaveBeenLastCalledWith(B);
+    expect(g.text()).toContain("Beta-m at Beta does not take pictures");
+    expect(g.text()).not.toContain("Read with my AI");
+  });
+
   it("shows no picker with one AI", async () => {
     const t = await open([info(A)], { [A]: vision("Alpha") });
     expect(g.root.querySelector(".rz-bon-ki .rz-ki-wahl")).toBeNull();
