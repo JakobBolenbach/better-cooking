@@ -2,6 +2,7 @@
 // (the merge is the real one). ?feedback=ki (default), claude or keine picks the way that is "set up".
 import { feedbackWays, materialOf } from "../src/feedback";
 import { reviewPreview } from "./previewReview";
+import { toast } from "./previewToast";
 import { parseRecipe } from "../src/parse";
 import { wayOfNote } from "../src/readWay";
 import type { SchemaRecipe } from "../src/schemaorg";
@@ -18,7 +19,8 @@ export function previewFeedback(o: {
   return {
     way: (r) =>
       feedbackWays(r, { ownAi: o.mode !== "claude" && o.mode !== "keine", claude: o.mode === "claude", github: false }),
-    preview: async (path) => {
+    preview: async (path, _text, aiId) => {
+      if (aiId) toast(`KI: ${aiId}`);
       await pause(500);
       const text = o.texts.get(path)!;
       const feedback = materialOf(parseRecipe(path, text));

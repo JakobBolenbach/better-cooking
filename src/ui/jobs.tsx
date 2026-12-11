@@ -13,6 +13,8 @@ import { failedText } from "../failedText";
 import { syncButtonJob, syncHintDue, type SyncRun } from "../importSync";
 import { NoGitHint, type SyncProp } from "./syncButton";
 import { JobButtons } from "./jobButtons";
+import { useAiPick, type AiChoiceApi } from "./aiPicker";
+import { ImportFooter } from "./importFooter";
 import { removable, type JobActions } from "./jobActions";
 
 /** "Pull now" for a card: the hint on every card, the button only on the first running one (issue #82). */
@@ -77,7 +79,10 @@ export function ImportModal(p: {
   status?: { short: string; long: string; notReady?: string };
   /** The way for a social media link; without it social media counts as needing the processor. */
   route?: (kind: Kind) => SocialRoute | null;
-  onImport: (input: string) => Promise<ImportResult>;
+  /** `aiId`: the AI the user chose for reading with the own AI (read at the click); undefined: none was offered. */
+  onImport: (input: string, aiId?: string) => Promise<ImportResult>;
+  /** The choice of the AI for this action (ADR 0022, kind `import`); unset without a plugin. */
+  aiChoice?: AiChoiceApi;
   /** A send went through (the first-start guide waits for it, #225). */
   onImported?: (r: ImportResult) => void;
   onCloseView: () => void;
@@ -108,6 +113,9 @@ export function ImportModal(p: {
   const offlineText = e.kind === "text" && !via;
   const direct = e.kind === "webseite" || offlineText || !!local;
   const locked = e.kind === "leer" || running || (!via && !direct) || (!!duplicate && !anyway) || !!openEquals;
+  // The own AI reads on this route (the picker stands beside the button); on any other route it is not used and not shown.
+  const ownAi = e.kind !== "leer" && (via === "ai" || !!local?.ai);
+  const ai = useAiPick(p.aiChoice, ownAi);
   const NEEDS: Record<string, string> = { schema: tr("needSchema"), apify: tr("needApify"), ki: tr("needAi") };
   const ICON: Record<string, IconName> = {
     instagram: "bild",
@@ -118,13 +126,16 @@ export function ImportModal(p: {
     webseite: "link",
     text: "notiz",
   };
-  const submit = async () => {
-    if (locked) return;
+  /** The click: the choice is read now (`run`); a stale one is drawn again and nothing is sent. */
+  const submit = () => {
+    if (!locked) ai.run((aiNow) => void send(aiNow), ownAi);
+  };
+  const send = async (aiNow: string | undefined) => {
     setRunning(true);
     setMessage(null);
     let r: ImportResult;
     try {
-      r = await p.onImport(input.trim());
+      r = await p.onImport(input.trim(), aiNow);
     } catch (err) {
       r = { ok: false, message: failedText(err) };
     } finally {
@@ -148,15 +159,14 @@ export function ImportModal(p: {
       onCloseView={p.onCloseView}
       id="rz-import-titel"
       footer={
-        <>
-          <button type="button" class="rz-knopf" onClick={p.onCloseView}>
-            {tr("close")}
-          </button>
-          <button type="button" class="rz-knopf rz-knopf-haupt" disabled={locked} onClick={() => void submit()}>
-            {running ? <Icon n="lader" large={16} className="rz-dreht" /> : <Icon n="funken" large={16} />}
-            {tr("fetch")}
-          </button>
-        </>
+        <ImportFooter
+          ownAi={ownAi}
+          ai={ai}
+          locked={locked}
+          running={running}
+          onClose={p.onCloseView}
+          onFetch={submit}
+        />
       }
     >
       <label class="rz-feld">
@@ -171,7 +181,7 @@ export function ImportModal(p: {
             setMessage(null);
           }}
           onKeyDown={(ev) => {
-            if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) void submit();
+            if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) submit();
           }}
         />
       </label>
@@ -214,7 +224,7 @@ export function ImportModal(p: {
               ))}
               <span class="rz-pille rz-pille-weg">
                 {direct
-                  ? `${local?.ai ? tr("viaPluginAi") : tr("viaPlugin")}${local?.fallback ? tr("viaThen", { processor: processorName(local.fallback) }) : ""}`
+                  ? `${local?.ai ? tr("viaPluginAi") : via === "ai" && !local ? tr("viaPluginOwnAi") : tr("viaPlugin")}${local?.fallback ? tr("viaThen", { processor: processorName(local.fallback) }) : ""}`
                   : via === "claude"
                     ? tr("viaClaude")
                     : via === "github"

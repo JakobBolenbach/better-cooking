@@ -76,18 +76,18 @@ export class AiService {
    * address). Callers take `ai` and `key` from one call, so a key never meets another profile's address (ADR 0022
    * decision 6), whatever changes between two calls.
    */
-  use(id: string = this.useId()): { id: string; ai: AiSettings; key: string | null } {
+  use(id: string): { id: string; ai: AiSettings; key: string | null } {
     return { id, ai: this.ai(id), key: this.aiKey(id) };
   }
 
   /** The settings of a profile in the shape of the flat keys (empty for an id that is not set up). */
-  flat(id: string = this.useId()): FlatAi {
+  flat(id: string): FlatAi {
     const profile = this.profiles().find((x) => x.id === id);
     return profile ? flatOf(profile) : NO_FLAT_AI;
   }
 
   /** Address and model of a profile, as the requests take them. */
-  ai(id: string = this.useId()): AiSettings {
+  ai(id: string): AiSettings {
     const f = this.flat(id);
     return aiOf({ provider: f.aiProvider, endpoint: f.aiEndpoint, model: f.aiModel });
   }
@@ -97,7 +97,7 @@ export class AiService {
    * `preset`: a candidate the first-start guide tests before it saves anything). The silent binding of a key from before
    * presets (an empty preset) holds only for `main` (ADR 0022 decision 1).
    */
-  aiKeyUse(ai?: AiSettings, preset?: string, id: string = this.useId()): KeyUse {
+  aiKeyUse(ai: AiSettings | undefined, preset: string | undefined, id: string): KeyUse {
     const app = this.p.app;
     const f = this.flat(id);
     const chosen = preset ?? f.aiPreset;
@@ -113,7 +113,7 @@ export class AiService {
   }
 
   /** The key to send to a profile's address; null if there is none or it belongs to another provider. */
-  aiKey(id: string = this.useId()): string | null {
+  aiKey(id: string): string | null {
     return this.aiKeyUse(undefined, undefined, id).key;
   }
 
@@ -154,7 +154,7 @@ export class AiService {
   }
 
   /** The picture settings of a profile (ADR 0013, per profile since ADR 0022) with the setting "Find photos". */
-  pictures(id: string = this.useId()) {
+  pictures(id: string) {
     return { ...this.flat(id), findPhotos: this.p.settings.findPhotos };
   }
 
@@ -164,7 +164,7 @@ export class AiService {
    * (a synced address left its key unbound) gives a message and nothing is sent, never another AI (ADR 0022 decision 6).
    */
   target(id: string | undefined): { ok: true; u: ReturnType<AiService["use"]> } | { ok: false; message: string } {
-    if (id === undefined) return { ok: true, u: this.use() };
+    if (id === undefined) return { ok: true, u: this.use(this.useId()) };
     if (this.profiles().some((x) => x.id === id) && this.ready(id)) return { ok: true, u: this.use(id) };
     const name = this.labels().get(id);
     return { ok: false, message: name ? tr("aiPickGone", { name }) : tr("aiPickGoneNoName") };

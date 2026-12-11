@@ -59,10 +59,10 @@ export function CookIdeas(p: {
     setIdeas([]);
     setError("");
   }, [key]);
-  const ask = async () => {
-    if (lock.current || p.items.length === 0) return;
-    const aiNow = p.choice.now();
-    if (aiNow === null) return;
+  const ask = () => {
+    if (!lock.current && p.items.length > 0) p.choice.run((aiNow) => void askWith(aiNow));
+  };
+  const askWith = async (aiNow: string | undefined) => {
     lock.current = true;
     const asked = key;
     setBusy(true);
@@ -85,8 +85,13 @@ export function CookIdeas(p: {
   };
   const write = async (idea: Idea, n: number) => {
     if (lock.current) return;
-    const aiNow = p.choice.now();
-    if (aiNow === null) return;
+    let task: Promise<void> | undefined;
+    p.choice.run((aiNow) => {
+      task = writeWith(idea, n, aiNow);
+    });
+    await task;
+  };
+  const writeWith = async (idea: Idea, n: number, aiNow: string | undefined) => {
     lock.current = true;
     setSaving(n);
     setError("");

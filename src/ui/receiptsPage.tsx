@@ -13,6 +13,7 @@ import { visionBlock } from "../receiptsAi";
 import { usePaste } from "./receiptPasteArea";
 import { PickRow } from "./receiptPick";
 import { ReceiptAiBox } from "./receiptAiBox";
+import { useAiPick } from "./aiPicker";
 import { ChosenFile, chosenName, type Chosen } from "./receiptChosen";
 import { SavedStep } from "./receiptSaved";
 import { ReceiptReview } from "./receiptReview";
@@ -103,7 +104,9 @@ function ImportStep(p: {
   const { busy, message, note, pending, pasted, run, readPicked, openFile, readWithAi } = read;
   const file = useRef<HTMLInputElement>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
-  const ai = p.api.aiInfo();
+  // The AI that would read the pictures (the choice, ADR 0022): the page names it before the click.
+  const aiPick = useAiPick(p.api.aiChoice);
+  const ai = p.api.aiInfo(aiPick.pick?.id);
   // One main button at a time: the offer of the own AI, else "Read text" once text is in the open field, else the file.
   const aiPrimary = !!pending && !visionBlock(ai);
   const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
@@ -191,7 +194,7 @@ function ImportStep(p: {
           {message}
         </p>
       )}
-      {pending && <ReceiptAiBox info={ai} busy={busy} onRead={() => void readWithAi(pending)} />}
+      {pending && <ReceiptAiBox info={ai} ai={aiPick} busy={busy} onRead={(aiId) => void readWithAi(pending, aiId)} />}
     </div>
   );
 }

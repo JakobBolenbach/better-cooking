@@ -36,24 +36,24 @@ export function TranslateModal(p: {
             class="rz-knopf rz-knopf-haupt"
             disabled={running || !language.trim()}
             aria-describedby={describedBy(pickHint(ai.pick, "rz-uebersetzen-ki"))}
-            onClick={() => {
+            onClick={() =>
               // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
-              const aiNow = ai.now();
-              if (aiNow === null) return;
-              void (async () => {
-                setRunning(true);
-                setMessage(undefined);
-                let r: { ok: boolean; message?: string };
-                try {
-                  r = await p.onTranslate(language.trim(), aiNow);
-                } catch (e) {
-                  r = { ok: false, message: failedText(e) };
-                } finally {
-                  setRunning(false);
-                }
-                if (!r.ok) setMessage(r.message);
-              })();
-            }}
+              ai.run((aiNow) => {
+                void (async () => {
+                  setRunning(true);
+                  setMessage(undefined);
+                  let r: { ok: boolean; message?: string };
+                  try {
+                    r = await p.onTranslate(language.trim(), aiNow);
+                  } catch (e) {
+                    r = { ok: false, message: failedText(e) };
+                  } finally {
+                    setRunning(false);
+                  }
+                  if (!r.ok) setMessage(r.message);
+                })();
+              })
+            }
           >
             {running ? <Icon n="lader" large={16} /> : <Icon n="funken" large={16} />}
             {running ? tr("translateRunning") : tr("translateRun")}

@@ -100,6 +100,21 @@ describe("the rules' result", () => {
   });
 });
 
+describe("an own AI that is gone or not ready (chosen at the click)", () => {
+  const gone = { error: "The chosen AI is no longer ready." };
+  it("is reported only where the AI would read: no request, no note", async () => {
+    state.text = "Heute war ein schöner Tag #sonne";
+    const r = await importSocial(ctx({ ai: gone }), e);
+    expect(r).toMatchObject({ ok: false, message: gone.error });
+    expect(saved).toHaveLength(0);
+  });
+  it("is not reported when a linked page with recipe data is imported without the AI", async () => {
+    state.text = "Heute war ein schöner Tag https://example.org/reis";
+    state.links = ["https://example.org/reis"];
+    expect(await importSocial(ctx({ ai: gone }), e)).toMatchObject({ ok: true, how: "website" });
+  });
+});
+
 describe("the own AI's result", () => {
   const recipe = (ingredients: string[], steps: string[]) => ({
     recipe: { title: "Reis", ingredients, steps: steps.map((text) => ({ text })), images: [] },

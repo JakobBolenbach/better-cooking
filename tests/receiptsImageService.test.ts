@@ -23,6 +23,7 @@ vi.mock("../src/receipts/readPdf", () => ({ readReceiptPdf: async () => pdfResul
 
 import { readHead } from "../src/receiptNote";
 import type { ReceiptVision } from "../src/receiptsAi";
+import type { Strip } from "../src/receiptStrips";
 import { setup } from "./receiptsHarness";
 
 const bytes = (...b: (number | string)[]) =>
@@ -37,14 +38,17 @@ const answer = JSON.stringify({
 });
 
 function withVision(text = answer) {
+  const info = { state: "ready" as const, provider: "Test AI", model: "tm-1", unsure: false };
+  const ask = vi.fn(async (_strips: unknown) => ({ ok: true as const, text, model: "tm-1" }));
   const vision = {
-    info: vi.fn(() => ({ state: "ready" as const, provider: "Test AI", model: "tm-1", unsure: false })),
+    info: vi.fn((_id?: string) => info),
+    open: vi.fn((_id?: string) => ({ ok: true as const, info, ask: (strips: Strip[]) => ask(strips) })),
     strips: vi.fn(async (_what: { data: ArrayBuffer }) => ({
       ok: true as const,
       strips: [{ mime: "image/jpeg" as const, data: new Uint8Array(4) }],
     })),
-    ask: vi.fn(async () => ({ ok: true as const, text, model: "tm-1" })),
-  } satisfies ReceiptVision;
+    ask,
+  } satisfies ReceiptVision & { ask: unknown };
   const s = setup();
   // The service takes the vision from its host: the harness builds it without one, so it is put in the host object.
   (s.service as unknown as { host: { vision?: ReceiptVision } }).host.vision = vision;
@@ -120,7 +124,10 @@ describe("readWithAi", () => {
   it("makes one request and a draft for the review with source ai-photo, the model as parser and the picture as original; nothing is written", async () => {
     const { s, vision } = withVision();
     const offer = await s.service.readFile("bon.png", 8, async () => PNG());
-    const r = await s.service.readWithAi(!offer.ok && offer.aiSource ? offer.aiSource : (undefined as never));
+    const r = await s.service.readWithAi(
+      !offer.ok && offer.aiSource ? offer.aiSource : (undefined as never),
+      undefined,
+    );
     expect(vision.ask).toHaveBeenCalledTimes(1);
     if (!r.ok) throw new Error(r.message);
     expect([r.draft.source, r.draft.receipt.parser, r.draft.original?.name, r.draft.original?.kind]).toEqual([
@@ -139,7 +146,7 @@ describe("readWithAi", () => {
       structuredClone(w.data, { transfer: [w.data] });
       return { ok: true as const, strips: [{ mime: "image/jpeg" as const, data: new Uint8Array(4) }] };
     });
-    const r = await s.service.readWithAi({ name: "bon.png", data, kind: "image", fileKind: "png" });
+    const r = await s.service.readWithAi({ name: "bon.png", data, kind: "image", fileKind: "png" }, undefined);
     expect(r.ok && r.draft.original?.data.byteLength).toBe(data.byteLength);
     expect(data.byteLength).toBeGreaterThan(0);
   });
@@ -150,25 +157,35 @@ describe("readWithAi", () => {
       () => new Promise((done) => (release = () => done({ ok: true as const, text: answer, model: "tm-1" }))),
     );
     const source = { name: "bon.png", data: PNG(), kind: "image" as const, fileKind: "png" as const };
-    const first = s.service.readWithAi(source);
+    const first = s.service.readWithAi(source, undefined);
     await vi.waitFor(() => expect(vision.ask).toHaveBeenCalledTimes(1));
-    const second = await s.service.readWithAi(source);
+    const second = await s.service.readWithAi(source, undefined);
     expect(!second.ok && second.message).toContain("is reading a receipt");
     expect(vision.ask).toHaveBeenCalledTimes(1);
     release();
     expect((await first).ok).toBe(true);
-    expect((await s.service.readWithAi(source)).ok).toBe(true);
+    expect((await s.service.readWithAi(source, undefined)).ok).toBe(true);
     expect(vision.ask).toHaveBeenCalledTimes(2);
+  });
+  it("sends the id of the chosen AI on, and sends nothing for one that cannot be opened", async () => {
+    const { s, vision } = withVision();
+    const source = { name: "bon.png", data: PNG(), kind: "image" as const, fileKind: "png" as const };
+    await s.service.readWithAi(source, "bbbbbbbb");
+    expect(vision.open).toHaveBeenCalledWith("bbbbbbbb");
+    vision.open.mockReturnValueOnce({ ok: false as never, message: "The chosen AI is no longer ready." } as never);
+    const r = await s.service.readWithAi(source, "cccccccc");
+    expect(!r.ok && r.message).toBe("The chosen AI is no longer ready.");
+    expect(vision.ask).toHaveBeenCalledTimes(1);
   });
   it("says there is no AI without a request when none is set up", async () => {
     const s = setup();
-    expect(s.service.visionInfo().state).toBe("none");
-    const r = await s.service.readWithAi({ name: "bon.png", data: PNG(), kind: "image", fileKind: "png" });
+    expect(s.service.visionInfo(undefined).state).toBe("none");
+    const r = await s.service.readWithAi({ name: "bon.png", data: PNG(), kind: "image", fileKind: "png" }, undefined);
     expect(!r.ok && r.message).toContain("own AI");
   });
   it("saves the AI read as source ai-photo, and the picture as original (with its extension) only when kept", async () => {
     const { s } = withVision();
-    const r = await s.service.readWithAi({ name: "bon.jpeg", data: PNG(), kind: "image", fileKind: "jpg" });
+    const r = await s.service.readWithAi({ name: "bon.jpeg", data: PNG(), kind: "image", fileKind: "jpg" }, undefined);
     if (!r.ok) throw new Error(r.message);
     const out = await s.service.save(r.draft, r.draft.receipt, true);
     if (!out.ok) throw new Error(out.message);

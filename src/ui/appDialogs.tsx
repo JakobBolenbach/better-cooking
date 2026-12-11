@@ -34,6 +34,7 @@ export function AppRecipeDialogs(o: {
       onPlan={p.onPlan}
       onTranslate={p.onTranslate}
       aiChoice={p.aiChoice?.("translate")}
+      importChoice={p.aiChoice?.("import")}
       refetch={p.refetch}
       feedback={p.feedback}
       improve={p.improve?.api}

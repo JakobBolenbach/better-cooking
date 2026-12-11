@@ -78,8 +78,12 @@ export class Refetcher {
     this.pages.delete(path);
   }
 
-  /** Reads the source again and says what would change; writes nothing. The own AI only with `useAi`. */
-  async preview(path: string, useAi = false): Promise<Preview> {
+  /**
+   * Reads the source again and says what would change; writes nothing. The own AI only with `useAi`: the one the user chose
+   * (`aiId`, kind `import`), fixed here before anything is awaited; a chosen AI that is gone or not ready sends nothing.
+   */
+  async preview(path: string, useAi: boolean, aiId: string | undefined): Promise<Preview> {
+    const t = useAi ? this.plugin.aiService.target(aiId) : undefined;
     const file = this.file(path);
     if (!file) return { ok: false, message: tr("refetchGone") };
     const run = (this.runs.get(path) ?? 0) + 1;
@@ -100,9 +104,9 @@ export class Refetcher {
     let fresh: Fresh | undefined;
     const local = recipeFromHtml(html, old.source!, format.lang);
     if (local) fresh = { ...local, via: "page" };
-    else if (useAi && this.plugin.aiService.aiAvailable()) {
-      const u = this.plugin.aiService.use();
-      const r = await recipeWithAi(u.ai, u.key, { url: old.source, html }, format);
+    else if (t && this.plugin.aiService.aiAvailable()) {
+      if (!t.ok) return { ok: false, message: t.message };
+      const r = await recipeWithAi(t.u.ai, t.u.key, { url: old.source, html }, format);
       if ("error" in r) return { ok: false, message: r.error };
       fresh = { ...r, via: "ai" };
     }
@@ -113,9 +117,11 @@ export class Refetcher {
 
   /**
    * Reads the recipe again with the user's feedback (#120) through the own AI, whatever the page offers, and says what
-   * would change. Nothing is read before this call; "Update" writes exactly what it read, like after `preview`.
+   * would change. Nothing is read before this call; "Update" writes exactly what it read, like after `preview`. The AI is the
+   * one the user chose (`aiId`, kind `import`), fixed before anything is awaited.
    */
-  async previewFeedback(path: string, feedback: string): Promise<Preview> {
+  async previewFeedback(path: string, feedback: string, aiId: string | undefined): Promise<Preview> {
+    const t = this.plugin.aiService.target(aiId);
     const file = this.file(path);
     if (!file) return { ok: false, message: tr("refetchGone") };
     const run = (this.runs.get(path) ?? 0) + 1;
@@ -128,7 +134,8 @@ export class Refetcher {
     if (!clean) return { ok: false, message: tr("feedbackEmpty") };
     const busy = busyMessage(this.plugin, old);
     if (busy) return { ok: false, message: busy };
-    const r = await freshWithFeedback(this.plugin, old, clean, way);
+    if (!t.ok) return { ok: false, message: t.message };
+    const r = await freshWithFeedback(this.plugin, old, clean, way, t.u);
     if (this.runs.get(path) !== run) return { ok: false, message: "" };
     if ("error" in r) return { ok: false, message: r.error };
     const fresh: Fresh = {

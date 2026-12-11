@@ -8,9 +8,17 @@ import { difference } from "../receipts/sumCheck";
 import type { ReceiptDraft } from "../receiptsService";
 import { visionBlock, type VisionInfo } from "../receiptsAi";
 import { Icon } from "./icons";
+import { AiPicker, describedBy, pickHint, useAiPick, type AiPickState } from "./aiPicker";
 import type { ReceiptsApi } from "./receiptsUi";
 
-export function ReceiptAiBox(p: { info: VisionInfo; busy: boolean; onRead: () => void }) {
+export function ReceiptAiBox(p: {
+  /** The AI shown in the choice: provider and model are named in the text before the click. */
+  info: VisionInfo;
+  ai: AiPickState;
+  busy: boolean;
+  /** The click: `aiId` is the AI chosen at that moment (read at the click, undefined without a host). */
+  onRead: (aiId: string | undefined) => void;
+}) {
   const block = visionBlock(p.info);
   if (block)
     return (
@@ -27,9 +35,19 @@ export function ReceiptAiBox(p: { info: VisionInfo; busy: boolean; onRead: () =>
       </p>
       <p class="rz-leise">{tr("receiptsAiCrop")}</p>
       {p.info.unsure && <p class="rz-leise">{tr("receiptsAiUnsure")}</p>}
-      <button type="button" class="rz-knopf rz-knopf-haupt" disabled={p.busy} onClick={p.onRead}>
-        {p.busy ? tr("receiptsAiReading") : tr("receiptsAiButton")}
-      </button>
+      <div class="rz-ki-aktion">
+        <AiPicker pick={p.ai.pick} choose={p.ai.choose} id="rz-bon-ki-wahl" name={tr("aiPickReceipt")} />
+        <button
+          type="button"
+          class="rz-knopf rz-knopf-haupt"
+          disabled={p.busy}
+          aria-describedby={describedBy(pickHint(p.ai.pick, "rz-bon-ki-wahl"))}
+          // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
+          onClick={() => p.ai.run(p.onRead)}
+        >
+          {p.busy ? tr("receiptsAiReading") : tr("receiptsAiButton")}
+        </button>
+      </div>
     </div>
   );
 }
@@ -42,18 +60,22 @@ export function ReceiptAiBox(p: { info: VisionInfo; busy: boolean; onRead: () =>
 export function ReviewAiOffer(p: { draft: ReceiptDraft; api: ReceiptsApi; onReplace: (d: ReceiptDraft) => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const ai = useAiPick(p.api.aiChoice);
   const { draft } = p;
   const original = draft.original;
   if (!original || draft.source !== "pdf" || draft.receipt.parser !== GENERIC_PARSER || difference(draft.receipt) === 0)
     return null;
-  const info = p.api.aiInfo();
+  const info = p.api.aiInfo(ai.pick?.id);
   // Without an AI that takes pictures the review stays as it is (the page does not nag about an AI nobody asked for).
   if (info.state !== "ready") return null;
-  const read = async () => {
+  const read = async (aiId: string | undefined) => {
     setBusy(true);
     setMessage("");
     try {
-      const out = await p.api.readWithAi({ name: original.name, data: original.data, kind: "pdf", fileKind: "pdf" });
+      const out = await p.api.readWithAi(
+        { name: original.name, data: original.data, kind: "pdf", fileKind: "pdf" },
+        aiId,
+      );
       if (out.ok) p.onReplace(out.draft);
       else setMessage(out.message);
     } finally {
@@ -62,7 +84,7 @@ export function ReviewAiOffer(p: { draft: ReceiptDraft; api: ReceiptsApi; onRepl
   };
   return (
     <>
-      <ReceiptAiBox info={info} busy={busy} onRead={() => void read()} />
+      <ReceiptAiBox info={info} ai={ai} busy={busy} onRead={(aiId) => void read(aiId)} />
       {message && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />

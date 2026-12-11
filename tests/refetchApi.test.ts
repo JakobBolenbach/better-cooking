@@ -29,10 +29,10 @@ describe("refetchApi", () => {
     const notify = vi.fn();
     const api = refetchApi({ preview, cancel, apply: async () => ({ ok: false, message: "nein" }) }, notify);
     await api.apply("a", []);
-    await api.preview("a", true);
+    await api.preview("a", true, "ab12cd34");
     api.cancel("a");
     expect(notify).not.toHaveBeenCalled();
-    expect(preview).toHaveBeenCalledWith("a", true);
+    expect(preview).toHaveBeenCalledWith("a", true, "ab12cd34");
     expect(cancel).toHaveBeenCalledWith("a");
   });
 });

@@ -514,7 +514,7 @@ describe("the AI route for a picture", () => {
     expect(a.readWithAi).not.toHaveBeenCalled();
     await tap(byLabel("Read with my AI"));
     expect(a.readWithAi).toHaveBeenCalledTimes(1);
-    expect(a.readWithAi).toHaveBeenCalledWith(picture);
+    expect(a.readWithAi).toHaveBeenCalledWith(picture, undefined);
     expect(g.root.querySelectorAll("li.rz-bon-zeile").length).toBeGreaterThan(5);
   });
 

@@ -221,21 +221,21 @@ export class ReceiptsService {
     };
   }
 
-  /** What the page says before the click on "Read with my AI": the provider and model, and whether the click can do anything. */
-  visionInfo(): VisionInfo {
-    return this.host.vision?.info() ?? { state: "none", provider: "", model: "", unsure: false };
+  /** What the page says before the click on "Read with my AI": the provider and model of the AI `aiId` (the one the user chose), and whether the click can do anything. */
+  visionInfo(aiId: string | undefined): VisionInfo {
+    return this.host.vision?.info(aiId) ?? { state: "none", provider: "", model: "", unsure: false };
   }
 
   /** A request to the AI is on its way (one at a time: a second click, or a second page, waits). */
   private aiBusy = false;
 
-  /** The AI route, only on the user's click: one request with the pictures, the answer checked, then a draft for the review. One request at a time. */
-  async readWithAi(source: AiSource): Promise<ReadOutcome> {
+  /** The AI route, only on the user's click: one request with the pictures to the AI the user chose (`aiId`, fixed before anything is awaited), the answer checked, then a draft for the review. One request at a time. */
+  async readWithAi(source: AiSource, aiId: string | undefined): Promise<ReadOutcome> {
     if (this.aiBusy) return { ok: false, message: tr("receiptsAiBusy") };
     this.aiBusy = true;
     let r;
     try {
-      r = await readWithVision(this.host.vision, { kind: source.kind, data: source.data.slice(0) });
+      r = await readWithVision(this.host.vision, { kind: source.kind, data: source.data.slice(0) }, aiId);
     } finally {
       this.aiBusy = false;
     }

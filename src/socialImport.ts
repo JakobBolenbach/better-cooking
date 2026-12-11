@@ -32,8 +32,11 @@ export interface SocialContext {
   folder: string;
   format: NoteFormat;
   extraProperties: [string, string][];
-  /** The text goes to the own AI (with its key) instead of the offline rules. */
-  ai?: { settings: AiSettings; key: string | null };
+  /**
+   * The text goes to the own AI (with its key) instead of the offline rules. `error`: the AI the user chose is gone or not ready;
+   * it is fixed at the click and the message is given only if the AI is needed (a linked page with recipe data needs none).
+   */
+  ai?: { settings: AiSettings; key: string | null } | { error: string };
   /** The recipes in the collection, to stop before a linked page that is already saved. */
   recipes: { source?: string }[];
   /** Links in the post may be followed (the setting "Rezeptseiten selbst lesen", src/extraProperties.ts). */
@@ -106,6 +109,7 @@ async function recipeFromPost(c: SocialContext, page: SocialPage, rules: SchemaR
   const hint = missingRecipeHint(text, !!rules, !!c.ai);
   if (hint) return { error: tr(hint), why: "noRecipe" };
   if (c.ai) {
+    if ("error" in c.ai) return { error: c.ai.error, why: "technical" };
     const r = await recipeWithAi(c.ai.settings, c.ai.key, { text }, c.format);
     if ("error" in r) return { error: r.error, why: r.technical ? "technical" : "noRecipe" };
     return { recipe: r.recipe, how: "ai", first: outcome(c, r.recipe, true) === "firstVersion" };

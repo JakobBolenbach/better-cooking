@@ -16,20 +16,31 @@ export interface AiChoiceApi {
  * The choice of a screen: drawn from `read()` on every render, changed by `choose`, and read fresh by `now()` at the click.
  * `now()` is the id the action uses (undefined without a host: the plugin's own rule applies), or `null` when what the click
  * finds is not what was shown (another open view changed the remembered choice): the screen is drawn again and the caller
- * sends nothing, so what is shown and what is sent never differ.
+ * sends nothing, so what is shown and what is sent never differ. `shown: false`: this screen does not show the picker now (the
+ * action uses the AI only on some routes; with `canShow` false the draw does not even work the choice out), so there is nothing to compare with: the remembered choice or the default counts.
  */
-export function useAiPick(api?: AiChoiceApi) {
+export function useAiPick(api?: AiChoiceApi, canShow = true) {
   const [, redraw] = useState(0);
-  const pick = api?.read();
+  // The choice is worked out at every draw only where the picker can be shown (`canShow`); the click reads it afresh anyway.
+  const pick = canShow ? api?.read() : undefined;
+  const now = (shown = true): string | undefined | null => {
+    const fresh = api?.read();
+    if (shown && pick && pick.show !== "none" && fresh?.id !== pick.id) {
+      redraw((n) => n + 1);
+      return null;
+    }
+    return fresh?.id;
+  };
   return {
     pick,
-    now: (): string | undefined | null => {
-      const fresh = api?.read();
-      if (pick && pick.show !== "none" && fresh?.id !== pick.id) {
-        redraw((n) => n + 1);
-        return null;
-      }
-      return fresh?.id;
+    now,
+    /**
+     * Runs the action that starts a request with the choice read at this click (`now`): nothing runs, and the screen is drawn
+     * again, when the choice shown was stale.
+     */
+    run: (action: (aiId: string | undefined) => void, shown = true) => {
+      const aiId = now(shown);
+      if (aiId !== null) action(aiId);
     },
     choose: (id: string) => {
       api?.choose(id);

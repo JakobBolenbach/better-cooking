@@ -33,6 +33,8 @@ export function RecipeDialogs(p: {
   ) => Promise<{ ok: boolean; message?: string; path?: string }>;
   /** The choice of the AI that translates (ADR 0022); unset without a plugin. */
   aiChoice?: AiChoiceApi;
+  /** The choice of the AI that reads for "Fetch again" and feedback (kind `import`); unset without a plugin. */
+  importChoice?: AiChoiceApi;
   refetch?: RefetchApi;
   feedback?: FeedbackApi;
   improve?: ImproveApi;
@@ -72,7 +74,8 @@ export function RecipeDialogs(p: {
     return (
       <RefetchModal
         r={r}
-        onPreview={(useAi) => api.preview(r.path, useAi)}
+        aiChoice={p.importChoice}
+        onPreview={(useAi, aiId) => api.preview(r.path, useAi, aiId)}
         onApply={(replace, skip) => api.apply(r.path, replace, skip)}
         onCancel={() => api.cancel(r.path)}
         onCloseView={p.onClose}
@@ -86,6 +89,7 @@ export function RecipeDialogs(p: {
       <FeedbackModal
         r={r}
         api={p.feedback}
+        aiChoice={p.importChoice}
         onEdit={p.edit && onDialog ? () => onDialog("edit") : undefined}
         onApply={(replace, skip) => api.apply(r.path, replace, skip)}
         onCancel={() => api.cancel(r.path)}

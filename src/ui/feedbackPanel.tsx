@@ -1,6 +1,7 @@
 // The feedback part of the "Fetch again" dialog (issue #120): what is wrong, and what happens with it, by the way that
 // is set up (own AI, Claude or GitHub, nothing). The dialog itself is src/ui/refetchModal.tsx; the rules are src/feedback.ts.
 import { Icon } from "./icons";
+import { AiPicker, describedBy, pickHint, type AiPickState } from "./aiPicker";
 import { tr } from "../i18n";
 import { processorName } from "../processor";
 import { cleanFeedback, FEEDBACK_MAX, type FeedbackWay } from "../feedback";
@@ -11,7 +12,7 @@ import type { RecipeView } from "../types";
 export interface FeedbackApi {
   way: (r: RecipeView) => FeedbackWay;
   /** The own AI reads the recipe again with the feedback; writes nothing. */
-  preview: (path: string, text: string) => Promise<Preview>;
+  preview: (path: string, text: string, aiId?: string) => Promise<Preview>;
   /** Claude or GitHub: an improvement job with the feedback. */
   send: (path: string, text: string) => Promise<{ ok: boolean; message?: string }>;
   /** The processor "Improve with …" goes to for this recipe (#171), if the button is offered. */
@@ -26,14 +27,15 @@ export const hasFeedback = (text: string) => cleanFeedback(text) !== "";
 type Offered = Exclude<FeedbackWay, { via: "off" }>;
 
 /** What happens with the feedback, in one paragraph, honest about what is sent where. */
-function introOf(way: Exclude<Offered, { via: "none" }>, host: string): string {
+function introOf(way: Exclude<Offered, { via: "none" }>, host: string, chosen: boolean): string {
+  const c = chosen ? "Chosen" : "";
   if (way.via === "processor")
     return tr(way.input === "link" ? "feedbackProcessorLink" : "feedbackProcessorText", {
       name: processorName(way.processor),
     });
-  if (way.unread === "facebook") return tr("feedbackIntroFacebook");
-  if (way.material === "page") return tr("feedbackIntroPage", { host });
-  return tr(way.material === "caption" ? "feedbackIntroCaption" : "feedbackIntroNote");
+  if (way.unread === "facebook") return tr(`feedbackIntroFacebook${c}`);
+  if (way.material === "page") return tr(`feedbackIntroPage${c}`, { host });
+  return tr(way.material === "caption" ? `feedbackIntroCaption${c}` : `feedbackIntroNote${c}`);
 }
 
 export function FeedbackPanel(p: {
@@ -42,8 +44,10 @@ export function FeedbackPanel(p: {
   text: string;
   onText: (text: string) => void;
   busy: boolean;
-  /** Own AI: read again with the text. */
-  onRead: () => void;
+  /** Own AI: read again with the text, with the AI the user chose (`aiId`, read at the click). */
+  onRead: (aiId: string | undefined) => void;
+  /** The choice of the AI for reading again (ADR 0022, kind `import`). */
+  ai: AiPickState;
   /** Nothing set up: to the editor. */
   onEdit?: () => void;
 }) {
@@ -66,7 +70,7 @@ export function FeedbackPanel(p: {
     );
   return (
     <>
-      <p class="rz-leise">{introOf(way, p.host)}</p>
+      <p class="rz-leise">{introOf(way, p.host, !!p.ai.pick && p.ai.pick.show !== "none")}</p>
       <div class="rz-feld">
         <label class="rz-feld-name" for="rz-hinweis-feld">
           {tr(way.via === "processor" ? "feedbackLabelOptional" : "feedbackLabel")}
@@ -86,15 +90,20 @@ export function FeedbackPanel(p: {
         </span>
       </div>
       {way.via === "ai" && (
-        <button
-          type="button"
-          class="rz-knopf rz-knopf-haupt"
-          disabled={p.busy || !hasFeedback(p.text)}
-          onClick={p.onRead}
-        >
-          {p.busy ? <Icon n="lader" large={16} className="rz-dreht" /> : <Icon n="funken" large={16} />}
-          {p.busy ? tr("feedbackAiReading") : tr("feedbackAi")}
-        </button>
+        <div class="rz-ki-aktion">
+          <AiPicker pick={p.ai.pick} choose={p.ai.choose} id="rz-hinweis-ki" name={tr("aiPickRead")} />
+          <button
+            type="button"
+            class="rz-knopf rz-knopf-haupt"
+            disabled={p.busy || !hasFeedback(p.text)}
+            aria-describedby={describedBy(pickHint(p.ai.pick, "rz-hinweis-ki"))}
+            // The choice is read at the click; a stale one is drawn again and nothing is sent.
+            onClick={() => p.ai.run(p.onRead)}
+          >
+            {p.busy ? <Icon n="lader" large={16} className="rz-dreht" /> : <Icon n="funken" large={16} />}
+            {p.busy ? tr("feedbackAiReading") : tr("feedbackAi")}
+          </button>
+        </div>
       )}
     </>
   );

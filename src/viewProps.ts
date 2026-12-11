@@ -40,6 +40,7 @@ import { RESUME_KEY, createResume } from "./cookingResume";
 import { keyFor, statusValueFor } from "./noteFormat";
 import { cookReader } from "./cookReader";
 import type { AiKind } from "./aiChoice";
+import type { AiChoiceApi } from "./ui/aiPicker";
 import { draggedVaultFiles, pickReceiptFromVault } from "./receiptPicker";
 
 /** What the view has read and what opened it. */
@@ -74,6 +75,12 @@ export interface ViewHost {
 }
 
 type Ctx = { v: ViewHost; s: ViewState; p: BetterCookingPlugin };
+
+/** What a screen needs for the choice of the AI of one kind of action (ADR 0022): read again at every draw and at the click. */
+const aiChoiceOf = (p: BetterCookingPlugin, kind: AiKind): AiChoiceApi => ({
+  read: () => p.aiService.choice(kind),
+  choose: (id: string) => p.aiService.remember(kind, id),
+});
 
 /** What the page shows: recipes, jobs, folder, theme and what the user chose. */
 function dataProps({ v, s, p }: Ctx, theme: Theme) {
@@ -175,8 +182,9 @@ function listProps({ v, s, p }: Ctx) {
         ? { vaultFiles: () => draggedVaultFiles(p.app), pasteKey: Platform.isMacOS ? "Cmd+V" : "Ctrl+V" }
         : undefined,
       readFile: (f) => p.receipts.readFile(f.name, f.size, f.read),
-      aiInfo: () => p.receipts.visionInfo(),
-      readWithAi: (source) => p.receipts.readWithAi(source),
+      aiInfo: (aiId) => p.receipts.visionInfo(aiId),
+      aiChoice: aiChoiceOf(p, "receipt"),
+      readWithAi: (source, aiId) => p.receipts.readWithAi(source, aiId),
       readText: (text: string) => p.receipts.readText(text),
       duplicate: (r) => p.receipts.duplicate(r),
       save: (draft, receipt, keep, feed) => p.receipts.save(draft, receipt, keep, feed),
@@ -204,10 +212,7 @@ function recipeProps({ v, s, p }: Ctx) {
       if (r) void p.lists.addToShoppingList([{ recipe: r, factor, skipped: skip }], s.recipes);
     },
     canTranslate: p.aiService.aiAvailable(),
-    aiChoice: (kind: AiKind) => ({
-      read: () => p.aiService.choice(kind),
-      choose: (id: string) => p.aiService.remember(kind, id),
-    }),
+    aiChoice: (kind: AiKind) => aiChoiceOf(p, kind),
     cookRead: cookReader({
       aiAvailable: () => p.aiService.aiAvailable(),
       readHave: (text, lang, aiId) => p.aiService.readHave(text, lang, aiId),
@@ -241,7 +246,7 @@ function recipeProps({ v, s, p }: Ctx) {
     feedback: feedbackApi(p, p.refetcher, (m) => new Notice(m)),
     deleteRecipe: p.deleter.api(),
     edit: p.editor.api(),
-    onImport: (input: string) => p.importRecipe(input, s.recipes),
+    onImport: (input: string, aiId?: string) => p.importRecipe(input, s.recipes, aiId),
   } satisfies Partial<AppProps>;
 }
 

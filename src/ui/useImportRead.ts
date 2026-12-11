@@ -60,13 +60,13 @@ export function useImportRead(
   /** The one way a picked file is handled (the vault, the device and a drop): see ReceiptsApi.readFile. */
   const openFile = (picked: PickedFile, fromPaste = false) => run(() => readPicked(picked, fromPaste));
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
-  const readWithAi = async (source: AiSource) => {
+  const readWithAi = async (source: AiSource, aiId: string | undefined) => {
     if (going.current) return;
     going.current = true;
     setBusy(true);
     setMessage("");
     try {
-      const out = await api.readWithAi(source);
+      const out = await api.readWithAi(source, aiId);
       if (out.ok) onDraft(out.draft);
       else setMessage(out.message);
     } catch {

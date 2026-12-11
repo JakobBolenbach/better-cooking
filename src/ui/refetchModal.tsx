@@ -5,6 +5,7 @@ import { Modal } from "./shared";
 import { Icon } from "./icons";
 import { ApplyButton, ChangeList, Loading, Warning } from "./changeList";
 import { useChanges, type Done } from "./useChanges";
+import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { tr } from "../i18n";
 import { hostOf } from "../source";
 import { canRefetch, type Preview } from "../refetch";
@@ -15,7 +16,8 @@ export { changeText } from "./changeList";
 
 /** What the host (the plugin, or the preview) offers for "Fetch again". */
 export interface RefetchApi {
-  preview: (path: string, useAi?: boolean) => Promise<Preview>;
+  /** `aiId`: the AI the user chose for reading with the own AI (read at the click); undefined: none was offered. */
+  preview: (path: string, useAi?: boolean, aiId?: string) => Promise<Preview>;
   cancel: (path: string) => void;
   apply: (path: string, replace: Part[], skip?: Part[]) => Promise<Done>;
 }
@@ -30,7 +32,10 @@ export function RefetchModal(p: {
   improve?: boolean;
   /** Proposal dialog: "Discard improvement" deletes the proposal and closes the job. */
   onDiscard?: () => Promise<{ ok: boolean; message?: string }>;
-  onPreview: (useAi?: boolean) => Promise<Preview>;
+  /** `aiId`: the AI the user chose for "Read with own AI" (read at the click). */
+  onPreview: (useAi?: boolean, aiId?: string) => Promise<Preview>;
+  /** The choice of the AI for reading with the own AI (ADR 0022, kind `import`); unset without a plugin. */
+  aiChoice?: AiChoiceApi;
   onApply: (replace: Part[], skip: Part[]) => Promise<Done>;
   onCancel: () => void;
   onCloseView: () => void;
@@ -38,7 +43,10 @@ export function RefetchModal(p: {
   const can = p.improve ? ({ ok: true } as const) : canRefetch(p.r);
   const s = useChanges({ path: p.r.path, startLoading: can.ok, onCancel: p.onCancel, onCloseView: p.onCloseView });
   const { preview } = s;
-  const read = (useAi?: boolean) => s.read(() => p.onPreview(useAi));
+  const ai = useAiPick(p.aiChoice);
+  const read = (useAi?: boolean, aiId?: string) => s.read(() => p.onPreview(useAi, aiId));
+  /** The click on "Read with own AI": the choice is read now; a stale one is drawn again and nothing is sent. */
+  const readWithAi = () => ai.run((aiNow) => read(true, aiNow));
   useEffect(() => {
     if (can.ok) read();
   }, [p.r.path]);
@@ -89,11 +97,21 @@ export function RefetchModal(p: {
       {blocked && <Warning text={blocked} />}
       {preview && !preview.ok && preview.canUseAi && (
         <>
-          <p class="rz-leise">{tr("refetchAiNote")}</p>
-          <button type="button" class="rz-knopf" onClick={() => read(true)}>
-            <Icon n="funken" large={16} />
-            {tr("refetchUseAi")}
-          </button>
+          <p class="rz-leise" id="rz-neu-holen-ki-hinweis">
+            {tr(ai.pick && ai.pick.show !== "none" ? "refetchAiNoteChosen" : "refetchAiNote")}
+          </p>
+          <div class="rz-ki-aktion">
+            <AiPicker pick={ai.pick} choose={ai.choose} id="rz-neu-holen-ki" name={tr("aiPickRead")} />
+            <button
+              type="button"
+              class="rz-knopf"
+              aria-describedby={describedBy("rz-neu-holen-ki-hinweis", pickHint(ai.pick, "rz-neu-holen-ki"))}
+              onClick={readWithAi}
+            >
+              <Icon n="funken" large={16} />
+              {tr("refetchUseAi")}
+            </button>
+          </div>
         </>
       )}
       {s.message && <Warning text={s.message} />}

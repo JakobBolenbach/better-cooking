@@ -15,6 +15,14 @@ export const feedbackDe = {
     "Dein Hinweis geht zusammen mit der Beschreibung des Beitrags (sie wird noch einmal gelesen) und dem Rezept, wie es jetzt ist, an deine eigene KI. Sie darf Angaben aus deinem Hinweis übernehmen. Geschrieben wird erst nach „Aktualisieren“, und die alte Fassung wird gesichert.",
   feedbackIntroNote:
     "Deine KI überarbeitet den Text der Notiz. Dein Hinweis geht zusammen mit dem Rezept, wie es jetzt ist, an sie, und sie darf Angaben daraus übernehmen. Geschrieben wird erst nach „Aktualisieren“, und die alte Fassung wird gesichert.",
+  feedbackIntroPageChosen:
+    "Dein Hinweis geht zusammen mit dem Text von {host} und dem Rezept, wie es jetzt ist, an die gewählte KI. Sie darf Angaben aus deinem Hinweis übernehmen, etwa eine Temperatur. Danach siehst du, was sich ändern würde. Geschrieben wird erst nach „Aktualisieren“, und die alte Fassung wird gesichert.",
+  feedbackIntroCaptionChosen:
+    "Dein Hinweis geht zusammen mit der Beschreibung des Beitrags (sie wird noch einmal gelesen) und dem Rezept, wie es jetzt ist, an die gewählte KI. Sie darf Angaben aus deinem Hinweis übernehmen. Geschrieben wird erst nach „Aktualisieren“, und die alte Fassung wird gesichert.",
+  feedbackIntroNoteChosen:
+    "Die gewählte KI überarbeitet den Text der Notiz. Dein Hinweis geht zusammen mit dem Rezept, wie es jetzt ist, an sie, und sie darf Angaben daraus übernehmen. Geschrieben wird erst nach „Aktualisieren“, und die alte Fassung wird gesichert.",
+  feedbackIntroFacebookChosen:
+    "Facebook wird nicht gelesen. Die gewählte KI überarbeitet den Text der Notiz. Dein Hinweis geht zusammen mit dem Rezept, wie es jetzt ist, an sie, und sie darf Angaben daraus übernehmen. Geschrieben wird erst nach „Aktualisieren“, und die alte Fassung wird gesichert.",
   feedbackViaPage: "Neu gelesen aus dem Text der Seite, mit deinem Hinweis.",
   feedbackViaCaption: "Neu gelesen aus der Beschreibung des Beitrags, mit deinem Hinweis.",
   feedbackViaNote: "Die Quelle ließ sich nicht lesen oder es gibt keine: deine KI hat den Text der Notiz überarbeitet.",

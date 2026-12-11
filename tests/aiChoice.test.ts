@@ -83,6 +83,18 @@ describe("the choice per kind", () => {
   });
 });
 
+describe("when no AI fits for receipts", () => {
+  it("names the first AI that is ready, so its model that takes no pictures is the one the screen talks about", () => {
+    const all = [ai("aaaaaaaa", { ready: false }), ai("bbbbbbbb", { vision: "no" })];
+    expect(pickFor("receipt", all, "aaaaaaaa")).toMatchObject({ id: "bbbbbbbb", show: "none", options: [] });
+  });
+  it("keeps the default's id when none is ready", () => {
+    expect(
+      pickFor("receipt", [ai("aaaaaaaa", { ready: false }), ai("bbbbbbbb", { ready: false })], "aaaaaaaa").id,
+    ).toBe("aaaaaaaa");
+  });
+});
+
 describe("the remembered choice", () => {
   it("lives in the local storage key better-cooking-ai-choice", () => {
     expect(LOCAL_KEYS.aiChoice).toBe("better-cooking-ai-choice");

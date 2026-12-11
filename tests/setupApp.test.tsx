@@ -320,7 +320,7 @@ describe("the first recipe", () => {
     expect(g.root.querySelector('[role="dialog"]')).toBeTruthy();
     expect(g.root.querySelector(".rz-setup")).toBeTruthy();
     await send("https://example.org/soup");
-    expect(onImport).toHaveBeenCalledWith("https://example.org/soup");
+    expect(onImport).toHaveBeenCalledWith("https://example.org/soup", undefined);
     expect(g.root.querySelector('[role="dialog"]')).toBeNull();
     expect(g.heading()).toBe("All set");
     expect(g.text()).toContain("On its way, arrives in a few minutes.");

@@ -59,8 +59,8 @@ describe("which AI an action uses", () => {
       },
     });
     expect(ai.useId()).toBe("ab12cd34");
-    expect(ai.ai().provider).toBe("anthropic");
-    expect(ai.aiKey()).toBe("k2");
+    expect(ai.ai(ai.useId()).provider).toBe("anthropic");
+    expect(ai.aiKey(ai.useId())).toBe("k2");
   });
 
   it("uses the first ready one when the default has no key on this device", () => {
@@ -70,7 +70,7 @@ describe("which AI an action uses", () => {
       local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
     });
     expect(ai.useId()).toBe("main");
-    expect(ai.aiKey()).toBe("k1");
+    expect(ai.aiKey(ai.useId())).toBe("k1");
     expect(ai.aiAvailable()).toBe(true);
   });
 
@@ -80,13 +80,13 @@ describe("which AI an action uses", () => {
     });
     expect(ai.useId()).toBe("ab12cd34");
     expect(ai.aiAvailable()).toBe(false);
-    expect(ai.aiKey()).toBeNull();
+    expect(ai.aiKey(ai.useId())).toBeNull();
   });
 
   it("has no AI without profiles", () => {
     const { ai } = service([]);
     expect(ai.aiAvailable()).toBe(false);
-    expect(ai.ai().model).toBe("");
+    expect(ai.ai(ai.useId()).model).toBe("");
   });
 });
 
@@ -104,10 +104,10 @@ describe("the key of a profile", () => {
   it("binds a key from before presets silently only for main", () => {
     const old = { ...gemini, aiPreset: "" };
     const main = service([profileFromFlat(old, "main")], { secrets: { "better-cooking-ai-key": "k1" } });
-    expect(main.ai.aiKeyUse().state).toBe("ok");
+    expect(main.ai.aiKeyUse(undefined, undefined, "main").state).toBe("ok");
     expect(main.local.get("better-cooking-ai-key-host")).toBe(GEMINI_ORIGIN);
     const other = service([profileFromFlat(old, "ab12cd34")], { secrets: { "better-cooking-ai-key-ab12cd34": "k2" } });
-    expect(other.ai.aiKeyUse().state).toBe("unconfirmed");
+    expect(other.ai.aiKeyUse(undefined, undefined, "ab12cd34").state).toBe("unconfirmed");
     expect(other.local.size).toBe(0);
   });
 
@@ -126,7 +126,7 @@ describe("pictures", () => {
       secrets: { "better-cooking-ai-key": "k1" },
       local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
     });
-    expect(ai.pictures()).toMatchObject({
+    expect(ai.pictures(ai.useId())).toMatchObject({
       aiPictures: "on",
       aiPicturesFor: GEMINI_ORIGIN,
       findPhotos: DEFAULTS.findPhotos,
@@ -263,7 +263,7 @@ describe("review round 1 of #566", () => {
       secrets: { "better-cooking-ai-key": "k1" },
       local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
     });
-    expect(ai.use()).toEqual({ id: "main", ai: ai.ai("main"), key: "k1" });
+    expect(ai.use(ai.useId())).toEqual({ id: "main", ai: ai.ai("main"), key: "k1" });
     expect(ai.use("ab12cd34")).toMatchObject({ id: "ab12cd34", key: null });
   });
 

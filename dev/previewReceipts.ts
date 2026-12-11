@@ -6,6 +6,8 @@ import { buildMemory, propose } from "../src/receiptMatch";
 import type { ReceiptDraft } from "../src/receiptsService";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
+import type { AiChoiceApi } from "../src/ui/aiPicker";
+import type { VisionInfo } from "../src/receiptsAi";
 import { PENNY_BON, REWE_BON, REWE_BON_MISSING_LINE, UNKNOWN_STORE_BON } from "../tests/receipts/fixtures";
 import { tr } from "../src/i18n";
 import { toast } from "./previewToast";
@@ -77,7 +79,13 @@ function pictureBytes(): ArrayBuffer {
   return Uint8Array.from(bin, (ch) => ch.charCodeAt(0)).buffer;
 }
 
-export function previewReceipts(o: { mode: string | null; priceBook?: boolean; mobile?: boolean }): ReceiptsApi {
+export function previewReceipts(o: {
+  mode: string | null;
+  priceBook?: boolean;
+  mobile?: boolean;
+  /** ?kis=1|2|3: the choice of the AI that reads the pictures, and what the box says of each (dev/previewAiChoice.ts). */
+  ai?: { choice: AiChoiceApi; info: (id: string | undefined) => VisionInfo };
+}): ReceiptsApi {
   return {
     keepOriginalPreset: false,
     priceBook: o.priceBook ?? true,
@@ -96,13 +104,20 @@ export function previewReceipts(o: { mode: string | null; priceBook?: boolean; m
             quiet: true,
           }
         : { ok: true, draft: draftOf(REWE_BON, true) },
-    aiInfo: () => ({
-      state: o.mode === "keineki" ? "none" : "ready",
-      provider: "Google Gemini",
-      model: "gemini-3.5-flash-lite",
-      unsure: false,
-    }),
-    readWithAi: async () => ({ ok: true, draft: { ...draftOf(REWE_BON, false), source: "ai-photo" } }),
+    aiChoice: o.ai?.choice,
+    aiInfo: (id) =>
+      o.ai && o.mode !== "keineki"
+        ? o.ai.info(id)
+        : {
+            state: o.mode === "keineki" ? "none" : "ready",
+            provider: "Google Gemini",
+            model: "gemini-3.5-flash-lite",
+            unsure: false,
+          },
+    readWithAi: async (_source, aiId) => {
+      if (aiId) toast(`KI: ${aiId}`);
+      return { ok: true, draft: { ...draftOf(REWE_BON, false), source: "ai-photo" } };
+    },
     readText: async (text) => {
       const r = readReceiptText(text);
       return r.ok ? { ok: true, draft: draftOf(text, false) } : { ok: false, message: "This layout is not known yet." };

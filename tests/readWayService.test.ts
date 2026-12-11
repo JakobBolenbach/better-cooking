@@ -36,7 +36,7 @@ describe("the way of reading in written notes", () => {
     const note = recipeNote(first, { today: "2026-11-01", format: DEFAULT_FORMAT, source: SOURCE, via: "rules" });
     const s = setup({ [NOTE]: note }, []);
     const refetcher = new Refetcher(s.plugin as never);
-    const preview = await refetcher.preview(NOTE);
+    const preview = await refetcher.preview(NOTE, false, undefined);
     expect(preview.ok).toBe(true);
     const done = await refetcher.apply(NOTE, []);
     expect(done.ok).toBe(true);

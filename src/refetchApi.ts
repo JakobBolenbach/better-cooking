@@ -11,7 +11,7 @@ export function refetchApi(
   offerUndo?: (path: string, message: string, merged: Merged) => void,
 ): RefetchApi {
   return {
-    preview: (path, useAi) => refetcher.preview(path, useAi),
+    preview: (path, useAi, aiId) => refetcher.preview(path, useAi ?? false, aiId),
     cancel: (path) => refetcher.cancel(path),
     apply: async (path, replace, skip) => {
       const r = await refetcher.apply(path, replace, skip);
