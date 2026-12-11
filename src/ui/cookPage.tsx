@@ -14,7 +14,7 @@ import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
-import { AiPicker, useAiPick, type AiChoiceApi } from "./aiPicker";
+import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useCookAiRead, type CookRead } from "./cookAiRead";
 
 export type { CookRead };
@@ -155,18 +155,18 @@ export function CookPage(p: {
       )}
       {p.read && (
         <div class="rz-da-ki">
+          <AiPicker pick={choice.pick} choose={choice.choose} id="rz-da-ki-wahl" name={tr("aiPickRead")} />
           <button
             type="button"
             class={ai.primary ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
             aria-disabled={ai.busy}
-            aria-describedby="rz-da-ki-hinweis"
+            aria-describedby={describedBy("rz-da-ki-hinweis", pickHint(choice.pick, "rz-da-ki-wahl"))}
             onClick={() => void ai.readWithAi()}
           >
             {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
           </button>
-          <AiPicker pick={choice.pick} choose={choice.choose} id="rz-da-ki-wahl" />
           <span id="rz-da-ki-hinweis" class="rz-leise">
-            {tr("cookAiNote")}
+            {tr(choice.pick && choice.pick.show !== "none" ? "cookAiNoteChosen" : "cookAiNote")}
           </span>
         </div>
       )}

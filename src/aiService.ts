@@ -158,9 +158,16 @@ export class AiService {
     return { ...this.flat(id), findPhotos: this.p.settings.findPhotos };
   }
 
-  /** The AI of a request: the one the picker named if it is still set up, else the one an action uses without a choice. */
-  resolve(id?: string): string {
-    return id && this.profiles().some((x) => x.id === id) ? id : this.useId();
+  /**
+   * The AI of a request, fixed at the click (call it before any await). Without an id (`undefined`: no choice was offered)
+   * the AI an action uses without one (`useId`). An id the user chose that is no longer set up or not ready on this device
+   * (a synced address left its key unbound) gives a message and nothing is sent, never another AI (ADR 0022 decision 6).
+   */
+  target(id: string | undefined): { ok: true; u: ReturnType<AiService["use"]> } | { ok: false; message: string } {
+    if (id === undefined) return { ok: true, u: this.use() };
+    if (this.profiles().some((x) => x.id === id) && this.ready(id)) return { ok: true, u: this.use(id) };
+    const name = this.labels().get(id);
+    return { ok: false, message: name ? tr("aiPickGone", { name }) : tr("aiPickGoneNoName") };
   }
 
   /**
@@ -188,28 +195,33 @@ export class AiService {
   }
 
   /** "What can I cook?" (#249): the ingredients named in a text, read by the chosen AI (only on the user's click). */
-  readHave(text: string, lang: NoteLang, id?: string) {
-    const u = this.use(this.resolve(id));
-    return haveWithAi(u.ai, u.key, text, lang);
+  async readHave(text: string, lang: NoteLang, id: string | undefined) {
+    const t = this.target(id);
+    return t.ok ? haveWithAi(t.u.ai, t.u.key, text, lang) : t;
   }
 
   /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the chosen AI (only on the user's click). */
-  suggestRecipes(items: string[], given: string[], id?: string) {
-    const u = this.use(this.resolve(id));
-    return suggestWithAi(u.ai, u.key, items, this.p.noteFormat().lang, given);
+  async suggestRecipes(items: string[], given: string[], id: string | undefined) {
+    const t = this.target(id);
+    return t.ok ? suggestWithAi(t.u.ai, t.u.key, items, this.p.noteFormat().lang, given) : t;
   }
 
-  /** What to ask before the first picture of the chosen AI (its price); undefined: nothing to ask (ADR 0013). */
-  pictureQuestion(id?: string) {
-    const u = this.resolve(id);
-    return pictureQuestion(this.ai(u), pictureChoice(this.ai(u), this.flat(u)).mode);
+  /** What to ask before the first picture of the chosen AI (its price); undefined: nothing to ask (also for an AI that is gone). */
+  pictureQuestion(id: string | undefined) {
+    const t = this.target(id);
+    return t.ok ? pictureQuestion(t.u.ai, pictureChoice(t.u.ai, this.flat(t.u.id)).mode) : undefined;
   }
 
-  /** The user's answer to the cost question: remembered in the picture settings of the AI that asked. */
-  async answerPictures(on: boolean, id?: string) {
-    const u = this.resolve(id);
-    const s = pictureAnswer(this.ai(u), this.flat(u), on);
-    await this.saveProfile(u, { pictures: s.aiPictures, imageModel: s.aiImageModel, picturesFor: s.aiPicturesFor });
+  /** The user's answer to the cost question: remembered in the picture settings of the AI that asked (nothing for one that is gone). */
+  async answerPictures(on: boolean, id: string | undefined) {
+    const t = this.target(id);
+    if (!t.ok) return;
+    const s = pictureAnswer(t.u.ai, this.flat(t.u.id), on);
+    await this.saveProfile(t.u.id, {
+      pictures: s.aiPictures,
+      imageModel: s.aiImageModel,
+      picturesFor: s.aiPicturesFor,
+    });
   }
 
   /** The profile the settings rows edit: the one chosen with "Edit", else the default. */

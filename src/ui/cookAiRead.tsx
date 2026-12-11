@@ -8,7 +8,7 @@ import { tr } from "../i18n";
 /** The own AI reads a text: the ingredients on hand, or a message in the UI language. `aiId`: the AI the user chose. */
 export type CookRead = (
   text: string,
-  aiId?: string,
+  aiId: string | undefined,
 ) => Promise<{ ok: true; items: string[] } | { ok: false; message: string }>;
 
 /** How long the text rests before the button is judged (typing a sentence must not make it jump between two looks). */
@@ -45,8 +45,8 @@ export function useCookAiRead(
   read: CookRead | undefined,
   input: string,
   onFresh: () => void,
-  /** The AI chosen right now (read at the click, so a choice counts only when the action starts). */
-  aiId: () => string | undefined = () => undefined,
+  /** The AI chosen right now (read at the click, so a choice counts only when the action starts); null: the choice shown was stale, nothing is sent. */
+  aiId: () => string | undefined | null = () => undefined,
 ): CookAiState {
   const [aiItems, setAiItems] = useState<string[] | null>(null);
   const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
@@ -91,6 +91,8 @@ export function useCookAiRead(
       setNote(tr("cookAiEmpty"));
       return;
     }
+    const aiNow = aiId();
+    if (aiNow === null) return;
     const asked = input;
     // The verdict is made for the text at the click, never later; the look stays until the request is over.
     const look = primary;
@@ -100,7 +102,7 @@ export function useCookAiRead(
     setBusy(true);
     setNote("");
     setError("");
-    const r = await read(asked, aiId()).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
+    const r = await read(asked, aiNow).catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     setBusy(false);
     setFrozen(null);
     // The text changed while the AI was reading: its answer belongs to the old text.

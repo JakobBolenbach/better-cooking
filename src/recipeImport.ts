@@ -26,11 +26,14 @@ export async function translateRecipe(
   p: BetterCookingPlugin,
   original: Recipe,
   language: string,
-  aiId?: string,
+  aiId: string | undefined,
 ): Promise<{ ok: boolean; message?: string; path?: string }> {
+  // The AI is fixed at the click, before anything is awaited.
+  const t = p.aiService.target(aiId);
+  if (!t.ok) return { ok: false, message: t.message };
+  const u = t.u;
   const format = p.noteFormat();
   const folder = await p.writeFolder();
-  const u = p.aiService.use(p.aiService.resolve(aiId));
   const r = await translateWithAi(p.app, folder, u.ai, u.key, original, language, p.extraProperties(format), format);
   if (r.status === "fehler") return { ok: false, message: r.message };
   new Notice(tr("translated", { title: r.title }));
@@ -44,25 +47,19 @@ let savingIdea = false;
 export async function saveIdea(
   p: BetterCookingPlugin,
   idea: Idea,
-  aiId?: string,
+  aiId: string | undefined,
 ): Promise<{ ok: boolean; message?: string; path?: string }> {
   if (savingIdea) return { ok: false, message: tr("cookIdeaBusy") };
+  // The text and the cover picture of one click come from the same AI (ADR 0022 decision 2), fixed at the click, before any await.
+  const t = p.aiService.target(aiId);
+  if (!t.ok) return { ok: false, message: t.message };
+  const u = t.u;
+  const pictures = pictureSettings(u.ai, p.aiService.pictures(u.id));
   savingIdea = true;
   try {
     const format = p.noteFormat();
     const folder = await p.writeFolder();
-    // The text and the cover picture of one click come from the same AI (ADR 0022 decision 2).
-    const u = p.aiService.use(p.aiService.resolve(aiId));
-    const r = await saveIdeaWithAi(
-      p.app,
-      folder,
-      u.ai,
-      u.key,
-      idea,
-      p.extraProperties(format),
-      format,
-      pictureSettings(u.ai, p.aiService.pictures(u.id)),
-    );
+    const r = await saveIdeaWithAi(p.app, folder, u.ai, u.key, idea, p.extraProperties(format), format, pictures);
     if (r.status === "fehler") return { ok: false, message: r.message };
     const saved = r.state === "fertig" ? tr("cookIdeaSaved", { title: r.title }) : savedMessage(r);
     const message = r.notice ? `${saved} ${r.notice}` : saved;

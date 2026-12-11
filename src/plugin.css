@@ -3161,6 +3161,13 @@ settings:
 .rz-fenster-fuss .rz-ki-wahl {
   margin-inline-end: auto;
 }
+/* On a narrow dialog the choice has a row of its own, so the main button does not wrap alone. */
+@container rz (max-width: 560px) {
+  .rz-fenster-fuss .rz-ki-wahl {
+    flex-basis: 100%;
+    margin-inline-end: 0;
+  }
+}
 .rz-root .rz-ki-wahl-fest {
   color: var(--k-tinte);
   font-weight: 600;

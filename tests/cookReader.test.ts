@@ -12,10 +12,10 @@ const host = (ai: boolean, lang: NoteLang) => ({
 describe("cookReader", () => {
   it("hands the language of the notes on, not the interface language", async () => {
     const h = host(true, "en");
-    await cookReader(h)!("Eier und Butter");
+    await cookReader(h)!("Eier und Butter", undefined);
     expect(h.readHave).toHaveBeenCalledWith("Eier und Butter", "en", undefined);
     const d = host(true, "de");
-    await cookReader(d)!("eggs");
+    await cookReader(d)!("eggs", undefined);
     expect(d.readHave).toHaveBeenCalledWith("eggs", "de", undefined);
   });
   it("hands the AI the user chose on to the request", async () => {

@@ -32,7 +32,7 @@ function choiceHost(all: AiInfo[], def: string) {
     read: () => pickFor(kind, all, def, kept[kind]),
     choose: (id) => choose(kind, id),
   });
-  return { api, choose };
+  return { api, choose, kept };
 }
 
 const recipe = (n: number): RecipeView => ({
@@ -43,7 +43,7 @@ const picker = () => g.root.querySelector<HTMLSelectElement>(".rz-ki-wahl select
 
 describe("the picker", () => {
   const draw = async (pick: ReturnType<typeof pickFor> | undefined) =>
-    act(() => render(h(AiPicker, { pick, choose: () => undefined, id: "x" }), g.root));
+    act(() => render(h(AiPicker, { pick, choose: () => undefined, id: "x", name: "With which AI to read?" }), g.root));
 
   it("draws nothing with one AI or without a host", async () => {
     await draw(pickFor("cook", [info("main")], "main"));
@@ -55,7 +55,7 @@ describe("the picker", () => {
   it("is a labelled list with the default first and the chosen one selected", async () => {
     await draw(pickFor("cook", [info(ID_A), info(ID_B)], ID_B));
     expect(g.text()).toContain("with:");
-    expect(picker()!.getAttribute("aria-label")).toBe("With which AI?");
+    expect(picker()!.getAttribute("aria-label")).toBe("With which AI to read?");
     expect([...picker()!.options].map((o) => o.textContent)).toEqual([`AI ${ID_B}`, `AI ${ID_A}`]);
     expect(picker()!.value).toBe(ID_B);
   });
@@ -127,6 +127,83 @@ describe("What can I cook?", () => {
     expect(g.root.querySelectorAll(".rz-ki-wahl select")).toHaveLength(2);
     await pick(ID_B);
     for (const s of g.root.querySelectorAll<HTMLSelectElement>(".rz-ki-wahl select")) expect(s.value).toBe(ID_B);
+  });
+});
+
+describe("a choice changed in another open view", () => {
+  it("is drawn again at the click and nothing is sent until the shown choice is the one that counts", async () => {
+    const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
+    const read = vi.fn(async () => ({ ok: true as const, items: ["egg"] }));
+    await act(() =>
+      render(
+        h(CookPage, {
+          recipes: [],
+          onRecipe: vi.fn(),
+          onShop: vi.fn(),
+          onBack: vi.fn(),
+          read,
+          aiChoice: host.api("cook"),
+        }),
+        g.root,
+      ),
+    );
+    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
+    await act(() => {
+      box.value = "an egg";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    host.kept.cook = ID_B;
+    expect(picker()!.value).toBe(ID_A);
+    await g.click("Read with my AI");
+    expect(read).not.toHaveBeenCalled();
+    expect(picker()!.value).toBe(ID_B);
+    await g.click("Read with my AI");
+    expect(read).toHaveBeenCalledWith("an egg", ID_B);
+  });
+});
+
+describe("the cost question of pictures and the choice", () => {
+  it("goes when another AI is chosen, and the answer is for the AI chosen then", async () => {
+    const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
+    const picture = { question: vi.fn(() => ({ min: 1, max: 4 })), answer: vi.fn(async () => undefined) };
+    const idea = { title: "One", description: "d", uses: ["egg"], missing: [] };
+    const ideas = {
+      suggest: vi.fn(async () => ({ ok: true as const, ideas: [idea] })),
+      save: vi.fn(async () => ({ ok: true, path: "Recipes/N.md" })),
+      picture,
+    };
+    await act(() =>
+      render(
+        h(CookPage, {
+          recipes: [],
+          onRecipe: vi.fn(),
+          onShop: vi.fn(),
+          onBack: vi.fn(),
+          ideas,
+          aiChoice: host.api("cook"),
+        }),
+        g.root,
+      ),
+    );
+    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
+    await act(() => {
+      box.value = "an egg";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await g.click("Suggest recipes");
+    await g.click("Save as recipe");
+    expect(g.root.querySelector(".rz-da-frage")).not.toBeNull();
+    await act(() => {
+      const s = g.root.querySelector<HTMLSelectElement>(".rz-ideen select, .rz-da-ideen select")!;
+      s.value = ID_B;
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(g.root.querySelector(".rz-da-frage")).toBeNull();
+    expect(picture.answer).not.toHaveBeenCalled();
+    await g.click("Save as recipe");
+    await g.click("Yes, make pictures");
+    expect(picture.answer).toHaveBeenCalledWith(true, ID_B);
+    expect(ideas.save).toHaveBeenCalledWith(idea, ID_B);
   });
 });
 

@@ -3,7 +3,11 @@ import type { aiPickDe } from "./aiPickDe";
 
 export const aiPickEn: Record<keyof typeof aiPickDe, string> = {
   aiPickWith: "with:",
-  aiPickName: "With which AI?",
+  aiPickTranslate: "With which AI to translate?",
+  aiPickRead: "With which AI to read?",
+  aiPickSuggest: "With which AI to suggest?",
+  aiPickGone: "The chosen AI {name} is no longer ready on this device. Choose another or check the settings.",
+  aiPickGoneNoName: "The chosen AI no longer exists or is not ready on this device. Choose another.",
   aiPickUnsure: "not sure",
   aiPickNotReady: "Your default AI {name} is not ready on this device.",
   aiPickNoVision: "Your default AI {name} cannot read pictures.",

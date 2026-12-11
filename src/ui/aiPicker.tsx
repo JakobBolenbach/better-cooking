@@ -12,13 +12,25 @@ export interface AiChoiceApi {
   choose: (id: string) => void;
 }
 
-/** The choice of a screen: drawn from `read()` on every render, changed by `choose`, and read fresh by `now()` at the click. */
+/**
+ * The choice of a screen: drawn from `read()` on every render, changed by `choose`, and read fresh by `now()` at the click.
+ * `now()` is the id the action uses (undefined without a host: the plugin's own rule applies), or `null` when what the click
+ * finds is not what was shown (another open view changed the remembered choice): the screen is drawn again and the caller
+ * sends nothing, so what is shown and what is sent never differ.
+ */
 export function useAiPick(api?: AiChoiceApi) {
   const [, redraw] = useState(0);
+  const pick = api?.read();
   return {
-    pick: api?.read(),
-    /** The id of the AI the action would use at this moment (undefined without a host: the plugin's own rule applies). */
-    now: (): string | undefined => api?.read().id,
+    pick,
+    now: (): string | undefined | null => {
+      const fresh = api?.read();
+      if (pick && pick.show !== "none" && fresh?.id !== pick.id) {
+        redraw((n) => n + 1);
+        return null;
+      }
+      return fresh?.id;
+    },
     choose: (id: string) => {
       api?.choose(id);
       redraw((n) => n + 1);
@@ -28,7 +40,17 @@ export function useAiPick(api?: AiChoiceApi) {
 
 export type AiPickState = ReturnType<typeof useAiPick>;
 
-export function AiPicker(p: { pick?: AiPick; choose: (id: string) => void; id: string }) {
+/** What a button that starts a request adds to its `aria-describedby`: the fixed line "with: X" and the reason the default was not used. */
+export function pickHint(pick: AiPick | undefined, id: string): string {
+  if (!pick || pick.show === "none") return "";
+  return pick.show === "fixed" ? id : pick.skipped ? `${id}-grund` : "";
+}
+
+/** The ids for `aria-describedby`, without empty ones. */
+export const describedBy = (...ids: string[]): string | undefined => ids.filter(Boolean).join(" ") || undefined;
+
+/** `name`: the accessible name of the list, which says what the choice is for (several pickers can stand on one page). */
+export function AiPicker(p: { pick?: AiPick; choose: (id: string) => void; id: string; name: string }) {
   const { pick } = p;
   if (!pick || pick.show === "none") return null;
   const reason =
@@ -37,14 +59,14 @@ export function AiPicker(p: { pick?: AiPick; choose: (id: string) => void; id: s
   const why = reason && `${p.id}-grund`;
   const label = (o: AiPick["options"][number]) => (o.unsure ? `${o.label} (${tr("aiPickUnsure")})` : o.label);
   return (
-    <span class="rz-ki-wahl">
+    <span class="rz-ki-wahl" id={pick.show === "fixed" ? p.id : undefined}>
       <span class="rz-ki-wahl-text">{tr("aiPickWith")}</span>
       {pick.show === "fixed" ? (
         <strong class="rz-ki-wahl-fest">{label(pick.options[0])}</strong>
       ) : (
         <select
           class="dropdown"
-          aria-label={tr("aiPickName")}
+          aria-label={p.name}
           aria-describedby={why}
           value={pick.id}
           onChange={(e) => p.choose((e.target as HTMLSelectElement).value)}

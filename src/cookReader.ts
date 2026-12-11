@@ -8,7 +8,7 @@ import type { CookRead } from "./ui/cookAiRead";
 export interface CookReaderHost {
   aiAvailable(): boolean;
   noteFormat(): { lang: NoteLang };
-  readHave(text: string, lang: NoteLang, aiId?: string): ReturnType<CookRead>;
+  readHave(text: string, lang: NoteLang, aiId: string | undefined): ReturnType<CookRead>;
 }
 
 /** The reader of the page, or undefined without an own AI (then there is no button). */

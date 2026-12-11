@@ -2,7 +2,7 @@
 import { useState } from "preact/hooks";
 import { Modal } from "./shared";
 import { Icon } from "./icons";
-import { AiPicker, useAiPick, type AiChoiceApi } from "./aiPicker";
+import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { tr } from "../i18n";
 import { failedText } from "../failedText";
 import type { RecipeView } from "../types";
@@ -27,7 +27,7 @@ export function TranslateModal(p: {
       id="rz-uebersetzen-titel"
       footer={
         <>
-          <AiPicker pick={ai.pick} choose={ai.choose} id="rz-uebersetzen-ki" />
+          <AiPicker pick={ai.pick} choose={ai.choose} id="rz-uebersetzen-ki" name={tr("aiPickTranslate")} />
           <button type="button" class="rz-knopf" onClick={p.onCloseView}>
             {tr("cancel")}
           </button>
@@ -35,21 +35,25 @@ export function TranslateModal(p: {
             type="button"
             class="rz-knopf rz-knopf-haupt"
             disabled={running || !language.trim()}
-            onClick={() =>
+            aria-describedby={describedBy(pickHint(ai.pick, "rz-uebersetzen-ki"))}
+            onClick={() => {
+              // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
+              const aiNow = ai.now();
+              if (aiNow === null) return;
               void (async () => {
                 setRunning(true);
                 setMessage(undefined);
                 let r: { ok: boolean; message?: string };
                 try {
-                  r = await p.onTranslate(language.trim(), ai.now());
+                  r = await p.onTranslate(language.trim(), aiNow);
                 } catch (e) {
                   r = { ok: false, message: failedText(e) };
                 } finally {
                   setRunning(false);
                 }
                 if (!r.ok) setMessage(r.message);
-              })()
-            }
+              })();
+            }}
           >
             {running ? <Icon n="lader" large={16} /> : <Icon n="funken" large={16} />}
             {running ? tr("translateRunning") : tr("translateRun")}
