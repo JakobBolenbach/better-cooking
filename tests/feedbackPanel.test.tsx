@@ -97,7 +97,7 @@ describe("feedback dialog with the own AI", () => {
     expect(t.button("Mit meiner KI neu lesen")!.disabled).toBe(true);
     await type(t.q("textarea"), "Ofen auf 200 °C");
     await click(t.button("Mit meiner KI neu lesen"));
-    expect(t.api.preview).toHaveBeenCalledWith("Recipes/A.md", "Ofen auf 200 °C");
+    expect(t.api.preview).toHaveBeenCalledWith("Recipes/A.md", "Ofen auf 200 °C", undefined);
     // the result is the normal change list with the update button
     expect(t.root.textContent).toContain("Schritte");
     expect(t.button("Aktualisieren")!.disabled).toBe(false);

@@ -1,6 +1,7 @@
 // The feedback part of the "Fetch again" dialog (issue #120): what is wrong, and what happens with it, by the way that
 // is set up (own AI, Claude or GitHub, nothing). The dialog itself is src/ui/refetchModal.tsx; the rules are src/feedback.ts.
 import { Icon } from "./icons";
+import { AiPicker, describedBy, pickHint, type AiPickState } from "./aiPicker";
 import { tr } from "../i18n";
 import { processorName } from "../processor";
 import { cleanFeedback, FEEDBACK_MAX, type FeedbackWay } from "../feedback";
@@ -42,8 +43,10 @@ export function FeedbackPanel(p: {
   text: string;
   onText: (text: string) => void;
   busy: boolean;
-  /** Own AI: read again with the text. */
-  onRead: () => void;
+  /** Own AI: read again with the text, with the AI the user chose (`aiId`, read at the click). */
+  onRead: (aiId: string | undefined) => void;
+  /** The choice of the AI for reading again (ADR 0022, kind `import`). */
+  ai: AiPickState;
   /** Nothing set up: to the editor. */
   onEdit?: () => void;
 }) {
@@ -86,15 +89,23 @@ export function FeedbackPanel(p: {
         </span>
       </div>
       {way.via === "ai" && (
-        <button
-          type="button"
-          class="rz-knopf rz-knopf-haupt"
-          disabled={p.busy || !hasFeedback(p.text)}
-          onClick={p.onRead}
-        >
-          {p.busy ? <Icon n="lader" large={16} className="rz-dreht" /> : <Icon n="funken" large={16} />}
-          {p.busy ? tr("feedbackAiReading") : tr("feedbackAi")}
-        </button>
+        <div class="rz-ki-aktion">
+          <AiPicker pick={p.ai.pick} choose={p.ai.choose} id="rz-hinweis-ki" name={tr("aiPickRead")} />
+          <button
+            type="button"
+            class="rz-knopf rz-knopf-haupt"
+            disabled={p.busy || !hasFeedback(p.text)}
+            aria-describedby={describedBy(pickHint(p.ai.pick, "rz-hinweis-ki"))}
+            onClick={() => {
+              // The choice is read at the click; a stale one is drawn again and nothing is sent.
+              const aiNow = p.ai.now();
+              if (aiNow !== null) p.onRead(aiNow);
+            }}
+          >
+            {p.busy ? <Icon n="lader" large={16} className="rz-dreht" /> : <Icon n="funken" large={16} />}
+            {p.busy ? tr("feedbackAiReading") : tr("feedbackAi")}
+          </button>
+        </div>
       )}
     </>
   );

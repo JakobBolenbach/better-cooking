@@ -313,6 +313,8 @@ export const en: Record<Key, string> = {
   refetchUseAi: "Read with my AI",
   refetchAiNote:
     "The text of the page goes to your AI provider and costs tokens. Closing does not stop what is already on its way.",
+  refetchAiNoteChosen:
+    "The text of the page goes to the provider of the chosen AI and costs tokens. Closing does not stop what is already on its way.",
   retryWaitHint: "Possible after 2 min.",
   retryAsk: "The run is still going. A second run can bring duplicate notes and costs. Retry anyway?",
   retryAskYes: "Yes, retry",

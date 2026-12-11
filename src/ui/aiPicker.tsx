@@ -16,16 +16,17 @@ export interface AiChoiceApi {
  * The choice of a screen: drawn from `read()` on every render, changed by `choose`, and read fresh by `now()` at the click.
  * `now()` is the id the action uses (undefined without a host: the plugin's own rule applies), or `null` when what the click
  * finds is not what was shown (another open view changed the remembered choice): the screen is drawn again and the caller
- * sends nothing, so what is shown and what is sent never differ.
+ * sends nothing, so what is shown and what is sent never differ. `shown: false`: this screen does not show the picker now (the
+ * action uses the AI only on some routes), so there is nothing to compare with: the remembered choice or the default counts.
  */
 export function useAiPick(api?: AiChoiceApi) {
   const [, redraw] = useState(0);
   const pick = api?.read();
   return {
     pick,
-    now: (): string | undefined | null => {
+    now: (shown = true): string | undefined | null => {
       const fresh = api?.read();
-      if (pick && pick.show !== "none" && fresh?.id !== pick.id) {
+      if (shown && pick && pick.show !== "none" && fresh?.id !== pick.id) {
         redraw((n) => n + 1);
         return null;
       }

@@ -3168,6 +3168,14 @@ settings:
     margin-inline-end: 0;
   }
 }
+/* A button that starts a request, with the choice of the AI before it, in the body of a dialog (not in its footer). */
+.rz-root .rz-ki-aktion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0 0;
+}
 .rz-root .rz-ki-wahl-fest {
   color: var(--k-tinte);
   font-weight: 600;

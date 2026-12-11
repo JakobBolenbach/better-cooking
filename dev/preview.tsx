@@ -536,8 +536,10 @@ function renderPreview() {
   }
   if (palette !== "kitchen") root.setAttribute("data-rz-palette", palette);
   if (q.has("karte")) return renderMapPreview(root, q);
-  const chosen = proc === "none" ? "none" : proc === "ai-nokey" ? "ai" : "auto";
-  const ready = { claude: proc === "ai-nokey", github: false, ai: false };
+  // ?kis=1|2|3: the own AI is set up and chosen as the processor, so the import dialog shows the choice of the AI (ADR 0022).
+  const ownAi = Number(q.get("kis")) > 0;
+  const chosen = proc === "none" ? "none" : proc === "ai-nokey" || ownAi ? "ai" : "auto";
+  const ready = { claude: proc === "ai-nokey", github: false, ai: ownAi };
   render(
     h(App, {
       recipes: q.has("verwaist") ? markedViews() : views(),
@@ -547,7 +549,7 @@ function renderPreview() {
       jobs: jobs,
       failures,
       // ?proc=none (chosen "None"), ?proc=ai-nokey (own AI chosen without key, Claude set up), ?ohneverarbeiter (nothing set up)
-      processor: q.has("ohneverarbeiter") || proc === "none" || proc === "ai-nokey" ? null : "claude",
+      processor: q.has("ohneverarbeiter") || proc === "none" || proc === "ai-nokey" ? null : ownAi ? "ai" : "claude",
       status: processorStatus(chosen, ready),
       route: (kind: Kind) => socialRoute(kind, chosen, ready),
       folder: "Recipes",
@@ -623,7 +625,7 @@ function renderPreview() {
       onUndoMade: (p: string) => fm(p, "zuletzt_gemacht", madeBefore.get(p) ?? null),
       canPrint: true,
       canTranslate: true,
-      // ?kis=1|2|3 (&kinur=1): the choice of the own AI beside the buttons of the translation and "What can I cook?" (ADR 0022).
+      // ?kis=1|2|3 (&kinur=1): the choice of the own AI beside the buttons of the import (?import=1), "Fetch again" (&keinedaten=1), feedback, the translation and "What can I cook?" (ADR 0022).
       aiChoice: previewAiChoice(Number(q.get("kis")) || 0, q.has("kinur")),
       // ?ki=1: "Read with my AI" on "What can I cook?" (the preview has no AI: it answers with the offline reading plus an egg, ?ki=fehler fails).
       cookRead: q.has("ki")
@@ -674,7 +676,8 @@ function renderPreview() {
       // "Fetch again" without a network: the "page" has one more ingredient and one more step; the merge is the real one.
       refetch: {
         cancel: () => undefined,
-        preview: async (path: string, useAi?: boolean) => {
+        preview: async (path: string, useAi?: boolean, aiId?: string) => {
+          if (useAi && aiId) toast(`KI: ${aiId}`);
           // ?keinedaten=1: the pretend page has no recipe data, so the dialog offers the AI button.
           if (q.has("keinedaten") && !useAi)
             return { ok: false as const, message: "Die Seite enthält keine Rezeptdaten.", canUseAi: true };
@@ -747,7 +750,8 @@ function renderPreview() {
       }),
       edit: previewEdit({ texts, lang: noteLang, conflict: q.has("konflikt"), done: renderPreview }),
       // ?nichtlesbar=1: pretend that the post could not be read in the plugin (#156): dialog text and card line.
-      onImport: async (e: string) => {
+      onImport: async (e: string, aiId?: string) => {
+        if (aiId) toast(`KI: ${aiId}`);
         const local = q.has("nichtlesbar") ? ({ why: "unreadable", instant: true } as const) : undefined;
         jobs = [...jobs, { id: "rz-x", input: e, kind: "webseite", since: Date.now(), processor: "claude", local }];
         renderPreview();

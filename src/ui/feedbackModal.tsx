@@ -6,6 +6,7 @@ import { Modal } from "./shared";
 import { Icon } from "./icons";
 import { ApplyButton, ChangeList, Loading, Warning } from "./changeList";
 import { FeedbackPanel, type FeedbackApi } from "./feedbackPanel";
+import { useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useChanges, type Done } from "./useChanges";
 import { tr } from "../i18n";
 import { processorName } from "../processor";
@@ -26,6 +27,8 @@ function SendButton(p: { processor: "claude" | "github"; disabled: boolean; send
 export function FeedbackModal(p: {
   r: RecipeView;
   api: FeedbackApi;
+  /** The choice of the AI that reads again (ADR 0022, kind `import`); unset without a plugin. */
+  aiChoice?: AiChoiceApi;
   /** Opens the editor (nothing set up). */
   onEdit?: () => void;
   onApply: (replace: Part[], skip: Part[]) => Promise<Done>;
@@ -34,6 +37,7 @@ export function FeedbackModal(p: {
 }) {
   const way: FeedbackWay = p.api.way(p.r);
   const [text, setText] = useState("");
+  const ai = useAiPick(p.aiChoice);
   const s = useChanges({ path: p.r.path, startLoading: false, onCancel: p.onCancel, onCloseView: p.onCloseView });
   const { preview } = s;
   const offered = way.via !== "off" ? way : undefined;
@@ -76,7 +80,8 @@ export function FeedbackModal(p: {
           text={text}
           onText={setText}
           busy={s.loading}
-          onRead={() => s.read(() => p.api.preview(p.r.path, text))}
+          ai={ai}
+          onRead={(aiId) => s.read(() => p.api.preview(p.r.path, text, aiId))}
           onEdit={p.onEdit}
         />
       )}

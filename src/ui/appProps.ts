@@ -88,7 +88,8 @@ export interface AppProps extends SubPageProps {
   deleteRecipe?: DeleteApi;
   /** The recipe editor (issue #131): reads the note for the dialog and writes the changed parts. Unset without a plugin. */
   edit?: EditApi;
-  onImport: (input: string) => Promise<ImportResult>;
+  /** `aiId`: the AI the user chose for the own AI's reading (kind `import`), read at the click. */
+  onImport: (input: string, aiId?: string) => Promise<ImportResult>;
   jobActions: JobActions<{ ok: boolean; message?: string }>;
   failures?: RecipeView[]; // failure notes without an open import, kept out of `recipes`
   /** A notice; with an action it has a button. */

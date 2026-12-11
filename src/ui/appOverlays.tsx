@@ -85,6 +85,7 @@ export function AppOverlays(o: {
           status={p.status}
           route={p.route}
           onImport={p.onImport}
+          aiChoice={p.aiChoice?.("import")}
           onImported={o.imported}
           onVideoHelp={o.videoHelp}
           onCloseView={() => setImportOpen(false)}

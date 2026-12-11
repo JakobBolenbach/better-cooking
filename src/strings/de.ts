@@ -320,6 +320,8 @@ export const de = {
   refetchUseAi: "Mit eigener KI lesen",
   refetchAiNote:
     "Dabei geht der Text der Seite an deinen KI-Anbieter und kostet Tokens. Schließen bricht nicht ab, was schon unterwegs ist.",
+  refetchAiNoteChosen:
+    "Dabei geht der Text der Seite an den Anbieter der gewählten KI und kostet Tokens. Schließen bricht nicht ab, was schon unterwegs ist.",
   retryWaitHint: "Erst nach 2 Min. möglich",
   retryAsk: "Der Lauf läuft noch. Ein zweiter Lauf kann doppelte Notizen und Kosten bringen. Trotzdem nochmal?",
   retryAskYes: "Ja, nochmal",
