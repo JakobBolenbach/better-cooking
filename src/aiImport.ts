@@ -22,6 +22,8 @@ import { feedbackPrompt, type FeedbackRequest } from "./feedback";
 import { testOutcome, testPrecheck, testRequest, testUnreachable, type TestResult } from "./aiTest";
 import type { KeyUse } from "./aiKeyBinding";
 import { tr, type Lang } from "./i18n";
+import { isPublicAddress } from "./network";
+import { within } from "./timeLimit";
 import { haveFromAnswer, haveInstructions, haveMaterial } from "./haveAi";
 import { errorText } from "./failedText";
 import { isSuggested } from "./readWay";
@@ -96,7 +98,7 @@ export async function recipeWithAi(
   return { recipe: r.recipe, coverUrl: source.url && html ? findPreviewImage(html, source.url) : undefined };
 }
 
-type Sent = { status: number; json: unknown } | { failed: string };
+type Sent = { status: number; json: unknown } | { failed: string; late?: true };
 
 /** Address and model that refused `temperature: 0` in this session (#211): in memory only, gone after a restart. */
 const noTemperature = new Set<string>();
@@ -114,17 +116,38 @@ export const rememberNoTemperature = (ai: AiSettings): void => void noTemperatur
 export async function sendAi(
   ai: AiSettings,
   build: (withTemperature: boolean) => ReturnType<typeof aiRequest>,
+  ms = aiTimeLimit(ai),
 ): Promise<Sent> {
   const known = noTemperature.has(modelKey(ai));
-  const first = await sendOnce(build(!known));
+  const first = await sendOnce(build(!known), ms);
   if (known || ai.provider !== "openai" || "failed" in first || !rejectsTemperature(first.status, first.json))
     return first;
-  const second = await sendOnce(build(false));
+  const second = await sendOnce(build(false), ms);
   if (!("failed" in second) && !rejectsTemperature(second.status, second.json)) noTemperature.add(modelKey(ai));
   return second;
 }
 
-export async function sendOnce(request: ReturnType<typeof aiRequest>): Promise<Sent> {
+/** How long one request to the AI may take before it counts as failed (#589): long enough for a model reading pictures of
+ * a receipt over a slow line. A model on the user's own computer or network (Ollama, LM Studio) may be much slower, so
+ * a local or private address gets more time. The connection test is short. `requestUrl` cannot be cancelled. */
+export const AI_TIME_LIMIT_MS = 180_000;
+export const AI_LOCAL_TIME_LIMIT_MS = 900_000;
+export const AI_TEST_TIME_LIMIT_MS = 30_000;
+
+/** The time limit for one request to this AI: longer for an address on the user's own computer or network. */
+export function aiTimeLimit(ai: Pick<AiSettings, "endpoint">): number {
+  return ai.endpoint.trim() && !isPublicAddress(ai.endpoint.trim()) ? AI_LOCAL_TIME_LIMIT_MS : AI_TIME_LIMIT_MS;
+}
+
+/** The message of a request that hit its time limit: it may still run (and count) at the provider. */
+export const lateMessage = (ms: number) => tr("aiTimeLimit", { min: Math.round(ms / 60_000) });
+
+/** One request, or `failed` with `late` after `ms` (the answer that comes later is ignored). */
+export async function sendOnce(request: ReturnType<typeof aiRequest>, ms: number): Promise<Sent> {
+  return (await within(sendRaw(request), ms)) ?? { failed: lateMessage(ms), late: true };
+}
+
+async function sendRaw(request: ReturnType<typeof aiRequest>): Promise<Sent> {
   try {
     const res = await requestUrl(request);
     let json: unknown = null;
@@ -142,7 +165,8 @@ export async function sendOnce(request: ReturnType<typeof aiRequest>): Promise<S
 /** Sends one request to the AI; the answer's text or a message in the UI language. */
 async function ask(ai: AiSettings, key: string | null, content: string, system?: string) {
   const r = await sendAi(ai, (t) => aiRequest(ai, key, content, system, undefined, t));
-  if ("failed" in r) return { ok: false as const, message: tr("noConnection", { error: errorText(r.failed, 80) }) };
+  if ("failed" in r)
+    return { ok: false as const, message: r.late ? r.failed : tr("noConnection", { error: errorText(r.failed, 80) }) };
   return aiAnswer(ai.provider, r.status, r.json);
 }
 
@@ -155,8 +179,12 @@ export async function testConnection(
 ): Promise<TestResult> {
   const missing = testPrecheck(ai, use, needsKey, provider);
   if (missing) return missing;
-  const r = await sendAi(ai, (t) => testRequest(ai, use.key, t));
-  return "failed" in r ? testUnreachable(r.failed) : testOutcome(ai.provider, r.status, r.json);
+  const r = await sendAi(ai, (t) => testRequest(ai, use.key, t), AI_TEST_TIME_LIMIT_MS);
+  if ("failed" in r)
+    return r.late
+      ? { ...testUnreachable(""), message: tr("aiTestTimeLimit", { s: AI_TEST_TIME_LIMIT_MS / 1000 }) }
+      : testUnreachable(r.failed);
+  return testOutcome(ai.provider, r.status, r.json);
 }
 
 /** Translates a recipe into `language` as a new note linked to the original (issue #10). */
