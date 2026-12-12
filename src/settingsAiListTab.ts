@@ -81,9 +81,7 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
         (id) => (typeof id === "string" ? `[data-ki="${id}"] button` : undefined),
         `${tr("aiListDuplicate")}: ${r.label}`,
       );
-    // The default keeps the place of "Set as default" as a disabled "Default", so the buttons of every row line up (#592).
-    if (r.isDefault) buttons.createEl("button", { text: tr("aiListDefault"), attr: { disabled: "" } });
-    else button(tr("aiListMakeDefault"), () => api.setDefault(r.id), `[data-ki="${r.id}"] button`);
+    if (!r.isDefault) button(tr("aiListMakeDefault"), () => api.setDefault(r.id), `[data-ki="${r.id}"] button`);
     for (const src of r.sources) button(tr("aiListUseKey", { name: src.label }), () => api.copyKey(src.id, r.id));
     const remove = buttons.createEl("button", {
       text: tr("aiListRemove"),

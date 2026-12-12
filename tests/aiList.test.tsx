@@ -173,8 +173,8 @@ describe("the list in the view", () => {
     expect(rows.map(slots)).toEqual([3, 3]);
     const mark = rows[0].querySelector<HTMLElement>(".rz-ki-stern-voll")!;
     expect(mark.tagName).toBe("SPAN");
-    expect(mark.getAttribute("role")).toBe("img");
-    expect(mark.getAttribute("aria-label")).toBe("Default");
+    expect(mark.getAttribute("aria-hidden")).toBe("true");
+    expect(rows[0].textContent).toContain("Default");
     expect(rows[1].querySelector(".rz-ki-stern-voll")).toBeNull();
   });
 

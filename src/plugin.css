@@ -691,6 +691,12 @@ settings:
 .rz-root .rz-symbol.rz-ki-stern-voll {
   color: var(--k-akzent);
 }
+/* A mark, not a button: no hover or press effect. */
+.rz-root .rz-symbol.rz-ki-stern-voll:hover,
+.rz-root .rz-symbol.rz-ki-stern-voll:active {
+  background: none;
+  transform: none;
+}
 .rz-root .rz-ki-stern-voll svg {
   fill: currentColor;
 }
