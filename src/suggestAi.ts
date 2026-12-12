@@ -4,7 +4,7 @@
 // src/aiImport.ts. Everything the AI answers is untrusted data (SECURITY.md): one JSON object, cut down to short plain
 // text, shown or written as a recipe, never run or followed.
 import { findJsonObject, material, RECIPE_JSON } from "./ai";
-import { atHome, isBasic } from "./cookFromHome";
+import { atHomeFrom, isBasic } from "./cookFromHome";
 import { cleanName, MAX_TITLE, uniqueNames } from "./ingredientNames";
 import { tr } from "./i18n";
 import type { NoteLang } from "./noteFormat";
@@ -47,6 +47,7 @@ export const splitIdea = (idea: Idea, items: readonly string[]): Pick<Idea, "use
   splitNames([...idea.uses, ...idea.missing], items);
 
 function splitNames(all: string[], items: readonly string[]): Pick<Idea, "uses" | "missing"> {
+  const atHome = atHomeFrom(items);
   const seen = new Set<string>();
   const uses: string[] = [];
   const missing: string[] = [];
@@ -54,7 +55,7 @@ function splitNames(all: string[], items: readonly string[]): Pick<Idea, "uses" 
     const key = name.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    if (atHome(items, name)) uses.push(name);
+    if (atHome(name)) uses.push(name);
     else if (!isBasic(name)) missing.push(name);
   }
   return { uses: uses.slice(0, MAX_LIST), missing: missing.slice(0, MAX_LIST) };

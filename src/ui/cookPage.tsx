@@ -92,16 +92,9 @@ export function CookPage(p: {
     if (text === input) return;
     setInput(text);
     ai.textChanged(text);
+    // A chip taken away stays away (also for the AI) until the field is emptied.
+    if (!text.trim()) setRemoved((r) => (r.size ? new Map() : r));
   };
-  // A chip taken away is forgotten once its word is no longer in the reading of the text; with the AI's answer on
-  // the page it is kept (the AI was told, and "More suggestions" tells it again).
-  useEffect(() => {
-    if (aiItems) return;
-    const now = new Set(read.map(readingKey));
-    setRemoved((r) =>
-      r.size === 0 || [...r.keys()].every((k) => now.has(k)) ? r : new Map([...r].filter(([k]) => now.has(k))),
-    );
-  }, [read, aiItems]);
   const remove = (item: string, index: number) => {
     focusChip.current = index;
     setRemoved((r) => new Map(r).set(readingKey(item), item));

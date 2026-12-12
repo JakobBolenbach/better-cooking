@@ -126,14 +126,15 @@ describe("suggest recipes: reading and ideas in one click", () => {
     await type(sentence);
     await g.click("Suggest recipes");
     expect(chips()).toEqual(["spaghetti", "ham"]);
-    expect(g.root.querySelector('[role="alert"]')?.textContent).toBe("The AI gave no new ideas. Try again.");
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toBe("Your AI suggested no ideas. Try again.");
     expect(g.root.querySelector(".rz-da-idee")).toBeNull();
   });
-  it("keeps a chip that was taken away away for more suggestions, but not for a new text", async () => {
+  it("keeps a chip that was taken away away, also for a changed text, until the field is emptied", async () => {
     const suggest = vi
       .fn<Suggest>()
       .mockResolvedValueOnce({ ok: true, items: ["spaghetti", "ham"], ideas: [one] })
       .mockResolvedValueOnce({ ok: true, items: ["spaghetti", "ham"], ideas: [{ ...one, title: "Other" }] })
+      .mockResolvedValueOnce({ ok: true, items: ["spaghetti", "ham"], ideas: [one] })
       .mockResolvedValueOnce({ ok: true, items: ["spaghetti", "ham"], ideas: [one] });
     await mount(suggest);
     await type(sentence);
@@ -144,8 +145,21 @@ describe("suggest recipes: reading and ideas in one click", () => {
     expect(chips()).toEqual(["spaghetti"]);
     await type(`${sentence}!`);
     await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenLastCalledWith(`${sentence}!`, [], [], undefined);
+    expect(suggest).toHaveBeenLastCalledWith(`${sentence}!`, [], ["ham"], undefined);
+    expect(chips()).toEqual(["spaghetti"]);
+    await type("");
+    await type(sentence);
+    await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenLastCalledWith(sentence, [], [], undefined);
     expect(chips()).toEqual(["spaghetti", "ham"]);
+  });
+  it("sends a chip read from the text and taken away as not at home with the first click", async () => {
+    const suggest = ok(["tomatoes", "spaghetti"]);
+    await mount(suggest);
+    await type(sentence);
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove cream"]')!.click());
+    await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenCalledWith(sentence, [], ["cream"], undefined);
   });
   it("shows an error like the other AI features and keeps the reading of the text", async () => {
     const suggest = vi.fn<Suggest>().mockResolvedValue({ ok: false, message: "The AI refused the key." });

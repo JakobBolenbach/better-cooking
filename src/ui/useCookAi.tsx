@@ -110,7 +110,7 @@ export function useCookAi(p: {
     setIdeas((old) => [...old, ...r.ideas]);
     setNote(readingLine(diff));
     // Good ingredients are kept even when there is nothing new to suggest.
-    if (r.ideas.length === 0) setError(tr("cookIdeasNone"));
+    if (r.ideas.length === 0) setError(tr(ideas.length ? "cookIdeasNone" : "cookIdeasEmpty"));
     else p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
   };
   return { aiItems, aiAdded, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };

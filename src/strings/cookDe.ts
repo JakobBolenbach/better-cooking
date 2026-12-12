@@ -47,6 +47,7 @@ export const cookDe = {
   cookIdeasMore: "Weitere Vorschläge",
   cookIdeasAsking: "KI überlegt …",
   cookIdeasBad: "Die Antwort der KI enthielt keine Rezeptideen. Versuch es noch einmal.",
+  cookIdeasEmpty: "Deine KI hat keine Ideen vorgeschlagen. Versuch es noch einmal.",
   cookIdeasNone: "Die KI hat keine neuen Ideen geliefert. Versuch es noch einmal.",
   cookIdeasDone: "Deine KI hat {n} Ideen vorgeschlagen.",
   cookIdeasDoneOne: "Deine KI hat 1 Idee vorgeschlagen.",

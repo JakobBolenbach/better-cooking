@@ -3,7 +3,7 @@
 // and creates a note (marked as made by the AI, without a source address) that opens. Nothing is stored here; the answers
 // are untrusted data and arrive cut down and as plain text (src/cookAi.ts, src/suggestAi.ts).
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { splitIdea, type Idea } from "../suggestAi";
 import { COOK_PICK_ID, describedBy, pickedName, pickReason, type AiPickState } from "./aiPicker";
@@ -74,6 +74,7 @@ export function CookIdeas(p: {
     say: p.say,
     reset: `${p.text}\n${p.choice.pick?.id ?? ""}`,
   });
+  const cards = useMemo(() => ai.ideas.map((i) => ({ ...i, ...splitIdea(i, p.items) })), [ai.ideas, p.items]);
   const working = ai.busy || ai.saving !== null;
   // The save buttons are described by the line that names the AI which writes the recipe, and by the reason only.
   const hint = ["rz-da-ideen-hinweis", pickReason(p.choice.pick, COOK_PICK_ID)];
@@ -92,15 +93,15 @@ export function CookIdeas(p: {
         </p>
       )}
       <ul class="rz-da-liste">
-        {ai.ideas.map((idea, n) => (
+        {cards.map((idea, n) => (
           <IdeaCard
             key={`${n}-${idea.title}`}
-            idea={{ ...idea, ...splitIdea(idea, p.items) }}
+            idea={idea}
             n={n}
             working={working}
             saving={ai.saving === n}
             hint={hint}
-            onSave={() => void q.request(idea, n)}
+            onSave={() => void q.request(ai.ideas[n], n)}
           >
             {q.asking?.n === n && (
               <PictureQuestion n={n} price={q.asking.price} answer={(on) => void q.answer(on)} innerRef={q.ref} />
