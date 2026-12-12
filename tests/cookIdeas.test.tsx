@@ -9,6 +9,8 @@ import { CookPage } from "../src/ui/cookPage";
 import type { CookIdeasApi } from "../src/ui/cookIdeas";
 import type { Idea } from "../src/suggestAi";
 import { setLanguage } from "../src/i18n";
+import { parseRecipe } from "../src/parse";
+import type { RecipeView } from "../src/types";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -20,7 +22,15 @@ const idea = (title: string): Idea => ({
 });
 type Suggested = Awaited<ReturnType<CookIdeasApi["suggest"]>>;
 
-const mount = async (api?: Partial<CookIdeasApi>) => {
+const withCream: RecipeView = {
+  ...parseRecipe(
+    "Recipes/Cream.md",
+    "---\ntyp: rezept\n---\n# Cream soup\n\n## Zutaten\n- 200 ml cream\n- 1 onion\n\n## Schritte\n1. Cook\n",
+    1,
+  ),
+  imageSrcs: [],
+};
+const mount = async (api?: Partial<CookIdeasApi>, recipes: RecipeView[] = []) => {
   const full: CookIdeasApi = {
     suggest: vi.fn<CookIdeasApi["suggest"]>(async () => ({
       ok: true,
@@ -29,7 +39,7 @@ const mount = async (api?: Partial<CookIdeasApi>) => {
     save: vi.fn(async () => ({ ok: true, path: "Recipes/New.md" })),
     ...api,
   };
-  const p = { recipes: [], onRecipe: vi.fn(), onShop: vi.fn(), onBack: vi.fn(), ideas: api ? full : undefined };
+  const p = { recipes, onRecipe: vi.fn(), onShop: vi.fn(), onBack: vi.fn(), ideas: api ? full : undefined };
   await act(() => render(h(CookPage, p), g.root));
   return { p, full };
 };
@@ -195,13 +205,20 @@ describe("ideas from your AI", () => {
     await act(async () => done({ ok: true, path: "Recipes/New.md" }));
   });
   it("has a link by the results count that takes the focus to the section", async () => {
-    await mount({});
+    await mount({}, [withCream]);
     expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
     await type("cream");
     const jump = g.root.querySelector<HTMLButtonElement>(".rz-da-sprung")!;
     expect(jump.textContent).toBe("Ideas from your AI");
     await act(() => jump.click());
     expect(document.activeElement?.id).toBe("rz-da-ideen-titel");
+  });
+  it("has no link when no recipe fits, as it would only repeat the heading right below", async () => {
+    await mount({}, [withCream]);
+    await type("zzzz");
+    expect(g.root.querySelector(".rz-da-karte")).toBeNull();
+    expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
+    expect(g.root.querySelector("#rz-da-ideen-titel")).not.toBeNull();
   });
   describe("the question about the cost of pictures (ADR 0013)", () => {
     const picture = (due: boolean) => {

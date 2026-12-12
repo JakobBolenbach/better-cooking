@@ -102,7 +102,7 @@ export function CookPage(p: {
     setRemoved((r) => new Set(r).add(item.toLowerCase()));
     setSaid(tr("cookRemoved", { name: item }));
   };
-  // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first).
+  // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
   const jumpToIdeas = () => {
     const title = page.current?.querySelector<HTMLElement>("#rz-da-ideen-titel");
     title?.scrollIntoView({ block: "start" });
@@ -183,7 +183,7 @@ export function CookPage(p: {
       <p class="rz-da-zahl" role="status">
         {count}
       </p>
-      {p.ideas && typed && (
+      {p.ideas && typed && shown.length > 0 && (
         <button type="button" class="rz-link rz-da-sprung" onClick={jumpToIdeas}>
           {tr("cookIdeasJump")}
         </button>
