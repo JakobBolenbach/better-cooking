@@ -27,7 +27,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookAiRead: "Read with my AI",
   cookAiReading: "AI is reading …",
   cookAiNote: "Sends the text to the AI you set up, when you click.",
-  cookAiNoteChosen: "Sends the text to the chosen AI, when you click.",
+  cookAiNoteChosen: "Sends the text to {name}, when you click.",
   cookAiBad: "The AI's answer was no list of ingredients. Try again.",
   cookAiFailed: "The AI could not be asked. Try again.",
   cookAiSame: "Your AI reads the same as the plugin.",
@@ -45,8 +45,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookIdeasAsk: "Suggest recipes",
   cookIdeasMore: "More suggestions",
   cookIdeasAsking: "AI is thinking …",
-  cookIdeasNoteChosen:
-    "Sends the understood ingredients to the chosen AI, when you click. Ideas mostly use what is there.",
+  cookIdeasNoteChosen: "Sends the understood ingredients to {name}, when you click. Ideas mostly use what is there.",
   cookIdeasNote: "Sends the understood ingredients to your AI, when you click. Ideas mostly use what is there.",
   cookIdeasNeed: "Write down what you have first.",
   cookIdeasBad: "The AI's answer held no recipe ideas. Try again.",

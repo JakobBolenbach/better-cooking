@@ -26,7 +26,7 @@ export const cookDe = {
   cookAiRead: "Mit meiner KI lesen",
   cookAiReading: "KI liest …",
   cookAiNote: "Schickt den Text auf deinen Klick an die KI, die du eingerichtet hast.",
-  cookAiNoteChosen: "Schickt den Text auf deinen Klick an die gewählte KI.",
+  cookAiNoteChosen: "Schickt den Text auf deinen Klick an {name}.",
   cookAiBad: "Die Antwort der KI war keine Zutatenliste. Versuch es noch einmal.",
   cookAiFailed: "Die KI konnte nicht gefragt werden. Versuch es noch einmal.",
   cookAiSame: "Deine KI liest dasselbe wie das Plugin.",
@@ -46,8 +46,7 @@ export const cookDe = {
   cookIdeasAsk: "Rezepte vorschlagen",
   cookIdeasMore: "Weitere Vorschläge",
   cookIdeasAsking: "KI überlegt …",
-  cookIdeasNoteChosen:
-    "Schickt die verstandenen Zutaten auf Klick an die gewählte KI. Vorschläge nutzen vor allem, was da ist.",
+  cookIdeasNoteChosen: "Schickt die verstandenen Zutaten auf Klick an {name}. Vorschläge nutzen vor allem, was da ist.",
   cookIdeasNote: "Schickt die verstandenen Zutaten auf Klick an deine KI. Vorschläge nutzen vor allem, was da ist.",
   cookIdeasNeed: "Schreib zuerst auf, was du da hast.",
   cookIdeasBad: "Die Antwort der KI enthielt keine Rezeptideen. Versuch es noch einmal.",

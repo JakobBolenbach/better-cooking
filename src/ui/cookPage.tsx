@@ -14,7 +14,7 @@ import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
-import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
+import { AiPicker, COOK_PICK_ID, describedBy, pickedName, pickReason, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useCookAiRead, type CookRead } from "./cookAiRead";
 
 export type { CookRead };
@@ -43,7 +43,7 @@ export function CookPage(p: {
   const [said, setSaid] = useState("");
   // The chips the user took away; what the AI read is in `ai`.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  // One choice for reading and ideas (one kind): changing it at one of them changes the other.
+  // One choice, one picker for reading and ideas (one kind): it stands beside "Read with my AI", else in the ideas section.
   const choice = useAiPick(p.aiChoice);
   const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()), choice.now);
   const { aiItems, aiAdded } = ai;
@@ -102,7 +102,7 @@ export function CookPage(p: {
     setRemoved((r) => new Set(r).add(item.toLowerCase()));
     setSaid(tr("cookRemoved", { name: item }));
   };
-  // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first).
+  // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
   const jumpToIdeas = () => {
     const title = page.current?.querySelector<HTMLElement>("#rz-da-ideen-titel");
     title?.scrollIntoView({ block: "start" });
@@ -155,18 +155,20 @@ export function CookPage(p: {
       )}
       {p.read && (
         <div class="rz-da-ki">
-          <AiPicker pick={choice.pick} choose={choice.choose} id="rz-da-ki-wahl" name={tr("aiPickRead")} />
+          <AiPicker pick={choice.pick} choose={choice.choose} id={COOK_PICK_ID} name={tr("aiPickCook")} />
           <button
             type="button"
             class={ai.primary ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
             aria-disabled={ai.busy}
-            aria-describedby={describedBy("rz-da-ki-hinweis", pickHint(choice.pick, "rz-da-ki-wahl"))}
+            aria-describedby={describedBy("rz-da-ki-hinweis", pickReason(choice.pick, COOK_PICK_ID))}
             onClick={() => void ai.readWithAi()}
           >
             {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
           </button>
           <span id="rz-da-ki-hinweis" class="rz-leise">
-            {tr(choice.pick && choice.pick.show !== "none" ? "cookAiNoteChosen" : "cookAiNote")}
+            {pickedName(choice.pick)
+              ? tr("cookAiNoteChosen", { name: pickedName(choice.pick) ?? "" })
+              : tr("cookAiNote")}
           </span>
         </div>
       )}
@@ -183,7 +185,7 @@ export function CookPage(p: {
       <p class="rz-da-zahl" role="status">
         {count}
       </p>
-      {p.ideas && typed && (
+      {p.ideas && typed && shown.length > 0 && (
         <button type="button" class="rz-link rz-da-sprung" onClick={jumpToIdeas}>
           {tr("cookIdeasJump")}
         </button>
@@ -223,7 +225,10 @@ export function CookPage(p: {
           );
         })}
       </ul>
-      {p.ideas && <CookIdeas api={p.ideas} items={items} choice={choice} onOpen={p.onRecipe} say={setSaid} />}
+      {/* Without "Read with my AI" (the host gives both, this is a guard) the one picker moves into the ideas section. */}
+      {p.ideas && (
+        <CookIdeas api={p.ideas} items={items} choice={choice} picker={!p.read} onOpen={p.onRecipe} say={setSaid} />
+      )}
     </div>
   );
 }
