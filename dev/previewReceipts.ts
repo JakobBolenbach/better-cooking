@@ -1,11 +1,11 @@
 // Preview of the page "Receipts" (ADR 0014): ?bons=1 opens the import, ?bons=pruefen the review of an invented REWE bon (with a pack size suggested for the
 // oat drink), ?bons=abweichung the review of a bon with a line missing and a duplicate, ?bons=original a file with the box "Keep the original", ?bons=penny
 // the Penny bon (no stop of its chain is in use, so the price book box is off with the reason), ?bons=allgemein the review of a bon of no known chain read by the general reader (the store is asked for), ?bons=preisbuch the review of a REWE bon with lines confirmed
-// as regular price (the box is on and counts them), ?bons=ki the review of an AI read with a matching sum and a date (green band, one neutral line), ?bons=ohnedatum the review of an AI read without a date (the field is marked). The reader is the real one (src/receipts/); nothing is written, "Save" answers with an example path.
+// as regular price (the box is on and counts them), ?bons=folge a run of five files (a picture for the AI, a file that cannot be read), ?bons=ki the review of an AI read with a matching sum and a date (green band, one neutral line), ?bons=ohnedatum the review of an AI read without a date (the field is marked). The reader is the real one (src/receipts/); nothing is written, "Save" answers with an example path.
 import { buildMemory, propose } from "../src/receiptMatch";
 import type { ReceiptDraft } from "../src/receiptsService";
 import { readReceiptText } from "../src/receipts/readReceipt";
-import type { ReceiptsApi } from "../src/ui/receiptsUi";
+import type { PickedFile, ReceiptsApi } from "../src/ui/receiptsUi";
 import type { AiChoiceApi } from "../src/ui/aiPicker";
 import type { VisionInfo } from "../src/receiptsAi";
 import { PENNY_BON, REWE_BON, REWE_BON_MISSING_LINE, UNKNOWN_STORE_BON } from "../tests/receipts/fixtures";
@@ -63,6 +63,16 @@ export function previewReceiptStart(mode: string | null): ReceiptDraft | undefin
   return undefined;
 }
 
+/** The files `?bons=folge` starts a run of several receipts on: two bons, a picture (the offer of the AI), a file nobody can read and a third bon. */
+export function previewReceiptFiles(mode: string | null): PickedFile[] | undefined {
+  if (mode !== "folge") return undefined;
+  return ["rewe-montag.pdf", "bon-handy.png", "notizen.txt", "rewe-freitag.pdf", "bon-samstag.pdf"].map((name) => ({
+    name,
+    size: 40_000,
+    read: async () => new ArrayBuffer(4),
+  }));
+}
+
 /** A small invented picture (a striped receipt) as PNG bytes, so that the card of the chosen file has a thumbnail to show. */
 function pictureBytes(): ArrayBuffer {
   const c = activeDocument.body.createEl("canvas");
@@ -103,7 +113,9 @@ export function previewReceipts(o: {
             aiSource: { name: f.name, data: pictureBytes(), kind: "image", fileKind: "png" },
             quiet: true,
           }
-        : { ok: true, draft: draftOf(REWE_BON, true) },
+        : /\.txt$/i.test(f.name)
+          ? { ok: false, message: tr("receiptsErrType") }
+          : { ok: true, draft: draftOf(REWE_BON, true) },
     aiChoice: o.ai?.choice,
     aiInfo: (id) =>
       o.ai && o.mode !== "keineki"

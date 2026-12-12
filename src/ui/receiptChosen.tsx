@@ -33,7 +33,14 @@ function useThumbnail(source: AiSource): string | undefined {
 }
 
 /** `over`: a file is dragged over the page; dropping it would replace this one. */
-export function ChosenFile(p: { chosen: Chosen; busy: boolean; over?: boolean; onRemove: () => void }) {
+export function ChosenFile(p: {
+  chosen: Chosen;
+  busy: boolean;
+  over?: boolean;
+  /** The text of the button when it does not remove but skips (a run of several receipts, issue #551). */
+  removeLabel?: string;
+  onRemove: () => void;
+}) {
   const { source } = p.chosen;
   const url = useThumbnail(source);
   const [broken, setBroken] = useState(false);
@@ -52,7 +59,7 @@ export function ChosenFile(p: { chosen: Chosen; busy: boolean; over?: boolean; o
         <span class="rz-leise">{sizeLabel(source.data.byteLength)}</span>
       </span>
       <button type="button" class="rz-knopf" disabled={p.busy} onClick={p.onRemove}>
-        {tr("receiptsChosenRemove")}
+        {p.removeLabel ?? tr("receiptsChosenRemove")}
       </button>
     </div>
   );

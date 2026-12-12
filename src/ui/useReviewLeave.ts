@@ -1,13 +1,18 @@
-// Leaving the review of a receipt (issue #513): Back, Esc and Discard go to the import step; after corrections they ask first. The question
+// Leaving the review of a receipt (issue #513): Back, Esc and Discard go to the import step; after corrections they ask first. In a run of several receipts (issue #551) Discard skips the receipt and Back and Esc end the run (`how`). The question
 // is shown by the footer of the review (src/ui/receiptFooter.tsx). While a save is on its way nothing leaves, and a save that answers for a
 // review that was replaced meanwhile is not accepted. Without Obsidian.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { receiptChanged } from "../receiptEdit";
 import type { Receipt } from "../receipts/types";
 
+/** How the review is left: "discard" (the button), or "stop" (Back and Esc of a run of several receipts, `back`). */
+export type LeaveHow = "discard" | "stop";
+
 /** What the review gets from the page: report the receipt and the save, show the question. */
 export interface ReviewLeave {
   asking: boolean;
+  /** What the question is about: "stop" asks about the rest of the run too. */
+  how?: LeaveHow;
   /** The receipt as corrected, reported on every render (read again on a click, so it is never behind). */
   edit: (r: Receipt) => void;
   /** A save is on its way: nothing leaves. */
@@ -22,7 +27,9 @@ export function useReviewLeave(o: {
   read: Receipt | undefined;
   /** Counts the reviews (a replaced draft is a new one). */
   n: number;
-  toImport: () => void;
+  toImport: (how: LeaveHow) => void;
+  /** What Back and Esc mean; the plain review has no difference. */
+  back?: LeaveHow;
   /** Gives the App the way back for Esc while a review is open. */
   register?: (back: (() => void) | null) => void;
 }) {
@@ -31,29 +38,35 @@ export function useReviewLeave(o: {
   const saving = useRef(false);
   const current = useRef(o.n);
   current.current = o.n;
-  const leave = () => {
+  /** How the leave that is being asked about was meant. */
+  const how = useRef<LeaveHow>("discard");
+  const [askHow, setAskHow] = useState<LeaveHow>("discard");
+  const leave = (h: LeaveHow = "discard") => {
     if (saving.current) return;
+    how.current = h;
+    setAskHow(h);
     if (o.read && edited.current && receiptChanged(o.read, edited.current)) setAsking(true);
     else {
       setAsking(false);
-      o.toImport();
+      o.toImport(h);
     }
   };
   const reviewing = !!o.read;
   useEffect(() => {
     // Esc with the question open answers it: keep reviewing.
-    o.register?.(reviewing ? () => (asking ? setAsking(false) : leave()) : null);
+    o.register?.(reviewing ? () => (asking ? setAsking(false) : leave(o.back ?? "discard")) : null);
     return () => o.register?.(null);
   }, [reviewing, asking, o.read]);
   const leaveProps: ReviewLeave = {
     asking,
+    how: askHow,
     edit: (r) => void (edited.current = r),
     busy: (b) => void (saving.current = b),
-    discard: leave,
+    discard: () => leave("discard"),
     keep: () => setAsking(false),
     confirm: () => {
       setAsking(false);
-      o.toImport();
+      o.toImport(how.current);
     },
   };
   return {

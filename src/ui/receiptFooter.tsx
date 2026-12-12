@@ -8,12 +8,16 @@ import { tr } from "../i18n";
 export function ReviewFooter(p: {
   /** The message directly above the buttons (a failed save). */
   notice?: ComponentChildren;
+  /** The text of the left button; "Discard" unless a run of several receipts calls it "Skip". */
+  discardLabel?: string;
   saveLabel: string;
   saveDisabled: boolean;
   /** A save is on its way: Discard waits. */
   busy: boolean;
   /** The question "discard your corrections?" replaces the buttons. */
   asking: boolean;
+  /** The text of that question where it is another one (the end of a run of several receipts). */
+  askText?: string;
   onDiscard: () => void;
   onSave: () => void;
   onKeep: () => void;
@@ -32,7 +36,7 @@ export function ReviewFooter(p: {
     <div class="rz-bon-fuss">
       {p.asking ? (
         <p class="rz-bon-fuss-frage" role="alert">
-          {tr("receiptsDiscardAsk")}
+          {p.askText ?? tr("receiptsDiscardAsk")}
         </p>
       ) : (
         p.notice
@@ -50,7 +54,7 @@ export function ReviewFooter(p: {
       ) : (
         <div class="rz-bon-fuss-knoepfe" key="knoepfe">
           <button type="button" class="rz-knopf" ref={discard} disabled={p.busy} onClick={p.onDiscard}>
-            {tr("receiptsCancel")}
+            {p.discardLabel ?? tr("receiptsCancel")}
           </button>
           <button type="button" class="rz-knopf rz-knopf-haupt" disabled={p.saveDisabled} onClick={p.onSave}>
             {p.saveLabel}

@@ -1,0 +1,119 @@
+// Several receipts at once (ADR 0014, issue #551): the files are read one after the other, each when it is its turn (route 1, local, no request), and the
+// review steps through them ("Receipt 2 of 5") with Save and Skip. A receipt that was not read here (a picture, a PDF without text) stands in the run with the
+// offer of the own AI; that is its own click with the text before it, and nothing is sent for the other receipts. At the end a summary. The state of the
+// run is src/ui/useBatchRun.ts, what a receipt became is src/receiptBatch.ts. Part of src/ui/receiptsPage.tsx.
+import { useEffect, useRef } from "preact/hooks";
+import { tr } from "../i18n";
+import { withReadableTime } from "../receipts/dateForms";
+import { PageTitle } from "./pageTitle";
+import { BatchOffer } from "./receiptBatchOffer";
+import { BatchSummary } from "./receiptBatchSummary";
+import { ReceiptReview } from "./receiptReview";
+import type { PickedFile, ReceiptsApi } from "./receiptsUi";
+import { useBatchRun } from "./useBatchRun";
+import { useReviewLeave } from "./useReviewLeave";
+
+export function ReceiptBatch(p: {
+  api: ReceiptsApi;
+  files: PickedFile[];
+  /** The files the cap left out (named at the end, and told while the run goes on). */
+  rest: PickedFile[];
+  onAnother: () => void;
+  /** Leaves the page (Back on the summary). */
+  onBack: () => void;
+  backLabel?: string;
+  onHistory?: () => void;
+  registerBack?: (back: (() => void) | null) => void;
+}) {
+  const run = useBatchRun(p.api, p.files);
+  const { phase, file, index, total } = run;
+  const review = phase?.kind === "review" ? phase : undefined;
+  const out = useReviewLeave({
+    read: review ? withReadableTime(review.draft.receipt) : undefined,
+    n: review ? review.n : -1,
+    toImport: (how) => (how === "stop" ? run.stop() : run.skip()),
+  });
+  // Esc ends the run in every phase of it (with the question first after corrections in a review); on the summary it does what it does elsewhere.
+  // The handler is read from the latest render (a turn or a replaced review made an older one stale), registered once per run.
+  const esc = useRef(() => {});
+  esc.current = () => (out.asking ? out.leaveProps.keep() : review ? out.leave("stop") : run.stop());
+  useEffect(() => {
+    p.registerBack?.(run.done ? null : () => esc.current());
+    return () => p.registerBack?.(null);
+  }, [run.done]);
+  // The progress line takes the focus when the turn or its state moves on, the summary its heading, so that a screen reader and the keyboard start there.
+  const head = useRef<HTMLParagraphElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (moved.current && !run.done) head.current?.focus();
+    moved.current = true;
+  }, [index, phase?.kind]);
+  const wide = `rz-uebersicht rz-seite-schmal rz-bon-seite${review ? " rz-bon-pruefung" : ""}`;
+  if (!phase || !file)
+    return (
+      <div class={wide}>
+        <PageTitle title={tr("pageReceipts")} onBack={p.onBack} backLabel={p.backLabel} />
+        <BatchSummary
+          results={run.results}
+          rest={p.rest}
+          onOpenNote={p.api.openNote}
+          onAnother={p.onAnother}
+          onHistory={p.onHistory}
+        />
+      </div>
+    );
+  return (
+    <div class={wide}>
+      <PageTitle
+        title={review ? tr("receiptsReviewTitle") : tr("pageReceipts")}
+        onBack={() => (review ? out.leave("stop") : run.stop())}
+        backLabel={review ? tr("pageReceipts") : p.backLabel}
+      />
+      <p class="rz-bon-folge" role="status" tabIndex={-1} ref={head}>
+        <strong>
+          {tr(phase.kind === "reading" ? "receiptsBatchReading" : "receiptsBatchOf", { n: index + 1, total })}
+        </strong>
+        <span class="rz-leise">{file.name}</span>
+      </p>
+      {p.rest.length > 0 && (
+        <p class="rz-leise">
+          {tr("receiptsBatchCapped", { max: total, total: total + p.rest.length, left: p.rest.length })}
+        </p>
+      )}
+      {phase.kind === "offer" && (
+        <BatchOffer
+          key={index}
+          api={p.api}
+          source={phase.source}
+          note={phase.note}
+          onDraft={run.guard((draft) => run.setPhase({ kind: "review", draft, n: 0 }))}
+          onSkip={run.skip}
+          onBusy={run.busy}
+        />
+      )}
+      {review && (
+        <ReceiptReview
+          key={`${index}-${review.n}`}
+          draft={review.draft}
+          api={p.api}
+          discardLabel={tr("receiptsBatchSkip")}
+          stopAsk={tr("receiptsBatchStopAsk")}
+          leave={out.leaveProps}
+          onSaved={(saved) =>
+            out.accept(review.n) &&
+            run.finish({
+              name: file.name,
+              verdict: "saved",
+              saved: { chain: saved.chain, date: saved.date, totalCents: saved.totalCents, path: saved.path },
+            })
+          }
+          // A replaced draft (the AI read of the same file) is a new review of the same turn.
+          onReplace={run.guard((draft) => {
+            out.reset();
+            run.setPhase({ kind: "review", draft, n: review.n + 1 });
+          })}
+        />
+      )}
+    </div>
+  );
+}

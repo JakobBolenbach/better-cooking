@@ -4,6 +4,7 @@
 import { QR_TEXT, qrPng } from "./qrPicture.mjs";
 import { checkAiRemoveInView } from "./aiRemoveAsk.mjs";
 import { readReceiptPdf } from "./receiptPdf.mjs";
+import { checkReceiptBatch } from "./receiptBatch.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
 const RECIPES = {
@@ -426,6 +427,7 @@ async function readReceiptText(ctx) {
     throw new Error(`the marker is not the first key: ${head.slice(0, 80)}`);
   console.log("receipt note:", note);
   await shot("receipts-saved");
+  await checkReceiptBatch(ctx);
   await readReceiptPdf({ page });
 }
 

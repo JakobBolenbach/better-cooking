@@ -1,0 +1,19 @@
+// English interface strings of the import of several receipts at once (ADR 0014, issue #551).
+import type { receiptsBatchDe } from "./receiptsBatchDe";
+
+export const receiptsBatchEn: Record<keyof typeof receiptsBatchDe, string> = {
+  receiptsBatchOf: "Receipt {n} of {total}",
+  receiptsBatchReading: "Reading receipt {n} of {total}",
+  receiptsBatchCapped: "Only the first {max} of {total} files are taken. Choose the other {left} again afterwards.",
+  receiptsBatchSkip: "Skip",
+  receiptsBatchAiEach: "Each receipt is asked on its own: nothing is sent until your click, and only this one receipt.",
+  receiptsBatchStopAsk: "Discard your corrections and skip the remaining receipts? This receipt will not be saved.",
+  receiptsBatchLeft: "Not taken, because a run holds {max} files at most ({count}): {names}. Choose them again.",
+  receiptsBatchTitle: "Summary",
+  receiptsBatchSaved: "Saved: {count}",
+  receiptsBatchSkipped: "Skipped: {count}",
+  receiptsBatchSkippedOne: "skipped",
+  receiptsBatchUnreadable: "Not readable: {count}",
+  receiptsBatchStopped: "Not looked at, the sequence ended before.",
+  receiptsBatchEntry: "{name}: {chain}, {date}, {amount}",
+};

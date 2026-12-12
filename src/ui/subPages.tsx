@@ -99,6 +99,8 @@ export interface SubPageProps {
   receiptHistoryYear?: number;
   /** The review the page "Receipts" opens on (the browser preview only; the plugin starts at the import). */
   receiptsStart?: ReceiptDraft;
+  /** The files the page "Receipts" starts a run of several receipts on (the preview only). */
+  receiptsStartFiles?: PickedFile[];
   /** The choice of the own AI at an action, per kind (ADR 0022); unset without a plugin (then the plugin's own rule applies). */
   aiChoice?: (kind: AiKind) => AiChoiceApi;
   /** "Read with my AI" on the page "What can I cook?" (#249); unset without an own AI. */
@@ -142,8 +144,8 @@ export interface SubPageState {
 export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
   const key = pageLabelKey(p.leaveTo);
   const backLabel = key ? tr(key) : undefined;
-  /** The file dropped on the purchase history, on its way to the import step. */
-  const dropped = useRef<PickedFile | undefined>();
+  /** The files dropped on the purchase history, on their way to the import step. */
+  const dropped = useRef<PickedFile[] | undefined>();
   if (p.page !== "receipts") dropped.current = undefined;
   if (p.page === "setup") return p.setup ? <SetupPage {...p.setup} /> : null;
   if (p.page === "settings")
@@ -228,9 +230,9 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         drop={p.receipts?.drop}
         onImport={
           p.receipts
-            ? (file) => {
+            ? (files) => {
                 // Only a navigation that was done takes the file along; one that was refused leaves nothing behind.
-                if (p.onPage("receipts")) dropped.current = file;
+                if (p.onPage("receipts")) dropped.current = files;
               }
             : undefined
         }
@@ -243,13 +245,14 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
       <ReceiptsPage
         api={p.receipts}
         start={p.receiptsStart}
+        startFiles={p.receiptsStartFiles}
         registerBack={p.registerReceiptsBack}
         onBack={p.onLeave}
         onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
         takeDropped={() => {
-          const file = dropped.current;
+          const files = dropped.current;
           dropped.current = undefined;
-          return file;
+          return files;
         }}
         backLabel={backLabel}
       />

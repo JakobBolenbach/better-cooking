@@ -51,7 +51,7 @@ describe("dropping a receipt file", () => {
   it("shows a permanent zone on a computer, lights it up while a file is over the page and dims it on leave", async () => {
     await mount(api());
     const zone = () => g.root.querySelector(".rz-bon-zone")!;
-    expect(zone().textContent).toBe("Drag a PDF or picture here, or paste it with Ctrl+V");
+    expect(zone().textContent).toBe("Drag one or more PDFs or pictures here, or paste them with Ctrl+V");
     expect(zone().classList.contains("rz-bon-zone-an")).toBe(false);
     await fire("dragenter", dt(fake("bon.pdf")));
     expect(zone().classList.contains("rz-bon-zone-an")).toBe(true);
@@ -67,7 +67,7 @@ describe("dropping a receipt file", () => {
   it("handles a file handed over from the purchase history like a drop, once", async () => {
     const a = api();
     const file = { name: "bon.pdf", size: 3, read: async () => new ArrayBuffer(3) };
-    const take = vi.fn().mockReturnValueOnce(file).mockReturnValue(undefined);
+    const take = vi.fn().mockReturnValueOnce([file]).mockReturnValue(undefined);
     g.root.classList.add("rz-app");
     await act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined, takeDropped: take }), g.root));
     expect(a.readFile).toHaveBeenCalledWith(file);
@@ -134,12 +134,12 @@ describe("dropping a receipt file", () => {
     expect(g.root.querySelector(".rz-bon-zone-an")).toBeNull();
     expect(g.root.textContent).toContain("Read.");
   });
-  it("reads nothing for more than one file and says so", async () => {
+  it("says so for a drop without a file and reads nothing", async () => {
     const a = api();
     await mount(a);
-    await fire("drop", dt(fake("a.pdf"), fake("b.pdf")));
+    await fire("drop", dt());
     expect(a.readFile).not.toHaveBeenCalled();
-    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("not a file");
   });
   it("says so when the read of the file throws (a folder, a file deleted since the drag), no error escapes", async () => {
     const a = api({ readFile: vi.fn(async () => Promise.reject(new Error("EISDIR"))) });
@@ -147,18 +147,21 @@ describe("dropping a receipt file", () => {
     await fire("drop", dt(fake("dir")));
     expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("not readable");
   });
-  it("takes a vault file dragged from Obsidian's explorer, several give the message", async () => {
+  it("takes a vault file dragged from Obsidian's explorer, several start the run", async () => {
     const a = api({ drop: { vaultFiles: () => [vaultPdf], pasteKey: "Ctrl+V" } });
     await mount(a);
     await explorerDrag();
     await fire("drop", textDt);
     expect(a.readFile).toHaveBeenCalledWith(vaultPdf);
-    const b = api({ drop: { vaultFiles: () => [vaultPdf, vaultPdf], pasteKey: "Ctrl+V" } });
+    const b = api({
+      drop: { vaultFiles: () => [vaultPdf, vaultPdf], pasteKey: "Ctrl+V" },
+      readFile: vi.fn(() => new Promise<never>(() => undefined)),
+    });
     await mount(b);
     await explorerDrag();
     await fire("drop", textDt);
-    expect(b.readFile).not.toHaveBeenCalled();
-    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
+    expect(b.readFile).toHaveBeenCalledTimes(1);
+    expect(g.root.textContent).toContain("Reading receipt 1 of 2");
   });
   it("does not believe a stale vault drag: text dropped on the paste row stays text", async () => {
     const a = api({ drop: { vaultFiles: () => [vaultPdf], pasteKey: "Ctrl+V" } });

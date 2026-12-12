@@ -1,5 +1,5 @@
 // The ways to a file on the import step of the receipts: "Choose from Obsidian", "Choose from this device" (with the hidden file input the drop zone opens too) and,
-// on a phone, "Paste picture". Part of src/ui/receiptsPage.tsx.
+// on a phone, "Paste picture". The device input takes several files (issue #551). Part of src/ui/receiptsPage.tsx.
 import type { RefObject } from "preact";
 import { tr } from "../i18n";
 import type { DropChoice } from "../receiptDrop";
@@ -18,7 +18,7 @@ export function PickRow(p: {
   file: RefObject<HTMLInputElement>;
   run: (read: () => Promise<ReadOutcome | undefined>) => Promise<void>;
   readPicked: (f: PickedFile) => Promise<ReadOutcome>;
-  openFile: (f: PickedFile) => unknown;
+  openFiles: (f: PickedFile[]) => unknown;
   onPasted: (c: DropChoice) => void;
   /** The clipboard has no picture (true), or a new try starts (false). */
   onNone: (none: boolean) => void;
@@ -42,15 +42,16 @@ export function PickRow(p: {
       <input
         ref={p.file}
         type="file"
+        multiple
         accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif"
         class="rz-kk-datei"
         tabIndex={-1}
         aria-hidden="true"
         onChange={(e) => {
           const el = e.target as HTMLInputElement;
-          const picked = el.files?.[0];
+          const picked = Array.from(el.files ?? [], pickedOf);
           el.value = "";
-          if (picked) void p.openFile(pickedOf(picked));
+          if (picked.length > 0) void p.openFiles(picked);
         }}
       />
       <button type="button" class="rz-knopf" disabled={p.busy} onClick={() => p.file.current?.click()}>

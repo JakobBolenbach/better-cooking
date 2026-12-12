@@ -88,12 +88,12 @@ describe("pasting a picture onto the import step", () => {
     expect(a.readFile).toHaveBeenCalledTimes(1);
     await act(async () => done({ ok: false, message: "x" }));
   });
-  it("gives the message of the drop for more than one picture and reads none", async () => {
-    const a = api();
+  it("starts the run of several receipts for more than one picture", async () => {
+    const a = api({ readFile: vi.fn(() => new Promise<never>(() => undefined)) });
     await mount(a);
     await paste(g.root.querySelector(".rz-bon-import")!, { files: [fake("a.png"), fake("b.png")], types: ["Files"] });
-    expect(a.readFile).not.toHaveBeenCalled();
-    expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+    expect(g.root.textContent).toContain("Reading receipt 1 of 2");
   });
   it("hands a file that is no picture to the one reader, which refuses it as for a pick", async () => {
     const a = api({ readFile: vi.fn(async () => ({ ok: false as const, message: "Neither a PDF nor a picture." })) });
@@ -327,7 +327,7 @@ describe("the chosen file and where a paste is taken (#537)", () => {
     await mount(a);
     const zone = g.root.querySelector<HTMLElement>(".rz-bon-zone")!;
     expect(zone.getAttribute("role")).toBe("button");
-    expect(zone.getAttribute("aria-label")).toBe("Choose a PDF or picture");
+    expect(zone.getAttribute("aria-label")).toBe("Choose PDFs or pictures");
     expect(zone.tabIndex).toBe(0);
     const click = vi.spyOn(g.root.querySelector<HTMLInputElement>('input[type="file"]')!, "click");
     await act(async () => zone.click());
