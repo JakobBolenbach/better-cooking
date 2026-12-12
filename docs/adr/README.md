@@ -41,3 +41,4 @@ Template:
 | [0019](0019-own-stores-and-imported-flyers.md)        | Own stores and imported flyers                     | Proposed                                                             |
 | [0020](0020-price-comparison-is-experimental.md)      | The price comparison is experimental               | Accepted                                                             |
 | [0022](0022-several-own-ais.md)                       | Several own AIs, chosen at each AI action          | Accepted                                                             |
+| [0024](0024-one-list-for-all-ais.md)                  | One list for all AIs, processors included          | Proposed                                                             |
