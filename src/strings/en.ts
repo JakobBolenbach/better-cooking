@@ -509,6 +509,7 @@ export const en: Record<Key, string> = {
   claudeFetching: "Claude is fetching the recipe. It appears in the overview in a few minutes.",
   githubFetching: "The GitHub Action is fetching the recipe. It appears in the overview after the next Git sync.",
   noConnection: "No connection ({error})",
+  aiTimeLimit: "the AI did not answer within {min} minutes",
   unknown: "unknown",
   jobGone: "Import no longer there.",
   recipeArrived: "Recipe arrived: {title}",

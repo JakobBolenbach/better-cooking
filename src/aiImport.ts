@@ -124,7 +124,26 @@ export async function sendAi(
   return second;
 }
 
-export async function sendOnce(request: ReturnType<typeof aiRequest>): Promise<Sent> {
+/** How long one request to the AI may take before it counts as failed (#589): long enough for a slow or local model
+ * reading pictures of a receipt. `requestUrl` has no time limit and cannot be cancelled; a late answer is ignored. */
+export const AI_TIME_LIMIT_MS = 180_000;
+
+/** One request, or `failed` with the time-limit message after `ms`. */
+export async function sendOnce(request: ReturnType<typeof aiRequest>, ms = AI_TIME_LIMIT_MS): Promise<Sent> {
+  // Obsidian always has a window; only tests in Node have none, and they answer at once.
+  if (typeof window === "undefined") return sendRaw(request);
+  let timer: number | undefined;
+  const late = new Promise<Sent>((resolve) => {
+    timer = window.setTimeout(() => resolve({ failed: tr("aiTimeLimit", { min: Math.round(ms / 60_000) }) }), ms);
+  });
+  try {
+    return await Promise.race([sendRaw(request), late]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function sendRaw(request: ReturnType<typeof aiRequest>): Promise<Sent> {
   try {
     const res = await requestUrl(request);
     let json: unknown = null;
