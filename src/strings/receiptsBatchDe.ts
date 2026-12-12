@@ -18,7 +18,12 @@ export const receiptsBatchDe = {
   receiptsBatchStopped: "Nicht angesehen, die Folge wurde vorher beendet.",
   receiptsBatchAllButton: "Alle {count} mit meiner KI lesen",
   receiptsBatchAllAsk:
-    "Mit diesem Klick gehen {count} Bons nacheinander an {provider} (Modell {model}), je Bon eine eigene Anfrage, nicht vorher. Jedes Bild zeigt alles, was auf dem Kassenbon steht, auch die Ziffern deiner Karte, deine Kundennummer und die TSE Daten, und geht an diesen Anbieter. Es gelten dessen Bedingungen und dein Kontingent wird je Anfrage belastet. Danach prüfst du Bon für Bon.",
+    "Mit deinem Klick, nicht vorher, gehen {count} Bons nacheinander an {provider} (Modell {model}), je Bon eine eigene Anfrage. Auf jedem Bild ist alles zu sehen, was auf dem Kassenbon steht, auch die Ziffern deiner Karte, deine Kundennummer und die TSE Daten, und es geht an diesen Anbieter. Es gelten dessen Bedingungen und dein Kontingent wird je Anfrage belastet.",
+  receiptsBatchAllOnly: "Nur diesen Bon lesen",
+  receiptsBatchReadUnsaved: "von der KI gelesen, nicht gespeichert",
+  receiptsBatchLeaveAsk: "Die KI hat weitere Bons gelesen, die nicht gespeichert sind ({count}). Trotzdem beenden?",
+  receiptsBatchLeaveYes: "Beenden",
+  receiptsBatchLeaveKeep: "Weiter prüfen",
   receiptsBatchAllProgress: "Die KI liest Bon {n} von {total}",
   receiptsBatchAllWait:
     "Die KI liest noch. Zurück und Esc warten, bis die laufende Anfrage fertig ist. Mit Anhalten startet keine weitere.",

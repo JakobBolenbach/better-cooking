@@ -35,14 +35,25 @@ export function countResults(results: readonly BatchResult[]): BatchCounts {
   return out;
 }
 
-/** The run ends before the receipt `from`: it and the ones after it count as skipped, with the reason that they were not looked at. */
+/**
+ * The run ends before the receipt `from`: it and the ones after it count as skipped, with the reason that they were not looked at. A receipt the AI had read
+ * already (a paid answer, `read`) is told as that instead: read by the AI, not saved.
+ */
 export function endRun(
   results: readonly BatchResult[],
   files: readonly { name: string }[],
   from: number,
   message: string,
+  read?: { has: (i: number) => boolean; message: string },
 ): BatchResult[] {
-  return [...results, ...files.slice(from).map((f): BatchResult => ({ name: f.name, verdict: "skipped", message }))];
+  return [
+    ...results,
+    ...files.slice(from).map((f, i): BatchResult => ({
+      name: f.name,
+      verdict: "skipped",
+      message: read?.has(from + i) ? read.message : message,
+    })),
+  ];
 }
 
 /** A name that says "picture": such a file can only be read by the own AI (the kind is decided by its bytes later, see `ReceiptsApi.readFile`). */

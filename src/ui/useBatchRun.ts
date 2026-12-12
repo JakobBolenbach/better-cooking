@@ -4,8 +4,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { aiRunFrom, endRun, type BatchResult } from "../receiptBatch";
+import { collectReads, restore, type Held } from "../receiptCollect";
 import type { AiSource, ReadOutcome, ReceiptDraft } from "../receiptsService";
-import { collectReads } from "./collectReads";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 
 export type Phase =
@@ -25,17 +25,28 @@ export function useBatchRun(api: ReceiptsApi, files: PickedFile[]) {
   const at = turn.current;
   /** The own AI is reading this receipt: the run does not move on meanwhile. */
   const aiBusy = useRef(false);
-  /** What the receipts of a click on "Read all" became, until their turn comes: the answer, or the failure with its source (the receipt then stands with its own offer). */
-  const pre = useRef(new Map<number, ReadOutcome>());
+  /** What the receipts of a click on "Read all" became, until their turn comes: the answer or the failure, without bytes (they are fetched again at the turn). */
+  const pre = useRef(new Map<number, Held>());
+  /** Back or Esc was asked while paid answers wait that nobody has looked at: the page asks first. */
+  const [leaving, setLeaving] = useState(false);
+  /** The receipts the AI has read and the review has not come to yet. */
+  const readCount = () => [...pre.current.values()].filter((h) => h.ok).length;
   const stopAsked = useRef(false);
   const mounted = useRef(true);
-  useEffect(() => () => void (mounted.current = false), []);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+      pre.current.clear();
+    },
+    [],
+  );
   const done = index >= total;
   const file = files[index];
   const live = () => at === turn.current;
   const finish = (r: BatchResult) => {
     if (!live()) return;
     turn.current++;
+    setLeaving(false);
     setResults((prev) => [...prev, r]);
     setIndex(index + 1);
     setPhase({ kind: "reading" });
@@ -43,11 +54,15 @@ export function useBatchRun(api: ReceiptsApi, files: PickedFile[]) {
   const skip = () => {
     if (!aiBusy.current && !done) finish({ name: file.name, verdict: "skipped" });
   };
-  /** Back and Esc: the rest is not looked at, the summary comes. */
-  const stop = () => {
+  /** Back and Esc: the rest is not looked at, the summary comes; with answers of the AI waiting (`readCount`) the page asks first, and `confirmed` is its "yes". */
+  const stop = (confirmed = false) => {
     if (!live() || aiBusy.current || done) return;
+    if (!confirmed && readCount() > 0) return setLeaving(true);
+    setLeaving(false);
+    const read = { has: (i: number) => !!pre.current.get(i)?.ok, message: tr("receiptsBatchReadUnsaved") };
+    setResults((prev) => endRun(prev, files, index, tr("receiptsBatchStopped"), read));
+    pre.current.clear();
     turn.current++;
-    setResults((prev) => endRun(prev, files, index, tr("receiptsBatchStopped")));
     setIndex(total);
     setPhase({ kind: "reading" });
   };
@@ -55,15 +70,27 @@ export function useBatchRun(api: ReceiptsApi, files: PickedFile[]) {
     if (phase.kind !== "reading" || done) return;
     let on = true;
     void (async () => {
-      const early = pre.current.get(index);
+      const held = pre.current.get(index);
       pre.current.delete(index);
-      const out: ReadOutcome =
-        early ?? (await api.readFile(file).catch(() => ({ ok: false as const, message: tr("receiptsErrRead") })));
+      if (held?.ok) {
+        const draft = await restore(held, file).catch(() => undefined);
+        if (on && draft) setPhase({ kind: "review", draft, n: 0 });
+        else if (on) finish({ name: file.name, verdict: "unreadable", message: tr("receiptsErrRead") });
+        return;
+      }
+      const out: ReadOutcome = await api
+        .readFile(file)
+        .catch(() => ({ ok: false as const, message: tr("receiptsErrRead") }));
       if (!on) return;
+      // A receipt whose request failed has its own offer again (a local read of its bytes, nothing is sent), with the reason of the failure.
       if (out.ok) setPhase({ kind: "review", draft: out.draft, n: 0 });
       else if (out.aiSource)
-        setPhase({ kind: "offer", source: out.aiSource, note: { text: out.message, quiet: !!out.quiet } });
-      else finish({ name: file.name, verdict: "unreadable", message: out.message });
+        setPhase({
+          kind: "offer",
+          source: out.aiSource,
+          note: held ? { text: held.message, quiet: false } : { text: out.message, quiet: !!out.quiet },
+        });
+      else finish({ name: file.name, verdict: "unreadable", message: held?.message ?? out.message });
     })();
     return () => void (on = false);
   }, [index, phase.kind]);
@@ -88,7 +115,7 @@ export function useBatchRun(api: ReceiptsApi, files: PickedFile[]) {
       go: () => mounted.current && !stopAsked.current,
       step: (k) =>
         show({ kind: "collect", at: k, of: turns.length, name: files[turns[k]].name, stopping: stopAsked.current }),
-      done: (turn, out) => void pre.current.set(turn, out),
+      done: (turn, out) => void (mounted.current && pre.current.set(turn, out)),
     }).finally(() => {
       aiBusy.current = false;
       // Back to the turn: its answer (or its offer after a failure) is taken from `pre`, the others are read as before.
@@ -115,6 +142,9 @@ export function useBatchRun(api: ReceiptsApi, files: PickedFile[]) {
     finish,
     skip,
     stop,
+    leaving,
+    readCount: readCount(),
+    keepGoing: () => setLeaving(false),
     busy: (b: boolean) => void (aiBusy.current = b),
     /** A handler that does nothing once the turn has moved on. */
     guard:

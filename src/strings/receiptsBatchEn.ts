@@ -17,7 +17,12 @@ export const receiptsBatchEn: Record<keyof typeof receiptsBatchDe, string> = {
   receiptsBatchStopped: "Not looked at, the sequence ended before.",
   receiptsBatchAllButton: "Read all {count} with my AI",
   receiptsBatchAllAsk:
-    "With this click {count} receipts go one after the other to {provider} (model {model}), one request for each receipt, not before. Every picture shows everything printed on the receipt, including the digits of your card, your loyalty number and the TSE data, and goes to that provider. Its terms apply and your quota is used for each request. Afterwards you check receipt by receipt.",
+    "With your click, not before, {count} receipts go one after the other to {provider} (model {model}), one request for each receipt. Every picture shows everything printed on the receipt, including the digits of your card, your loyalty number and the TSE data, and goes to that provider. Its terms apply and your quota is used for each request.",
+  receiptsBatchAllOnly: "Read only this receipt",
+  receiptsBatchReadUnsaved: "read by the AI, not saved",
+  receiptsBatchLeaveAsk: "The AI has read more receipts that are not saved ({count}). End anyway?",
+  receiptsBatchLeaveYes: "End",
+  receiptsBatchLeaveKeep: "Keep checking",
   receiptsBatchAllProgress: "The AI is reading receipt {n} of {total}",
   receiptsBatchAllWait:
     "The AI is still reading. Back and Esc wait until the running request is done. Stop sends no further request.",

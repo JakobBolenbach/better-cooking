@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { pickFor, type AiInfo, type AiKind } from "../src/aiChoice";
 import { aiRunFrom } from "../src/receiptBatch";
+import { lean, restore } from "../src/receiptCollect";
 import { ReceiptsPage } from "../src/ui/receiptsPage";
 import type { AiChoiceApi } from "../src/ui/aiPicker";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
@@ -111,6 +112,11 @@ describe("Read all with my AI", () => {
     expect(g.root.textContent).toContain("3 receipts go one after the other to Google Gemini (model gem-1)");
     expect(g.root.textContent).toContain("one request for each receipt");
     expect(btn(ALL)).toBeDefined();
+    // The one main button; the single click is a plain one, and the "each receipt on its own" line is gone.
+    expect(btn(ALL)!.classList.contains("rz-knopf-haupt")).toBe(true);
+    expect(btn("Read only this receipt")!.classList.contains("rz-knopf-haupt")).toBe(false);
+    expect(g.root.querySelectorAll(".rz-knopf-haupt")).toHaveLength(1);
+    expect(g.root.textContent).not.toContain("Each receipt is asked on its own");
     expect(a.readWithAi).not.toHaveBeenCalled();
     // The bytes of the later pictures are not read before the click either.
     expect(a.readFile).toHaveBeenCalledTimes(1);
@@ -160,6 +166,7 @@ describe("Read all with my AI", () => {
     await flush();
     expect(readWithAi).toHaveBeenCalledTimes(3);
     await act(async () => gates[2].done({ ok: true, draft: draft("c.png") }));
+    await flush();
     await flush();
     expect(readWithAi.mock.calls.map((c) => [c[0].name, c[1]])).toEqual([
       ["a.png", "bbbbbbbb"],
@@ -267,6 +274,7 @@ describe("Read all with my AI", () => {
     expect(btn("Stop")!.disabled).toBe(true);
     await act(async () => wait.done({ ok: true, draft: draft("a.png") }));
     await flush();
+    await flush();
     expect(readWithAi).toHaveBeenCalledTimes(1);
     expect(head()).toContain("Receipt 1 of 3");
     expect(head()).toContain("a.png");
@@ -291,5 +299,86 @@ describe("Read all with my AI", () => {
     await act(async () => wait.done({ ok: true, draft: draft("a.png") }));
     await flush();
     expect(readWithAi).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what a run keeps, and leaving it", () => {
+  it("keeps no bytes of a read receipt for later, and fetches them again at its turn", async () => {
+    const big = new ArrayBuffer(1024);
+    const d = { ...draft("a.png"), original: { name: "a.png", data: big, kind: "png" as const } };
+    const held = lean({ ok: true, draft: d });
+    expect(held.ok && held.original).toEqual({ name: "a.png", kind: "png" });
+    expect(JSON.stringify(held, (_k, v: unknown) => (v instanceof ArrayBuffer ? "BYTES" : v))).not.toContain("BYTES");
+    expect(held.ok && "original" in held.draft).toBe(false);
+    // A failure holds only its message, not the source.
+    const failed = lean({
+      ok: false,
+      message: "No.",
+      aiSource: { name: "a.png", data: big, kind: "image", fileKind: "png" },
+    });
+    expect(failed).toEqual({ ok: false, message: "No." });
+    if (!held.ok) throw new Error("held");
+    const back = await restore(held, { name: "a.png", size: 3, read: async () => new ArrayBuffer(7) });
+    expect(back.original?.data.byteLength).toBe(7);
+  });
+
+  it("starts one collection on a double click", async () => {
+    const wait = pending<ReadOutcome>();
+    const readWithAi = vi.fn<ReceiptsApi["readWithAi"]>(() => wait.promise);
+    await mount(api({ readWithAi }), "a.png", "b.png");
+    await flush();
+    const b = btn("Read all 2 with my AI")!;
+    await act(async () => {
+      b.click();
+      b.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await act(async () => wait.done({ ok: false, message: "x" }));
+    await flush();
+    expect(readWithAi).toHaveBeenCalledTimes(2);
+  });
+
+  const twoRead = async () => {
+    const a = api();
+    const s = await mount(a, "a.png", "b.png", "c.png");
+    await flush();
+    await tap(ALL);
+    await flush();
+    await flush();
+    return { a, s };
+  };
+  it("asks before Back and Esc end the run while read answers wait, and keeps them on No", async () => {
+    const { s } = await twoRead();
+    expect(head()).toContain("Receipt 1 of 3");
+    await act(async () => void back().click());
+    expect(g.root.textContent).toContain("The AI has read more receipts that are not saved (2). End anyway?");
+    expect(g.root.querySelector(".rz-bon-folge-ende")).toBeNull();
+    await s.esc();
+    expect(g.root.textContent).not.toContain("End anyway?");
+    expect(head()).toContain("Receipt 1 of 3");
+    await s.esc();
+    expect(g.root.textContent).toContain("End anyway?");
+    await tap("Keep checking");
+    expect(g.root.textContent).not.toContain("End anyway?");
+    await tap("Save");
+    expect(head()).toContain("Receipt 2 of 3");
+  });
+  it("names the answers that were read and not saved in the summary after Yes, and holds nothing then", async () => {
+    const { a } = await twoRead();
+    await tap("Save");
+    await act(async () => void back().click());
+    expect(g.root.textContent).toContain("The AI has read more receipts that are not saved (1)");
+    await tap("End");
+    expect(g.root.querySelector(".rz-bon-folge-ende")).not.toBeNull();
+    expect(g.root.textContent).toContain("Saved: 1 · Skipped: 2");
+    expect(g.root.textContent).toContain("c.png: read by the AI, not saved");
+    expect(a.readWithAi).toHaveBeenCalledTimes(3);
+  });
+  it("asks nothing where no answer waits", async () => {
+    await mount(api(), "a.pdf", "b.pdf");
+    await flush();
+    await act(async () => void back().click());
+    expect(g.root.textContent).not.toContain("End anyway?");
+    expect(g.root.textContent).toContain("Skipped: 2");
   });
 });

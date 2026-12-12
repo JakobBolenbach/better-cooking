@@ -20,6 +20,11 @@ export function ReceiptAiBox(p: {
   disabled?: boolean;
   /** The click: `aiId` is the AI chosen at that moment (read at the click, undefined without a host). */
   onRead: (aiId: string | undefined) => void;
+  /**
+   * In a run of several receipts where more than one waits for the AI (#594): the one click for all of them is the only main button, the sentence before it
+   * names how many, and this receipt alone is a plain button ("Read only this receipt"). `onRead` is that single click.
+   */
+  all?: { count: number; onReadAll: (aiId: string | undefined) => void };
 }) {
   const block = visionBlock(p.info);
   if (block)
@@ -29,13 +34,17 @@ export function ReceiptAiBox(p: {
         {block}
       </p>
     );
+  const { all } = p;
+  const hint = describedBy(pickHint(p.ai.pick, "rz-bon-ki-wahl"));
   return (
     <div class="rz-bon-ki">
       <p class="rz-bon-ki-frage">
         <Icon n="funken" large={16} />
-        {tr("receiptsAiAsk", { provider: p.info.provider, model: p.info.model })}
+        {all
+          ? tr("receiptsBatchAllAsk", { count: all.count, provider: p.info.provider, model: p.info.model })
+          : tr("receiptsAiAsk", { provider: p.info.provider, model: p.info.model })}
       </p>
-      <p class="rz-leise">{tr("receiptsAiCrop")}</p>
+      {!all && <p class="rz-leise">{tr("receiptsAiCrop")}</p>}
       {p.info.unsure && <p class="rz-leise">{tr("receiptsAiUnsure")}</p>}
       {p.busy && (
         <p class="rz-leise" role="status">
@@ -44,15 +53,26 @@ export function ReceiptAiBox(p: {
       )}
       <div class="rz-ki-aktion">
         <AiPicker pick={p.ai.pick} choose={p.ai.choose} id="rz-bon-ki-wahl" name={tr("aiPickReceipt")} />
+        {all && (
+          <button
+            type="button"
+            class="rz-knopf rz-knopf-haupt"
+            disabled={p.busy || p.disabled}
+            aria-describedby={hint}
+            onClick={() => p.ai.run(all.onReadAll)}
+          >
+            {tr("receiptsBatchAllButton", { count: all.count })}
+          </button>
+        )}
         <button
           type="button"
-          class="rz-knopf rz-knopf-haupt"
+          class={all ? "rz-knopf" : "rz-knopf rz-knopf-haupt"}
           disabled={p.busy || p.disabled}
-          aria-describedby={describedBy(pickHint(p.ai.pick, "rz-bon-ki-wahl"))}
+          aria-describedby={hint}
           // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
           onClick={() => p.ai.run(p.onRead)}
         >
-          {p.busy ? tr("receiptsAiReading") : tr("receiptsAiButton")}
+          {p.busy ? tr("receiptsAiReading") : all ? tr("receiptsBatchAllOnly") : tr("receiptsAiButton")}
         </button>
       </div>
     </div>
