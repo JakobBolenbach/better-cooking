@@ -55,6 +55,7 @@ export const setupDe = {
   setupAiTitle: "Deine eigene KI",
   setupAiText:
     "Wähle deinen Anbieter und füge deinen Schlüssel ein. „Testen“ schickt eine winzige Anfrage an den Anbieter, ohne etwas zu speichern. Vor einem Klick wird nichts gesendet oder gespeichert.",
+  setupAiKeyGone: "Der Schlüssel von {name} lässt sich hier für diesen Anbieter nicht mehr nutzen.",
   setupAiCurrent: "Aktuell eingerichtet: {name}, {key}.",
   setupAiKeySaved: "Schlüssel gespeichert",
   setupAiKeyNone: "noch kein Schlüssel",

@@ -52,22 +52,35 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
     text.createDiv({ text: r.detail });
     if (r.key) text.createDiv({ cls: r.keyWarn ? "mod-warning" : "", text: r.key });
     const buttons = row.createDiv({ cls: "rz-tab-ki-knoepfe" });
-    const button = (label: string, run: () => unknown, after?: string) => {
-      const b = buttons.createEl("button", { text: label });
+    // `after`: where the focus goes once the tab is drawn again; a function gets the result (the id of a new AI).
+    const button = (
+      label: string,
+      run: () => unknown,
+      after?: string | ((done: unknown) => string | undefined),
+      aria?: string,
+    ) => {
+      const b = buttons.createEl("button", { text: label, attr: aria ? { "aria-label": aria } : {} });
       b.addEventListener(
         "click",
         () =>
           void Promise.resolve(run()).then((ok) => {
             ctx.redraw();
-            if (after && ok !== false) focusLater(after);
+            const target = typeof after === "function" ? after(ok) : after;
+            if (target && ok !== false) focusLater(target);
           }),
       );
       return b;
     };
     if (!r.editing) button(tr("aiListEdit"), () => api.edit(r.id));
+    if (api.canAdd())
+      button(
+        tr("aiListDuplicate"),
+        () => api.duplicate(r.id),
+        (id) => (typeof id === "string" ? `[data-ki="${id}"] button` : undefined),
+        `${tr("aiListDuplicate")}: ${r.label}`,
+      );
     if (!r.isDefault) button(tr("aiListMakeDefault"), () => api.setDefault(r.id), `[data-ki="${r.id}"] button`);
-    for (const src of r.sources)
-      if (r.key) button(tr("aiListUseKey", { name: src.label }), () => api.copyKey(src.id, r.id));
+    for (const src of r.sources) button(tr("aiListUseKey", { name: src.label }), () => api.copyKey(src.id, r.id));
     const remove = buttons.createEl("button", { text: tr("aiListRemove"), cls: "mod-warning" });
     remove.addEventListener("click", () => {
       // A second click confirms: the key on this device goes with it and cannot be recovered.

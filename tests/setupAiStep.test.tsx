@@ -61,6 +61,49 @@ describe("what the step shows", () => {
     await g.click("Confirm");
     expect(h2.confirmKey).toHaveBeenCalledTimes(1);
   });
+  it("offers the key of another AI of the same address; a click uses it through Use this AI and finishes the step", async () => {
+    const h2 = await toAi({ ai: summary({ sources: [{ id: "main", label: "Gemini" }] }) });
+    await g.click("Use the key of Gemini");
+    expect(h2.useAi).toHaveBeenCalledWith({ preset: "openai", key: "", model: "gpt", keyFrom: "main" });
+    expect(g.text()).not.toContain("Use the key of Gemini");
+  });
+  it("offers it for a key that is saved for another address", async () => {
+    const sources = [{ id: "main", label: "Gemini" }];
+    await toAi({ ai: summary({ state: "foreign", host: "https://api.mistral.ai", sources }) });
+    expect(g.text()).toContain("Use the key of Gemini");
+  });
+  it.each(["ok", "unconfirmed"] as const)("never offers it over a key that is %s", async (state) => {
+    const sources = [{ id: "main", label: "Gemini" }];
+    await toAi({ ai: summary({ state, host: "https://api.openai.com", ready: state === "ok", sources }) });
+    expect(g.text()).not.toContain("Use the key of");
+  });
+  it("hides the offer once a key is typed, so the button never overwrites what is in the field", async () => {
+    await toAi({ ai: summary({ sources: [{ id: "main", label: "Gemini" }] }) });
+    await typeKey("sk-typed");
+    expect(g.text()).not.toContain("Use the key of Gemini");
+  });
+  it("stays on the step with one message when the secret storage refused", async () => {
+    const h2 = await toAi({
+      ai: summary({ sources: [{ id: "main", label: "Gemini" }] }),
+      useAi: vi.fn(() => Promise.resolve(false)),
+    });
+    await g.click("Use the key of Gemini");
+    expect(h2.useAi).toHaveBeenCalledTimes(1);
+    expect(g.text()).toContain("AI key could not be saved.");
+  });
+  it("says so, and not 'could not be saved', when the source is not allowed for this address any more", async () => {
+    let gone = false;
+    await toAi({
+      ai: () => summary({ sources: gone ? [] : [{ id: "main", label: "Gemini" }] })(),
+      useAi: vi.fn(() => {
+        gone = true;
+        return Promise.resolve(false);
+      }),
+    });
+    await g.click("Use the key of Gemini");
+    expect(g.text()).toContain("The key of Gemini cannot be used for this provider here any more.");
+    expect(g.text()).not.toContain("could not be saved");
+  });
   it("a server of one's own is set up in the settings", async () => {
     const h2 = await toAi({ ai: summary({ preset: "other", needsKey: false, ready: true }) });
     expect(g.text()).toContain("You set up your own server in the settings.");

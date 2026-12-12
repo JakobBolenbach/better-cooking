@@ -114,6 +114,9 @@ export function fakePlugin(o: FakeOptions = {}) {
         };
       },
       ai,
+      // No other AI has a key here; the key sources are tested on the real service (tests/setupKeyFrom.test.ts).
+      keySources: (): string[] => [],
+      labels: () => new Map<string, string>(),
       aiKeyUse,
       aiAvailable,
       bindAiKey: (saved: boolean, id = MAIN_ID) =>

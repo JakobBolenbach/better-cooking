@@ -23,6 +23,8 @@ export interface AiSummary {
   ready: boolean;
   /** The model that is set (may be empty). */
   model: string;
+  /** Other AIs of the same address origin that have a key on this device ("Use the key of …"); unset: none. */
+  sources?: { id: string; label: string }[];
 }
 
 export interface SetupHost {
@@ -68,7 +70,8 @@ export interface SetupHost {
   testAi: (draft: AiDraft) => Promise<TestResult>;
   /**
    * "Use this AI": saves provider, model and key and makes the own AI the way of importing, but only when it can be used
-   * (a model, and a key typed or saved for that address unless none is needed). False: nothing was written.
+   * (a model, and a key typed, taken over from another AI (`keyFrom`) or saved for that address unless none is needed). False:
+   * nothing was written.
    * `keepWay` (the step opened alone from "Change AI", #219): the way of importing is not touched.
    */
   useAi: (draft: AiDraft, o?: { keepWay?: boolean }) => Promise<boolean>;

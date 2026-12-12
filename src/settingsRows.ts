@@ -74,7 +74,15 @@ export function folderRow(ctx: RowContext): Row {
 }
 
 /** Input for a secret in Obsidian's secret storage: never shown, only replaced or removed. */
-export function secretRow(ctx: RowContext, id: string, name: string, description: string, placeholder: string): Row {
+export function secretRow(
+  ctx: RowContext,
+  id: string,
+  name: string,
+  description: string,
+  placeholder: string,
+  /** More controls between the input and "Remove"; the tab is then drawn again after a key was saved or removed. */
+  extra?: (s: Setting) => void,
+): Row {
   return {
     name,
     desc: description,
@@ -91,6 +99,7 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
         ctx.store.setSecret(id, name, value);
         describe();
         ctx.refresh();
+        if (extra) ctx.redraw();
       };
       s.addText((t) => {
         input = t.inputEl;
@@ -102,6 +111,7 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
           if (v) store(v);
         });
       });
+      extra?.(s);
       s.addButton((b) => {
         remove = b.buttonEl;
         b.setButtonText(tr("setRemove")).onClick(() => store(""));

@@ -113,6 +113,12 @@ export class SetupService {
           host: use.host,
           ready: p.aiService.ready(editing()),
           model: edited().aiModel,
+          sources: aiKeyNeeded(fields)
+            ? p.aiService.keySources(editing(), aiOf(fields)).map((id) => ({
+                id,
+                label: p.aiService.labels().get(id) ?? id,
+              }))
+            : [],
         };
       },
       wholeGuide: () => p.aiService.stopEditing(),
@@ -142,9 +148,11 @@ export class SetupService {
         const id = editing();
         const fields = aiCandidate(edited(), draft);
         const ai = aiOf(fields);
-        const hasKey = !!draft.key || p.aiService.aiKeyUse(ai, fields.aiPreset, id).state === "ok";
+        const taken = !draft.key && !!draft.keyFrom && p.aiService.keySources(id, ai).includes(draft.keyFrom);
+        const hasKey = !!draft.key || taken || p.aiService.aiKeyUse(ai, fields.aiPreset, id).state === "ok";
         if (!aiReady(ai, hasKey, aiKeyNeeded(fields))) return false;
         // The key first: if the secret storage fails nothing else has been written.
+        if (taken && !p.aiService.writeKeyFrom(draft.keyFrom!, id, ai)) return false;
         if (draft.key) {
           const name = tr("setAiKey");
           if (!storeSecret(p, secretIdOf(id), name, draft.key, undefined, tr("setSecretStored", { name })))
@@ -152,7 +160,7 @@ export class SetupService {
         }
         const write = aiPresetWrite(edited(), draft);
         if (write) await p.aiService.saveFlat(id, write);
-        if (draft.key) {
+        if (draft.key || taken) {
           // Bound to the address of the chosen provider, and only if the settings are that address now; otherwise the key is
           // "unconfirmed" (no old binding stays with the new secret).
           const origin = keyOrigin(ai);
