@@ -26,7 +26,7 @@ import { useImportRead } from "./useImportRead";
 type Step =
   | { kind: "import" }
   | { kind: "review"; draft: ReceiptDraft; n: number }
-  | { kind: "batch"; files: PickedFile[]; left: number }
+  | { kind: "batch"; files: PickedFile[]; rest: PickedFile[] }
   | { kind: "saved"; saved: Extract<SaveOutcome, { ok: true }> };
 
 /** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text and nothing else is. */
@@ -102,12 +102,12 @@ function ImportStep(p: {
   /** The files dropped on the purchase history, once (see `useDrop`); handled like a drop here. */
   takeDropped?: () => PickedFile[] | undefined;
   /** Two or more files: the run of several receipts starts (the page has cut them to the cap). */
-  onBatch: (files: PickedFile[], left: number) => void;
+  onBatch: (files: PickedFile[], rest: PickedFile[]) => void;
 }) {
   const [text, setText] = useState("");
   const read = useImportRead(p.api, p.onDraft, p.takeDropped, (files) => {
-    const { take, left } = limitFiles(files);
-    p.onBatch(take, left);
+    const { take, rest } = limitFiles(files);
+    p.onBatch(take, rest);
   });
   const { busy, message, note, pending, pasted, run, readPicked, openFiles, readWithAi } = read;
   const file = useRef<HTMLInputElement>(null);
@@ -224,7 +224,7 @@ export function ReceiptsPage(p: {
     p.start
       ? { kind: "review", draft: p.start, n: 0 }
       : p.startFiles
-        ? { kind: "batch", files: p.startFiles, left: 0 }
+        ? { kind: "batch", files: p.startFiles, rest: [] }
         : { kind: "import" },
   );
   // Back, Esc and Discard in the review lead to the import step; after corrections they ask first (#513).
@@ -233,14 +233,15 @@ export function ReceiptsPage(p: {
     read: step.kind === "review" ? withReadableTime(step.draft.receipt) : undefined,
     n: step.kind === "review" ? step.n : -1,
     toImport,
-    register: p.registerBack,
+    // The run of several receipts registers its own way back.
+    register: step.kind === "batch" ? undefined : p.registerBack,
   });
   if (step.kind === "batch")
     return (
       <ReceiptBatch
         api={p.api}
         files={step.files}
-        left={step.left}
+        rest={step.rest}
         onAnother={toImport}
         onBack={p.onBack}
         backLabel={p.backLabel}
@@ -260,7 +261,7 @@ export function ReceiptsPage(p: {
         <ImportStep
           api={p.api}
           takeDropped={p.takeDropped}
-          onBatch={(files, left) => setStep({ kind: "batch", files, left })}
+          onBatch={(files, rest) => setStep({ kind: "batch", files, rest })}
           onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })}
         />
       )}

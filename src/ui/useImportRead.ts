@@ -2,6 +2,7 @@
 // of the own AI), the click on "Read with my AI", and the files handed over from the purchase history. One file is read here; several leave for the queue (`onBatch`, issue #551). Part of src/ui/receiptsPage.tsx.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
+import { numberPasted } from "../receiptBatch";
 import type { AiSource, ReadOutcome, ReceiptDraft } from "../receiptsService";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 
@@ -63,7 +64,7 @@ export function useImportRead(
   const openFile = (picked: PickedFile, fromPaste = false) => run(() => readPicked(picked, fromPaste));
   /** The files the user gave: one is handled like before, several start the queue (nothing is read here). */
   const openFiles = (files: PickedFile[], fromPaste = false) => {
-    if (files.length > 1 && onBatch) onBatch(files);
+    if (files.length > 1 && onBatch) onBatch(fromPaste ? numberPasted(files, tr("receiptsChosenPasted")) : files);
     else if (files.length > 0) void openFile(files[0], fromPaste);
   };
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */

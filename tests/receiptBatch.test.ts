@@ -1,26 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { BATCH_MAX, countResults, endRun, limitFiles, type BatchResult } from "../src/receiptBatch";
+import { BATCH_MAX, countResults, endRun, limitFiles, numberPasted, type BatchResult } from "../src/receiptBatch";
 import type { PickedFile } from "../src/ui/receiptsUi";
 
+const file = (name: string): PickedFile => ({ name, size: 1, read: async () => new ArrayBuffer(1) });
 const files = (n: number): PickedFile[] =>
   Array.from({ length: n }, (_, i) => ({ name: `bon-${i + 1}.pdf`, size: 1, read: async () => new ArrayBuffer(1) }));
 
 describe("the files of one run of several receipts", () => {
   it("takes them all up to the cap", () => {
-    expect(limitFiles(files(5))).toMatchObject({ left: 0 });
+    expect(limitFiles(files(5)).rest).toEqual([]);
     expect(limitFiles(files(BATCH_MAX)).take).toHaveLength(BATCH_MAX);
   });
   it("keeps the first ones over the cap and counts the others", () => {
     const r = limitFiles(files(BATCH_MAX + 3));
     expect(r.take).toHaveLength(BATCH_MAX);
     expect(r.take[0].name).toBe("bon-1.pdf");
-    expect(r.left).toBe(3);
+    expect(r.rest.map((f) => f.name)).toEqual(["bon-21.pdf", "bon-22.pdf", "bon-23.pdf"]);
   });
   it("reads none of their bytes", () => {
     let read = 0;
     const f = [{ name: "a.pdf", size: 1, read: async () => (read++, new ArrayBuffer(1)) }];
     limitFiles(f);
     expect(read).toBe(0);
+  });
+});
+
+describe("pasted pictures of one run", () => {
+  it("are numbered when they carry the generic name, other names stay", () => {
+    const f = [file("image.png"), file("kasse.jpg"), file("image.png")];
+    expect(numberPasted(f, "Pasted picture").map((x) => x.name)).toEqual([
+      "Pasted picture 1.png",
+      "kasse.jpg",
+      "Pasted picture 3.png",
+    ]);
   });
 });
 

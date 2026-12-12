@@ -11,6 +11,8 @@ export type LeaveHow = "discard" | "stop";
 /** What the review gets from the page: report the receipt and the save, show the question. */
 export interface ReviewLeave {
   asking: boolean;
+  /** What the question is about: "stop" asks about the rest of the run too. */
+  how?: LeaveHow;
   /** The receipt as corrected, reported on every render (read again on a click, so it is never behind). */
   edit: (r: Receipt) => void;
   /** A save is on its way: nothing leaves. */
@@ -38,9 +40,11 @@ export function useReviewLeave(o: {
   current.current = o.n;
   /** How the leave that is being asked about was meant. */
   const how = useRef<LeaveHow>("discard");
+  const [askHow, setAskHow] = useState<LeaveHow>("discard");
   const leave = (h: LeaveHow = "discard") => {
     if (saving.current) return;
     how.current = h;
+    setAskHow(h);
     if (o.read && edited.current && receiptChanged(o.read, edited.current)) setAsking(true);
     else {
       setAsking(false);
@@ -55,6 +59,7 @@ export function useReviewLeave(o: {
   }, [reviewing, asking, o.read]);
   const leaveProps: ReviewLeave = {
     asking,
+    how: askHow,
     edit: (r) => void (edited.current = r),
     busy: (b) => void (saving.current = b),
     discard: () => leave("discard"),

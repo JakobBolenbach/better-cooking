@@ -30,6 +30,8 @@ export function ReceiptReview(p: {
   onReplace: (d: ReceiptDraft) => void;
   /** The text of the left button in a run of several receipts ("Skip"). */
   discardLabel?: string;
+  /** What the question says when Back or Esc ends the run of several receipts. */
+  stopAsk?: string;
 }) {
   // The time is optional: one that does not read (`12.34`, `99:12`) is dropped when the review loads, so it cannot block Save.
   const draft = { ...p.draft, receipt: withReadableTime(p.draft.receipt) };
@@ -41,6 +43,13 @@ export function ReceiptReview(p: {
   const book = usePriceBook(p.api, r.chain);
   const [keep, setKeep] = useState(p.api.keepOriginalPreset && !!p.draft.original);
   const [busy, setBusy] = useState(false);
+  // The own AI is reading this receipt again: nothing leaves and nothing is saved meanwhile, so that its answer cannot land on another receipt.
+  const [aiBusy, setAiBusy] = useState(false);
+  useEffect(() => {
+    if (!aiBusy) return;
+    p.leave.busy(true);
+    return () => p.leave.busy(false);
+  }, [aiBusy]);
   const [message, setMessage] = useState("");
   // After a line is removed from its open form the focus goes to the row that took its place (else the one before, else the list), not to the page.
   const list = useRef<HTMLUListElement>(null);
@@ -73,7 +82,7 @@ export function ReceiptReview(p: {
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
       <Header r={r} onChange={v.setReceipt} />
       <StatusBand r={r} read={draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
-      <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} />
+      <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} onBusy={setAiBusy} />
       {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
       <ul class="rz-bon-liste" ref={list} tabIndex={-1}>
         {r.lines.map((l, i) => (
@@ -110,9 +119,10 @@ export function ReceiptReview(p: {
         notice={notice}
         discardLabel={p.discardLabel}
         saveLabel={difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}
-        saveDisabled={problems(r).length > 0 || dateProblem(r.date, todayIso()) !== undefined || busy}
-        busy={busy}
+        saveDisabled={problems(r).length > 0 || dateProblem(r.date, todayIso()) !== undefined || busy || aiBusy}
+        busy={busy || aiBusy}
         asking={p.leave.asking}
+        askText={p.leave.how === "stop" ? p.stopAsk : undefined}
         onDiscard={p.leave.discard}
         onSave={() => void save()}
         onKeep={p.leave.keep}

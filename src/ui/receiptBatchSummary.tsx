@@ -1,5 +1,6 @@
 // The end of a run of several receipts (issue #551): how many were saved, skipped and not readable, one line per receipt (a saved one opens its note), and the
 // way to the next import and to the purchase history. Part of src/ui/receiptBatch.tsx.
+import { useEffect, useRef } from "preact/hooks";
 import { locale, tr } from "../i18n";
 import { shortDate } from "../mealPlan";
 import { countResults, type BatchResult } from "../receiptBatch";
@@ -8,17 +9,23 @@ import { Icon } from "./icons";
 
 export function BatchSummary(p: {
   results: BatchResult[];
+  /** The files the cap of a run left out. */
+  rest: { name: string }[];
   onOpenNote: (path: string) => void;
   onAnother: () => void;
   /** Opens the purchase history; unset: no button. */
   onHistory?: () => void;
 }) {
   const n = countResults(p.results);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
   return (
     <div class="rz-bon-folge-ende">
-      <h2 class="rz-bon-folge-titel">{tr("receiptsBatchTitle")}</h2>
+      <h2 class="rz-bon-folge-titel" tabIndex={-1} ref={title}>
+        {tr("receiptsBatchTitle")}
+      </h2>
       <p class={n.saved > 0 ? "rz-hinweis rz-hinweis-ok" : "rz-hinweis"} role="status">
-        <Icon n="haken" large={16} />
+        {n.saved > 0 && <Icon n="haken" large={16} />}
         {[
           tr("receiptsBatchSaved", { count: n.saved }),
           tr("receiptsBatchSkipped", { count: n.skipped }),
@@ -51,6 +58,11 @@ export function BatchSummary(p: {
           </li>
         ))}
       </ul>
+      {p.rest.length > 0 && (
+        <p class="rz-leise">
+          {tr("receiptsBatchLeft", { count: p.rest.length, names: p.rest.map((f) => f.name).join(", ") })}
+        </p>
+      )}
       <div class="rz-bon-wahl">
         <button type="button" class="rz-knopf rz-knopf-haupt" onClick={p.onAnother}>
           {tr("receiptsAnother")}

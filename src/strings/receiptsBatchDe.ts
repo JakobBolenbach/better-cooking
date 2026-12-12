@@ -5,8 +5,11 @@ export const receiptsBatchDe = {
   receiptsBatchCapped:
     "Es werden nur die ersten {max} von {total} Dateien übernommen. Die übrigen {left} wählst du danach noch einmal.",
   receiptsBatchSkip: "Überspringen",
-  receiptsBatchAiEach:
-    "Dieser Bon wurde nicht hier gelesen. Zu deiner KI geht nur er, und nur nach deinem Klick. Für die anderen Bons fragt die Folge einzeln.",
+  receiptsBatchAiEach: "Jeder Bon wird einzeln gefragt: Gesendet wird erst mit deinem Klick, und nur dieser eine Bon.",
+  receiptsBatchStopAsk:
+    "Korrekturen verwerfen und die restlichen Bons überspringen? Dieser Bon wird nicht gespeichert.",
+  receiptsBatchLeft:
+    "Nicht übernommen, weil eine Folge höchstens 20 Dateien hat ({count}): {names}. Wähle sie noch einmal.",
   receiptsBatchTitle: "Zusammenfassung",
   receiptsBatchSaved: "Gespeichert: {count}",
   receiptsBatchSkipped: "Übersprungen: {count}",

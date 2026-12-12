@@ -1,7 +1,6 @@
 // One receipt of a run of several (issue #551) that was not read here (a picture, or a PDF without readable text): the card of the file with "Skip", the
 // same offer as for a single receipt (the text before the click names the provider, the choice of the AI) and the click on "Read with my AI". One request
 // per click and per receipt: nothing is sent for the others (ADR 0014 route 2). Part of src/ui/receiptBatch.tsx.
-import { useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { visionBlock } from "../receiptsAi";
 import type { AiSource, ReceiptDraft } from "../receiptsService";
@@ -10,6 +9,7 @@ import { Icon } from "./icons";
 import { ReceiptAiBox } from "./receiptAiBox";
 import { ChosenFile } from "./receiptChosen";
 import type { ReceiptsApi } from "./receiptsUi";
+import { useAiRead } from "./useAiRead";
 
 export function BatchOffer(p: {
   api: ReceiptsApi;
@@ -18,24 +18,12 @@ export function BatchOffer(p: {
   note: { text: string; quiet: boolean };
   onDraft: (d: ReceiptDraft) => void;
   onSkip: () => void;
+  /** A request is on its way (true) or over: the run does not move on meanwhile. */
+  onBusy: (busy: boolean) => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, message, run } = useAiRead(p.api.readWithAi, p.onBusy);
   const aiPick = useAiPick(p.api.aiChoice);
   const ai = p.api.aiInfo(aiPick.pick?.id);
-  const read = async (aiId: string | undefined) => {
-    if (busy) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const out = await p.api.readWithAi(p.source, aiId);
-      if (out.ok) return p.onDraft(out.draft);
-      setMessage(out.message);
-    } catch {
-      setMessage(tr("receiptsErrRead"));
-    }
-    setBusy(false);
-  };
   return (
     <div class="rz-bon-import">
       <ChosenFile
@@ -54,7 +42,7 @@ export function BatchOffer(p: {
           {message}
         </p>
       )}
-      <ReceiptAiBox info={ai} ai={aiPick} busy={busy} onRead={(aiId) => void read(aiId)} />
+      <ReceiptAiBox info={ai} ai={aiPick} busy={busy} onRead={(aiId) => void run(p.source, aiId, p.onDraft)} />
     </div>
   );
 }

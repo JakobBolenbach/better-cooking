@@ -16,6 +16,8 @@ export function ReviewFooter(p: {
   busy: boolean;
   /** The question "discard your corrections?" replaces the buttons. */
   asking: boolean;
+  /** The text of that question where it is another one (the end of a run of several receipts). */
+  askText?: string;
   onDiscard: () => void;
   onSave: () => void;
   onKeep: () => void;
@@ -34,7 +36,7 @@ export function ReviewFooter(p: {
     <div class="rz-bon-fuss">
       {p.asking ? (
         <p class="rz-bon-fuss-frage" role="alert">
-          {tr("receiptsDiscardAsk")}
+          {p.askText ?? tr("receiptsDiscardAsk")}
         </p>
       ) : (
         p.notice

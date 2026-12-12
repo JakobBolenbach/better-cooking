@@ -1,7 +1,6 @@
 // The offer to read a picture, or a PDF whose text could not be read, with the user's own AI (ADR 0014, route 2). The text before the click names the
 // provider and says that the picture holds everything printed on the receipt and goes to that provider; where no AI that takes pictures is set up it says so
 // instead and there is no button. Nothing is sent before the click. Part of src/ui/receiptsPage.tsx.
-import { useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { GENERIC_PARSER } from "../receipts/genericLayout";
 import { difference } from "../receipts/sumCheck";
@@ -10,6 +9,7 @@ import { visionBlock, type VisionInfo } from "../receiptsAi";
 import { Icon } from "./icons";
 import { AiPicker, describedBy, pickHint, useAiPick, type AiPickState } from "./aiPicker";
 import type { ReceiptsApi } from "./receiptsUi";
+import { useAiRead } from "./useAiRead";
 
 export function ReceiptAiBox(p: {
   /** The AI shown in the choice: provider and model are named in the text before the click. */
@@ -57,9 +57,14 @@ export function ReceiptAiBox(p: {
  * with the same text before the click. The draft is replaced by the AI read (the review is the only way to save, as ever). Shown only where the original
  * bytes are in memory (a pasted text has none) and an AI that takes pictures is set up (`ready`).
  */
-export function ReviewAiOffer(p: { draft: ReceiptDraft; api: ReceiptsApi; onReplace: (d: ReceiptDraft) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+export function ReviewAiOffer(p: {
+  draft: ReceiptDraft;
+  api: ReceiptsApi;
+  onReplace: (d: ReceiptDraft) => void;
+  /** A request is on its way (true) or over: the review locks Save, Discard and Back meanwhile. */
+  onBusy?: (busy: boolean) => void;
+}) {
+  const { busy, message, run } = useAiRead(p.api.readWithAi, p.onBusy);
   const ai = useAiPick(p.api.aiChoice);
   const { draft } = p;
   const original = draft.original;
@@ -68,20 +73,8 @@ export function ReviewAiOffer(p: { draft: ReceiptDraft; api: ReceiptsApi; onRepl
   const info = p.api.aiInfo(ai.pick?.id);
   // Without an AI that takes pictures the review stays as it is (the page does not nag about an AI nobody asked for).
   if (info.state !== "ready") return null;
-  const read = async (aiId: string | undefined) => {
-    setBusy(true);
-    setMessage("");
-    try {
-      const out = await p.api.readWithAi(
-        { name: original.name, data: original.data, kind: "pdf", fileKind: "pdf" },
-        aiId,
-      );
-      if (out.ok) p.onReplace(out.draft);
-      else setMessage(out.message);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const read = (aiId: string | undefined) =>
+    run({ name: original.name, data: original.data, kind: "pdf", fileKind: "pdf" }, aiId, p.onReplace);
   return (
     <>
       <ReceiptAiBox info={info} ai={ai} busy={busy} onRead={(aiId) => void read(aiId)} />
