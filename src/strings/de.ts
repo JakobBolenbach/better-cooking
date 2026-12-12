@@ -530,7 +530,9 @@ export const de = {
   claudeFetching: "Claude holt das Rezept. Es erscheint in ein paar Minuten in der Übersicht.",
   githubFetching: "Die GitHub-Action holt das Rezept. Es erscheint nach dem nächsten Git-Sync in der Übersicht.",
   noConnection: "Keine Verbindung ({error})",
-  aiTimeLimit: "die KI hat nach {min} Minuten nicht geantwortet",
+  aiTestTimeLimit: "Die KI hat nicht innerhalb von {s} Sekunden geantwortet. Prüfe Modell und Anbieter.",
+  aiTimeLimit:
+    "Die KI hat nach {min} Minuten nicht geantwortet. Die Anfrage kann beim Anbieter noch laufen und Kontingent verbrauchen.",
   unknown: "unbekannt",
   jobGone: "Import nicht mehr da.",
   recipeArrived: "Rezept angekommen: {title}",

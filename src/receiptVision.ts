@@ -6,7 +6,7 @@
 // click then goes without it. An answer cut off at the output limit has its own message. On a phone the request is held to 6 MB (a desktop: 12 MB). Tested with fakes in tests/receiptsAi.test.ts and tests/receiptVision.test.ts.
 import { Platform } from "obsidian";
 import { aiAnswer, aiRequest, aiReady, rejectsTemperature, type AiSettings } from "./ai";
-import { rememberNoTemperature, sendOnce, temperatureAllowed } from "./aiImport";
+import { aiTimeLimit, rememberNoTemperature, sendOnce, temperatureAllowed } from "./aiImport";
 import { aiKeyNeeded, currentPreset, OTHER_PRESET, presetName } from "./aiPresets";
 import { answerTruncated, visionSupport, visionContent } from "./aiVision";
 import { errorText } from "./failedText";
@@ -70,9 +70,12 @@ const requestBytes = (): number => (Platform?.isMobile ? MOBILE_REQUEST_BYTES : 
 export async function askWithStrips({ ai, key }: VisionTarget, strips: Strip[]) {
   const content = visionContent(ai.provider, strips, receiptUserText(strips.length));
   const request = aiRequest(ai, key, content, RECEIPT_INSTRUCTIONS, 8192, temperatureAllowed(ai));
-  const sent = await sendOnce(request);
+  const sent = await sendOnce(request, aiTimeLimit(ai));
   if ("failed" in sent)
-    return { ok: false as const, message: tr("noConnection", { error: errorText(sent.failed, 80) }) };
+    return {
+      ok: false as const,
+      message: sent.late ? sent.failed : tr("noConnection", { error: errorText(sent.failed, 80) }),
+    };
   if (ai.provider === "openai" && rejectsTemperature(sent.status, sent.json)) rememberNoTemperature(ai);
   if (sent.status >= 200 && sent.status < 300 && answerTruncated(ai.provider, sent.json))
     return { ok: false as const, message: tr("receiptsAiTooLong") };

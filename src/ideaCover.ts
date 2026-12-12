@@ -17,23 +17,11 @@ import { imageFile, type ImageFile } from "./imageType";
 import type { NoteLang } from "./noteFormat";
 import { choosePhoto, openverseRequest, type Photo } from "./openverse";
 import { isPublicAddress } from "./network";
+import { within } from "./timeLimit";
 
 /** How long the picture steps may take: the AI's picture (started with the text request), and the photo search with its download. */
 export const AI_PICTURE_MS = 90_000;
 export const PHOTO_MS = 20_000;
-
-/** The promise's value, or undefined after `ms` (the request is left to finish by itself): a slow picture never holds the recipe back. */
-async function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: number | undefined;
-  const late = new Promise<undefined>((resolve) => {
-    timer = window.setTimeout(() => resolve(undefined), ms);
-  });
-  try {
-    return await Promise.race([p, late]);
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
 
 export type Cover = { file: { extension: string; data: ArrayBuffer }; origin: CoverOrigin; credit: string };
 export type AiPicture = { file: ImageFile } | { error: string };
