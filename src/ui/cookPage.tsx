@@ -2,9 +2,9 @@
 // how little is missing (src/cookFromHome.ts), with what is missing and one button that puts the missing items on the
 // shopping list (the recipe page's `onShop`, for the servings the recipe is written for, without what is at home).
 // The user types or dictates free text (#249); what was understood is shown as chips that can be removed. With an own AI
-// set up, "Read with my AI" sends the text to it on a click and its list replaces the chips (src/haveAi.ts), and
-// "Ideas from your AI" (src/ui/cookIdeas.tsx) asks it for recipe ideas for the chips, also on a click. Nothing is
-// stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+// set up, one button, "Suggest recipes" (#593), sends the text to it on a click; the answer carries the ingredients it
+// read (they replace the chips, src/ui/cookAiRead.tsx) and the recipe ideas (src/ui/cookIdeas.tsx), in one request.
+// Nothing is stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { readingKey } from "../haveCompare";
@@ -15,9 +15,7 @@ import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
 import { AiPicker, COOK_PICK_ID, describedBy, pickedName, pickReason, useAiPick, type AiChoiceApi } from "./aiPicker";
-import { useCookAiRead, type CookRead } from "./cookAiRead";
-
-export type { CookRead };
+import { useCookAi } from "./cookAiRead";
 
 /** How many results the page shows; the count above them says when there are more. */
 const SHOWN = 30;
@@ -30,11 +28,9 @@ export function CookPage(p: {
   recipes: RecipeView[];
   onRecipe: (path: string) => void;
   onShop: (path: string, factor: number, skip: string[]) => void;
-  /** Reads the text with the own AI; unset without one (then there is no button). */
-  read?: CookRead;
-  /** The ideas of the own AI below the results; unset without one (then there is no section). */
+  /** The own AI's requests ("Suggest recipes", saving an idea); unset without one (then there is no button and no section). */
   ideas?: CookIdeasApi;
-  /** The choice of the AI for reading and for the ideas (ADR 0022); unset without a plugin. */
+  /** The choice of the AI for the one action (ADR 0022); unset without a plugin. */
   aiChoice?: AiChoiceApi;
   onBack: () => void;
 }) {
@@ -43,9 +39,16 @@ export function CookPage(p: {
   const [said, setSaid] = useState("");
   // The chips the user took away; what the AI read is in `ai`.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  // One choice, one picker for reading and ideas (one kind): it stands beside "Read with my AI", else in the ideas section.
+  // One choice, one picker (one kind of action): it stands beside "Suggest recipes".
   const choice = useAiPick(p.aiChoice);
-  const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()), choice.now);
+  // The chips the user took away stay away for "More suggestions"; a first answer for a text starts anew.
+  const ai = useCookAi({
+    suggest: p.ideas?.suggest,
+    input,
+    aiId: choice.now,
+    onFresh: (first) => first && setRemoved(new Set()),
+    say: setSaid,
+  });
   const { aiItems, aiAdded } = ai;
   // Where the focus goes after a chip was taken away.
   const field = useRef<HTMLTextAreaElement>(null);
@@ -153,17 +156,17 @@ export function CookPage(p: {
           )}
         </div>
       )}
-      {p.read && (
+      {p.ideas && (
         <div class="rz-da-ki">
           <AiPicker pick={choice.pick} choose={choice.choose} id={COOK_PICK_ID} name={tr("aiPickCook")} />
           <button
             type="button"
-            class={ai.primary ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
-            aria-disabled={ai.busy}
+            class="rz-knopf rz-knopf-klein"
+            aria-disabled={ai.busy || ai.saving !== null}
             aria-describedby={describedBy("rz-da-ki-hinweis", pickReason(choice.pick, COOK_PICK_ID))}
-            onClick={() => void ai.readWithAi()}
+            onClick={() => void ai.ask()}
           >
-            {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
+            {ai.busy ? tr("cookIdeasAsking") : ai.ideas.length ? tr("cookIdeasMore") : tr("cookIdeasAsk")}
           </button>
           <span id="rz-da-ki-hinweis" class="rz-leise">
             {pickedName(choice.pick)
@@ -172,7 +175,7 @@ export function CookPage(p: {
           </span>
         </div>
       )}
-      {p.read && (
+      {p.ideas && (
         <p class="rz-da-ki-ergebnis" role="status">
           {ai.note}
         </p>
@@ -185,7 +188,7 @@ export function CookPage(p: {
       <p class="rz-da-zahl" role="status">
         {count}
       </p>
-      {p.ideas && typed && shown.length > 0 && (
+      {p.ideas && ai.ideas.length > 0 && shown.length > 0 && (
         <button type="button" class="rz-link rz-da-sprung" onClick={jumpToIdeas}>
           {tr("cookIdeasJump")}
         </button>
@@ -225,9 +228,8 @@ export function CookPage(p: {
           );
         })}
       </ul>
-      {/* Without "Read with my AI" (the host gives both, this is a guard) the one picker moves into the ideas section. */}
-      {p.ideas && (
-        <CookIdeas api={p.ideas} items={items} choice={choice} picker={!p.read} onOpen={p.onRecipe} say={setSaid} />
+      {p.ideas && ai.ideas.length > 0 && (
+        <CookIdeas api={p.ideas} ai={ai} choice={choice} text={input} onOpen={p.onRecipe} say={setSaid} />
       )}
     </div>
   );

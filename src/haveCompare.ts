@@ -25,13 +25,6 @@ export function compareReadings(local: readonly string[], ai: readonly string[])
   };
 }
 
-/** The plugin's reading looks weak when it found nothing, or at most one item in a longer text: then the AI is worth a click. */
-export function isWeakReading(text: string, items: readonly string[]): boolean {
-  if (items.length === 0) return true;
-  const words = text.split(/\s+/).filter(Boolean).length;
-  return words >= 6 && items.length <= 1;
-}
-
 const names = (list: string[]) => list.slice(0, LISTED).join(", ") + (list.length > LISTED ? " …" : "");
 
 /** The visible line under the button, in the UI language. */

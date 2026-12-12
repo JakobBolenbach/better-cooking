@@ -440,8 +440,8 @@ describe("the choice per action (ADR 0022 decision 2)", () => {
     const t = ai.target("ab12cd34");
     expect(t).toMatchObject({ ok: false });
     expect(t.ok ? "" : t.message).toContain("Anthropic");
-    expect(await ai.readHave("eggs", "de", "ab12cd34")).toMatchObject({ ok: false });
-    expect(await ai.suggestRecipes(["egg"], [], "zzzzzzzz")).toMatchObject({ ok: false });
+    expect(await ai.suggestRecipes("eggs", [], "ab12cd34")).toMatchObject({ ok: false });
+    expect(await ai.suggestRecipes("eggs", [], "zzzzzzzz")).toMatchObject({ ok: false });
     expect(ai.pictureQuestion("ab12cd34")).toBeUndefined();
   });
 

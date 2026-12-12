@@ -7,6 +7,7 @@ import { h, render } from "preact";
 import { pickFor, type AiInfo, type AiKind } from "../src/aiChoice";
 import { AiPicker } from "../src/ui/aiPicker";
 import type { AiChoiceApi } from "../src/ui/aiPicker";
+import type { PictureApi } from "../src/ui/cookPictureQuestion";
 import { CookPage } from "../src/ui/cookPage";
 import { TranslateModal } from "../src/ui/translateModal";
 import { parseRecipe } from "../src/parse";
@@ -73,28 +74,30 @@ describe("the picker", () => {
   });
 });
 
-describe("What can I cook?", () => {
-  const mount = async (host: ReturnType<typeof choiceHost>) => {
-    const read = vi.fn(async () => ({ ok: true as const, items: ["egg"] }));
-    const suggest = vi.fn(async () => ({ ok: true as const, ideas: [] }));
-    const save = vi.fn(async () => ({ ok: true, path: "Recipes/N.md" }));
-    const p = {
-      recipes: [],
-      onRecipe: vi.fn(),
-      onShop: vi.fn(),
-      onBack: vi.fn(),
-      read,
-      ideas: { suggest, save },
-      aiChoice: host.api("cook"),
-    };
-    await act(() => render(h(CookPage, p), g.root));
-    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
-    await act(() => {
-      box.value = "an egg";
-      box.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    return { read, suggest };
+const idea = { title: "One", description: "d", uses: ["egg"], missing: [] };
+type CookOk = { ok: true; items: string[]; ideas: (typeof idea)[] };
+/** The page "What can I cook?" with the choice of `host` and the text "an egg" typed. */
+async function cookPage(host: ReturnType<typeof choiceHost>, extra: { picture?: PictureApi } = {}) {
+  const suggest = vi.fn(async (): Promise<CookOk> => ({ ok: true, items: ["egg"], ideas: [idea] }));
+  const save = vi.fn(async () => ({ ok: true, path: "Recipes/N.md" }));
+  const p = {
+    recipes: [],
+    onRecipe: vi.fn(),
+    onShop: vi.fn(),
+    onBack: vi.fn(),
+    ideas: { suggest, save, ...extra },
+    aiChoice: host.api("cook"),
   };
+  await act(() => render(h(CookPage, p), g.root));
+  const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
+  await act(() => {
+    box.value = "an egg";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return { suggest, save };
+}
+
+describe("What can I cook?", () => {
   const pick = (id: string) =>
     act(() => {
       const s = picker()!;
@@ -102,125 +105,42 @@ describe("What can I cook?", () => {
       s.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
-  it("shows no picker with one AI and sends no id of its own choosing", async () => {
-    const { read } = await mount(choiceHost([info("main")], "main"));
+  it("shows no picker with one AI and sends the id of that AI", async () => {
+    const { suggest } = await cookPage(choiceHost([info("main")], "main"));
     expect(picker()).toBeNull();
-    await g.click("Read with my AI");
-    expect(read).toHaveBeenCalledWith("an egg", "main");
+    await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenCalledWith("an egg", [], "main");
   });
 
   it("starts nothing when the choice changes, and sends the chosen AI with the click", async () => {
     const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
-    const { read, suggest } = await mount(host);
+    const { suggest } = await cookPage(host);
     await pick(ID_B);
     expect(host.choose).toHaveBeenCalledWith("cook", ID_B);
-    expect(read).not.toHaveBeenCalled();
     expect(suggest).not.toHaveBeenCalled();
-    await g.click("Read with my AI");
-    expect(read).toHaveBeenCalledWith("an egg", ID_B);
     await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenCalledWith(["egg"], [], ID_B);
+    expect(suggest).toHaveBeenCalledWith("an egg", [], ID_B);
   });
 
-  it("has exactly one picker on the page, beside Read with my AI, for both actions", async () => {
-    await mount(choiceHost([info(ID_A), info(ID_B)], ID_A));
+  it("has exactly one picker on the page, beside Suggest recipes, and the sentence names the chosen AI", async () => {
+    await cookPage(choiceHost([info(ID_A), info(ID_B)], ID_A));
     expect(g.root.querySelectorAll(".rz-ki-wahl")).toHaveLength(1);
     expect(g.root.querySelectorAll("select")).toHaveLength(1);
     expect(g.root.querySelector(".rz-da-ki .rz-ki-wahl")).not.toBeNull();
-    expect(g.root.querySelector(".rz-da-ideen .rz-ki-wahl")).toBeNull();
+    expect(g.root.querySelector("select")!.getAttribute("aria-label")).toBe("With which AI to suggest recipes?");
     await pick(ID_B);
     expect(picker()!.value).toBe(ID_B);
-    // The ideas sentence below names the chosen AI.
-    expect(g.root.querySelector(".rz-da-ideen")!.textContent).toContain(`to AI ${ID_B}, when you click`);
-  });
-
-  it("shows the one picker in the ideas section when the page has no Read with my AI", async () => {
-    const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
-    const suggest = vi.fn(async () => ({ ok: true as const, ideas: [] }));
-    await act(() =>
-      render(
-        h(CookPage, {
-          recipes: [],
-          onRecipe: vi.fn(),
-          onShop: vi.fn(),
-          onBack: vi.fn(),
-          ideas: { suggest, save: vi.fn() },
-          aiChoice: host.api("cook"),
-        }),
-        g.root,
-      ),
+    expect(g.root.querySelector("#rz-da-ki-hinweis")!.textContent).toContain(
+      `Sends your text to AI ${ID_B}, when you click`,
     );
-    expect(g.root.querySelectorAll("select")).toHaveLength(1);
-    expect(g.root.querySelector(".rz-da-ideen select")).not.toBeNull();
-    expect(g.root.querySelector(".rz-da-ideen select")!.getAttribute("aria-label")).toBe("With which AI to suggest?");
-    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
-    await act(() => {
-      box.value = "an egg";
-      box.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenCalledWith(["egg"], [], ID_A);
   });
 });
 
 describe("a choice changed in another open view", () => {
-  it("is drawn again at the click and nothing is sent until the shown choice is the one that counts", async () => {
+  it("draws again at the first click of Suggest recipes, More suggestions and Save as recipe, then sends the new AI", async () => {
     const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
-    const read = vi.fn(async () => ({ ok: true as const, items: ["egg"] }));
-    await act(() =>
-      render(
-        h(CookPage, {
-          recipes: [],
-          onRecipe: vi.fn(),
-          onShop: vi.fn(),
-          onBack: vi.fn(),
-          read,
-          aiChoice: host.api("cook"),
-        }),
-        g.root,
-      ),
-    );
-    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
-    await act(() => {
-      box.value = "an egg";
-      box.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    host.kept.cook = ID_B;
-    expect(picker()!.value).toBe(ID_A);
-    await g.click("Read with my AI");
-    expect(read).not.toHaveBeenCalled();
-    expect(picker()!.value).toBe(ID_B);
-    await g.click("Read with my AI");
-    expect(read).toHaveBeenCalledWith("an egg", ID_B);
-  });
-});
-
-describe("ideas and a choice changed in another open view", () => {
-  it("draws again at the first click of Suggest recipes and More suggestions and of Save as recipe, then sends the new AI", async () => {
-    const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
-    const idea = { title: "One", description: "d", uses: ["egg"], missing: [] };
-    const suggest = vi.fn(async () => ({ ok: true as const, ideas: [idea] }));
-    const save = vi.fn(async () => ({ ok: true, path: "Recipes/N.md" }));
-    await act(() =>
-      render(
-        h(CookPage, {
-          recipes: [],
-          onRecipe: vi.fn(),
-          onShop: vi.fn(),
-          onBack: vi.fn(),
-          read: vi.fn(async () => ({ ok: true as const, items: ["egg"] })),
-          ideas: { suggest, save },
-          aiChoice: host.api("cook"),
-        }),
-        g.root,
-      ),
-    );
-    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
-    await act(() => {
-      box.value = "an egg";
-      box.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    const note = () => g.root.querySelector("#rz-da-ideen-hinweis")!.textContent;
+    const { suggest, save } = await cookPage(host);
+    const note = () => g.root.querySelector("#rz-da-ki-hinweis")!.textContent;
     expect(note()).toContain(`to AI ${ID_A},`);
     // The first click only draws again (nothing sent, the new AI shown and named); the second one sends it.
     const staleThenSend = async (button: string, kept: string) => {
@@ -233,9 +153,9 @@ describe("ideas and a choice changed in another open view", () => {
       await g.click(button);
     };
     await staleThenSend("Suggest recipes", ID_B);
-    expect(suggest).toHaveBeenLastCalledWith(["egg"], [], ID_B);
+    expect(suggest).toHaveBeenLastCalledWith("an egg", [], ID_B);
     await staleThenSend("More suggestions", ID_A);
-    expect(suggest).toHaveBeenLastCalledWith(["egg"], ["One"], ID_A);
+    expect(suggest).toHaveBeenLastCalledWith("an egg", ["One"], ID_A);
     await staleThenSend("Save as recipe", ID_B);
     expect(save).toHaveBeenCalledWith(idea, ID_B);
   });
@@ -245,35 +165,12 @@ describe("the cost question of pictures and the choice", () => {
   it("goes when another AI is chosen, and the answer is for the AI chosen then", async () => {
     const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
     const picture = { question: vi.fn(() => ({ min: 1, max: 4 })), answer: vi.fn(async () => undefined) };
-    const idea = { title: "One", description: "d", uses: ["egg"], missing: [] };
-    const ideas = {
-      suggest: vi.fn(async () => ({ ok: true as const, ideas: [idea] })),
-      save: vi.fn(async () => ({ ok: true, path: "Recipes/N.md" })),
-      picture,
-    };
-    await act(() =>
-      render(
-        h(CookPage, {
-          recipes: [],
-          onRecipe: vi.fn(),
-          onShop: vi.fn(),
-          onBack: vi.fn(),
-          ideas,
-          aiChoice: host.api("cook"),
-        }),
-        g.root,
-      ),
-    );
-    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
-    await act(() => {
-      box.value = "an egg";
-      box.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    const { save } = await cookPage(host, { picture });
     await g.click("Suggest recipes");
     await g.click("Save as recipe");
     expect(g.root.querySelector(".rz-da-frage")).not.toBeNull();
     await act(() => {
-      const s = g.root.querySelector<HTMLSelectElement>(".rz-ideen select, .rz-da-ideen select")!;
+      const s = g.root.querySelector<HTMLSelectElement>(".rz-da-ki select")!;
       s.value = ID_B;
       s.dispatchEvent(new Event("change", { bubbles: true }));
     });
@@ -282,7 +179,7 @@ describe("the cost question of pictures and the choice", () => {
     await g.click("Save as recipe");
     await g.click("Yes, make pictures");
     expect(picture.answer).toHaveBeenCalledWith(true, ID_B);
-    expect(ideas.save).toHaveBeenCalledWith(idea, ID_B);
+    expect(save).toHaveBeenCalledWith(idea, ID_B);
   });
 });
 

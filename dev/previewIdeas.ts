@@ -1,5 +1,6 @@
-// Fake "Ideas from your AI" for the preview (?zuhause=1&ki=1, #249): the preview has no AI. Three ideas per click,
+// Fake "Suggest recipes" (ingredients and ideas) for the preview (?zuhause=1&ki=1, #249): the preview has no AI. Three ideas per click,
 // "Save as recipe" adds a note marked `suggested` (no source address); ?ki=fehler fails like an HTTP error.
+import { haveItems } from "../src/haveText";
 import type { CookIdeasApi } from "../src/ui/cookIdeas";
 
 const POOL = [
@@ -23,12 +24,13 @@ export function previewIdeas(fail: boolean, texts: () => Map<string, string>, re
   // The cost question of pictures from the own AI (ADR 0013): due until it is answered once.
   let due = true;
   return {
-    suggest: (_items, given) =>
+    suggest: (text, given) =>
       later(
         fail
           ? { ok: false as const, message: "The AI answered with an error (HTTP 429). Try again later." }
           : {
               ok: true as const,
+              items: [...haveItems(text), "egg"],
               ideas: POOL.filter(([t]) => !given.includes(t))
                 .slice(0, 3)
                 .map(([title, description, uses, missing]) => ({

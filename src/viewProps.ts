@@ -38,7 +38,6 @@ import { noticeWithAction } from "./notice";
 import { BUBBLE_KEY } from "./timerBubble";
 import { RESUME_KEY, createResume } from "./cookingResume";
 import { keyFor, statusValueFor } from "./noteFormat";
-import { cookReader } from "./cookReader";
 import type { AiKind } from "./aiChoice";
 import type { AiChoiceApi } from "./ui/aiPicker";
 import { draggedVaultFiles, pickReceiptFromVault } from "./receiptPicker";
@@ -213,14 +212,9 @@ function recipeProps({ v, s, p }: Ctx) {
     },
     canTranslate: p.aiService.aiAvailable(),
     aiChoice: (kind: AiKind) => aiChoiceOf(p, kind),
-    cookRead: cookReader({
-      aiAvailable: () => p.aiService.aiAvailable(),
-      readHave: (text, lang, aiId) => p.aiService.readHave(text, lang, aiId),
-      noteFormat: () => p.noteFormat(),
-    }),
     cookIdeas: p.aiService.aiAvailable()
       ? {
-          suggest: (items: string[], given: string[], aiId?: string) => p.aiService.suggestRecipes(items, given, aiId),
+          suggest: (text: string, given: string[], aiId?: string) => p.aiService.suggestRecipes(text, given, aiId),
           save: (idea: Idea, aiId?: string) => p.saveIdea(idea, aiId),
           picture: {
             question: (aiId?: string) => p.aiService.pictureQuestion(aiId),

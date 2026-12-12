@@ -31,8 +31,8 @@ import {
 } from "./aiProfiles";
 import { tr } from "./i18n";
 import type { TestResult } from "./aiTest";
-import { haveWithAi, suggestWithAi, testConnection } from "./aiImport";
-import type { NoteFormat, NoteLang } from "./noteFormat";
+import { suggestWithAi, testConnection } from "./aiImport";
+import type { NoteFormat } from "./noteFormat";
 import type { Settings } from "./settings";
 import type { AiFields } from "./setup";
 import { trySetSecret } from "./secretStore";
@@ -195,16 +195,10 @@ export class AiService {
     );
   }
 
-  /** "What can I cook?" (#249): the ingredients named in a text, read by the chosen AI (only on the user's click). */
-  async readHave(text: string, lang: NoteLang, id: string | undefined) {
+  /** "What can I cook?" (#593): the ingredients read out of a text and recipe ideas for them, from the chosen AI (only on the user's click). */
+  async suggestRecipes(text: string, given: string[], id: string | undefined) {
     const t = this.target(id);
-    return t.ok ? haveWithAi(t.u.ai, t.u.key, text, lang) : t;
-  }
-
-  /** "What can I cook?" (#249, part 2): recipe ideas for what is at home, from the chosen AI (only on the user's click). */
-  async suggestRecipes(items: string[], given: string[], id: string | undefined) {
-    const t = this.target(id);
-    return t.ok ? suggestWithAi(t.u.ai, t.u.key, items, this.p.noteFormat().lang, given) : t;
+    return t.ok ? suggestWithAi(t.u.ai, t.u.key, text, this.p.noteFormat().lang, given) : t;
   }
 
   /** What to ask before the first picture of the chosen AI (its price); undefined: nothing to ask (also for an AI that is gone). */

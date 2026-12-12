@@ -1,23 +1,19 @@
-// "What can I cook?" (#249, part 2): the section "Ideas from your AI" below the own recipes. Only with an own AI set up.
-// "Suggest recipes" sends the understood ingredients (the chips) to it on a click and shows three ideas; "More
-// suggestions" asks for three more and names the titles already given. "Save as recipe" asks for the full recipe and
-// creates a note (marked as made by the AI, without a source address) that opens. Nothing is stored here; the answers
-// are untrusted data and arrive cut down and as plain text (src/suggestAi.ts).
+// "What can I cook?" (#249, part 2; #593): the section "Ideas from your AI" below the own recipes. Only with an own AI set up.
+// The ideas come with the answer of "Suggest recipes" (src/ui/cookAiRead.tsx); "Save as recipe" asks for the full recipe
+// and creates a note (marked as made by the AI, without a source address) that opens. Nothing is stored here; the answers
+// are untrusted data and arrive cut down and as plain text (src/cookAi.ts, src/suggestAi.ts).
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { readingKey } from "../haveCompare";
 import { tr } from "../i18n";
 import type { Idea } from "../suggestAi";
-import { AiPicker, COOK_PICK_ID, describedBy, pickedName, pickReason, type AiPickState } from "./aiPicker";
+import { COOK_PICK_ID, describedBy, pickReason, type AiPickState } from "./aiPicker";
+import type { CookAiState, CookAsk } from "./cookAiRead";
 import { PictureQuestion, usePictureQuestion, type PictureApi } from "./cookPictureQuestion";
 
-/** What the host gives the section: the own AI's two requests. */
+/** What the host gives the page: the own AI's requests. */
 export interface CookIdeasApi {
-  suggest: (
-    items: string[],
-    given: string[],
-    aiId: string | undefined,
-  ) => Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }>;
+  /** "Suggest recipes": reads the ingredients out of the text and suggests ideas, in one request (#593). */
+  suggest: CookAsk;
   /** Saves an idea as a recipe note; the path of the new note. Text and cover picture come from the AI `aiId` (ADR 0022 decision 2). */
   save: (idea: Idea, aiId: string | undefined) => Promise<{ ok: boolean; message?: string; path?: string }>;
   /** Pictures from the own AI (ADR 0013): the question about the cost before the first one. */
@@ -26,65 +22,28 @@ export interface CookIdeasApi {
 
 export function CookIdeas(p: {
   api: CookIdeasApi;
-  /** The ingredients understood now (the chips). */
-  items: string[];
-  /** The choice of the AI (ADR 0022), shared with the reading of the page: the same kind of action. */
+  /** The state of the page's AI action: the ideas, and whether a request or a saving runs. */
+  ai: CookAiState;
+  /** The choice of the AI (ADR 0022), shared with "Suggest recipes": the same kind of action. */
   choice: AiPickState;
-  /** Shows the picker here: only when the page has no "Read with my AI", whose row holds the page's one picker. */
-  picker?: boolean;
+  /** The text the ideas belong to. */
+  text: string;
   onOpen: (path: string) => void;
   /** Announces a result for screen readers. */
   say: (text: string) => void;
 }) {
-  const [ideas, setIdeas] = useState<Idea[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState<number | null>(null);
+  const { ai } = p;
   const [error, setError] = useState("");
-  // Mounted or not: an answer that arrives after the section was left is dropped. The lock stops a second request in
-  // the time between a click and the next render.
+  // Mounted or not: an answer that arrives after the section was left is dropped.
   const alive = useRef(true);
-  const lock = useRef(false);
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
     };
   }, []);
-  // The ideas belong to the ingredients they were asked for: when those change they go, and so does an answer on its way.
-  // The ingredients are compared by identity, so a change of spelling alone ("Tomaten" to "Tomate") keeps them.
-  const key = [...new Set(p.items.map(readingKey))].sort().join("\n");
-  const current = useRef(key);
-  current.current = key;
-  useEffect(() => {
-    setIdeas([]);
-    setError("");
-  }, [key]);
-  const ask = () => {
-    if (!lock.current && p.items.length > 0) p.choice.run((aiNow) => void askWith(aiNow));
-  };
-  const askWith = async (aiNow: string | undefined) => {
-    lock.current = true;
-    const asked = key;
-    setBusy(true);
-    setError("");
-    const r = await p.api
-      .suggest(
-        p.items,
-        ideas.map((i) => i.title),
-        aiNow,
-      )
-      .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
-    lock.current = false;
-    if (!alive.current) return;
-    setBusy(false);
-    if (asked !== current.current) return;
-    if (r.ok) {
-      setIdeas((old) => [...old, ...r.ideas]);
-      p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
-    } else setError(r.message);
-  };
   const write = async (idea: Idea, n: number) => {
-    if (lock.current) return;
+    if (ai.lock.current) return;
     let task: Promise<void> | undefined;
     p.choice.run((aiNow) => {
       task = writeWith(idea, n, aiNow);
@@ -92,71 +51,48 @@ export function CookIdeas(p: {
     await task;
   };
   const writeWith = async (idea: Idea, n: number, aiNow: string | undefined) => {
-    lock.current = true;
-    setSaving(n);
+    ai.lock.current = true;
+    ai.setSaving(n);
     setError("");
     const r = await p.api.save(idea, aiNow).catch(() => ({ ok: false, message: tr("cookAiFailed"), path: undefined }));
-    lock.current = false;
+    ai.lock.current = false;
     if (!alive.current) return;
-    setSaving(null);
+    ai.setSaving(null);
     if (r.ok && r.path) {
       p.say(r.message ?? tr("cookIdeaSaved", { title: idea.title }));
       p.onOpen(r.path);
     } else setError(r.message ?? tr("cookAiFailed"));
   };
-  // The question goes with the ingredients and when another AI is chosen (it was asked for the price of the first one).
+  // The question goes with the text and when another AI is chosen (it was asked for the price of the first one).
   const q = usePictureQuestion({
     picture: p.api.picture,
     aiId: p.choice.now,
-    locked: () => lock.current,
+    locked: () => ai.lock.current,
     write,
     say: p.say,
-    reset: `${key}\n${p.choice.pick?.id ?? ""}`,
+    reset: `${p.text}\n${p.choice.pick?.id ?? ""}`,
   });
-  const working = busy || saving !== null;
-  // The sentence under the button names the AI, so the buttons are described by it and by the reason only.
-  const hint = ["rz-da-ideen-hinweis", pickReason(p.choice.pick, COOK_PICK_ID)];
-  // With a choice the sentence names the AI, as the picker may stand far above (beside "Read with my AI").
-  const name = pickedName(p.choice.pick);
+  const working = ai.busy || ai.saving !== null;
+  // The sentence beside the button of the page names the AI, so the save buttons are described by it and by the reason only.
+  const hint = ["rz-da-ki-hinweis", pickReason(p.choice.pick, COOK_PICK_ID)];
   return (
     <section class="rz-da-ideen" aria-labelledby="rz-da-ideen-titel">
       <h3 id="rz-da-ideen-titel" class="rz-da-ideen-titel" tabIndex={-1}>
         {tr("cookIdeasTitle")}
       </h3>
-      <div class="rz-da-ki">
-        {p.picker && (
-          <AiPicker pick={p.choice.pick} choose={p.choice.choose} id={COOK_PICK_ID} name={tr("aiPickSuggest")} />
-        )}
-        <button
-          type="button"
-          class="rz-knopf rz-knopf-klein"
-          aria-disabled={working || p.items.length === 0}
-          aria-describedby={describedBy(...hint)}
-          onClick={() => void ask()}
-        >
-          {busy ? tr("cookIdeasAsking") : ideas.length ? tr("cookIdeasMore") : tr("cookIdeasAsk")}
-        </button>
-        <span id="rz-da-ideen-hinweis" class="rz-leise">
-          {p.items.length === 0
-            ? tr("cookIdeasNeed")
-            : name
-              ? tr("cookIdeasNoteChosen", { name })
-              : tr("cookIdeasNote")}
-        </span>
-      </div>
       {error && (
         <p class="rz-da-fehler" role="alert">
           {error}
         </p>
       )}
       <ul class="rz-da-liste">
-        {ideas.map((idea, n) => (
+        {ai.ideas.map((idea, n) => (
           <IdeaCard
             key={`${n}-${idea.title}`}
             idea={idea}
             n={n}
             working={working}
-            saving={saving === n}
+            saving={ai.saving === n}
             hint={hint}
             onSave={() => void q.request(idea, n)}
           >
