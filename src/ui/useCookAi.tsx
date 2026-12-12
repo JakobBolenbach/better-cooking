@@ -1,0 +1,117 @@
+// "What can I cook?": the one AI action of the page (#593), "Suggest recipes": the state of its answer and the request on
+// a click. The answer holds the ingredients the AI read out of the text (they replace the reading of the plugin and
+// become the chips) and the recipe ideas, both from one request. The page (src/ui/cookPage.tsx) keeps the text and the
+// chips and draws the button; the ideas are drawn by src/ui/cookIdeas.tsx.
+import { useRef, useState } from "preact/hooks";
+import { compareReadings, readingKey, readingLine } from "../haveCompare";
+import { haveItems } from "../haveText";
+import { tr } from "../i18n";
+import type { Idea } from "../suggestAi";
+
+/** The own AI reads the text and suggests ideas: the ingredients it read and three ideas, or a message in the UI language. `aiId`: the AI the user chose. */
+export type CookAsk = (
+  text: string,
+  given: string[],
+  /** The names of the chips the user took away: not at home. */
+  removed: string[],
+  aiId: string | undefined,
+) => Promise<{ ok: true; items: string[]; ideas: Idea[] } | { ok: false; message: string }>;
+
+export interface CookAiState {
+  /** What the AI read (replaces the reading of the text until the text really changes); null without an answer. */
+  aiItems: string[] | null;
+  /** The keys of the chips the AI added to the plugin's reading, to mark them. */
+  aiAdded: ReadonlySet<string>;
+  /** The ideas given so far for this text ("More suggestions" adds to them). */
+  ideas: Idea[];
+  /** The visible line under the button: what the AI read differently, or why nothing happened (also for screen readers). */
+  note: string;
+  error: string;
+  /** The request runs. */
+  busy: boolean;
+  /** A recipe is being saved (src/ui/cookIdeas.tsx); the two actions do not run at the same time. */
+  saving: number | null;
+  setSaving: (n: number | null) => void;
+  /** Set from a click until the request is over, also in the time before the next render; one action at a time. */
+  lock: { current: boolean };
+  /** To call when the text changed (a different text, not the same one again). */
+  textChanged: (text: string) => void;
+  ask: () => Promise<void>;
+}
+
+/**
+ * The state of the AI's answer for the text `input`. `removed`: the names of the chips the user took away, read at the
+ * click and sent with the text, so they reach neither the ingredients nor the ideas. `aiId`: the AI chosen right now, read
+ * at the click, so a choice counts only when the action starts (null: the choice shown was stale, nothing is sent).
+ */
+export function useCookAi(p: {
+  suggest: CookAsk | undefined;
+  input: string;
+  aiId: () => string | undefined | null;
+  removed: () => string[];
+  /** Announces a result for screen readers. */
+  say: (text: string) => void;
+}): CookAiState {
+  const [aiItems, setAiItems] = useState<string[] | null>(null);
+  const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
+  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState<number | null>(null);
+  const lock = useRef(false);
+  // The text as it is now, for an answer that arrives later.
+  const current = useRef(p.input);
+  current.current = p.input;
+  const typed = p.input.trim().length > 0;
+  const textChanged = (text: string) => {
+    // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
+    setNote((n) => (!text.trim() ? "" : aiItems ? tr("cookAiReset") : n === tr("cookAiEmpty") ? "" : n));
+    setAiItems(null);
+    setAiAdded(new Set());
+    setIdeas([]);
+    setError("");
+  };
+  const ask = async () => {
+    if (!p.suggest || lock.current) return;
+    if (!typed) {
+      setNote(tr("cookAiEmpty"));
+      return;
+    }
+    const aiNow = p.aiId();
+    if (aiNow === null) return;
+    const asked = p.input;
+    lock.current = true;
+    setBusy(true);
+    setNote("");
+    setError("");
+    const r = await p
+      .suggest(
+        asked,
+        ideas.map((i) => i.title),
+        p.removed(),
+        aiNow,
+      )
+      .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
+    lock.current = false;
+    setBusy(false);
+    // The text changed while the AI was working: its answer belongs to the old text.
+    if (asked !== current.current) {
+      if (current.current.trim().length > 0) setNote(tr("cookAiStale"));
+      return;
+    }
+    if (!r.ok) {
+      setError(r.message);
+      return;
+    }
+    const diff = compareReadings(haveItems(asked), r.items);
+    setAiItems(r.items);
+    setAiAdded(new Set(diff.added.map(readingKey)));
+    setIdeas((old) => [...old, ...r.ideas]);
+    setNote(readingLine(diff));
+    // Good ingredients are kept even when there is nothing new to suggest.
+    if (r.ideas.length === 0) setError(tr(ideas.length ? "cookIdeasNone" : "cookIdeasEmpty"));
+    else p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
+  };
+  return { aiItems, aiAdded, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };
+}

@@ -1,5 +1,5 @@
-// Ideas and "Save as recipe" (#249, part 2) through the request path: the ingredients and the titles given go in the
-// user message only, as material; saving makes a second request and writes a note marked as made by the own AI,
+// "Save as recipe" (#249, part 2) through the request path (the request for the ideas: tests/cookAiRequest.test.ts):
+// the idea goes in the user message only, as material; saving makes a second request and writes a note marked as made by the own AI,
 // without a source address; errors read like those of the other AI features.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -20,9 +20,9 @@ vi.mock("../src/localImport", () => ({
   },
 }));
 
-import { saveIdeaWithAi, suggestWithAi } from "../src/aiImport";
+import { saveIdeaWithAi } from "../src/aiImport";
 import { setLanguage } from "../src/i18n";
-import { SAVE_INSTRUCTIONS, SUGGEST_INSTRUCTIONS } from "../src/suggestAi";
+import { SAVE_INSTRUCTIONS } from "../src/suggestAi";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
 
 const ai = { provider: "openai" as const, endpoint: "https://api.example.org/v1", model: "m" };
@@ -34,32 +34,6 @@ beforeEach(() => {
   sent.length = 0;
   saved.length = 0;
   answers = [];
-});
-
-describe("suggestWithAi", () => {
-  it("sends the chips, the language and the titles given, and returns the ideas", async () => {
-    answers = [
-      chat('{"ideas": [{"title": "Cream pasta", "description": "Quick.", "uses": ["cream"], "missing": []}]}'),
-    ];
-    const r = await suggestWithAi(ai, "k", ["cream", "spaghetti"], "en", ["Tomato soup"]);
-    expect(r).toEqual({
-      ok: true,
-      ideas: [{ title: "Cream pasta", description: "Quick.", uses: ["cream"], missing: [] }],
-    });
-    expect(sent).toHaveLength(1);
-    expect(body(0).messages[0]).toEqual({ role: "system", content: SUGGEST_INSTRUCTIONS });
-    expect(body(0).messages[1].content).toContain("- cream\n- spaghetti");
-    expect(body(0).messages[1].content).toContain("Ideas already given:\n- Tomato soup");
-  });
-  it("is a message for prose and for an HTTP error", async () => {
-    answers = [chat("How about pasta?")];
-    expect(await suggestWithAi(ai, "k", ["a"], "en", [])).toEqual({
-      ok: false,
-      message: "The AI's answer held no recipe ideas. Try again.",
-    });
-    answers = [{ status: 429, json: { error: { message: "slow down" } } }];
-    expect((await suggestWithAi(ai, "k", ["a"], "en", [])).ok).toBe(false);
-  });
 });
 
 describe("saveIdeaWithAi", () => {

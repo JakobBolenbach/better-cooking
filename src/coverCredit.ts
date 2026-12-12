@@ -3,7 +3,7 @@
 // language: the plugin's readers skip it like any quote, and the user can edit or delete it. Pure, tests in
 // tests/coverCredit.test.ts.
 import type { NoteLang } from "./noteFormat";
-import { cleanName } from "./haveAi";
+import { cleanName } from "./ingredientNames";
 import { defuseInline } from "./lineEscape";
 import type { Photo } from "./openverse";
 

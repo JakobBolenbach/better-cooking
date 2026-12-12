@@ -1,6 +1,6 @@
 // What the own AI read differently from the plugin (#264): compared by ingredient identity, so a spelling alone is no difference.
 import { beforeEach, describe, expect, it } from "vitest";
-import { compareReadings, isWeakReading, readingKey, readingLine } from "../src/haveCompare";
+import { compareReadings, readingKey, readingLine } from "../src/haveCompare";
 import { setLanguage } from "../src/i18n";
 
 beforeEach(() => setLanguage("de"));
@@ -40,16 +40,5 @@ describe("readingLine", () => {
     const added = Array.from({ length: 12 }, (_, n) => `Zutat${n}`);
     expect(readingLine({ added, dropped: [] })).toContain("Zutat7 …");
     expect(readingLine({ added, dropped: [] })).not.toContain("Zutat8");
-  });
-});
-
-describe("isWeakReading", () => {
-  it("is weak with nothing found, or one item in a long text", () => {
-    expect(isWeakReading("ich weiß nicht", [])).toBe(true);
-    expect(isWeakReading("ich habe wohl noch eine Tomate da", ["Tomate"])).toBe(true);
-  });
-  it("is not weak for a list or a short text", () => {
-    expect(isWeakReading("Tomaten, Eier, Butter", ["Tomaten", "Eier", "Butter"])).toBe(false);
-    expect(isWeakReading("Eier", ["Eier"])).toBe(false);
   });
 });

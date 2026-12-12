@@ -132,6 +132,8 @@ These choices were made while building plan steps 4 and 5. They do not change th
 
 On **What can I cook?** the picker stood twice (beside **Read with my AI** and in the ideas section) although both share one choice (kind `cook`). Now a page with two actions of one kind shows one picker, at the first action; the other actions name the chosen AI in their sentence ("sends the ingredients to X"). The decisions above do not change: the AI is still fixed at the click, and what is shown and what is sent never differ.
 
+**Owner decision 12.12.2026 (#593):** one button. The two actions **Read with my AI** and **Suggest recipes** felt redundant, so **Read with my AI** is dropped: **Suggest recipes** sends the text (not only the chips) and the answer carries both the ingredients (they replace the chips) and the ideas, in one request and one click. What the user took away goes with the text as "not at home". The page has one action of kind `cook` to start, the one picker stands beside it, and its sentence names the chosen AI and says that the text goes to it. The decisions above do not change: the AI is still fixed at the click, and what is shown and what is sent never differ.
+
 ## Owner decision 12.12.2026 (#572)
 
 - **No list of orphaned keys.** The list "Keys without an AI on this device" with a button "Remove" (decision 1, merge between devices) is not built and is dropped. A key of an AI that disappeared by sync stays in the secret storage, where Obsidian's own settings of the keychain show it, if it has such a place. Obsidian's secret storage appears to be shared by all vaults on a device, so a key without an AI here may belong to another vault.

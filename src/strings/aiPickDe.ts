@@ -4,8 +4,7 @@ export const aiPickDe = {
   aiPickTranslate: "Mit welcher KI übersetzen?",
   aiPickRead: "Mit welcher KI lesen?",
   aiPickReceipt: "Mit welcher KI den Kassenbon lesen?",
-  aiPickCook: "Mit welcher KI lesen und vorschlagen?",
-  aiPickSuggest: "Mit welcher KI vorschlagen?",
+  aiPickCook: "Mit welcher KI Rezepte vorschlagen?",
   aiPickGone:
     "Die gewählte KI {name} ist auf diesem Gerät nicht mehr bereit. Wähle eine andere oder prüf die Einstellungen.",
   aiPickGoneNoName: "Die gewählte KI gibt es nicht mehr oder sie ist auf diesem Gerät nicht bereit. Wähle eine andere.",

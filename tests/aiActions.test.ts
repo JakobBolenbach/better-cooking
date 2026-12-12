@@ -40,7 +40,6 @@ const ACTIONS: Record<string, { kind: Kind; n: number }> = {
   "src/aiImport.ts#recipeWithAi#ask": { kind: "import", n: 1 },
   "src/aiImport.ts#testConnection#testRequest": { kind: "none", n: 1 },
   "src/aiImport.ts#translateWithAi#ask": { kind: "translate", n: 1 },
-  "src/aiImport.ts#haveWithAi#ask": { kind: "cook", n: 1 },
   "src/aiImport.ts#suggestWithAi#ask": { kind: "cook", n: 1 },
   "src/aiImport.ts#saveIdeaWithAi#ask": { kind: "cook", n: 1 },
   "src/aiImport.ts#saveIdeaWithAi#startAiPicture": { kind: "cook", n: 1 },
@@ -50,7 +49,6 @@ const ACTIONS: Record<string, { kind: Kind; n: number }> = {
   "src/aiTest.ts#testRequest#aiRequest": { kind: "none", n: 1 },
   "src/aiService.ts#AiService.testAi#testConnection": { kind: "none", n: 1 },
   // Where the actions start.
-  "src/aiService.ts#AiService.readHave#haveWithAi": { kind: "cook", n: 1 },
   "src/aiService.ts#AiService.suggestRecipes#suggestWithAi": { kind: "cook", n: 1 },
   "src/recipeImport.ts#translateRecipe#translateWithAi": { kind: "translate", n: 1 },
   "src/recipeImport.ts#saveIdea#saveIdeaWithAi": { kind: "cook", n: 1 },
