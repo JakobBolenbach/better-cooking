@@ -14,12 +14,15 @@ import { makeNoteFormat } from "../src/noteFormat";
 import { setLanguage } from "../src/i18n";
 import { aiListApi } from "../src/settingsAiList";
 import { aiListRow } from "../src/settingsAiListTab";
-import type { RowContext } from "../src/settingsRows";
+import { secretRow, type RowContext } from "../src/settingsRows";
 import { fakeStore } from "./settingsStoreFake";
 
 installDomPolyfill();
 (HTMLElement.prototype as { setText?: (t: string) => void }).setText = function (this: HTMLElement, t: string) {
   this.textContent = t;
+};
+(HTMLElement.prototype as { toggle?: (on: boolean) => void }).toggle = function (this: HTMLElement, on: boolean) {
+  this.hidden = !on;
 };
 Object.assign(window, { activeDocument: document, activeWindow: window });
 
@@ -71,7 +74,14 @@ function setup() {
     ...fakeStore(),
     aiList: () => aiListApi(svc, (m) => void notices.push(m)),
   };
-  const ctx = { store, redraw: () => redraws++ } as unknown as RowContext;
+  let afterRedraw = () => undefined as unknown;
+  const ctx = {
+    store,
+    redraw: () => {
+      redraws++;
+      afterRedraw();
+    },
+  } as unknown as RowContext;
   const draw = () => {
     container.replaceChildren();
     const setting = new Setting(container);
@@ -85,7 +95,19 @@ function setup() {
     [...scope.querySelectorAll("button")].find((b) => b.textContent === text)!.click();
     await vi.advanceTimersByTimeAsync(5);
   };
-  return { svc, secrets, lock, draw, container, buttons, press, settings: () => settings, redraws: () => redraws };
+  return {
+    svc,
+    ctx,
+    onRedraw: (f: () => unknown) => (afterRedraw = f),
+    secrets,
+    lock,
+    draw,
+    container,
+    buttons,
+    press,
+    settings: () => settings,
+    redraws: () => redraws,
+  };
 }
 
 beforeEach(() => {
@@ -146,6 +168,45 @@ describe("the list in the settings tab", () => {
     expect(notices).toEqual(["AI key could not be removed. The AI stays in the list."]);
     expect(t.svc.profiles()).toHaveLength(2);
     expect(t.secrets.get("better-cooking-ai-key")).toBe("k1");
+  });
+
+  it("Duplicate copies the AI and its key, redraws, and puts the focus on the copy; none at the limit", async () => {
+    const t = setup();
+    t.draw();
+    // The real tab draws itself again on a redraw; the copy is a row of that new drawing when the focus is set.
+    t.onRedraw(() => t.draw());
+    await t.press("Duplicate", "main");
+    const copy = t.svc.profiles().find((x) => x.id !== "main" && x.id !== "ab12cd34")!;
+    expect(t.svc.editingId()).toBe(copy.id);
+    expect(t.secrets.get(`better-cooking-ai-key-${copy.id}`)).toBe("k1");
+    expect(t.redraws()).toBe(1);
+    expect(document.activeElement?.closest(`[data-ki="${copy.id}"]`)).toBeTruthy();
+    await t.press("Duplicate", "main");
+    await t.press("Duplicate", "main");
+    t.draw();
+    expect(t.svc.profiles()).toHaveLength(5);
+    expect(t.buttons().some((b) => b.textContent === "Duplicate")).toBe(false);
+  });
+
+  it("offers Use the key of … in the key field of the edited AI, also for one without a provider of its own yet", async () => {
+    const t = setup();
+    await t.svc.add();
+    // A new AI has no address: nothing to offer. Once it has the address of the first AI, the key field offers its key.
+    const row = () => secretRow(t.ctx, "better-cooking-ai-key", "AI key", "", "sk-");
+    const s1 = new Setting(t.container);
+    row().render(s1 as never);
+    expect(s1.controls.map((c) => c.text ?? "").filter((x) => x.startsWith("Use the key"))).toEqual([]);
+    await t.svc.saveFlat(t.svc.editingId(), {
+      aiPreset: "gemini",
+      aiProvider: "openai",
+      aiEndpoint: gemini.aiEndpoint,
+    });
+    const s2 = new Setting(t.container);
+    row().render(s2 as never);
+    const use = s2.controls.find((c) => c.text?.startsWith("Use the key of"))!;
+    expect(use.text).toBe("Use the key of Google Gemini (gemini-flash)");
+    await use.fire();
+    expect(t.secrets.get(`better-cooking-ai-key-${t.svc.editingId()}`)).toBe("k1");
   });
 
   it("offers Use the key of … only for an AI of the same address without a key", async () => {

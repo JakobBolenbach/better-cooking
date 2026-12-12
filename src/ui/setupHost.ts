@@ -23,6 +23,8 @@ export interface AiSummary {
   ready: boolean;
   /** The model that is set (may be empty). */
   model: string;
+  /** Other AIs of the same address origin that have a key on this device ("Use the key of …"); unset: none. */
+  sources?: { id: string; label: string }[];
 }
 
 export interface SetupHost {
@@ -64,6 +66,11 @@ export interface SetupHost {
   useNone: () => void;
   /** The saved key is confirmed for the address now in the settings. */
   confirmKey: () => void;
+  /**
+   * "Use the key of {AI}": writes the provider and model of the draft to the AI being set up, copies the key of AI `from` into
+   * its own slot and binds it; false if that was not allowed or the secret storage refused. Nothing else is written.
+   */
+  useKeyOf?: (from: string, draft: AiDraft) => Promise<boolean>;
   /** The connection test for what the draft stands for: one tiny request to its address, only on the button, nothing is saved. */
   testAi: (draft: AiDraft) => Promise<TestResult>;
   /**

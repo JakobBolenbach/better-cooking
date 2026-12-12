@@ -430,6 +430,7 @@ export const de = {
   aiListMakeDefault: "Als Standard",
   aiListRemove: "Entfernen",
   aiListRemoveConfirm: "{name} mit Schlüssel entfernen",
+  aiListDuplicate: "Duplizieren",
   aiListUseKey: "Schlüssel von {name} nutzen",
   aiListNotSetUp: "Noch nicht eingerichtet",
   aiListNewAi: "Neue KI",

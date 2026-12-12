@@ -13,6 +13,8 @@ function Row(p: {
   api: AiListApi;
   changed: () => void;
   confirming: boolean;
+  /** "Add an AI" is allowed (fewer than the most), so a copy is too. */
+  canAdd: boolean;
   onConfirm: (id: string) => void;
   /** Where the focus goes once the change is drawn. */
   focusAfter: (target: string) => void;
@@ -59,6 +61,22 @@ function Row(p: {
             </button>
           ))}
         </span>
+      )}
+      {p.canAdd && (
+        <button
+          type="button"
+          class="rz-symbol"
+          aria-label={`${tr("aiListDuplicate")}: ${r.label}`}
+          title={tr("aiListDuplicate")}
+          onClick={() =>
+            void Promise.resolve(api.duplicate(r.id)).then((id) => {
+              if (id) p.focusAfter(`row:${id}`);
+              p.changed();
+            })
+          }
+        >
+          <Icon n="kopie" />
+        </button>
       )}
       {!r.isDefault && (
         <button
@@ -122,6 +140,7 @@ export function AiList(p: { api?: AiListApi; onChanged: () => void }) {
               api={p.api!}
               changed={changed}
               confirming={confirm === r.id}
+              canAdd={p.api!.canAdd()}
               onConfirm={setConfirm}
               focusAfter={(t) => (focus.current = t)}
             />

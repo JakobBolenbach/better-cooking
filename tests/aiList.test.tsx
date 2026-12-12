@@ -149,6 +149,7 @@ describe("the list in the view", () => {
       setDefault: vi.fn(() => Promise.resolve()),
       remove: vi.fn(() => Promise.resolve(true)),
       copyKey: vi.fn(() => true),
+      duplicate: vi.fn((_id: string) => Promise.resolve<string | undefined>("zz99zz99")),
     };
     const api = {
       editing: () => "main",
@@ -252,6 +253,17 @@ describe("the list in the view", () => {
     await act(() => render(h(AiList, { api: { ...api, rows }, onChanged: vi.fn() }), g.root));
     const use = [...g.root.querySelectorAll("button")].find((b) => b.textContent === "Use the key of Gemini")!;
     expect(use.className).toBe("rz-knopf rz-knopf-klein");
+  });
+
+  it("duplicates an AI with a button per row, focuses the copy, and offers none at the limit", async () => {
+    const { api, spy } = fake();
+    const rows = () => [...api.rows(), row({ id: "zz99zz99", label: "Claude", isDefault: false, editing: false })];
+    await act(() => render(h(AiList, { api: { ...api, rows }, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Duplicate: Claude"));
+    expect(spy.duplicate).toHaveBeenCalledWith("ab12cd34");
+    expect(document.activeElement).toBe(g.root.querySelector('[data-ki="zz99zz99"]'));
+    await act(() => render(h(AiList, { api: { ...api, canAdd: () => false }, onChanged: vi.fn() }), g.root));
+    expect(byLabel("Duplicate: Claude")).toBeNull();
   });
 
   it("has no buttons without the list API (a store of a test)", async () => {

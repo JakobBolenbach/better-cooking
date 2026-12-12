@@ -114,6 +114,21 @@ export function fakePlugin(o: FakeOptions = {}) {
         };
       },
       ai,
+      labels: () => new Map([MAIN_ID, ...others.keys()].map((id) => [id, id === MAIN_ID ? "Main AI" : `AI ${id}`])),
+      keySources: (id: string, at?: AiSettings) => {
+        const origin = keyOrigin(at ?? ai(id));
+        return [MAIN_ID, ...others.keys()].filter(
+          (x) => x !== id && !!origin && keyOrigin(ai(x)) === origin && !!secrets.get(secretIdOf(x)),
+        );
+      },
+      copyKey: (from: string, to: string) => {
+        if (!plugin.aiService.keySources(to).includes(from)) return false;
+        const value = secrets.get(secretIdOf(from))!;
+        secretWrites.push([secretIdOf(to), value]);
+        secrets.set(secretIdOf(to), value);
+        local.set(bindingKeyOf(to), keyOrigin(ai(to)) || null);
+        return true;
+      },
       aiKeyUse,
       aiAvailable,
       bindAiKey: (saved: boolean, id = MAIN_ID) =>

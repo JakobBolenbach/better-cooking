@@ -18,6 +18,7 @@ import {
   flatOf,
   listPatch,
   newProfile,
+  duplicateProfile,
   profileEdit,
   profileFromFlat,
   profileLabels,
@@ -94,6 +95,14 @@ export function previewSettings(o: {
       await write(listPatch([...profiles(), fresh], settings.aiDefault || fresh.id));
       editing = fresh.id;
       return fresh.id;
+    },
+    duplicate: async (id: string) => {
+      const copy = ai.canAdd() ? duplicateProfile(profiles(), id) : undefined;
+      if (!copy) return undefined;
+      await write(listPatch([...profiles(), copy], settings.aiDefault || copy.id));
+      editing = copy.id;
+      const keyCopied = ai.copyKey(id, copy.id);
+      return { id: copy.id, keyCopied };
     },
     edit: (id: string) => {
       editing = id;

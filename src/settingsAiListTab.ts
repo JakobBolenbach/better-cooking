@@ -65,6 +65,16 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
       return b;
     };
     if (!r.editing) button(tr("aiListEdit"), () => api.edit(r.id));
+    if (api.canAdd()) {
+      buttons.createEl("button", { text: tr("aiListDuplicate") }).addEventListener(
+        "click",
+        () =>
+          void api.duplicate(r.id).then((id) => {
+            ctx.redraw();
+            if (id) focusLater(`[data-ki="${id}"] button`);
+          }),
+      );
+    }
     if (!r.isDefault) button(tr("aiListMakeDefault"), () => api.setDefault(r.id), `[data-ki="${r.id}"] button`);
     for (const src of r.sources)
       if (r.key) button(tr("aiListUseKey", { name: src.label }), () => api.copyKey(src.id, r.id));

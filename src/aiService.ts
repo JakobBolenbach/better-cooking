@@ -21,6 +21,7 @@ import {
   listPatch,
   mirrorOf,
   newProfile,
+  duplicateProfile,
   profileEdit,
   profileLabels,
   removedPatch,
@@ -269,6 +270,19 @@ export class AiService {
     return fresh.id;
   }
 
+  /**
+   * Adds a copy of an AI and chooses it for editing: the same provider, address, model and picture settings, and the key
+   * copied on this device into the copy's own slot (never a shared one, ADR 0022 decision 1). `keyCopied` is false when the
+   * AI had no key bound here (nothing to copy) or the secret storage refused. Undefined at the limit or for an unknown id.
+   */
+  async duplicate(id: string): Promise<{ id: string; keyCopied: boolean } | undefined> {
+    const copy = this.canAdd() ? duplicateProfile(this.profiles(), id) : undefined;
+    if (!copy) return undefined;
+    await this.p.save(listPatch([...this.profiles(), copy], this.p.settings.aiDefault || copy.id));
+    this.editing = copy.id;
+    return { id: copy.id, keyCopied: this.copyKey(id, copy.id) };
+  }
+
   async setDefault(id: string) {
     if (this.profiles().some((x) => x.id === id)) await this.p.save({ aiDefault: id });
   }
@@ -285,9 +299,12 @@ export class AiService {
     return true;
   }
 
-  /** The other AIs whose key may be copied to `id`: a key bound here, and the same address origin (ADR 0022 decision 1). */
-  keySources(id: string): string[] {
-    const origin = keyOrigin(this.ai(id));
+  /**
+   * The other AIs whose key may be copied to `id`: a key bound here, and the same address origin (ADR 0022 decision 1). `at`:
+   * the address `id` is about to get (the guide's draft), else the one it has.
+   */
+  keySources(id: string, at?: AiSettings): string[] {
+    const origin = keyOrigin(at ?? this.ai(id));
     return this.profiles()
       .filter((x) => x.id !== id && !!origin && keyOrigin(this.ai(x.id)) === origin && !!this.aiKey(x.id))
       .map((x) => x.id);

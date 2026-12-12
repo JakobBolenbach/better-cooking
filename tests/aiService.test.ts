@@ -243,6 +243,48 @@ describe("the list of AIs (plan step 3)", () => {
     expect(ai.aiKey("ab12cd34")).toBe("k1");
   });
 
+  it("duplicates an AI: same fields, the key copied into the own slot of the copy, the copy chosen for editing", async () => {
+    const { ai, secrets, local, settings } = service([profileFromFlat(gemini, "main")], ready);
+    const done = await ai.duplicate("main");
+    expect(done?.keyCopied).toBe(true);
+    const copy = settings().aiProfiles!.find((x) => x.id === done!.id)!;
+    expect(copy).toMatchObject({
+      preset: "gemini",
+      endpoint: gemini.aiEndpoint,
+      model: "gemini-flash",
+      name: "Google Gemini",
+    });
+    expect(copy.id).not.toBe("main");
+    expect(secrets.get(`better-cooking-ai-key-${copy.id}`)).toBe("k1");
+    expect(local.get(`better-cooking-ai-key-host-${copy.id}`)).toBe(GEMINI_ORIGIN);
+    // Two slots, the key of the first AI stays; the copy is the one being edited and is told apart from the source.
+    expect(secrets.get("better-cooking-ai-key")).toBe("k1");
+    expect(ai.editingId()).toBe(copy.id);
+    expect([...ai.labels().values()]).toEqual(["Google Gemini 1", "Google Gemini 2"]);
+  });
+
+  it("duplicates an AI without a key, and says the key was not copied; none at the limit or for an unknown id", async () => {
+    const { ai, settings } = service([profileFromFlat(gemini, "main")]);
+    expect((await ai.duplicate("main"))?.keyCopied).toBe(false);
+    expect(settings().aiProfiles).toHaveLength(2);
+    expect(await ai.duplicate("nope0000")).toBeUndefined();
+    const full = service(
+      ["main", "aaaaaaa1", "aaaaaaa2", "aaaaaaa3", "aaaaaaa4"].map((id) => profileFromFlat(gemini, id)),
+      ready,
+    );
+    expect(await full.ai.duplicate("main")).toBeUndefined();
+    expect(full.settings().aiProfiles).toHaveLength(5);
+  });
+
+  it("keeps the name of the source on the copy and the mirror of main for older versions", async () => {
+    const named = { ...profileFromFlat(gemini, "main"), name: "Kitchen" };
+    const { ai, settings } = service([named], ready);
+    const done = await ai.duplicate("main");
+    expect(settings().aiProfiles!.find((x) => x.id === done!.id)?.name).toBe("Kitchen");
+    expect(settings().aiModel).toBe("gemini-flash");
+    expect([...ai.labels().values()]).toEqual(["Kitchen 1", "Kitchen 2"]);
+  });
+
   it("tells equal names apart by the model", () => {
     const second = { ...profileFromFlat(gemini, "ab12cd34"), model: "gemini-pro" };
     const { ai } = service([profileFromFlat(gemini, "main"), second]);

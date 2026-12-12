@@ -6,6 +6,8 @@ import { secretState, settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 import type { SettingsStore } from "./settingsStore";
 import { tr } from "./i18n";
+import { AI_KEY_ID } from "./ai";
+import { keyOffers } from "./settingsAiList";
 
 /** One row: name and description for rendering and search, `render` adds the controls (what it returns is ignored: a
  * `Setting` is thenable, so it must not stand where `void` is expected). */
@@ -102,6 +104,15 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
           if (v) store(v);
         });
       });
+      // The key of an AI: where another AI of the same address has a key here, offer to use it (#571).
+      const offers = id === AI_KEY_ID ? keyOffers(ctx.store.aiList?.(), ctx.store.secretSaved(id)) : undefined;
+      for (const src of offers?.sources ?? [])
+        s.addButton((b) =>
+          b.setButtonText(tr("aiListUseKey", { name: src.label })).onClick(() => {
+            ctx.store.aiList?.().copyKey(src.id, offers!.to);
+            ctx.redraw();
+          }),
+        );
       s.addButton((b) => {
         remove = b.buttonEl;
         b.setButtonText(tr("setRemove")).onClick(() => store(""));

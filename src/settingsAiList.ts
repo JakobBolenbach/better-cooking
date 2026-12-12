@@ -32,11 +32,27 @@ export interface AiListApi {
   leave(): void;
   canAdd(): boolean;
   add(): Promise<unknown>;
+  /** Copies an AI (and its key on this device) and chooses the copy for editing; its id, or undefined (limit, unknown id). */
+  duplicate(id: string): Promise<string | undefined>;
   edit(id: string): void;
   setDefault(id: string): Promise<void>;
   /** False if the secret storage refused to remove the key (nothing else changed then). */
   remove(id: string): Promise<boolean>;
   copyKey(from: string, to: string): boolean;
+}
+
+/**
+ * The AIs whose key the key field of the edited AI may offer ("Use the key of …"): those of the same address origin with a
+ * key on this device, but only while the edited AI has no usable key (none saved, or one that does not fit). `to` is the AI
+ * the key goes to.
+ */
+export function keyOffers(
+  api: AiListApi | undefined,
+  keySaved: boolean,
+): { to: string; sources: { id: string; label: string }[] } {
+  const to = api?.editing() ?? "";
+  const row = api?.rows().find((r) => r.id === to);
+  return { to, sources: row && (!keySaved || row.keyWarn) ? row.sources : [] };
 }
 
 const KEY_LINE = {
@@ -60,6 +76,7 @@ export type AiListService = Pick<
   | "keySources"
   | "canAdd"
   | "add"
+  | "duplicate"
   | "edit"
   | "setDefault"
   | "remove"
@@ -101,6 +118,12 @@ export function aiListApi(svc: AiListService, failed: (message: string) => void 
     leave: () => svc.stopEditing(),
     canAdd: () => svc.canAdd(),
     add: () => svc.add(),
+    duplicate: async (id) => {
+      const done = await svc.duplicate(id);
+      // The copy exists either way; a refusal of the secret storage is told (an AI without a key has nothing to copy).
+      if (done && !done.keyCopied && svc.keyState(id) === "ok") tell(false, "setSecretFailed");
+      return done?.id;
+    },
     edit: (id) => svc.edit(id),
     setDefault: (id) => svc.setDefault(id),
     remove: async (id) => tell(await svc.remove(id), "aiListRemoveFailed"),

@@ -231,6 +231,21 @@ export function newProfile(profiles: readonly AiProfile[], random: () => number 
   return { ...profileFromFlat(NO_FLAT_AI, id), name: "" };
 }
 
+/**
+ * A copy of a profile for "Duplicate": the same name, provider, address, model and picture settings under a new id (never
+ * `main`, that id belongs to the first AI), or undefined for an id that is not in the list. Equal names are told apart by the
+ * list (`profileLabels`).
+ */
+export function duplicateProfile(
+  profiles: readonly AiProfile[],
+  id: string,
+  random: () => number = Math.random,
+): AiProfile | undefined {
+  const from = profiles.find((p) => p.id === id);
+  if (!from) return undefined;
+  return { ...from, id: newProfileId(profiles.map((p) => p.id).concat(MAIN_ID), random) };
+}
+
 /** The list without a profile, as a patch (the default moves to the first remaining one). */
 export const removedPatch = (s: { aiProfiles?: AiProfile[]; aiDefault: string }, id: string) =>
   listPatch(

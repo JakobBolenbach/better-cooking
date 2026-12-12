@@ -61,6 +61,27 @@ describe("what the step shows", () => {
     await g.click("Confirm");
     expect(h2.confirmKey).toHaveBeenCalledTimes(1);
   });
+  it("offers the key of another AI of the same address; a click takes it over and finishes the step", async () => {
+    const useKeyOf = vi.fn(() => Promise.resolve(true));
+    const h2 = await toAi({ ai: summary({ sources: [{ id: "main", label: "Gemini" }] }), useKeyOf });
+    await g.click("Use the key of Gemini");
+    expect(useKeyOf).toHaveBeenCalledWith("main", { preset: "openai", key: "", model: "gpt" });
+    expect(h2.useAi).toHaveBeenCalledTimes(1);
+    expect(g.text()).not.toContain("Use the key of Gemini");
+  });
+  it("offers nothing when a key is saved or no AI has one for this address", async () => {
+    await toAi({ ai: summary({ state: "ok", ready: true, sources: [{ id: "main", label: "Gemini" }] }) });
+    expect(g.text()).not.toContain("Use the key of");
+  });
+  it("stays on the step and says so when the key could not be taken over", async () => {
+    const h2 = await toAi({
+      ai: summary({ sources: [{ id: "main", label: "Gemini" }] }),
+      useKeyOf: vi.fn(() => Promise.resolve(false)),
+    });
+    await g.click("Use the key of Gemini");
+    expect(h2.useAi).not.toHaveBeenCalled();
+    expect(g.text()).toContain("could not be saved");
+  });
   it("a server of one's own is set up in the settings", async () => {
     const h2 = await toAi({ ai: summary({ preset: "other", needsKey: false, ready: true }) });
     expect(g.text()).toContain("You set up your own server in the settings.");

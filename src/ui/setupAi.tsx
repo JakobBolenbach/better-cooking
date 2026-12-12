@@ -44,6 +44,15 @@ export function AiStep(p: StepProps) {
     if (ok) p.onNext();
     else setResult({ ok: false, message: tr(p.alone ? "setupAiNotReadyAlone" : "setupAiNotReady") });
   };
+  // Another AI of the same address has a key here: it can be taken over instead of typing one.
+  const offers = needsKey && keyState !== "ok" && !other ? (cand.sources ?? []) : [];
+  const takeKey = async (from: string) => {
+    setBusy(true);
+    const ok = (await h.useKeyOf?.(from, draft)) ?? false;
+    setBusy(false);
+    if (ok) await use();
+    else setResult({ ok: false, message: tr("setSecretFailed", { name: specName(AI_KEY_ID) }) });
+  };
   const options = AI_PRESETS.filter((x) => x.id !== OTHER_PRESET || ai.preset === OTHER_PRESET).map(
     (x) => [x.id, presetName(x)] as [string, string],
   );
@@ -92,6 +101,13 @@ export function AiStep(p: StepProps) {
               </button>
             </p>
           )}
+          {offers.map((s) => (
+            <p key={s.id}>
+              <button type="button" class="rz-knopf rz-knopf-klein" disabled={busy} onClick={() => void takeKey(s.id)}>
+                {tr("aiListUseKey", { name: s.label })}
+              </button>
+            </p>
+          ))}
           {needsKey && (
             <label class="rz-feld">
               <span class="rz-feld-name">{specName(AI_KEY_ID)}</span>

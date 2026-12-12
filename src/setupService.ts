@@ -113,6 +113,12 @@ export class SetupService {
           host: use.host,
           ready: p.aiService.ready(editing()),
           model: edited().aiModel,
+          sources: aiKeyNeeded(fields)
+            ? p.aiService.keySources(editing(), aiOf(fields)).map((id) => ({
+                id,
+                label: p.aiService.labels().get(id) ?? id,
+              }))
+            : [],
         };
       },
       wholeGuide: () => p.aiService.stopEditing(),
@@ -136,6 +142,14 @@ export class SetupService {
       confirmKey: () => {
         p.aiService.bindAiKey(true, editing());
         void p.save({});
+      },
+      useKeyOf: async (from, draft) => {
+        const id = editing();
+        const write = aiPresetWrite(edited(), draft);
+        if (write) await p.aiService.saveFlat(id, write);
+        const ok = p.aiService.copyKey(from, id);
+        if (!ok) new Notice(tr("setSecretFailed", { name: tr("setAiKey") }));
+        return ok;
       },
       testAi: (draft) => p.aiService.testAi({ fields: aiCandidate(edited(), draft), key: draft.key }, editing()),
       useAi: async (draft, o) => {

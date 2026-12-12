@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **A second AI of the same provider: Duplicate, and "Use the key of …" where the key is asked (#571, ADR 0022).** The button **Use the key of …** showed only in the row of an AI that was already set up and had no key, so a new AI never had it. Every row of **My AIs** now has **Duplicate** (while fewer than 5 AIs): a copy with the same provider, address, model and picture settings, the key copied on this device into the copy's own slot (never shared), chosen for editing, so only the model is left to change; equal names get a model or a number as before. The key field in Obsidian's settings and the key step of **Change AI** offer **Use the key of …** too when another AI of the same address has a key here; in the guide it takes the key over and finishes the step.
 - **A price fetch cut at the request limit or cancelled keeps what it knew about the items it never asked (#483).** Experimental price comparison: a run that stopped part way through the regular prices (a spent request limit, a cancel, a lost connection) used to forget the remembered "not found" of every item on the list, also of those it never got to, so the next run asked them all again (at REWE and Globus one request per item). Now only the items whose answer was read count as asked; an answer that could not be read counts as not asked.
 
 ## [1.3.0] - 2026-12-10

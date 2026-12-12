@@ -12,6 +12,7 @@ import {
   keptKeyProfile,
   mirrorOf,
   newProfile,
+  duplicateProfile,
   newProfileId,
   profileOfSecret,
   profileFromFlat,
@@ -62,6 +63,18 @@ describe("ids and stored names", () => {
     const next = newProfile([profileFromFlat(gemini, MAIN_ID)]);
     expect(next.id).not.toBe(MAIN_ID);
     expect(profileIdValid(next.id)).toBe(true);
+  });
+
+  it("copies a profile under a new id that is never main, and nothing for an unknown id", () => {
+    const list = [{ ...profileFromFlat(gemini, "main"), name: "Mine" }, profileFromFlat(gemini, "ab12cd34")];
+    const copy = duplicateProfile(list, "ab12cd34")!;
+    expect(copy).toEqual({ ...list[1], id: copy.id });
+    expect(profileIdValid(copy.id)).toBe(true);
+    expect([MAIN_ID, "ab12cd34"]).not.toContain(copy.id);
+    expect(duplicateProfile(list, "main")?.name).toBe("Mine");
+    // Even when `main` was removed, its id is not handed out again.
+    expect(duplicateProfile([list[1]], "ab12cd34")!.id).not.toBe(MAIN_ID);
+    expect(duplicateProfile(list, "zzzzzzzz")).toBeUndefined();
   });
 
   it("tells the profile a secret belongs to, and none for any other secret", () => {
