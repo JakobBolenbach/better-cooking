@@ -27,7 +27,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookAiRead: "Read with my AI",
   cookAiReading: "AI is reading …",
   cookAiNote: "Sends the text to the AI you set up, when you click.",
-  cookAiNoteChosen: "Sends the text to the chosen AI, when you click.",
+  cookAiNoteChosen: "Sends the text to {name}, when you click.",
   cookAiBad: "The AI's answer was no list of ingredients. Try again.",
   cookAiFailed: "The AI could not be asked. Try again.",
   cookAiSame: "Your AI reads the same as the plugin.",

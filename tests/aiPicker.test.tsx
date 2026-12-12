@@ -152,6 +152,14 @@ describe("What can I cook?", () => {
     );
     expect(g.root.querySelectorAll("select")).toHaveLength(1);
     expect(g.root.querySelector(".rz-da-ideen select")).not.toBeNull();
+    expect(g.root.querySelector(".rz-da-ideen select")!.getAttribute("aria-label")).toBe("With which AI to suggest?");
+    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
+    await act(() => {
+      box.value = "an egg";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenCalledWith(["egg"], [], ID_A);
   });
 });
 
@@ -184,6 +192,52 @@ describe("a choice changed in another open view", () => {
     expect(picker()!.value).toBe(ID_B);
     await g.click("Read with my AI");
     expect(read).toHaveBeenCalledWith("an egg", ID_B);
+  });
+});
+
+describe("ideas and a choice changed in another open view", () => {
+  it("draws again at the first click of Suggest recipes and More suggestions and of Save as recipe, then sends the new AI", async () => {
+    const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
+    const idea = { title: "One", description: "d", uses: ["egg"], missing: [] };
+    const suggest = vi.fn(async () => ({ ok: true as const, ideas: [idea] }));
+    const save = vi.fn(async () => ({ ok: true, path: "Recipes/N.md" }));
+    await act(() =>
+      render(
+        h(CookPage, {
+          recipes: [],
+          onRecipe: vi.fn(),
+          onShop: vi.fn(),
+          onBack: vi.fn(),
+          read: vi.fn(async () => ({ ok: true as const, items: ["egg"] })),
+          ideas: { suggest, save },
+          aiChoice: host.api("cook"),
+        }),
+        g.root,
+      ),
+    );
+    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
+    await act(() => {
+      box.value = "an egg";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const note = () => g.root.querySelector("#rz-da-ideen-hinweis")!.textContent;
+    expect(note()).toContain(`to AI ${ID_A},`);
+    // The first click only draws again (nothing sent, the new AI shown and named); the second one sends it.
+    const staleThenSend = async (button: string, kept: string) => {
+      host.kept.cook = kept;
+      const before = suggest.mock.calls.length + save.mock.calls.length;
+      await g.click(button);
+      expect(suggest.mock.calls.length + save.mock.calls.length).toBe(before);
+      expect(picker()!.value).toBe(kept);
+      expect(note()).toContain(`to AI ${kept},`);
+      await g.click(button);
+    };
+    await staleThenSend("Suggest recipes", ID_B);
+    expect(suggest).toHaveBeenLastCalledWith(["egg"], [], ID_B);
+    await staleThenSend("More suggestions", ID_A);
+    expect(suggest).toHaveBeenLastCalledWith(["egg"], ["One"], ID_A);
+    await staleThenSend("Save as recipe", ID_B);
+    expect(save).toHaveBeenCalledWith(idea, ID_B);
   });
 });
 

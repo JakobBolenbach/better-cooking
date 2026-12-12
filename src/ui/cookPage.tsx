@@ -13,8 +13,8 @@ import { tr } from "../i18n";
 import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
-import { CookIdeas, COOK_PICK_ID, type CookIdeasApi } from "./cookIdeas";
-import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
+import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
+import { AiPicker, COOK_PICK_ID, describedBy, pickedName, pickReason, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useCookAiRead, type CookRead } from "./cookAiRead";
 
 export type { CookRead };
@@ -160,13 +160,15 @@ export function CookPage(p: {
             type="button"
             class={ai.primary ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
             aria-disabled={ai.busy}
-            aria-describedby={describedBy("rz-da-ki-hinweis", pickHint(choice.pick, COOK_PICK_ID))}
+            aria-describedby={describedBy("rz-da-ki-hinweis", pickReason(choice.pick, COOK_PICK_ID))}
             onClick={() => void ai.readWithAi()}
           >
             {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
           </button>
           <span id="rz-da-ki-hinweis" class="rz-leise">
-            {tr(choice.pick && choice.pick.show !== "none" ? "cookAiNoteChosen" : "cookAiNote")}
+            {pickedName(choice.pick)
+              ? tr("cookAiNoteChosen", { name: pickedName(choice.pick) ?? "" })
+              : tr("cookAiNote")}
           </span>
         </div>
       )}
@@ -223,6 +225,7 @@ export function CookPage(p: {
           );
         })}
       </ul>
+      {/* Without "Read with my AI" (the host gives both, this is a guard) the one picker moves into the ideas section. */}
       {p.ideas && (
         <CookIdeas api={p.ideas} items={items} choice={choice} picker={!p.read} onOpen={p.onRecipe} say={setSaid} />
       )}
