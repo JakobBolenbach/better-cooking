@@ -65,6 +65,14 @@ export function previewReceiptStart(mode: string | null): ReceiptDraft | undefin
 
 /** The files `?bons=folge` starts a run of several receipts on: two bons, a picture (the offer of the AI), a file nobody can read and a third bon. */
 export function previewReceiptFiles(mode: string | null): PickedFile[] | undefined {
+  if (mode === "folgebilder")
+    return ["bon-montag.png", "bon-dienstag.png", "bon-unscharf.png", "rewe-freitag.pdf", "bon-samstag.png"].map(
+      (name) => ({
+        name,
+        size: 40_000,
+        read: async () => new ArrayBuffer(4),
+      }),
+    );
   if (mode !== "folge") return undefined;
   return ["rewe-montag.pdf", "bon-handy.png", "notizen.txt", "rewe-freitag.pdf", "bon-samstag.pdf"].map((name) => ({
     name,
@@ -126,8 +134,13 @@ export function previewReceipts(o: {
             model: "gemini-3.5-flash-lite",
             unsure: false,
           },
-    readWithAi: async (_source, aiId) => {
+    readWithAi: async (source, aiId) => {
       if (aiId) toast(`KI: ${aiId}`);
+      // ?bons=folgebilder: each request takes a moment, and one picture is unreadable (it stays with its own offer).
+      if (o.mode === "folgebilder") {
+        await new Promise((r) => window.setTimeout(r, 1500));
+        if (source.name === "bon-unscharf.png") return { ok: false, message: "The AI did not answer in time." };
+      }
       return { ok: true, draft: { ...draftOf(REWE_BON, false), source: "ai-photo" } };
     },
     readText: async (text) => {

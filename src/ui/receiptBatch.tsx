@@ -1,6 +1,7 @@
 // Several receipts at once (ADR 0014, issue #551): the files are read one after the other, each when it is its turn (route 1, local, no request), and the
 // review steps through them ("Receipt 2 of 5") with Save and Skip. A receipt that was not read here (a picture, a PDF without text) stands in the run with the
-// offer of the own AI; that is its own click with the text before it, and nothing is sent for the other receipts. At the end a summary. The state of the
+// offer of the own AI: its own click with the text before it, or, where later pictures wait too, the one click "Read all N with my AI" (#594), which sends one
+// request per receipt one after the other and shows "The AI is reading receipt n of N" with Stop; nothing is sent without a click. At the end a summary. The state of the
 // run is src/ui/useBatchRun.ts, what a receipt became is src/receiptBatch.ts. Part of src/ui/receiptsPage.tsx.
 import { useEffect, useRef } from "preact/hooks";
 import { tr } from "../i18n";
@@ -36,7 +37,8 @@ export function ReceiptBatch(p: {
   // Esc ends the run in every phase of it (with the question first after corrections in a review); on the summary it does what it does elsewhere.
   // The handler is read from the latest render (a turn or a replaced review made an older one stale), registered once per run.
   const esc = useRef(() => {});
-  esc.current = () => (out.asking ? out.leaveProps.keep() : review ? out.leave("stop") : run.stop());
+  esc.current = () =>
+    run.leaving ? run.keepGoing() : out.asking ? out.leaveProps.keep() : review ? out.leave("stop") : run.stop();
   useEffect(() => {
     p.registerBack?.(run.done ? null : () => esc.current());
     return () => p.registerBack?.(null);
@@ -44,10 +46,13 @@ export function ReceiptBatch(p: {
   // The progress line takes the focus when the turn or its state moves on, the summary its heading, so that a screen reader and the keyboard start there.
   const head = useRef<HTMLParagraphElement>(null);
   const moved = useRef(false);
+  const stopping = phase?.kind === "collect" && phase.stopping;
   useEffect(() => {
     if (moved.current && !run.done) head.current?.focus();
     moved.current = true;
-  }, [index, phase?.kind]);
+  }, [index, phase?.kind, stopping]);
+  // What one click on the offer covers (this receipt and the later pictures); the offer shows the button from two on.
+  const allCount = phase?.kind === "offer" ? run.aiTurns().length : 0;
   const wide = `rz-uebersicht rz-seite-schmal rz-bon-seite${review ? " rz-bon-pruefung" : ""}`;
   if (!phase || !file)
     return (
@@ -71,14 +76,33 @@ export function ReceiptBatch(p: {
       />
       <p class="rz-bon-folge" role="status" tabIndex={-1} ref={head}>
         <strong>
-          {tr(phase.kind === "reading" ? "receiptsBatchReading" : "receiptsBatchOf", { n: index + 1, total })}
+          {phase.kind === "collect"
+            ? tr("receiptsBatchAllProgress", { n: phase.at + 1, total: phase.of })
+            : tr(phase.kind === "reading" ? "receiptsBatchReading" : "receiptsBatchOf", { n: index + 1, total })}
         </strong>
-        <span class="rz-leise">{file.name}</span>
+        <span class="rz-leise">{phase.kind === "collect" ? phase.name : file.name}</span>
       </p>
       {p.rest.length > 0 && (
         <p class="rz-leise">
           {tr("receiptsBatchCapped", { max: total, total: total + p.rest.length, left: p.rest.length })}
         </p>
+      )}
+      {run.leaving && (
+        <div
+          class="rz-hinweis rz-hinweis-warn"
+          role="alertdialog"
+          aria-label={tr("receiptsBatchLeaveAsk", { count: run.readCount })}
+        >
+          <p>{tr("receiptsBatchLeaveAsk", { count: run.readCount })}</p>
+          <div class="rz-bon-wahl">
+            <button type="button" class="rz-knopf" onClick={() => run.stop(true)}>
+              {tr("receiptsBatchLeaveYes")}
+            </button>
+            <button type="button" class="rz-knopf rz-knopf-haupt" onClick={run.keepGoing}>
+              {tr("receiptsBatchLeaveKeep")}
+            </button>
+          </div>
+        </div>
       )}
       {phase.kind === "offer" && (
         <BatchOffer
@@ -89,7 +113,18 @@ export function ReceiptBatch(p: {
           onDraft={run.guard((draft) => run.setPhase({ kind: "review", draft, n: 0 }))}
           onSkip={run.skip}
           onBusy={run.busy}
+          all={allCount > 1 ? { count: allCount, onReadAll: run.guard(run.readAll) } : undefined}
         />
+      )}
+      {phase.kind === "collect" && (
+        <div class="rz-bon-import">
+          <p class="rz-leise" role="status">
+            {tr(phase.stopping ? "receiptsBatchAllStopping" : "receiptsBatchAllWait")}
+          </p>
+          <button type="button" class="rz-knopf rz-bon-anhalten" disabled={phase.stopping} onClick={run.stopAll}>
+            {tr("receiptsBatchAllStop")}
+          </button>
+        </div>
       )}
       {review && (
         <ReceiptReview

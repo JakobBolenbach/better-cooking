@@ -306,7 +306,7 @@ describe("the AI chosen at the click", () => {
         s.dispatchEvent(new Event("change", { bubbles: true }));
       });
     await pick("bbbbbbbb");
-    await tap("Read with my AI");
+    await tap("Read only this receipt");
     await tap("Skip");
     await pick("aaaaaaaa");
     await tap("Read with my AI");

@@ -1,6 +1,7 @@
 // One receipt of a run of several (issue #551) that was not read here (a picture, or a PDF without readable text): the card of the file with "Skip", the
-// same offer as for a single receipt (the text before the click names the provider, the choice of the AI) and the click on "Read with my AI". One request
-// per click and per receipt: nothing is sent for the others (ADR 0014 route 2). Part of src/ui/receiptBatch.tsx.
+// same offer as for a single receipt (the text before the click names the provider, the choice of the AI) and the click on "Read with my AI". Where more than
+// one receipt of the run waits for the AI, "Read all N with my AI" is the one main button and this receipt alone a plain one (`ReceiptAiBox` `all`, #594).
+// One request per receipt in every case, only after a click (ADR 0014 route 2). Part of src/ui/receiptBatch.tsx.
 import { tr } from "../i18n";
 import { visionBlock } from "../receiptsAi";
 import type { AiSource, ReceiptDraft } from "../receiptsService";
@@ -20,6 +21,8 @@ export function BatchOffer(p: {
   onSkip: () => void;
   /** A request is on its way (true) or over: the run does not move on meanwhile. */
   onBusy: (busy: boolean) => void;
+  /** More than one receipt of the run waits for the AI (this one and later pictures): how many, and the click that asks all of them (`aiId` is the AI chosen at that click). */
+  all?: { count: number; onReadAll: (source: AiSource, aiId: string | undefined) => void };
 }) {
   const { busy, message, run } = useAiRead(p.api.readWithAi, p.onBusy);
   const aiPick = useAiPick(p.api.aiChoice);
@@ -35,14 +38,20 @@ export function BatchOffer(p: {
       {p.note.text && (
         <p class={p.note.quiet ? "rz-leise rz-bon-gewaehlt-hinweis" : "rz-hinweis rz-hinweis-warn"}>{p.note.text}</p>
       )}
-      {!visionBlock(ai) && <p class="rz-leise">{tr("receiptsBatchAiEach")}</p>}
+      {!visionBlock(ai) && !p.all && <p class="rz-leise">{tr("receiptsBatchAiEach")}</p>}
       {message && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />
           {message}
         </p>
       )}
-      <ReceiptAiBox info={ai} ai={aiPick} busy={busy} onRead={(aiId) => void run(p.source, aiId, p.onDraft)} />
+      <ReceiptAiBox
+        info={ai}
+        ai={aiPick}
+        busy={busy}
+        onRead={(aiId) => void run(p.source, aiId, p.onDraft)}
+        all={p.all && { count: p.all.count, onReadAll: (aiId) => p.all?.onReadAll(p.source, aiId) }}
+      />
     </div>
   );
 }

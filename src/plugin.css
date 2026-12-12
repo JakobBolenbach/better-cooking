@@ -6363,3 +6363,7 @@ h2.rz-bon-folge-titel {
   outline: 2px solid var(--k-akzent);
   outline-offset: 2px;
 }
+/* "Stop" of a run of requests: as wide as its text, not the width of the page. */
+.rz-bon-anhalten {
+  align-self: flex-start;
+}
