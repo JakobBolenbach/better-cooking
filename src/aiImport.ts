@@ -21,21 +21,13 @@ import { TRANSLATE_INSTRUCTIONS, translationFromAnswer, translationMaterial } fr
 import { feedbackPrompt, type FeedbackRequest } from "./feedback";
 import { testOutcome, testPrecheck, testRequest, testUnreachable, type TestResult } from "./aiTest";
 import type { KeyUse } from "./aiKeyBinding";
-import { tr, type Lang } from "./i18n";
+import { tr } from "./i18n";
 import { isPublicAddress } from "./network";
 import { within } from "./timeLimit";
-import { haveFromAnswer, haveInstructions, haveMaterial } from "./haveAi";
+import { cookFromAnswer, cookInstructions, cookMaterial } from "./cookAi";
 import { errorText } from "./failedText";
 import { isSuggested } from "./readWay";
-import {
-  ideasFromAnswer,
-  imageQueryOf,
-  saveMaterial,
-  SAVE_INSTRUCTIONS,
-  SUGGEST_INSTRUCTIONS,
-  suggestMaterial,
-  type Idea,
-} from "./suggestAi";
+import { imageQueryOf, saveMaterial, SAVE_INSTRUCTIONS, type Idea } from "./suggestAi";
 
 export interface AiSource {
   /** Address of a page; its HTML if it was already loaded. */
@@ -215,31 +207,21 @@ export async function translateWithAi(
   });
 }
 
-/** "What can I cook?" (#249): the ingredients on hand named in a typed or dictated text, read by the own AI. Only on a click. */
-export async function haveWithAi(
-  ai: AiSettings,
-  key: string | null,
-  text: string,
-  lang: Lang,
-): Promise<{ ok: true; items: string[] } | { ok: false; message: string }> {
-  const answer = await ask(ai, key, haveMaterial(text), haveInstructions(lang));
-  if (!answer.ok) return answer;
-  const r = haveFromAnswer(answer.text);
-  return "error" in r ? { ok: false, message: r.error } : { ok: true, items: r.items };
-}
-
-/** "What can I cook?" (#249): recipe ideas for the ingredients on hand, without the titles in `given`. Only on a click. */
+/**
+ * "What can I cook?" (#593): one request that reads the ingredients out of the text and suggests recipe ideas, without the
+ * titles in `given`. Only on a click.
+ */
 export async function suggestWithAi(
   ai: AiSettings,
   key: string | null,
-  items: string[],
+  text: string,
   lang: NoteLang,
   given: string[],
-): Promise<{ ok: true; ideas: Idea[] } | { ok: false; message: string }> {
-  const answer = await ask(ai, key, suggestMaterial(items, lang, given), SUGGEST_INSTRUCTIONS);
+): Promise<{ ok: true; items: string[]; ideas: Idea[] } | { ok: false; message: string }> {
+  const answer = await ask(ai, key, cookMaterial(text, given), cookInstructions(lang));
   if (!answer.ok) return answer;
-  const r = ideasFromAnswer(answer.text, items, given);
-  return "error" in r ? { ok: false, message: r.error } : { ok: true, ideas: r.ideas };
+  const r = cookFromAnswer(answer.text, given);
+  return "error" in r ? { ok: false, message: r.error } : { ok: true, items: r.items, ideas: r.ideas };
 }
 
 /**

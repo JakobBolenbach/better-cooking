@@ -13,7 +13,7 @@
 // ?bons=1 opens the page "Receipts" (bons=pruefen|abweichung|ki|ohnedatum|original|penny|allgemein|preisbuch: the review of an invented bon; bons=bild: the vault picker gives a picture and the page offers the AI route; bons=keineki: the same without an AI; bons=folge: a run of five files, with a picture for the AI and a file that cannot be read; with ?kis=1|2|3 the box offers the choice of the AI, &kibild=nein|unsicher|keine for models that take no or maybe no pictures; see dev/previewReceipts.ts and dev/previewAiChoice.ts).
 // ?verlauf=1 opens the page "Purchase history" with a year of invented receipts (verlauf=leer|hinweise|lade|lesen, see dev/previewReceiptHistory.ts).
 // ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz|light: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
-// ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Read with my AI" and "Ideas from your AI" (#249).
+// ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Suggest recipes" with the ideas (#249, #593).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { previewAiChoice, previewReceiptAi } from "./previewAiChoice";
 import { h, render } from "preact";
@@ -62,7 +62,6 @@ import { isRinging } from "../src/timers";
 import { BUBBLE_KEY } from "../src/timerBubble";
 import { createResume } from "../src/cookingResume";
 import { previewIdeas } from "./previewIdeas";
-import { haveItems } from "../src/haveText";
 import { previewDelete } from "./previewDelete";
 import { previewEdit } from "./previewEdit";
 import { previewFeedback } from "./previewFeedback";
@@ -633,22 +632,7 @@ function renderPreview() {
       canTranslate: true,
       // ?kis=1|2|3 (&kinur=1): the choice of the own AI beside the buttons of the import (?import=1), "Fetch again" (&keinedaten=1), feedback, the translation and "What can I cook?" (ADR 0022).
       aiChoice: previewAiChoice(Number(q.get("kis")) || 0, q.has("kinur"), q.get("kibild")),
-      // ?ki=1: "Read with my AI" on "What can I cook?" (the preview has no AI: it answers with the offline reading plus an egg, ?ki=fehler fails).
-      cookRead: q.has("ki")
-        ? (text: string) =>
-            new Promise<{ ok: true; items: string[] } | { ok: false; message: string }>((resolve) =>
-              window.setTimeout(
-                () =>
-                  resolve(
-                    q.get("ki") === "fehler"
-                      ? { ok: false, message: "The AI answered with an error (HTTP 429). Try again later." }
-                      : { ok: true, items: [...haveItems(text), "egg"] },
-                  ),
-                700,
-              ),
-            )
-        : undefined,
-      // ?ki=1: "Ideas from your AI" too (fake ideas, three per click; "Save as recipe" adds a note; ?ki=fehler fails).
+      // ?ki=1: "Suggest recipes" on "What can I cook?" (no AI in the preview: the ingredients are the offline reading plus an egg, fake ideas, three per click; "Save as recipe" adds a note; ?ki=fehler fails).
       cookIdeas: q.has("ki") ? previewIdeas(q.get("ki") === "fehler", () => texts, renderPreview) : undefined,
       // No AI in the preview: copy the recipe as a "translation" so the language switch can be tried.
       onTranslate: (path: string, language: string) => {

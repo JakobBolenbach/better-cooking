@@ -17,7 +17,7 @@ import type { SettingsStart } from "../settingsCategories";
 import type { ShoppingUi } from "./shoppingUi";
 import { SetupPage, type SetupPageProps } from "./setupPage";
 import { SettingsPage } from "./settingsPage";
-import { CookPage, type CookRead } from "./cookPage";
+import { CookPage } from "./cookPage";
 import { DEFAULTS } from "../settings";
 import { StoresPage } from "./storesPage";
 import { ShopPlanPage } from "./shopPlanPage";
@@ -103,9 +103,7 @@ export interface SubPageProps {
   receiptsStartFiles?: PickedFile[];
   /** The choice of the own AI at an action, per kind (ADR 0022); unset without a plugin (then the plugin's own rule applies). */
   aiChoice?: (kind: AiKind) => AiChoiceApi;
-  /** "Read with my AI" on the page "What can I cook?" (#249); unset without an own AI. */
-  cookRead?: CookRead;
-  /** "Ideas from your AI" on that page (#249); unset without an own AI. */
+  /** "Suggest recipes" on the page "What can I cook?" (#249, #593); unset without an own AI. */
   cookIdeas?: CookIdeasApi;
   /** Plans a recipe on a day for a factor of its servings; `onPage`: from the meal plan page. */
   onPlan: (path: string, date: string, factor: number, onPage?: boolean) => void;
@@ -263,7 +261,6 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         recipes={p.originals}
         onRecipe={p.onRecipe}
         onShop={p.onShop}
-        read={p.cookRead}
         ideas={p.cookIdeas}
         aiChoice={p.aiChoice?.("cook")}
         onBack={p.onBack}
