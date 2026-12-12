@@ -14,7 +14,8 @@ import { makeNoteFormat } from "../src/noteFormat";
 import { setLanguage } from "../src/i18n";
 import { aiListApi } from "../src/settingsAiList";
 import { aiListRow } from "../src/settingsAiListTab";
-import { secretRow, type RowContext } from "../src/settingsRows";
+import { aiKeyRow } from "../src/settingsAi";
+import type { RowContext } from "../src/settingsRows";
 import { fakeStore } from "./settingsStoreFake";
 
 installDomPolyfill();
@@ -77,6 +78,7 @@ function setup() {
   let afterRedraw = () => undefined as unknown;
   const ctx = {
     store,
+    refresh: () => undefined,
     redraw: () => {
       redraws++;
       afterRedraw();
@@ -98,6 +100,7 @@ function setup() {
   return {
     svc,
     ctx,
+    local,
     onRedraw: (f: () => unknown) => (afterRedraw = f),
     secrets,
     lock,
@@ -188,25 +191,60 @@ describe("the list in the settings tab", () => {
     expect(t.buttons().some((b) => b.textContent === "Duplicate")).toBe(false);
   });
 
-  it("offers Use the key of … in the key field of the edited AI, also for one without a provider of its own yet", async () => {
+  const keyRow = (t: ReturnType<typeof setup>) => {
+    const s = new Setting(t.container);
+    aiKeyRow(t.ctx).render(s as never);
+    return s;
+  };
+  const offers = (s: Setting) => s.controls.filter((c) => c.text?.startsWith("Use the key of"));
+
+  it("offers Use the key of … in the key field of the edited AI once it has the address of an AI with a key", async () => {
     const t = setup();
     await t.svc.add();
-    // A new AI has no address: nothing to offer. Once it has the address of the first AI, the key field offers its key.
-    const row = () => secretRow(t.ctx, "better-cooking-ai-key", "AI key", "", "sk-");
-    const s1 = new Setting(t.container);
-    row().render(s1 as never);
-    expect(s1.controls.map((c) => c.text ?? "").filter((x) => x.startsWith("Use the key"))).toEqual([]);
+    // A new AI has no address: nothing to offer. With the address of the first AI the key field offers its key.
+    expect(offers(keyRow(t))).toEqual([]);
     await t.svc.saveFlat(t.svc.editingId(), {
       aiPreset: "gemini",
       aiProvider: "openai",
       aiEndpoint: gemini.aiEndpoint,
     });
-    const s2 = new Setting(t.container);
-    row().render(s2 as never);
-    const use = s2.controls.find((c) => c.text?.startsWith("Use the key of"))!;
-    expect(use.text).toBe("Use the key of Google Gemini (gemini-flash)");
-    await use.fire();
+    const use = offers(keyRow(t));
+    expect(use.map((c) => c.text)).toEqual(["Use the key of Google Gemini (gemini-flash)"]);
+    await use[0].fire();
     expect(t.secrets.get(`better-cooking-ai-key-${t.svc.editingId()}`)).toBe("k1");
+    expect(t.redraws()).toBe(1);
+  });
+
+  it("offers it over a key for another address, never over an unconfirmed one or a saved one", async () => {
+    const t = setup();
+    await t.svc.add();
+    const id = t.svc.editingId();
+    await t.svc.saveFlat(id, { aiPreset: "gemini", aiProvider: "openai", aiEndpoint: gemini.aiEndpoint, aiModel: "m" });
+    t.secrets.set(`better-cooking-ai-key-${id}`, "old");
+    // Saved but not bound: unconfirmed, it may be a good key.
+    expect(offers(keyRow(t))).toEqual([]);
+    t.local.set(`better-cooking-ai-key-host-${id}`, "https://api.mistral.ai");
+    expect(offers(keyRow(t))).toHaveLength(1);
+    t.local.set(`better-cooking-ai-key-host-${id}`, "https://generativelanguage.googleapis.com");
+    expect(offers(keyRow(t))).toEqual([]);
+  });
+
+  it("draws the tab again after a key was typed, so the offer goes", async () => {
+    const t = setup();
+    const s = keyRow(t);
+    s.controls[0].setValue("sk-typed");
+    s.controls[0].inputEl.dispatchEvent(new Event("change"));
+    expect(t.redraws()).toBe(1);
+  });
+
+  it("offers no key in the list row over an unconfirmed key, and names the Duplicate button like the view", async () => {
+    const t = setup();
+    await t.svc.saveFlat("ab12cd34", { aiPreset: "gemini", aiProvider: "openai", aiEndpoint: gemini.aiEndpoint });
+    t.secrets.set("better-cooking-ai-key-ab12cd34", "unbound");
+    t.draw();
+    expect(t.buttons().some((b) => b.textContent?.startsWith("Use the key of"))).toBe(false);
+    const dup = t.container.querySelector('[data-ki="main"] button[aria-label]');
+    expect(dup?.getAttribute("aria-label")).toBe("Duplicate: Google Gemini (gemini-flash)");
   });
 
   it("offers Use the key of … only for an AI of the same address without a key", async () => {

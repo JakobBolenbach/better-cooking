@@ -6,8 +6,6 @@ import { secretState, settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 import type { SettingsStore } from "./settingsStore";
 import { tr } from "./i18n";
-import { AI_KEY_ID } from "./ai";
-import { keyOffers } from "./settingsAiList";
 
 /** One row: name and description for rendering and search, `render` adds the controls (what it returns is ignored: a
  * `Setting` is thenable, so it must not stand where `void` is expected). */
@@ -76,7 +74,15 @@ export function folderRow(ctx: RowContext): Row {
 }
 
 /** Input for a secret in Obsidian's secret storage: never shown, only replaced or removed. */
-export function secretRow(ctx: RowContext, id: string, name: string, description: string, placeholder: string): Row {
+export function secretRow(
+  ctx: RowContext,
+  id: string,
+  name: string,
+  description: string,
+  placeholder: string,
+  /** More controls between the input and "Remove"; the tab is then drawn again after a key was saved or removed. */
+  extra?: (s: Setting) => void,
+): Row {
   return {
     name,
     desc: description,
@@ -93,6 +99,7 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
         ctx.store.setSecret(id, name, value);
         describe();
         ctx.refresh();
+        if (extra) ctx.redraw();
       };
       s.addText((t) => {
         input = t.inputEl;
@@ -104,15 +111,7 @@ export function secretRow(ctx: RowContext, id: string, name: string, description
           if (v) store(v);
         });
       });
-      // The key of an AI: where another AI of the same address has a key here, offer to use it (#571).
-      const offers = id === AI_KEY_ID ? keyOffers(ctx.store.aiList?.(), ctx.store.secretSaved(id)) : undefined;
-      for (const src of offers?.sources ?? [])
-        s.addButton((b) =>
-          b.setButtonText(tr("aiListUseKey", { name: src.label })).onClick(() => {
-            ctx.store.aiList?.().copyKey(src.id, offers!.to);
-            ctx.redraw();
-          }),
-        );
+      extra?.(s);
       s.addButton((b) => {
         remove = b.buttonEl;
         b.setButtonText(tr("setRemove")).onClick(() => store(""));

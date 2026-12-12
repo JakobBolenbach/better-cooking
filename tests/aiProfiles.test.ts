@@ -65,16 +65,28 @@ describe("ids and stored names", () => {
     expect(profileIdValid(next.id)).toBe(true);
   });
 
-  it("copies a profile under a new id that is never main, and nothing for an unknown id", () => {
+  it("copies a profile under a new id that is never main, with the next free number in its name", () => {
     const list = [{ ...profileFromFlat(gemini, "main"), name: "Mine" }, profileFromFlat(gemini, "ab12cd34")];
     const copy = duplicateProfile(list, "ab12cd34")!;
-    expect(copy).toEqual({ ...list[1], id: copy.id });
+    expect(copy).toEqual({ ...list[1], id: copy.id, name: "Google Gemini 2" });
     expect(profileIdValid(copy.id)).toBe(true);
     expect([MAIN_ID, "ab12cd34"]).not.toContain(copy.id);
-    expect(duplicateProfile(list, "main")?.name).toBe("Mine");
+    expect(duplicateProfile(list, "main")?.name).toBe("Mine 2");
     // Even when `main` was removed, its id is not handed out again.
     expect(duplicateProfile([list[1]], "ab12cd34")!.id).not.toBe(MAIN_ID);
     expect(duplicateProfile(list, "zzzzzzzz")).toBeUndefined();
+  });
+
+  it("takes the first free number, from a numbered source, and keeps the name within its limit", () => {
+    const named = (id: string, name: string) => ({ ...profileFromFlat(gemini, id), name });
+    const list = [named("main", "Kitchen"), named("ab12cd34", "Kitchen 2"), named("cd34ef56", "Kitchen 4")];
+    expect(duplicateProfile(list, "ab12cd34")?.name).toBe("Kitchen 3");
+    const long = [named("main", "x".repeat(40))];
+    const name = duplicateProfile(long, "main")!.name;
+    expect(name.length).toBeLessThanOrEqual(40);
+    expect(name.endsWith(" 2")).toBe(true);
+    // A name of its own that is not set up yet stays empty (the list numbers it).
+    expect(duplicateProfile([{ ...profileFromFlat(NO_FLAT_AI, "main"), name: "" }], "main")?.name).toBe("");
   });
 
   it("tells the profile a secret belongs to, and none for any other secret", () => {

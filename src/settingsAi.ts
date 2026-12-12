@@ -11,10 +11,11 @@ import {
 } from "./aiPresets";
 import type { KeyUse } from "./aiKeyBinding";
 import { presetHint } from "./aiPresetHint";
-import type { Row, RowContext } from "./settingsRows";
+import { secretRow, type Row, type RowContext } from "./settingsRows";
 import { settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 import { tr } from "./i18n";
+import { AI_KEY_ID } from "./ai";
 
 /** The hint under the provider list, drawn from `presetHint` (src/aiPresetHint.ts). */
 function describePreset(
@@ -36,6 +37,33 @@ function describePreset(
   }
   if (hint.link)
     el.createEl("a", { text: hint.link.text, href: hint.link.url, attr: { target: "_blank", rel: "noopener" } });
+}
+
+/**
+ * The key of the AI being edited: the generic secret row, and "Use the key of …" buttons where another AI of the same
+ * address has a key on this device and this AI has none (or one for another address; #571).
+ */
+export function aiKeyRow(ctx: RowContext): Row {
+  const spec = specById(AI_KEY_ID);
+  const api = ctx.store.aiList?.();
+  const row = secretRow(
+    ctx,
+    spec.id,
+    tr(spec.name),
+    settingDesc(spec, ctx.store),
+    spec.type === "secret" ? spec.placeholder : "",
+    (s) => {
+      const offer = api?.keyOffer();
+      for (const src of offer?.sources ?? [])
+        s.addButton((b) =>
+          b.setButtonText(tr("aiListUseKey", { name: src.label })).onClick(() => {
+            api?.copyKey(src.id, offer!.to);
+            ctx.redraw();
+          }),
+        );
+    },
+  );
+  return { ...row, aliases: spec.aliases };
 }
 
 export function testRow(ctx: RowContext): Row {

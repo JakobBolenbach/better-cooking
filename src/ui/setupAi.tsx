@@ -44,14 +44,25 @@ export function AiStep(p: StepProps) {
     if (ok) p.onNext();
     else setResult({ ok: false, message: tr(p.alone ? "setupAiNotReadyAlone" : "setupAiNotReady") });
   };
-  // Another AI of the same address has a key here: it can be taken over instead of typing one.
-  const offers = needsKey && keyState !== "ok" && !other ? (cand.sources ?? []) : [];
-  const takeKey = async (from: string) => {
+  // Another AI of the same address has a key here: it can be taken over instead of typing one. Not over a key that is saved
+  // (an unconfirmed one may be good) and not once something is typed, so the button does what it says.
+  const offers =
+    needsKey && !other && !key.trim() && (keyState === "none" || keyState === "foreign") ? (cand.sources ?? []) : [];
+  const takeKey = async (from: { id: string; label: string }) => {
     setBusy(true);
-    const ok = (await h.useKeyOf?.(from, draft)) ?? false;
+    const ok = await (p.keepWay
+      ? h.useAi({ ...draft, keyFrom: from.id }, { keepWay: true })
+      : h.useAi({ ...draft, keyFrom: from.id }));
     setBusy(false);
-    if (ok) await use();
-    else setResult({ ok: false, message: tr("setSecretFailed", { name: specName(AI_KEY_ID) }) });
+    if (ok) return p.onNext();
+    // One message: the source is no longer allowed for this address, or the secret storage refused (the settings stay as they were).
+    const allowed = (h.ai(preset).sources ?? []).some((x) => x.id === from.id);
+    setResult({
+      ok: false,
+      message: allowed
+        ? tr("setSecretFailed", { name: specName(AI_KEY_ID) })
+        : tr("setupAiKeyGone", { name: from.label }),
+    });
   };
   const options = AI_PRESETS.filter((x) => x.id !== OTHER_PRESET || ai.preset === OTHER_PRESET).map(
     (x) => [x.id, presetName(x)] as [string, string],
@@ -103,7 +114,7 @@ export function AiStep(p: StepProps) {
           )}
           {offers.map((s) => (
             <p key={s.id}>
-              <button type="button" class="rz-knopf rz-knopf-klein" disabled={busy} onClick={() => void takeKey(s.id)}>
+              <button type="button" class="rz-knopf rz-knopf-klein" disabled={busy} onClick={() => void takeKey(s)}>
                 {tr("aiListUseKey", { name: s.label })}
               </button>
             </p>

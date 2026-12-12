@@ -66,16 +66,12 @@ export interface SetupHost {
   useNone: () => void;
   /** The saved key is confirmed for the address now in the settings. */
   confirmKey: () => void;
-  /**
-   * "Use the key of {AI}": writes the provider and model of the draft to the AI being set up, copies the key of AI `from` into
-   * its own slot and binds it; false if that was not allowed or the secret storage refused. Nothing else is written.
-   */
-  useKeyOf?: (from: string, draft: AiDraft) => Promise<boolean>;
   /** The connection test for what the draft stands for: one tiny request to its address, only on the button, nothing is saved. */
   testAi: (draft: AiDraft) => Promise<TestResult>;
   /**
    * "Use this AI": saves provider, model and key and makes the own AI the way of importing, but only when it can be used
-   * (a model, and a key typed or saved for that address unless none is needed). False: nothing was written.
+   * (a model, and a key typed, taken over from another AI (`keyFrom`) or saved for that address unless none is needed). False:
+   * nothing was written.
    * `keepWay` (the step opened alone from "Change AI", #219): the way of importing is not touched.
    */
   useAi: (draft: AiDraft, o?: { keepWay?: boolean }) => Promise<boolean>;

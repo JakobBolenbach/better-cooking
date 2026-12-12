@@ -98,11 +98,10 @@ export function previewSettings(o: {
     },
     duplicate: async (id: string) => {
       const copy = ai.canAdd() ? duplicateProfile(profiles(), id) : undefined;
-      if (!copy) return undefined;
+      if (!copy) return { keyCopied: false, keyRefused: false };
       await write(listPatch([...profiles(), copy], settings.aiDefault || copy.id));
       editing = copy.id;
-      const keyCopied = ai.copyKey(id, copy.id);
-      return { id: copy.id, keyCopied };
+      return { id: copy.id, keyCopied: ai.copyKey(id, copy.id), keyRefused: false };
     },
     edit: (id: string) => {
       editing = id;

@@ -271,16 +271,32 @@ export class AiService {
   }
 
   /**
-   * Adds a copy of an AI and chooses it for editing: the same provider, address, model and picture settings, and the key
-   * copied on this device into the copy's own slot (never a shared one, ADR 0022 decision 1). `keyCopied` is false when the
-   * AI had no key bound here (nothing to copy) or the secret storage refused. Undefined at the limit or for an unknown id.
+   * Adds a copy of an AI and chooses it for editing: the same provider, address, model and picture settings under a name
+   * that is free (`duplicateProfile`), and the key copied on this device into the copy's own slot and bound to the same
+   * origin (never a shared slot, ADR 0022 decision 1). The key is written before the profile, so nothing half-made stays:
+   * if the secret storage refuses, no profile is added (`keyRefused`); if the profile cannot be saved, the key is removed
+   * again. `keyCopied` is false when the AI had no key bound here (nothing to copy). `id` is undefined when nothing was
+   * added (at the limit, an unknown id, or a refused key).
    */
-  async duplicate(id: string): Promise<{ id: string; keyCopied: boolean } | undefined> {
+  async duplicate(id: string): Promise<{ id?: string; keyCopied: boolean; keyRefused: boolean }> {
     const copy = this.canAdd() ? duplicateProfile(this.profiles(), id) : undefined;
-    if (!copy) return undefined;
-    await this.p.save(listPatch([...this.profiles(), copy], this.p.settings.aiDefault || copy.id));
+    if (!copy) return { keyCopied: false, keyRefused: false };
+    const key = this.aiKey(id);
+    const origin = keyOrigin(this.ai(id));
+    const slot = secretIdOf(copy.id);
+    if (key && !this.writeSecret(slot, key)) return { keyCopied: false, keyRefused: true };
+    if (key) this.p.app.saveLocalStorage(bindingKeyOf(copy.id), origin || null);
+    try {
+      await this.p.save(listPatch([...this.profiles(), copy], this.p.settings.aiDefault || copy.id));
+    } catch (e) {
+      if (key) {
+        this.writeSecret(slot, "");
+        this.p.app.saveLocalStorage(bindingKeyOf(copy.id), null);
+      }
+      throw e;
+    }
     this.editing = copy.id;
-    return { id: copy.id, keyCopied: this.copyKey(id, copy.id) };
+    return { id: copy.id, keyCopied: !!key, keyRefused: false };
   }
 
   async setDefault(id: string) {
@@ -310,10 +326,19 @@ export class AiService {
       .map((x) => x.id);
   }
 
+  /**
+   * Writes the key of `from` into the slot of `to` without binding it (the guide binds after it saved the address the key
+   * was meant for). `at`: the address `to` is about to get. False if `from` is not a source for that address, or the secret
+   * storage refused.
+   */
+  writeKeyFrom(from: string, to: string, at?: AiSettings): boolean {
+    const key = this.keySources(to, at).includes(from) ? this.aiKey(from) : null;
+    return !!key && this.writeSecret(secretIdOf(to), key);
+  }
+
   /** "Use the key of <other AI>": copies the key into the slot of `to` and binds it there. False if not allowed or refused. */
   copyKey(from: string, to: string): boolean {
-    const key = this.keySources(to).includes(from) ? this.aiKey(from) : null;
-    if (!key || !this.writeSecret(secretIdOf(to), key)) return false;
+    if (!this.writeKeyFrom(from, to)) return false;
     this.bindAiKey(true, to);
     return true;
   }

@@ -231,10 +231,13 @@ export function newProfile(profiles: readonly AiProfile[], random: () => number 
   return { ...profileFromFlat(NO_FLAT_AI, id), name: "" };
 }
 
+/** The name a profile shows when it has none of its own: the suggestion of its preset, or "" while nothing is set up. */
+const shownName = (p: AiProfile): string => p.name || (flatSetUp(flatOf(p)) ? suggestedName(flatOf(p)) : "");
+
 /**
- * A copy of a profile for "Duplicate": the same name, provider, address, model and picture settings under a new id (never
- * `main`, that id belongs to the first AI), or undefined for an id that is not in the list. Equal names are told apart by the
- * list (`profileLabels`).
+ * A copy of a profile for "Duplicate": the same provider, address, model and picture settings under a new id (never `main`,
+ * that id belongs to the first AI) and a name that is free: the source's name with the next free number ("Google Gemini 2").
+ * The source keeps its name (ADR 0022: names are told apart). Undefined for an id that is not in the list.
  */
 export function duplicateProfile(
   profiles: readonly AiProfile[],
@@ -243,7 +246,12 @@ export function duplicateProfile(
 ): AiProfile | undefined {
   const from = profiles.find((p) => p.id === id);
   if (!from) return undefined;
-  return { ...from, id: newProfileId(profiles.map((p) => p.id).concat(MAIN_ID), random) };
+  const base = shownName(from).replace(/ \d+$/, "");
+  const taken = new Set(profiles.map(shownName));
+  let name = "";
+  if (base)
+    for (let n = 2; !name || taken.has(name); n++) name = `${base.slice(0, NAME_MAX - String(n).length - 1)} ${n}`;
+  return { ...from, id: newProfileId(profiles.map((p) => p.id).concat(MAIN_ID), random), name };
 }
 
 /** The list without a profile, as a patch (the default moves to the first remaining one). */

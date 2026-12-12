@@ -48,7 +48,7 @@ function Row(p: {
           </span>
         </span>
       </button>
-      {r.sources.length > 0 && r.key && (
+      {r.sources.length > 0 && (
         <span class="rz-ki-quellen">
           {r.sources.map((s) => (
             <button

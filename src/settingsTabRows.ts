@@ -2,6 +2,7 @@
 // and the few rows that only the tab draws itself (recipe folder with suggestions, provider hint, connection test). The page
 // "Settings" of the view draws the same definitions with src/ui/settingsFields.tsx.
 import type { Setting } from "obsidian";
+import { AI_KEY_ID } from "./ai";
 import { closeSettings } from "./settingsDialog";
 import { CATEGORIES } from "./settingsCategories";
 import {
@@ -14,7 +15,7 @@ import {
   type SettingSpec,
 } from "./settingsSpec";
 import { specsIn } from "./settingsSpecs";
-import { presetRow, testRow } from "./settingsAi";
+import { aiKeyRow, presetRow, testRow } from "./settingsAi";
 import { aiListRow } from "./settingsAiListTab";
 import { folderRow, secretRow, type Group, type Row, type RowContext } from "./settingsRows";
 import { tr } from "./i18n";
@@ -25,6 +26,7 @@ const OWN: Record<string, (ctx: RowContext) => Row> = {
   aiList: aiListRow,
   aiPreset: presetRow,
   aiTest: testRow,
+  [AI_KEY_ID]: aiKeyRow,
 };
 
 type Controls<T extends SettingSpec["type"]> = (

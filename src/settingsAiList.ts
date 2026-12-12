@@ -20,12 +20,14 @@ export interface AiRow {
   keyWarn: boolean;
   isDefault: boolean;
   editing: boolean;
-  /** Other AIs whose key may be copied to this one (same address origin). */
+  /** Other AIs whose key may be copied to this one (same address origin); only while this one has no key or one for another address. */
   sources: { id: string; label: string }[];
 }
 
 export interface AiListApi {
   rows(): AiRow[];
+  /** What the key field of the AI being edited offers: that AI and the AIs whose key may go to it (see `AiRow.sources`). */
+  keyOffer(): { to: string; sources: { id: string; label: string }[] };
   /** The id of the AI the settings rows edit now. */
   editing(): string;
   /** The category is left: the AI rows go back to the default AI. */
@@ -41,19 +43,8 @@ export interface AiListApi {
   copyKey(from: string, to: string): boolean;
 }
 
-/**
- * The AIs whose key the key field of the edited AI may offer ("Use the key of …"): those of the same address origin with a
- * key on this device, but only while the edited AI has no usable key (none saved, or one that does not fit). `to` is the AI
- * the key goes to.
- */
-export function keyOffers(
-  api: AiListApi | undefined,
-  keySaved: boolean,
-): { to: string; sources: { id: string; label: string }[] } {
-  const to = api?.editing() ?? "";
-  const row = api?.rows().find((r) => r.id === to);
-  return { to, sources: row && (!keySaved || row.keyWarn) ? row.sources : [] };
-}
+/** "Use the key of …" is offered only where no key is saved or the saved one is for another address: an unconfirmed key may be a good one. */
+const offerable = (state: string): boolean => state === "none" || state === "foreign";
 
 const KEY_LINE = {
   ok: "",
@@ -92,6 +83,10 @@ export function aiListApi(svc: AiListService, failed: (message: string) => void 
     if (!done) failed(tr(key, { name: tr("setAiKey") }));
     return done;
   };
+  const sourcesOf = (id: string) => {
+    const labels = svc.labels();
+    return svc.keySources(id).map((from) => ({ id: from, label: labels.get(from) ?? from }));
+  };
   return {
     rows: () => {
       const labels = svc.labels();
@@ -110,9 +105,13 @@ export function aiListApi(svc: AiListService, failed: (message: string) => void 
           keyWarn: !!line,
           isDefault: x.id === def,
           editing: x.id === editing,
-          sources: svc.keySources(x.id).map((id) => ({ id, label: labels.get(id) ?? id })),
+          sources: setUp && offerable(state) ? sourcesOf(x.id) : [],
         };
       });
+    },
+    keyOffer: () => {
+      const to = svc.editingId();
+      return { to, sources: offerable(svc.keyState(to)) ? sourcesOf(to) : [] };
     },
     editing: () => svc.editingId(),
     leave: () => svc.stopEditing(),
@@ -120,9 +119,9 @@ export function aiListApi(svc: AiListService, failed: (message: string) => void 
     add: () => svc.add(),
     duplicate: async (id) => {
       const done = await svc.duplicate(id);
-      // The copy exists either way; a refusal of the secret storage is told (an AI without a key has nothing to copy).
-      if (done && !done.keyCopied && svc.keyState(id) === "ok") tell(false, "setSecretFailed");
-      return done?.id;
+      // A refused key adds no AI at all: that is told, nothing half-made stays.
+      if (done.keyRefused) tell(false, "setSecretFailed");
+      return done.id;
     },
     edit: (id) => svc.edit(id),
     setDefault: (id) => svc.setDefault(id),

@@ -151,11 +151,13 @@ describe("the list in the view", () => {
       copyKey: vi.fn(() => true),
       duplicate: vi.fn((_id: string) => Promise.resolve<string | undefined>("zz99zz99")),
     };
+    const keyOffer = () => ({ to: "main", sources: [] });
     const api = {
       editing: () => "main",
       leave: vi.fn(),
       rows: () => [row({}), row({ id: "ab12cd34", label: "Claude", isDefault: false, editing: false })],
       canAdd: () => true,
+      keyOffer,
       ...spy,
     } satisfies AiListApi;
     return { api, spy };

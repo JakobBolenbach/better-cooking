@@ -216,35 +216,6 @@ describe("the own AI", () => {
     expect(t.local.get("better-cooking-ai-key-host")).toBe("https://api.openai.com");
     expect(t.plugin.settings.aiPreset).toBe("");
   });
-  it("offers the key of another AI of the same address, and takes it over into the slot of the AI being edited", async () => {
-    const t = fakePlugin({
-      editing: "ab12cd34",
-      settings: openai,
-      key: { value: "key-main", origin: "https://api.openai.com" },
-    });
-    t.others.set("ab12cd34", {});
-    const host = t.service.host();
-    // Nothing offered for another provider; the key of the first AI for its own address.
-    expect(host.ai("mistral").sources).toEqual([]);
-    expect(host.ai("openai").sources).toEqual([{ id: "main", label: "Main AI" }]);
-    expect(await host.useKeyOf?.("main", { preset: "openai", key: "", model: "mine" })).toBe(true);
-    expect(t.secretWrites).toEqual([["better-cooking-ai-key-ab12cd34", "key-main"]]);
-    expect(t.others.get("ab12cd34")).toMatchObject({ aiPreset: "openai", aiModel: "mine" });
-    expect(t.local.get("better-cooking-ai-key-host-ab12cd34")).toBe("https://api.openai.com");
-    expect(t.secrets.get("better-cooking-ai-key")).toBe("key-main");
-    expect(host.ai("openai").state).toBe("ok");
-  });
-  it("says so and writes no key when the key cannot be taken over", async () => {
-    const t = fakePlugin({
-      editing: "ab12cd34",
-      settings: openai,
-      key: { value: "key-main", origin: "https://api.openai.com" },
-    });
-    t.others.set("ab12cd34", {});
-    expect(await t.service.host().useKeyOf?.("main", { preset: "mistral", key: "" })).toBe(false);
-    expect(t.secretWrites).toEqual([]);
-    expect(notices).toEqual(["AI key could not be saved."]);
-  });
   it("the whole guide sets up the default AI, not the one chosen in the list", async () => {
     const t = fakePlugin({ editing: "ab12cd34", key: { value: "key-main", origin: "https://api.openai.com" } });
     const host = t.service.host();
