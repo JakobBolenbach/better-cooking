@@ -717,7 +717,7 @@ settings:
   margin: 0;
   overflow-wrap: anywhere;
 }
-.rz-ki-frage-knoepfe {
+.rz-root .rz-ki-frage-knoepfe {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

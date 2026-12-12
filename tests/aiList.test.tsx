@@ -136,6 +136,7 @@ describe("the list in the view", () => {
     detail: "Google Gemini · g",
     key: "",
     keyWarn: false,
+    hasKey: true,
     isDefault: true,
     editing: true,
     sources: [],
@@ -263,15 +264,45 @@ describe("the list in the view", () => {
     await click(byText("Cancel"));
     expect(g.root.querySelector("[data-ki-ask]")).toBeNull();
     expect(document.activeElement).toBe(byLabel("Remove: Claude"));
+    // Esc in the view goes through the page (the view's own Esc handling runs before any listener of an element).
+    let esc: (() => void) | null = null;
+    await act(() => render(h(AiList, { api, onChanged: vi.fn(), registerAsk: (c) => (esc = c) }), g.root));
     await click(byLabel("Remove: Claude"));
-    await act(async () => {
-      g.root
-        .querySelector("[data-ki-ask]")!
-        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    });
+    expect(esc).not.toBeNull();
+    await act(async () => esc!());
     expect(g.root.querySelector("[data-ki-ask]")).toBeNull();
     expect(document.activeElement).toBe(byLabel("Remove: Claude"));
     expect(spy.remove).not.toHaveBeenCalled();
+    // Closed: nothing is registered any more, so Esc goes on to the way back.
+    expect(esc).toBeNull();
+  });
+
+  it("names no key and no other vault for an AI without a key, and keeps the note for main with one", async () => {
+    const { api } = fake();
+    const rows = () => [
+      row({ hasKey: false }),
+      row({ id: "ab12cd34", label: "Claude", isDefault: false, editing: false }),
+    ];
+    await act(() => render(h(AiList, { api: { ...api, rows }, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Remove: Gemini"));
+    const ask = g.root.querySelector('[data-ki-ask="main"]')!;
+    expect(ask.textContent).toContain("This removes Gemini.");
+    expect(ask.textContent).not.toMatch(/key|vault/);
+    expect([...ask.querySelectorAll("button")][0].textContent).toBe("Remove Gemini");
+    await click(byLabel("Remove: Claude"));
+    expect(g.root.querySelector('[data-ki-ask="ab12cd34"]')!.textContent).toContain("and its key on this device");
+  });
+
+  it("locks the button of the question at its click, so a second click removes nothing twice", async () => {
+    const { api, spy } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Remove: Claude"));
+    const yes = byText("Remove Claude and its key") as HTMLButtonElement;
+    await act(async () => {
+      yes.click();
+      yes.click();
+    });
+    expect(spy.remove).toHaveBeenCalledTimes(1);
   });
 
   it("keeps one question open per list, and warns about other vaults only for the first AI (main)", async () => {

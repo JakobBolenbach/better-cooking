@@ -250,6 +250,11 @@ export class AiService {
     return aiKeyNeeded(this.flat(id)) ? this.aiKeyUse(undefined, undefined, id).state : "free";
   }
 
+  /** A key is saved in the slot of this profile on this device (whatever address it is bound to). */
+  hasKey(id: string): boolean {
+    return !!this.p.secret(secretIdOf(id));
+  }
+
   /** A change of a profile's settings in the shape of the flat keys (the settings rows, the guided change). */
   async saveFlat(id: string, change: Partial<FlatAi>) {
     const patch = profileEdit(this.p.settings, id, change);

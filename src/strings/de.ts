@@ -431,6 +431,10 @@ export const de = {
   aiListRemove: "Entfernen",
   aiListRemoveConfirm: "{name} mit Schlüssel entfernen",
   aiListRemoveAsk: "Entfernt {name} und den Schlüssel auf diesem Gerät.",
+  aiListRemoveNoKey: "{name} entfernen",
+  aiListRemoveAskNoKey: "Entfernt {name}.",
+  aiKeyRemoveAsk: "Entfernt den Schlüssel von {name} auf diesem Gerät.",
+  aiKeyRemoveConfirm: "Schlüssel von {name} entfernen",
   aiListRemoveShared:
     "Nutzt ein anderer Vault auf diesem Gerät Better Cooking, kann ihm dieser Schlüssel danach auch fehlen.",
   aiListDuplicate: "Duplizieren",

@@ -5,6 +5,7 @@
 // "Cancel"); Escape and "Cancel" close it and return the focus to "Remove".
 import type { Setting } from "obsidian";
 import { tr } from "./i18n";
+import { drawAsk } from "./settingsAsk";
 import { removeAsk, type AiListApi, type AiRow } from "./settingsAiList";
 import type { Row, RowContext } from "./settingsRows";
 import { settingDesc } from "./settingsSpec";
@@ -85,37 +86,28 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
     const remove = buttons.createEl("button", {
       text: tr("aiListRemove"),
       cls: "mod-warning",
-      attr: { "aria-label": `${tr("aiListRemove")}: ${r.label}` },
+      attr: { "aria-label": `${tr("aiListRemove")}: ${r.label}`, "aria-expanded": "false", "data-ki-bin": r.id },
     });
-    const close = (focusBin: boolean) => {
-      row.querySelector(".rz-tab-ki-frage")?.remove();
-      if (focusBin) remove.focus();
-    };
     // The first click opens the question under the row (one per list); the key on this device goes with the AI and cannot
     // be recovered, so the second step is its own button.
     remove.addEventListener("click", () => {
       for (const open of Array.from(list.querySelectorAll(".rz-tab-ki-frage"))) open.remove();
-      const ask = row.createDiv({ cls: "rz-tab-ki-frage", attr: { role: "group", tabindex: "-1" } });
-      ask.createEl("p", { text: removeAsk(r) });
-      const actions = ask.createDiv({ cls: "rz-tab-ki-knoepfe" });
-      const yes = actions.createEl("button", {
-        text: tr("aiListRemoveConfirm", { name: r.label }),
-        cls: "mod-warning",
+      for (const bin of Array.from(list.querySelectorAll("[data-ki-bin]"))) bin.setAttribute("aria-expanded", "false");
+      remove.setAttribute("aria-expanded", "true");
+      const ask = removeAsk(r);
+      drawAsk(row, {
+        text: ask.text,
+        confirm: ask.confirm,
+        onClose: () => {
+          remove.setAttribute("aria-expanded", "false");
+          remove.focus();
+        },
+        onConfirm: () =>
+          api.remove(r.id).then((ok) => {
+            ctx.redraw();
+            focusLater(ok ? "[data-ki-add]" : `[data-ki-bin="${r.id}"]`);
+          }),
       });
-      const no = actions.createEl("button", { text: tr("cancel") });
-      yes.addEventListener("click", () => {
-        void api.remove(r.id).then((ok) => {
-          ctx.redraw();
-          focusLater(ok ? "[data-ki-add]" : `[data-ki="${r.id}"] .mod-warning`);
-        });
-      });
-      no.addEventListener("click", () => close(true));
-      ask.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape") return;
-        e.stopPropagation();
-        close(true);
-      });
-      ask.focus();
     });
   });
 }

@@ -18,6 +18,8 @@ export interface AiRow {
   key: string;
   /** The key is missing or does not fit: the line is a warning. */
   keyWarn: boolean;
+  /** A key is saved for this AI on this device (also an unconfirmed one or one for another address). */
+  hasKey: boolean;
   isDefault: boolean;
   editing: boolean;
   /** Other AIs whose key may be copied to this one (same address origin); only while this one has no key or one for another address. */
@@ -43,13 +45,25 @@ export interface AiListApi {
   copyKey(from: string, to: string): boolean;
 }
 
+/** The note for the first AI: its key sits in the fixed slot `better-cooking-ai-key`, which other vaults may share. */
+const sharedNote = (r: Pick<AiRow, "id" | "hasKey">) =>
+  r.id === MAIN_ID && r.hasKey ? ` ${tr("aiListRemoveShared")}` : "";
+
 /**
- * The question before an AI is removed (view and tab): what goes, and for the first AI, whose key sits in the fixed slot
- * `better-cooking-ai-key`, that another vault on this device may lose that key too (the secret storage may be shared).
+ * The question before an AI is removed (view and tab): what goes (the AI, and its key if one is saved on this device) and,
+ * for the first AI with a key, that another vault on this device may miss that key too (the secret storage may be shared).
  */
-export function removeAsk(r: Pick<AiRow, "id" | "label">): string {
-  const ask = tr("aiListRemoveAsk", { name: r.label });
-  return r.id === MAIN_ID ? `${ask} ${tr("aiListRemoveShared")}` : ask;
+export function removeAsk(r: Pick<AiRow, "id" | "label" | "hasKey">): { text: string; confirm: string } {
+  const name = { name: r.label };
+  return r.hasKey
+    ? { text: tr("aiListRemoveAsk", name) + sharedNote(r), confirm: tr("aiListRemoveConfirm", name) }
+    : { text: tr("aiListRemoveAskNoKey", name), confirm: tr("aiListRemoveNoKey", name) };
+}
+
+/** The question before only the key of an AI is removed (the field of the key in the settings tab). */
+export function removeKeyAsk(r: Pick<AiRow, "id" | "label" | "hasKey">): { text: string; confirm: string } {
+  const name = { name: r.label };
+  return { text: tr("aiKeyRemoveAsk", name) + sharedNote(r), confirm: tr("aiKeyRemoveConfirm", name) };
 }
 
 /** "Use the key of …" is offered only where no key is saved or the saved one is for another address: an unconfirmed key may be a good one. */
@@ -73,6 +87,7 @@ export type AiListService = Pick<
   | "profiles"
   | "flat"
   | "keyState"
+  | "hasKey"
   | "keySources"
   | "canAdd"
   | "add"
@@ -112,6 +127,7 @@ export function aiListApi(svc: AiListService, failed: (message: string) => void 
           detail: setUp ? [presetName(currentPreset(f)), x.model].filter(Boolean).join(" · ") : tr("aiListNotSetUp"),
           key: line ? tr(line) : "",
           keyWarn: !!line,
+          hasKey: svc.hasKey(x.id),
           isDefault: x.id === def,
           editing: x.id === editing,
           sources: setUp && offerable(state) ? sourcesOf(x.id) : [],

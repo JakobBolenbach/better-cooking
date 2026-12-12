@@ -12,6 +12,7 @@ import {
 import type { KeyUse } from "./aiKeyBinding";
 import { presetHint } from "./aiPresetHint";
 import { secretRow, type Row, type RowContext } from "./settingsRows";
+import { removeKeyAsk } from "./settingsAiList";
 import { settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 import { tr } from "./i18n";
@@ -61,6 +62,11 @@ export function aiKeyRow(ctx: RowContext): Row {
             ctx.redraw();
           }),
         );
+    },
+    // "Remove" at the key removes the key of the AI being edited: asked first, like the bin of the list (#572).
+    () => {
+      const r = api?.rows().find((x) => x.editing);
+      return removeKeyAsk(r ?? { id: "", label: tr("setAiKey"), hasKey: true });
     },
   );
   return { ...row, aliases: spec.aliases };

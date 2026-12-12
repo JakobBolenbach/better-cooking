@@ -1,8 +1,8 @@
 // The list "My AIs" on the page "Settings" of the view (ADR 0022 decision 3, plan step 3): one row per AI; a tap on a row
 // chooses it for editing (the guided change "Change AI" and the AI fields below then show that AI), a star sets the
-// default, the bin opens a visible question in its row and removes it after that, and "Add an AI" adds one (at most 5). The settings tab draws the same
-// list from `AiListApi` in src/settingsAiList.ts. A button that disappears hands the focus on: after "Set as default" to the
-// row of that AI, after "Remove" to "Add an AI".
+// default, the bin opens a visible question in its row and removes it after that, and "Add an AI" adds one (at most 5).
+// The settings tab draws the same list from `AiListApi` in src/settingsAiList.ts. A button that disappears hands the focus
+// on: after "Set as default" to the row of that AI, after "Remove" to "Add an AI"; Esc or "Cancel" on the question to its bin.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { removeAsk, type AiListApi, type AiRow } from "../settingsAiList";
@@ -21,6 +21,10 @@ function Row(p: {
   focusAfter: (target: string) => void;
 }) {
   const { r, api } = p;
+  const ask = removeAsk(r);
+  // The button of the question is locked from its click until the answer, so a second click cannot remove twice.
+  const [busy, setBusy] = useState(false);
+  const sent = useRef(false);
   // `false` is a refusal (the secret storage); the focus only moves on when the change was made.
   const run = (f: () => unknown, after?: string) =>
     void Promise.resolve(f()).then((ok) => {
@@ -104,34 +108,29 @@ function Row(p: {
       {p.confirming && (
         // The question stands in the row and takes the focus on opening: a screen reader reads the sentence first, and
         // Enter cannot remove anything by accident (the first Tab reaches "Remove", the second "Cancel").
-        <div
-          class="rz-ki-frage"
-          role="group"
-          tabIndex={-1}
-          data-ki-ask={r.id}
-          aria-labelledby={`rz-ki-frage-${r.id}`}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            e.stopPropagation();
-            p.onCancel(r.id);
-          }}
-        >
+        <div class="rz-ki-frage" role="group" tabIndex={-1} data-ki-ask={r.id} aria-labelledby={`rz-ki-frage-${r.id}`}>
           <p id={`rz-ki-frage-${r.id}`} class="rz-ki-frage-satz">
-            {removeAsk(r)}
+            {ask.text}
           </p>
           <div class="rz-ki-frage-knoepfe">
             <button
               type="button"
               class="rz-knopf rz-knopf-gefahr"
-              onClick={() =>
+              disabled={busy}
+              onClick={() => {
+                if (sent.current) return;
+                sent.current = true;
+                setBusy(true);
                 void Promise.resolve(api.remove(r.id)).then((ok) => {
                   // A refusal leaves the AI in the list: the focus goes back to its bin, which the redraw keeps.
                   p.focusAfter(ok === false ? `bin:${r.id}` : "add");
+                  sent.current = false;
+                  setBusy(false);
                   p.changed();
-                })
-              }
+                });
+              }}
             >
-              {tr("aiListRemoveConfirm", { name: r.label })}
+              {ask.confirm}
             </button>
             <button type="button" class="rz-knopf" onClick={() => p.onCancel(r.id)}>
               {tr("cancel")}
@@ -144,7 +143,12 @@ function Row(p: {
 }
 
 /** The section "My AIs"; without the API (a store of a test) only its heading and text. */
-export function AiList(p: { api?: AiListApi; onChanged: () => void }) {
+export function AiList(p: {
+  api?: AiListApi;
+  onChanged: () => void;
+  /** Gives the page the way Esc closes the open question (the view's Esc handling runs before any listener of an element). */
+  registerAsk?: (close: (() => void) | null) => void;
+}) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const rows = p.api?.rows() ?? [];
   const editing = rows.find((r) => r.editing);
@@ -163,6 +167,14 @@ export function AiList(p: { api?: AiListApi; onChanged: () => void }) {
           : root.current.querySelector<HTMLElement>("[data-ki-add]");
     (el ?? root.current.querySelector<HTMLElement>("#rz-ki-titel"))?.focus();
   });
+  useEffect(() => {
+    if (!confirm) return;
+    p.registerAsk?.(() => {
+      focus.current = `bin:${confirm}`;
+      setConfirm(null);
+    });
+    return () => p.registerAsk?.(null);
+  }, [confirm]);
   const [, draw] = useState(0);
   const changed = () => {
     setConfirm(null);
