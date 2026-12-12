@@ -209,7 +209,7 @@ export async function translateWithAi(
 
 /**
  * "What can I cook?" (#593): one request that reads the ingredients out of the text and suggests recipe ideas, without the
- * titles in `given`. Only on a click.
+ * titles in `given`; `removed`: chips the user took away (not at home). Only on a click.
  */
 export async function suggestWithAi(
   ai: AiSettings,
@@ -217,8 +217,9 @@ export async function suggestWithAi(
   text: string,
   lang: NoteLang,
   given: string[],
+  removed: string[],
 ): Promise<{ ok: true; items: string[]; ideas: Idea[] } | { ok: false; message: string }> {
-  const answer = await ask(ai, key, cookMaterial(text, given), cookInstructions(lang));
+  const answer = await ask(ai, key, cookMaterial(text, given, removed), cookInstructions(lang));
   if (!answer.ok) return answer;
   const r = cookFromAnswer(answer.text, given);
   return "error" in r ? { ok: false, message: r.error } : { ok: true, items: r.items, ideas: r.ideas };

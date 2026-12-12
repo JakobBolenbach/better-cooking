@@ -5,13 +5,12 @@
 // text, shown or written as a recipe, never run or followed.
 import { findJsonObject, material, RECIPE_JSON } from "./ai";
 import { atHome, isBasic } from "./cookFromHome";
-import { cleanName, uniqueNames } from "./haveAi";
+import { cleanName, MAX_TITLE, uniqueNames } from "./ingredientNames";
 import { tr } from "./i18n";
 import type { NoteLang } from "./noteFormat";
 
 /** How many ideas one request asks for and shows. */
 export const IDEAS = 3;
-const MAX_TITLE = 80;
 const MAX_DESCRIPTION = 200;
 const MAX_LIST = 12;
 const MAX_QUERY = 60;
@@ -40,7 +39,14 @@ const PRIVACY = [
  * neither: they are taken as there.
  */
 function split(o: Record<string, unknown>, items: readonly string[]): Pick<Idea, "uses" | "missing"> {
-  const all = [...uniqueNames(o.uses, MAX_LIST), ...uniqueNames(o.missing, MAX_LIST)];
+  return splitNames([...uniqueNames(o.uses, MAX_LIST), ...uniqueNames(o.missing, MAX_LIST)], items);
+}
+
+/** The names of an idea (`uses` then `missing`) split again against the chips as they are now (a chip taken away makes its name missing). */
+export const splitIdea = (idea: Idea, items: readonly string[]): Pick<Idea, "uses" | "missing"> =>
+  splitNames([...idea.uses, ...idea.missing], items);
+
+function splitNames(all: string[], items: readonly string[]): Pick<Idea, "uses" | "missing"> {
   const seen = new Set<string>();
   const uses: string[] = [];
   const missing: string[] = [];

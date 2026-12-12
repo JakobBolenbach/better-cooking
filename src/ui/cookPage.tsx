@@ -3,7 +3,7 @@
 // shopping list (the recipe page's `onShop`, for the servings the recipe is written for, without what is at home).
 // The user types or dictates free text (#249); what was understood is shown as chips that can be removed. With an own AI
 // set up, one button, "Suggest recipes" (#593), sends the text to it on a click; the answer carries the ingredients it
-// read (they replace the chips, src/ui/cookAiRead.tsx) and the recipe ideas (src/ui/cookIdeas.tsx), in one request.
+// read (they replace the chips, src/ui/useCookAi.tsx) and the recipe ideas (src/ui/cookIdeas.tsx), in one request.
 // Nothing is stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
@@ -15,7 +15,7 @@ import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
 import { AiPicker, COOK_PICK_ID, describedBy, pickedName, pickReason, useAiPick, type AiChoiceApi } from "./aiPicker";
-import { useCookAi } from "./cookAiRead";
+import { useCookAi } from "./useCookAi";
 
 /** How many results the page shows; the count above them says when there are more. */
 const SHOWN = 30;
@@ -38,15 +38,15 @@ export function CookPage(p: {
   const [shopped, setShopped] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
   // The chips the user took away; what the AI read is in `ai`.
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [removed, setRemoved] = useState<ReadonlyMap<string, string>>(new Map());
   // One choice, one picker (one kind of action): it stands beside "Suggest recipes".
   const choice = useAiPick(p.aiChoice);
-  // The chips the user took away stay away for "More suggestions"; a first answer for a text starts anew.
+  // The chips the user took away go to the AI with the text, so they stay away from the ingredients and the ideas.
   const ai = useCookAi({
     suggest: p.ideas?.suggest,
     input,
     aiId: choice.now,
-    onFresh: (first) => first && setRemoved(new Set()),
+    removed: () => [...removed.values()],
     say: setSaid,
   });
   const { aiItems, aiAdded } = ai;
@@ -58,7 +58,7 @@ export function CookPage(p: {
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
   const local = useMemo(() => haveItems(input), [input]);
   const read = aiItems ?? local;
-  const items = useMemo(() => read.filter((i) => !removed.has(i.toLowerCase())), [read, removed]);
+  const items = useMemo(() => read.filter((i) => !removed.has(readingKey(i))), [read, removed]);
   // Words typed without a separator are also tried one by one (only for the reading of the text, never for the AI's list).
   const loose = !aiItems && removed.size === 0 && isLoose(input, read);
   const all = useMemo(() => cookWithItems(prepared, items, loose), [prepared, items, loose]);
@@ -93,16 +93,18 @@ export function CookPage(p: {
     setInput(text);
     ai.textChanged(text);
   };
-  // A chip taken away is forgotten once its word is no longer in the reading.
+  // A chip taken away is forgotten once its word is no longer in the reading of the text; with the AI's answer on
+  // the page it is kept (the AI was told, and "More suggestions" tells it again).
   useEffect(() => {
-    const now = new Set(read.map((i) => i.toLowerCase()));
+    if (aiItems) return;
+    const now = new Set(read.map(readingKey));
     setRemoved((r) =>
-      r.size === 0 || [...r].every((k) => now.has(k)) ? r : new Set([...r].filter((k) => now.has(k))),
+      r.size === 0 || [...r.keys()].every((k) => now.has(k)) ? r : new Map([...r].filter(([k]) => now.has(k))),
     );
-  }, [read]);
+  }, [read, aiItems]);
   const remove = (item: string, index: number) => {
     focusChip.current = index;
-    setRemoved((r) => new Set(r).add(item.toLowerCase()));
+    setRemoved((r) => new Map(r).set(readingKey(item), item));
     setSaid(tr("cookRemoved", { name: item }));
   };
   // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
@@ -229,7 +231,7 @@ export function CookPage(p: {
         })}
       </ul>
       {p.ideas && ai.ideas.length > 0 && (
-        <CookIdeas api={p.ideas} ai={ai} choice={choice} text={input} onOpen={p.onRecipe} say={setSaid} />
+        <CookIdeas api={p.ideas} ai={ai} choice={choice} text={input} items={items} onOpen={p.onRecipe} say={setSaid} />
       )}
     </div>
   );

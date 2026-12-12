@@ -5,6 +5,8 @@
 export const cut = (text: string, max: number) => text.slice(0, max).replace(/[\ud800-\udbff]$/, "");
 
 const MAX_NAME = 40;
+/** The longest title of an idea. */
+export const MAX_TITLE = 80;
 
 /** One text of an answer as plain text: no markup, no control characters, one line, at most `max` characters; empty if nothing is left. */
 export function cleanName(x: unknown, max = MAX_NAME): string {

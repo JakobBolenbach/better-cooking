@@ -1,13 +1,13 @@
 // "What can I cook?" (#249, part 2; #593): the section "Ideas from your AI" below the own recipes. Only with an own AI set up.
-// The ideas come with the answer of "Suggest recipes" (src/ui/cookAiRead.tsx); "Save as recipe" asks for the full recipe
+// The ideas come with the answer of "Suggest recipes" (src/ui/useCookAi.tsx); "Save as recipe" asks for the full recipe
 // and creates a note (marked as made by the AI, without a source address) that opens. Nothing is stored here; the answers
 // are untrusted data and arrive cut down and as plain text (src/cookAi.ts, src/suggestAi.ts).
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { Idea } from "../suggestAi";
-import { COOK_PICK_ID, describedBy, pickReason, type AiPickState } from "./aiPicker";
-import type { CookAiState, CookAsk } from "./cookAiRead";
+import { splitIdea, type Idea } from "../suggestAi";
+import { COOK_PICK_ID, describedBy, pickedName, pickReason, type AiPickState } from "./aiPicker";
+import type { CookAiState, CookAsk } from "./useCookAi";
 import { PictureQuestion, usePictureQuestion, type PictureApi } from "./cookPictureQuestion";
 
 /** What the host gives the page: the own AI's requests. */
@@ -28,6 +28,8 @@ export function CookIdeas(p: {
   choice: AiPickState;
   /** The text the ideas belong to. */
   text: string;
+  /** The chips now: what an idea uses and what is missing is worked out against them when it is drawn. */
+  items: string[];
   onOpen: (path: string) => void;
   /** Announces a result for screen readers. */
   say: (text: string) => void;
@@ -73,13 +75,17 @@ export function CookIdeas(p: {
     reset: `${p.text}\n${p.choice.pick?.id ?? ""}`,
   });
   const working = ai.busy || ai.saving !== null;
-  // The sentence beside the button of the page names the AI, so the save buttons are described by it and by the reason only.
-  const hint = ["rz-da-ki-hinweis", pickReason(p.choice.pick, COOK_PICK_ID)];
+  // The save buttons are described by the line that names the AI which writes the recipe, and by the reason only.
+  const hint = ["rz-da-ideen-hinweis", pickReason(p.choice.pick, COOK_PICK_ID)];
+  const name = pickedName(p.choice.pick);
   return (
     <section class="rz-da-ideen" aria-labelledby="rz-da-ideen-titel">
       <h3 id="rz-da-ideen-titel" class="rz-da-ideen-titel" tabIndex={-1}>
         {tr("cookIdeasTitle")}
       </h3>
+      <p id="rz-da-ideen-hinweis" class="rz-leise">
+        {name ? tr("cookIdeasWriteNoteChosen", { name }) : tr("cookIdeasWriteNote")}
+      </p>
       {error && (
         <p class="rz-da-fehler" role="alert">
           {error}
@@ -89,7 +95,7 @@ export function CookIdeas(p: {
         {ai.ideas.map((idea, n) => (
           <IdeaCard
             key={`${n}-${idea.title}`}
-            idea={idea}
+            idea={{ ...idea, ...splitIdea(idea, p.items) }}
             n={n}
             working={working}
             saving={ai.saving === n}

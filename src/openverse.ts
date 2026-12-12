@@ -4,7 +4,7 @@
 // untrusted: the plugin re-checks the licence (only CC0, public domain, CC BY and CC BY-SA), the size, the type and that
 // the photo fits the term, and never uses Unsplash or Pexels. Pure, tests in tests/openverse.test.ts.
 import { isPublicAddress } from "./network";
-import { cleanName } from "./haveAi";
+import { cleanName } from "./ingredientNames";
 
 export const OPENVERSE_HOST = "https://api.openverse.org";
 

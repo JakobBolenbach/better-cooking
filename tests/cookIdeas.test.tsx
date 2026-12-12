@@ -79,12 +79,12 @@ describe("ideas from your AI", () => {
     const { full } = await mount({});
     await type("I have some cream and spaghetti");
     await g.click("Suggest recipes");
-    expect(full.suggest).toHaveBeenCalledWith("I have some cream and spaghetti", [], undefined);
+    expect(full.suggest).toHaveBeenCalledWith("I have some cream and spaghetti", [], [], undefined);
     expect(titles()).toEqual(["One", "Two", "Three"]);
     const card = g.root.querySelector(".rz-da-idee")!.textContent;
     expect(card).toContain("One, quick.");
     expect(card).toContain("Uses: cream");
-    expect(card).toContain("Missing: basil, salt");
+    expect(card).toContain("Missing: basil");
     expect(g.root.querySelector(".rz-sr")?.textContent).toBe("Your AI suggested 3 ideas.");
   });
   it("asks for more with the titles given and adds them below", async () => {
@@ -96,7 +96,7 @@ describe("ideas from your AI", () => {
     await type("cream");
     await g.click("Suggest recipes");
     await g.click("More suggestions");
-    expect(suggest).toHaveBeenLastCalledWith("cream", ["One", "Two"], undefined);
+    expect(suggest).toHaveBeenLastCalledWith("cream", ["One", "Two"], [], undefined);
     expect(titles()).toEqual(["One", "Two", "Three"]);
   });
   it("shows an error and keeps the ideas", async () => {
@@ -121,6 +121,18 @@ describe("ideas from your AI", () => {
     await g.click("AI is thinking …");
     expect(suggest).toHaveBeenCalledTimes(1);
     await act(async () => done({ ok: true, items: ["cream"], ideas: [idea("One")] }));
+  });
+  it("describes the save buttons by their own line, not by the sentence about the text", async () => {
+    await mount({});
+    await type("cream");
+    await g.click("Suggest recipes");
+    const button = g.root.querySelector(".rz-da-idee button")!;
+    const ids = button.getAttribute("aria-describedby")!.split(" ");
+    expect(ids).toContain("rz-da-ideen-hinweis");
+    expect(ids).not.toContain("rz-da-ki-hinweis");
+    expect(g.root.querySelector("#rz-da-ideen-hinweis")?.textContent).toBe(
+      "“Save as recipe”: Your AI writes the recipe.",
+    );
   });
   it("saves an idea as a recipe and opens the new note", async () => {
     const { p, full } = await mount({});
@@ -154,7 +166,7 @@ describe("ideas from your AI", () => {
     expect(titles()).toEqual([]);
     expect(g.button("Suggest recipes")).toBeDefined();
     await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenLastCalledWith("cream, eggs", [], undefined);
+    expect(suggest).toHaveBeenLastCalledWith("cream, eggs", [], [], undefined);
     await type("cream, eggs, ham");
     await act(async () => done({ ok: true, items: ["cream"], ideas: [idea("Late")] }));
     expect(titles()).toEqual([]);

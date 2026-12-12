@@ -24,13 +24,13 @@ export function previewIdeas(fail: boolean, texts: () => Map<string, string>, re
   // The cost question of pictures from the own AI (ADR 0013): due until it is answered once.
   let due = true;
   return {
-    suggest: (text, given) =>
+    suggest: (text, given, removed) =>
       later(
         fail
           ? { ok: false as const, message: "The AI answered with an error (HTTP 429). Try again later." }
           : {
               ok: true as const,
-              items: [...haveItems(text), "egg"],
+              items: [...haveItems(text), "egg"].filter((i) => !removed.includes(i)),
               ideas: POOL.filter(([t]) => !given.includes(t))
                 .slice(0, 3)
                 .map(([title, description, uses, missing]) => ({

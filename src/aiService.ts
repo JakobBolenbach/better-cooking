@@ -196,9 +196,9 @@ export class AiService {
   }
 
   /** "What can I cook?" (#593): the ingredients read out of a text and recipe ideas for them, from the chosen AI (only on the user's click). */
-  async suggestRecipes(text: string, given: string[], id: string | undefined) {
+  async suggestRecipes(text: string, given: string[], removed: string[], id: string | undefined) {
     const t = this.target(id);
-    return t.ok ? suggestWithAi(t.u.ai, t.u.key, text, this.p.noteFormat().lang, given) : t;
+    return t.ok ? suggestWithAi(t.u.ai, t.u.key, text, this.p.noteFormat().lang, given, removed) : t;
   }
 
   /** What to ask before the first picture of the chosen AI (its price); undefined: nothing to ask (also for an AI that is gone). */

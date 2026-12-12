@@ -109,7 +109,7 @@ describe("What can I cook?", () => {
     const { suggest } = await cookPage(choiceHost([info("main")], "main"));
     expect(picker()).toBeNull();
     await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenCalledWith("an egg", [], "main");
+    expect(suggest).toHaveBeenCalledWith("an egg", [], [], "main");
   });
 
   it("starts nothing when the choice changes, and sends the chosen AI with the click", async () => {
@@ -119,7 +119,7 @@ describe("What can I cook?", () => {
     expect(host.choose).toHaveBeenCalledWith("cook", ID_B);
     expect(suggest).not.toHaveBeenCalled();
     await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenCalledWith("an egg", [], ID_B);
+    expect(suggest).toHaveBeenCalledWith("an egg", [], [], ID_B);
   });
 
   it("has exactly one picker on the page, beside Suggest recipes, and the sentence names the chosen AI", async () => {
@@ -153,9 +153,9 @@ describe("a choice changed in another open view", () => {
       await g.click(button);
     };
     await staleThenSend("Suggest recipes", ID_B);
-    expect(suggest).toHaveBeenLastCalledWith("an egg", [], ID_B);
+    expect(suggest).toHaveBeenLastCalledWith("an egg", [], [], ID_B);
     await staleThenSend("More suggestions", ID_A);
-    expect(suggest).toHaveBeenLastCalledWith("an egg", ["One"], ID_A);
+    expect(suggest).toHaveBeenLastCalledWith("an egg", ["One"], [], ID_A);
     await staleThenSend("Save as recipe", ID_B);
     expect(save).toHaveBeenCalledWith(idea, ID_B);
   });

@@ -6,7 +6,7 @@
 import { aiError, endpointOf, type AiSettings } from "./ai";
 import { keyOrigin } from "./aiKeyBinding";
 import { detectPreset, type ImageSupport } from "./aiPresets";
-import { cleanName } from "./haveAi";
+import { cleanName } from "./ingredientNames";
 import { tr } from "./i18n";
 import { fromBase64, imageFile, type ImageFile } from "./imageType";
 

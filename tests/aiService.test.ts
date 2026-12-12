@@ -1,10 +1,17 @@
 // The own AIs through the plugin's service (ADR 0022, plan step 2): which profile an action uses, the key of each profile
 // in its own slot, bound to its own address, and the picture answer written to the profile that asked.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as aiImport from "../src/aiImport";
+import { setLanguage } from "../src/i18n";
 import { AiService, type AiHost } from "../src/aiService";
 import { profileFromFlat, NO_FLAT_AI, type AiProfile, type FlatAi } from "../src/aiProfiles";
 import { DEFAULTS, type Settings } from "../src/settings";
 import { makeNoteFormat } from "../src/noteFormat";
+
+vi.mock("../src/aiImport", async (orig) => ({
+  ...(await orig<typeof aiImport>()),
+  suggestWithAi: vi.fn(async () => ({ ok: true as const, items: [], ideas: [] })),
+}));
 
 const gemini: FlatAi = {
   ...NO_FLAT_AI,
@@ -440,8 +447,8 @@ describe("the choice per action (ADR 0022 decision 2)", () => {
     const t = ai.target("ab12cd34");
     expect(t).toMatchObject({ ok: false });
     expect(t.ok ? "" : t.message).toContain("Anthropic");
-    expect(await ai.suggestRecipes("eggs", [], "ab12cd34")).toMatchObject({ ok: false });
-    expect(await ai.suggestRecipes("eggs", [], "zzzzzzzz")).toMatchObject({ ok: false });
+    expect(await ai.suggestRecipes("eggs", [], [], "ab12cd34")).toMatchObject({ ok: false });
+    expect(await ai.suggestRecipes("eggs", [], [], "zzzzzzzz")).toMatchObject({ ok: false });
     expect(ai.pictureQuestion("ab12cd34")).toBeUndefined();
   });
 
@@ -458,5 +465,28 @@ describe("the choice per action (ADR 0022 decision 2)", () => {
     expect(settings().aiProfiles?.find((p) => p.id === "main")?.pictures).toBe("ask");
     expect(ai.pictureQuestion("main")).toBeDefined();
     expect(ai.pictureQuestion("ab12cd34")).toBeUndefined();
+  });
+});
+
+describe("What can I cook? asks in the language of the notes (#264, #593)", () => {
+  it("hands on the language of the notes, not of the interface, with the text, the titles and the names taken away", async () => {
+    setLanguage("en");
+    try {
+      const { ai } = service([profileFromFlat(gemini, "main")], {
+        secrets: { "better-cooking-ai-key": "k1" },
+        local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
+      });
+      await ai.suggestRecipes("Eier", ["Omelett"], ["Ei"], "main");
+      expect(aiImport.suggestWithAi).toHaveBeenLastCalledWith(
+        expect.objectContaining({ provider: "openai" }),
+        "k1",
+        "Eier",
+        "de",
+        ["Omelett"],
+        ["Ei"],
+      );
+    } finally {
+      setLanguage("de");
+    }
   });
 });

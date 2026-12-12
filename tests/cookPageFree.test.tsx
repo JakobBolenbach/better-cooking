@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { CookPage } from "../src/ui/cookPage";
-import type { CookAsk as Suggest } from "../src/ui/cookAiRead";
+import type { CookAsk as Suggest } from "../src/ui/useCookAi";
 import type { Idea } from "../src/suggestAi";
 import { parseRecipe } from "../src/parse";
 import type { RecipeView } from "../src/types";
@@ -102,7 +102,7 @@ describe("suggest recipes: reading and ideas in one click", () => {
     await type(sentence);
     await g.click("Suggest recipes");
     expect(suggest).toHaveBeenCalledTimes(1);
-    expect(suggest).toHaveBeenCalledWith(sentence, [], undefined);
+    expect(suggest).toHaveBeenCalledWith(sentence, [], [], undefined);
     expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Read by your AI:");
     expect(chips()).toEqual(["spaghetti", "ham"]);
     expect(titles()).toEqual(["Cream pasta", "Tomato pasta"]);
@@ -110,6 +110,24 @@ describe("suggest recipes: reading and ideas in one click", () => {
     await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove ham"]')!.click());
     expect(chips()).toEqual(["spaghetti"]);
     expect(g.root.querySelector(".rz-da-idee")).not.toBeNull();
+  });
+  it("shows what an idea uses against the chips as they are now: a chip taken away is missing", async () => {
+    await mount(ok(["spaghetti", "ham"]));
+    await type(sentence);
+    await g.click("Suggest recipes");
+    const card = () => g.root.querySelector(".rz-da-idee")!.textContent;
+    expect(card()).toContain("Uses: ham");
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove ham"]')!.click());
+    expect(card()).toContain("Uses nothing from your list");
+    expect(card()).toContain("Missing: ham");
+  });
+  it("keeps the ingredients and says so when the answer has no new ideas", async () => {
+    await mount(ok(["spaghetti", "ham"], []));
+    await type(sentence);
+    await g.click("Suggest recipes");
+    expect(chips()).toEqual(["spaghetti", "ham"]);
+    expect(g.root.querySelector('[role="alert"]')?.textContent).toBe("The AI gave no new ideas. Try again.");
+    expect(g.root.querySelector(".rz-da-idee")).toBeNull();
   });
   it("keeps a chip that was taken away away for more suggestions, but not for a new text", async () => {
     const suggest = vi
@@ -122,10 +140,11 @@ describe("suggest recipes: reading and ideas in one click", () => {
     await g.click("Suggest recipes");
     await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove ham"]')!.click());
     await g.click("More suggestions");
-    expect(suggest).toHaveBeenLastCalledWith(sentence, ["Ham salad"], undefined);
+    expect(suggest).toHaveBeenLastCalledWith(sentence, ["Ham salad"], ["ham"], undefined);
     expect(chips()).toEqual(["spaghetti"]);
     await type(`${sentence}!`);
     await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenLastCalledWith(`${sentence}!`, [], [], undefined);
     expect(chips()).toEqual(["spaghetti", "ham"]);
   });
   it("shows an error like the other AI features and keeps the reading of the text", async () => {

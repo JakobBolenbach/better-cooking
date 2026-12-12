@@ -214,7 +214,8 @@ function recipeProps({ v, s, p }: Ctx) {
     aiChoice: (kind: AiKind) => aiChoiceOf(p, kind),
     cookIdeas: p.aiService.aiAvailable()
       ? {
-          suggest: (text: string, given: string[], aiId?: string) => p.aiService.suggestRecipes(text, given, aiId),
+          suggest: (text: string, given: string[], removed: string[], aiId?: string) =>
+            p.aiService.suggestRecipes(text, given, removed, aiId),
           save: (idea: Idea, aiId?: string) => p.saveIdea(idea, aiId),
           picture: {
             question: (aiId?: string) => p.aiService.pictureQuestion(aiId),

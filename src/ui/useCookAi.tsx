@@ -12,6 +12,8 @@ import type { Idea } from "../suggestAi";
 export type CookAsk = (
   text: string,
   given: string[],
+  /** The names of the chips the user took away: not at home. */
+  removed: string[],
   aiId: string | undefined,
 ) => Promise<{ ok: true; items: string[]; ideas: Idea[] } | { ok: false; message: string }>;
 
@@ -38,16 +40,15 @@ export interface CookAiState {
 }
 
 /**
- * The state of the AI's answer for the text `input`. `onFresh(first)` is called when an answer replaces the chips: `first`
- * for the first one of this text, not for "More suggestions" (the chips the user took away stay away then). `aiId`: the AI
- * chosen right now, read at the click, so a choice counts only when the action starts (null: the choice shown was stale,
- * nothing is sent).
+ * The state of the AI's answer for the text `input`. `removed`: the names of the chips the user took away, read at the
+ * click and sent with the text, so they reach neither the ingredients nor the ideas. `aiId`: the AI chosen right now, read
+ * at the click, so a choice counts only when the action starts (null: the choice shown was stale, nothing is sent).
  */
 export function useCookAi(p: {
   suggest: CookAsk | undefined;
   input: string;
   aiId: () => string | undefined | null;
-  onFresh: (first: boolean) => void;
+  removed: () => string[];
   /** Announces a result for screen readers. */
   say: (text: string) => void;
 }): CookAiState {
@@ -88,6 +89,7 @@ export function useCookAi(p: {
       .suggest(
         asked,
         ideas.map((i) => i.title),
+        p.removed(),
         aiNow,
       )
       .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
@@ -106,9 +108,10 @@ export function useCookAi(p: {
     setAiItems(r.items);
     setAiAdded(new Set(diff.added.map(readingKey)));
     setIdeas((old) => [...old, ...r.ideas]);
-    p.onFresh(aiItems === null);
     setNote(readingLine(diff));
-    p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
+    // Good ingredients are kept even when there is nothing new to suggest.
+    if (r.ideas.length === 0) setError(tr("cookIdeasNone"));
+    else p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
   };
   return { aiItems, aiAdded, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };
 }

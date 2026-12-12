@@ -51,6 +51,8 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookIdeasDone: "Your AI suggested {n} ideas.",
   cookIdeasDoneOne: "Your AI suggested 1 idea.",
   cookIdeasJump: "Ideas from your AI",
+  cookIdeasWriteNoteChosen: "“Save as recipe”: {name} writes the recipe.",
+  cookIdeasWriteNote: "“Save as recipe”: Your AI writes the recipe.",
   cookIdeaIncomplete: "Your AI's recipe was incomplete, nothing was saved.",
   cookIdeaBusy: "A recipe is being saved. Wait a moment.",
   cookIdeaUses: "Uses: {list}",
