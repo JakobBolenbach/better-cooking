@@ -688,6 +688,12 @@ settings:
   color: var(--k-akzent);
   font-weight: 600;
 }
+.rz-root .rz-symbol.rz-ki-stern-voll {
+  color: var(--k-akzent);
+}
+.rz-root .rz-ki-stern-voll svg {
+  fill: currentColor;
+}
 .rz-ki-warn {
   color: var(--k-warn);
 }

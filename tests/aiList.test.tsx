@@ -164,6 +164,20 @@ describe("the list in the view", () => {
     return { api, spy };
   };
 
+  it("keeps the star's place for the default, filled and not a button, so every row has the same slots (#592)", async () => {
+    setLanguage("en");
+    const { api } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    const rows = [...g.root.querySelectorAll<HTMLElement>("li.rz-ki-zeile")];
+    const slots = (r: HTMLElement) => [...r.children].filter((c) => c.classList.contains("rz-symbol")).length;
+    expect(rows.map(slots)).toEqual([3, 3]);
+    const mark = rows[0].querySelector<HTMLElement>(".rz-ki-stern-voll")!;
+    expect(mark.tagName).toBe("SPAN");
+    expect(mark.getAttribute("role")).toBe("img");
+    expect(mark.getAttribute("aria-label")).toBe("Default");
+    expect(rows[1].querySelector(".rz-ki-stern-voll")).toBeNull();
+  });
+
   it("selects on a tap, sets the default with the star and removes only after a second tap", async () => {
     setLanguage("en");
     const { api, spy } = fake();

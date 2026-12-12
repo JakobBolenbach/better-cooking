@@ -132,6 +132,17 @@ describe("the list in the settings tab", () => {
     expect(s.controls[0].buttonEl.dataset.kiAdd).toBe("");
   });
 
+  it("keeps the place of Set as default for the default as a disabled Default, so the buttons line up (#592)", () => {
+    const t = setup();
+    t.draw();
+    const rows = [...t.container.querySelectorAll<HTMLElement>(".rz-tab-ki-zeile")];
+    const labels = (r: HTMLElement) => [...r.querySelectorAll<HTMLButtonElement>(".rz-tab-ki-knoepfe > button")];
+    const mark = labels(rows[0]).find((b) => b.textContent === "Default")!;
+    expect(mark.disabled).toBe(true);
+    expect(labels(rows[1]).some((b) => b.textContent === "Set as default")).toBe(true);
+    expect(labels(rows[1]).some((b) => b.textContent === "Default")).toBe(false);
+  });
+
   it("Edit chooses the AI for the rows below, Set as default makes it the default, and each draws the tab again", async () => {
     const t = setup();
     t.draw();
