@@ -6363,3 +6363,9 @@ h2.rz-bon-folge-titel {
   outline: 2px solid var(--k-akzent);
   outline-offset: 2px;
 }
+/* "Read all N with my AI" under the offer of one receipt: its own sentence and button, set off from the single offer above. */
+.rz-bon-ki-alle {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--k-linie);
+}

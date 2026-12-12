@@ -209,6 +209,17 @@ A receipt import must work with the receipts of any chain, not only with REWE, P
 - **When it finds no total or no item,** the import says so (the failures `total` and `lines`, now named in the message as the general reader's); an image route via the user's own AI (#459) is to be offered there, on click, and is built apart from this.
 - **Privacy as above:** card and loyalty numbers, TSE data, the cashier and the address are never stored.
 
+### Amendment: one click for several receipts of a run (owner decision of 12.12.2026, #594)
+
+Owner decision 12.12.2026 (#594), after the test of 1.4.0-beta.2: in a run of several receipts (#551) the pictures and PDFs without text no longer each need their own click. **One click may cover several receipts of one run when the sentence before the click names the provider, the model and the number of receipts** (`receiptsBatchAllAsk`) and says, as for a single receipt, that a picture shows everything printed on the receipt and goes to that provider. The rest of route 2 is unchanged:
+
+- **One request per receipt, one after the other, never one request for several receipts.** Every request goes to the AI chosen at the click (ADR 0022 decision 2); a later change of the choice does not move a running click to another AI. The limits per request (strips, bytes), the time limit and "no automatic retry" apply to each request.
+- **What a click covers:** the receipt of the turn that waits for the AI and the later files whose name says picture (PNG, JPEG, WebP, HEIC). A PDF is not counted: it is read on the device first, and only one without text would need the AI, which is not known before its bytes are read, and nothing is sent for it without an own click. A file whose bytes turn out to be no picture is handled on the device and gets no request, so the number in the sentence is the most that goes out. The bytes of each file are read only when its request is next.
+- **Nothing starts without that click.** The button stands in the offer of the first receipt that only the AI can read, beside the single click, which stays ("Read with my AI", this receipt only, and Skip).
+- **While it goes** the page shows "The AI is reading receipt 2 of 4" and the line that Back and Esc wait; **Stop** sends no further request. The request on its way is not cancelled: its answer is kept, because it is paid for and belongs to its receipt. The review starts when all requests are over (or after a stop), receipt by receipt as before. The other receipts are asked or read as before.
+- **A failed or timed out request** leaves that receipt in the run with its own offer "Read with my AI" (a new click, a new request for it only); it does not hold up the other receipts.
+- A single receipt, and a run with one receipt for the AI, stay as they are.
+
 ## Consequences
 
 - Purchases are kept in the user's vault for years in a form that survives losing the paper, the app or the retailer's retention period (3 to 4 years for the apps named above).

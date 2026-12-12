@@ -48,6 +48,8 @@ export function ReceiptBatch(p: {
     if (moved.current && !run.done) head.current?.focus();
     moved.current = true;
   }, [index, phase?.kind]);
+  // What one click on the offer covers (this receipt and the later pictures); the offer shows the button from two on.
+  const allCount = phase?.kind === "offer" ? run.aiTurns().length : 0;
   const wide = `rz-uebersicht rz-seite-schmal rz-bon-seite${review ? " rz-bon-pruefung" : ""}`;
   if (!phase || !file)
     return (
@@ -71,9 +73,11 @@ export function ReceiptBatch(p: {
       />
       <p class="rz-bon-folge" role="status" tabIndex={-1} ref={head}>
         <strong>
-          {tr(phase.kind === "reading" ? "receiptsBatchReading" : "receiptsBatchOf", { n: index + 1, total })}
+          {phase.kind === "collect"
+            ? tr("receiptsBatchAllProgress", { n: phase.at + 1, total: phase.of })
+            : tr(phase.kind === "reading" ? "receiptsBatchReading" : "receiptsBatchOf", { n: index + 1, total })}
         </strong>
-        <span class="rz-leise">{file.name}</span>
+        <span class="rz-leise">{phase.kind === "collect" ? phase.name : file.name}</span>
       </p>
       {p.rest.length > 0 && (
         <p class="rz-leise">
@@ -89,7 +93,18 @@ export function ReceiptBatch(p: {
           onDraft={run.guard((draft) => run.setPhase({ kind: "review", draft, n: 0 }))}
           onSkip={run.skip}
           onBusy={run.busy}
+          all={allCount > 1 ? { count: allCount, onReadAll: run.guard(run.readAll) } : undefined}
         />
+      )}
+      {phase.kind === "collect" && (
+        <div class="rz-bon-import">
+          <p class="rz-leise" role="status">
+            {tr(phase.stopping ? "receiptsBatchAllStopping" : "receiptsBatchAllWait")}
+          </p>
+          <button type="button" class="rz-knopf" disabled={phase.stopping} onClick={run.stopAll}>
+            {tr("receiptsBatchAllStop")}
+          </button>
+        </div>
       )}
       {review && (
         <ReceiptReview
