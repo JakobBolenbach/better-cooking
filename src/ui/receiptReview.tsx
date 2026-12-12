@@ -82,7 +82,7 @@ export function ReceiptReview(p: {
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
       <Header r={r} onChange={v.setReceipt} />
       <StatusBand r={r} read={draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
-      <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} onBusy={setAiBusy} />
+      <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} onBusy={setAiBusy} disabled={busy} />
       {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
       <ul class="rz-bon-liste" ref={list} tabIndex={-1}>
         {r.lines.map((l, i) => (

@@ -181,6 +181,54 @@ describe("Esc and Back", () => {
   });
 });
 
+describe("Esc after the run moved on", () => {
+  it("still ends the run after a file that could not be read", async () => {
+    const readFile = byName((n) => (n.endsWith(".txt") ? { ok: false, message: "No." } : reads(n)));
+    const s = await mount(api({ readFile }), "a.txt", "b.pdf", "c.pdf");
+    await flush();
+    await flush();
+    expect(head()).toContain("Receipt 2 of 3");
+    await s.esc();
+    expect(g.root.textContent).toContain("Skipped: 2 · Not readable: 1");
+  });
+  it("asks nothing after the AI replaced the review", async () => {
+    const readFile = byName(() => ({ ok: true, draft: withDifference() }));
+    const s = await mount(api({ readFile }), "a.pdf", "b.pdf");
+    await flush();
+    await tap("Read with my AI");
+    await s.esc();
+    expect(g.root.textContent).not.toContain("skip the remaining receipts");
+    expect(g.root.textContent).toContain("Skipped: 2");
+  });
+});
+
+describe("the wait for the AI and the save", () => {
+  it("says that the AI is still reading while it does, in the offer and in a review", async () => {
+    const wait = pending<ReadOutcome>();
+    const second = pending<ReadOutcome>();
+    const readWithAi = vi.fn().mockReturnValueOnce(wait.promise).mockReturnValue(second.promise);
+    await mount(api({ readWithAi }), "a.png");
+    await flush();
+    await tap("Read with my AI");
+    expect(g.root.querySelector(".rz-bon-ki [role=status]")?.textContent).toContain("still reading");
+    await act(async () => wait.done({ ok: true, draft: withDifference() }));
+    await flush();
+    await tap("Read with my AI");
+    expect(g.root.querySelector(".rz-bon-ki [role=status]")?.textContent).toContain("still reading");
+  });
+  it("cannot be clicked while the receipt is being saved (one receipt alone), and a late answer is not taken", async () => {
+    const saving = pending<{ ok: false; message: string }>();
+    const a = api({ save: vi.fn(() => saving.promise) });
+    g.root.classList.add("rz-app");
+    await act(() => render(h(ReceiptsPage, { api: a, onBack: () => undefined, start: withDifference() }), g.root));
+    await act(async () => void btn("Save with difference")!.click());
+    expect(btn("Read with my AI")!.disabled).toBe(true);
+    await act(async () => saving.done({ ok: false, message: "No." }));
+    await flush();
+    expect(btn("Read with my AI")!.disabled).toBe(false);
+  });
+});
+
 describe("the end of a run", () => {
   it("names the files the cap left out, and the hint stays while the run goes on", async () => {
     const a = api();

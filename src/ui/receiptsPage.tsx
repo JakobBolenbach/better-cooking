@@ -228,6 +228,9 @@ export function ReceiptsPage(p: {
         : { kind: "import" },
   );
   // Back, Esc and Discard in the review lead to the import step; after corrections they ask first (#513).
+  /** The step the page shows now (a late answer finds it changed). */
+  const shown = useRef(step);
+  shown.current = step;
   const toImport = () => setStep({ kind: "import" });
   const out = useReviewLeave({
     read: step.kind === "review" ? withReadableTime(step.draft.receipt) : undefined,
@@ -274,6 +277,8 @@ export function ReceiptsPage(p: {
           leave={out.leaveProps}
           // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.
           onReplace={(draft) => {
+            // An answer that comes after the receipt was saved or left is not taken.
+            if (shown.current !== step) return;
             out.reset();
             setStep({ kind: "review", draft, n: step.n + 1 });
           }}

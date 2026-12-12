@@ -9,7 +9,7 @@ export const receiptsBatchDe = {
   receiptsBatchStopAsk:
     "Korrekturen verwerfen und die restlichen Bons überspringen? Dieser Bon wird nicht gespeichert.",
   receiptsBatchLeft:
-    "Nicht übernommen, weil eine Folge höchstens 20 Dateien hat ({count}): {names}. Wähle sie noch einmal.",
+    "Nicht übernommen, weil eine Folge höchstens {max} Dateien hat ({count}): {names}. Wähle sie noch einmal.",
   receiptsBatchTitle: "Zusammenfassung",
   receiptsBatchSaved: "Gespeichert: {count}",
   receiptsBatchSkipped: "Übersprungen: {count}",

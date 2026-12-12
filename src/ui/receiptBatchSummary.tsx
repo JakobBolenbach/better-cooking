@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { locale, tr } from "../i18n";
 import { shortDate } from "../mealPlan";
-import { countResults, type BatchResult } from "../receiptBatch";
+import { BATCH_MAX, countResults, type BatchResult } from "../receiptBatch";
 import { formatEuro } from "../storesView";
 import { Icon } from "./icons";
 
@@ -60,7 +60,11 @@ export function BatchSummary(p: {
       </ul>
       {p.rest.length > 0 && (
         <p class="rz-leise">
-          {tr("receiptsBatchLeft", { count: p.rest.length, names: p.rest.map((f) => f.name).join(", ") })}
+          {tr("receiptsBatchLeft", {
+            max: BATCH_MAX,
+            count: p.rest.length,
+            names: p.rest.map((f) => f.name).join(", "),
+          })}
         </p>
       )}
       <div class="rz-bon-wahl">

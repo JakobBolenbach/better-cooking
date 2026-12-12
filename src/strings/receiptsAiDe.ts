@@ -41,6 +41,7 @@ export const receiptsAiDe = {
   receiptsAiCrop: "Schneide das Foto auf den Bon zu. Das spart Kontingent und liest genauer.",
   receiptsAiTooLong:
     "Die Antwort der KI wurde abgeschnitten, der Bon ist zu lang für eine Anfrage. Teile das Bild oder schneide es zu. Es wird nichts erneut gesendet.",
+  receiptsAiWait: "Die KI liest noch. Warte auf die Antwort: Speichern, Überspringen und Zurück warten so lange.",
   receiptsAiBusy: "Die KI liest gerade einen Bon. Warte, bis sie fertig ist.",
   receiptsAiEdge: "An den Schnittstellen kann eine Zeile doppelt sein oder fehlen.",
   receiptsAiCheck: "Von deiner KI gelesen, bitte mit dem Bon vergleichen.",

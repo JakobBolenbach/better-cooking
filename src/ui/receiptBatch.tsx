@@ -34,12 +34,13 @@ export function ReceiptBatch(p: {
     toImport: (how) => (how === "stop" ? run.stop() : run.skip()),
   });
   // Esc ends the run in every phase of it (with the question first after corrections in a review); on the summary it does what it does elsewhere.
+  // The handler is read from the latest render (a turn or a replaced review made an older one stale), registered once per run.
+  const esc = useRef(() => {});
+  esc.current = () => (out.asking ? out.leaveProps.keep() : review ? out.leave("stop") : run.stop());
   useEffect(() => {
-    p.registerBack?.(
-      run.done ? null : () => (out.asking ? out.leaveProps.keep() : review ? out.leave("stop") : run.stop()),
-    );
+    p.registerBack?.(run.done ? null : () => esc.current());
     return () => p.registerBack?.(null);
-  }, [run.done, phase?.kind, out.asking]);
+  }, [run.done]);
   // The progress line takes the focus when the turn or its state moves on, the summary its heading, so that a screen reader and the keyboard start there.
   const head = useRef<HTMLParagraphElement>(null);
   const moved = useRef(false);

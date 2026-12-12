@@ -16,6 +16,8 @@ export function ReceiptAiBox(p: {
   info: VisionInfo;
   ai: AiPickState;
   busy: boolean;
+  /** The click does nothing for now (a save is on its way). */
+  disabled?: boolean;
   /** The click: `aiId` is the AI chosen at that moment (read at the click, undefined without a host). */
   onRead: (aiId: string | undefined) => void;
 }) {
@@ -35,12 +37,17 @@ export function ReceiptAiBox(p: {
       </p>
       <p class="rz-leise">{tr("receiptsAiCrop")}</p>
       {p.info.unsure && <p class="rz-leise">{tr("receiptsAiUnsure")}</p>}
+      {p.busy && (
+        <p class="rz-leise" role="status">
+          {tr("receiptsAiWait")}
+        </p>
+      )}
       <div class="rz-ki-aktion">
         <AiPicker pick={p.ai.pick} choose={p.ai.choose} id="rz-bon-ki-wahl" name={tr("aiPickReceipt")} />
         <button
           type="button"
           class="rz-knopf rz-knopf-haupt"
-          disabled={p.busy}
+          disabled={p.busy || p.disabled}
           aria-describedby={describedBy(pickHint(p.ai.pick, "rz-bon-ki-wahl"))}
           // The choice is read at the click; a stale one (another open view changed it) is drawn again and nothing is sent.
           onClick={() => p.ai.run(p.onRead)}
@@ -63,6 +70,8 @@ export function ReviewAiOffer(p: {
   onReplace: (d: ReceiptDraft) => void;
   /** A request is on its way (true) or over: the review locks Save, Discard and Back meanwhile. */
   onBusy?: (busy: boolean) => void;
+  /** A save is on its way: the offer cannot be clicked. */
+  disabled?: boolean;
 }) {
   const { busy, message, run } = useAiRead(p.api.readWithAi, p.onBusy);
   const ai = useAiPick(p.api.aiChoice);
@@ -77,7 +86,7 @@ export function ReviewAiOffer(p: {
     run({ name: original.name, data: original.data, kind: "pdf", fileKind: "pdf" }, aiId, p.onReplace);
   return (
     <>
-      <ReceiptAiBox info={info} ai={ai} busy={busy} onRead={(aiId) => void read(aiId)} />
+      <ReceiptAiBox info={info} ai={ai} busy={busy} disabled={p.disabled} onRead={(aiId) => void read(aiId)} />
       {message && (
         <p class="rz-hinweis rz-hinweis-warn" role="alert">
           <Icon n="warnung" large={16} />

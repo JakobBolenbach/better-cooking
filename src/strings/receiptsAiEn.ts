@@ -43,6 +43,7 @@ export const receiptsAiEn: Record<keyof typeof receiptsAiDe, string> = {
   receiptsAiCrop: "Crop the photo to the receipt. It saves quota and reads more exactly.",
   receiptsAiTooLong:
     "The AI's answer was cut off, the receipt is too long for one request. Split the picture or crop it. Nothing is sent again.",
+  receiptsAiWait: "The AI is still reading. Wait for the answer: Save, Skip and Back wait until then.",
   receiptsAiBusy: "The AI is reading a receipt. Wait until it is done.",
   receiptsAiEdge: "Where the strips meet, a line may be doubled or missing.",
   receiptsAiCheck: "Read by your AI, please compare with the receipt.",
