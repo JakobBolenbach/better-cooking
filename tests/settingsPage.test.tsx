@@ -536,6 +536,8 @@ describe("the AI chosen in the list My AIs", () => {
       },
       setDefault: () => Promise.resolve(),
       remove: () => Promise.resolve(true),
+      duplicate: () => Promise.resolve(undefined),
+      keyOffer: () => ({ to: editing, sources: [] }),
       copyKey: () => true,
     };
     return { store: { ...fakeStore(), aiList: () => api } as FakeStore, leave };

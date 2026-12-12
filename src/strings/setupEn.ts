@@ -56,6 +56,7 @@ export const setupEn: Record<keyof typeof setupDe, string> = {
   setupAiTitle: "Your own AI",
   setupAiText:
     "Choose your provider and paste your key. Test sends one tiny request to the provider without saving anything. Nothing is sent or saved before you click.",
+  setupAiKeyGone: "The key of {name} cannot be used for this provider here any more.",
   setupAiCurrent: "Set up now: {name}, {key}.",
   setupAiKeySaved: "key saved",
   setupAiKeyNone: "no key yet",

@@ -417,6 +417,7 @@ export const en: Record<Key, string> = {
   aiListMakeDefault: "Set as default",
   aiListRemove: "Remove",
   aiListRemoveConfirm: "Remove {name} and its key",
+  aiListDuplicate: "Duplicate",
   aiListUseKey: "Use the key of {name}",
   aiListNotSetUp: "Not set up yet",
   aiListNewAi: "New AI",

@@ -81,6 +81,8 @@ export interface AiDraft {
   preset: string;
   key: string;
   model?: string;
+  /** "Use the key of …": the AI whose key goes to this one instead of a typed key (checked against the address of the draft). */
+  keyFrom?: string;
 }
 
 /**
