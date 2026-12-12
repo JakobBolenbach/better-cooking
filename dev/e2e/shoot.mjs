@@ -7,6 +7,7 @@ import { checkPickersInPopout } from "./receiptPicker.mjs";
 import { checkReceiptDrop } from "./receiptDrop.mjs";
 import { checkReceiptImage } from "./receiptImage.mjs";
 import { checkSelectColors } from "./selectColors.mjs";
+import { checkAiRemoveInTab } from "./aiRemoveAsk.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
@@ -123,13 +124,24 @@ async function shootObsidianSettings(page, shot, out, tag, problems) {
     return;
   }
   await target.waitForTimeout(1000);
-  if (!popout) return shot("obsidian-settings-tab");
+  if (!popout) {
+    await shot("obsidian-settings-tab");
+    await checkAiRemoveInTab({ page, target: page, snap: shot, problems, tag });
+    return;
+  }
   const size = popout.viewportSize();
   if (!size || size.width < 600 || size.height < 400)
     problems.push(`${tag}: Obsidian settings: popout is only ${size?.width}x${size?.height}`);
   const file = path.join(out, `${tag}-obsidian-settings-tab.png`);
   await popout.screenshot({ path: file });
   console.log("shot", file, "(popout window)");
+  await checkAiRemoveInTab({
+    page,
+    target: popout,
+    problems,
+    tag,
+    snap: async (name) => popout.screenshot({ path: path.join(out, `${tag}-${name}.png`) }),
+  });
 }
 
 /** One round of pages in the current size and theme. The screens themselves are listed in pages.mjs. */

@@ -109,6 +109,8 @@ function CategoryPage(
     onBack: () => void;
     onOpen: (s: ChangeStep) => void;
     onVideo: () => void;
+    /** The list "My AIs" tells Esc how to close its open question (it comes before the way back). */
+    registerAsk: (close: (() => void) | null) => void;
   },
 ) {
   const [, again] = useState(0);
@@ -133,7 +135,9 @@ function CategoryPage(
       <p class="rz-setup-ergebnis ok" aria-hidden="true">
         {p.saved ? tr("setupChangeSaved") : ""}
       </p>
-      {p.category === "ai" && <AiList api={p.store.aiList?.()} onChanged={() => again((n) => n + 1)} />}
+      {p.category === "ai" && (
+        <AiList api={p.store.aiList?.()} onChanged={() => again((n) => n + 1)} registerAsk={p.registerAsk} />
+      )}
       {steps && <GuidedRows {...p} steps={steps} />}
       {p.category === "ai" && <VideoHelpRow onOpen={p.onVideo} />}
       <div class="rz-set-felder">
@@ -233,6 +237,8 @@ function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | nul
   const [video, setVideo] = useState(p.initial === "video");
   const [step, setStep] = useState<ChangeStep | null>(null);
   const [saved, setSaved] = useState(false);
+  /** Closes the open question of the list "My AIs"; Esc closes that before it goes back a level. */
+  const ask = useRef<(() => void) | null>(null);
   const from = useFocusAfterChange(root, step || video ? "step" : category);
   // Opened again on the explanation (the link of the import dialog) while the page is already shown.
   useEffect(() => {
@@ -262,7 +268,7 @@ function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | nul
   // Esc goes back one level (step, category, list) before it leaves the page.
   const inside = !!(step || category || video);
   useEffect(() => {
-    p.registerBack?.(inside ? back : null);
+    p.registerBack?.(inside ? () => (ask.current ? ask.current() : back()) : null);
     return () => p.registerBack?.(null);
   }, [inside, step, category, video]);
   return {
@@ -271,6 +277,9 @@ function useSettingsNav(p: SettingsPageProps, root: { current: HTMLElement | nul
     video,
     saved,
     back,
+    registerAsk: (close: (() => void) | null) => {
+      ask.current = close;
+    },
     openVideo: () => setVideo(true),
     openCategory: (c: Category) => {
       from.current = null;
@@ -324,6 +333,7 @@ export function SettingsPage(p: SettingsPageProps) {
           onBack={nav.back}
           onOpen={nav.openStep}
           onVideo={nav.openVideo}
+          registerAsk={nav.registerAsk}
         />
       ) : (
         <CategoryList onBack={() => p.onDone()} onOpen={nav.openCategory} version={p.version} onNews={p.onNews} />

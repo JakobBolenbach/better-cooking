@@ -2,6 +2,7 @@
 // of the plugin's open() and, if the screen needs a click or a scroll first, an `after` hook that takes more shots.
 // `ctx` is { page, shot, view } (see shoot.mjs); `shot(name)` saves a screenshot of the window.
 import { QR_TEXT, qrPng } from "./qrPicture.mjs";
+import { checkAiRemoveInView } from "./aiRemoveAsk.mjs";
 import { readReceiptPdf } from "./receiptPdf.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
@@ -176,6 +177,7 @@ async function openVideoHelp({ page, shot, view }) {
   await page.locator(`${view} [data-row="ai"]`).click();
   await page.waitForTimeout(400);
   await shot("settings-ai");
+  await checkAiRemoveInView({ page, shot, view });
   await page.locator(`${view} [data-row="video"]`).click();
   await page.waitForTimeout(400);
   await shot("video-help");

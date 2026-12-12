@@ -521,6 +521,7 @@ describe("the AI chosen in the list My AIs", () => {
       detail: "Gemini · m",
       key: "",
       keyWarn: false,
+      hasKey: true,
       isDefault: id === "a",
       editing: id === editing,
       sources: [],

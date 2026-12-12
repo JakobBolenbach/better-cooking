@@ -2,6 +2,7 @@
 import { AbstractInputSuggest, App as ObsidianApp, normalizePath, Setting, TFolder } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { cleanFolder, folderMissing } from "./folder";
+import { drawAsk } from "./settingsAsk";
 import { secretState, settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 import type { SettingsStore } from "./settingsStore";
@@ -82,6 +83,8 @@ export function secretRow(
   placeholder: string,
   /** More controls between the input and "Remove"; the tab is then drawn again after a key was saved or removed. */
   extra?: (s: Setting) => void,
+  /** Asks before "Remove" removes the key: the sentence and the label of the button that does it (#572); unset: no question. */
+  askRemove?: () => { text: string; confirm: string },
 ): Row {
   return {
     name,
@@ -114,7 +117,24 @@ export function secretRow(
       extra?.(s);
       s.addButton((b) => {
         remove = b.buttonEl;
-        b.setButtonText(tr("setRemove")).onClick(() => store(""));
+        b.setButtonText(tr("setRemove")).onClick(() => {
+          const ask = askRemove?.();
+          if (!ask) return store("");
+          if (s.descEl.querySelector(".rz-tab-ki-frage")) return;
+          b.buttonEl.setAttribute("aria-expanded", "true");
+          const box = drawAsk(s.descEl, {
+            ...ask,
+            onConfirm: () => {
+              box.remove();
+              store("");
+              input?.focus();
+            },
+            onClose: () => {
+              b.buttonEl.setAttribute("aria-expanded", "false");
+              b.buttonEl.focus();
+            },
+          });
+        });
       });
       describe();
     },

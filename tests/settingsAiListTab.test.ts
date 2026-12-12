@@ -15,6 +15,7 @@ import { setLanguage } from "../src/i18n";
 import { aiListApi } from "../src/settingsAiList";
 import { aiListRow } from "../src/settingsAiListTab";
 import { aiKeyRow } from "../src/settingsAi";
+import { AI_KEY_ID } from "../src/ai";
 import type { RowContext } from "../src/settingsRows";
 import { fakeStore } from "./settingsStoreFake";
 
@@ -146,8 +147,70 @@ describe("the list in the settings tab", () => {
     t.draw();
     await t.press("Remove", "ab12cd34");
     expect(t.svc.profiles()).toHaveLength(2);
-    await t.press("Remove Anthropic and its key", "ab12cd34");
+    await t.press("Remove Anthropic", "ab12cd34");
     expect(t.svc.profiles().map((p) => p.id)).toEqual(["main"]);
+  });
+
+  it("shows the question as text with two buttons; the key and the other-vault sentence only where they apply (#572)", async () => {
+    const t = setup();
+    t.draw();
+    expect(t.container.querySelector(".rz-tab-ki-frage")).toBeNull();
+    // Anthropic has no key on this device: no key in the sentence, no note on other vaults.
+    await t.press("Remove", "ab12cd34");
+    const ask = t.container.querySelector(".rz-tab-ki-frage")!;
+    expect(ask.textContent).toContain("This removes Anthropic.");
+    expect(ask.textContent).not.toContain("key");
+    expect([...ask.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Remove Anthropic", "Cancel"]);
+    expect(document.activeElement).toBe(ask);
+    expect(ask.getAttribute("aria-labelledby")).toBe(ask.querySelector("p")!.id);
+    expect(t.container.querySelector('[data-ki="ab12cd34"] [data-ki-bin]')!.getAttribute("aria-expanded")).toBe("true");
+    // One question per list: opening the other closes this one. The first AI has a key, in the fixed slot.
+    await t.press("Remove", "main");
+    expect(t.container.querySelectorAll(".rz-tab-ki-frage")).toHaveLength(1);
+    const first = t.container.querySelector(".rz-tab-ki-frage")!;
+    expect(first.textContent).toContain("This removes Google Gemini and its key on this device.");
+    expect(first.textContent).toContain("another vault on this device");
+    expect([...first.querySelectorAll("button")][0].textContent).toBe("Remove Google Gemini and its key");
+    expect(t.container.querySelector('[data-ki="ab12cd34"] [data-ki-bin]')!.getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  it("keeps the note on other vaults for the first AI with a key that is unconfirmed or for another address", async () => {
+    const t = setup();
+    t.local.set("better-cooking-ai-key-host", "https://other.example");
+    t.draw();
+    await t.press("Remove", "main");
+    expect(t.container.querySelector(".rz-tab-ki-frage")!.textContent).toContain("another vault");
+  });
+
+  it("Cancel and Escape close the question, remove nothing and return the focus to Remove", async () => {
+    const t = setup();
+    t.draw();
+    await t.press("Remove", "ab12cd34");
+    await t.press("Cancel", "ab12cd34");
+    expect(t.container.querySelector(".rz-tab-ki-frage")).toBeNull();
+    expect(document.activeElement).toBe(t.container.querySelector('[data-ki="ab12cd34"] [data-ki-bin]'));
+    await t.press("Remove", "ab12cd34");
+    t.container
+      .querySelector(".rz-tab-ki-frage")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(t.container.querySelector(".rz-tab-ki-frage")).toBeNull();
+    expect(document.activeElement).toBe(t.container.querySelector('[data-ki="ab12cd34"] [data-ki-bin]'));
+    expect(t.svc.profiles()).toHaveLength(2);
+  });
+
+  it("locks the button of the question at the first click, so one removal is asked once", async () => {
+    const t = setup();
+    t.draw();
+    const spy = vi.spyOn(t.svc, "remove");
+    await t.press("Remove", "ab12cd34");
+    const yes = [...t.container.querySelectorAll<HTMLButtonElement>(".rz-tab-ki-frage button")][0];
+    yes.click();
+    expect(yes.disabled).toBe(true);
+    yes.click();
+    await vi.advanceTimersByTimeAsync(5);
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it("puts the focus on the row of the AI after Set as default, and on Add an AI after Remove", async () => {
@@ -158,7 +221,7 @@ describe("the list in the settings tab", () => {
     expect(document.activeElement?.closest('[data-ki="ab12cd34"]')).toBeTruthy();
     // The tab is drawn again by the real tab; here the same elements stay, so the add button is the one that gets the focus.
     await t.press("Remove", "ab12cd34");
-    await t.press("Remove Anthropic and its key", "ab12cd34");
+    await t.press("Remove Anthropic", "ab12cd34");
     expect(document.activeElement).toBe(s.controls[0].buttonEl);
   });
 
@@ -167,10 +230,12 @@ describe("the list in the settings tab", () => {
     t.draw();
     t.lock.on = true;
     await t.press("Remove", "ab12cd34");
-    await t.press("Remove Anthropic and its key", "ab12cd34");
+    await t.press("Remove Anthropic", "ab12cd34");
     expect(notices).toEqual(["AI key could not be removed. The AI stays in the list."]);
     expect(t.svc.profiles()).toHaveLength(2);
     expect(t.secrets.get("better-cooking-ai-key")).toBe("k1");
+    // The row has a warning line ("No key on this device", also .mod-warning): the focus still goes to the bin, not to it.
+    expect(document.activeElement).toBe(t.container.querySelector('[data-ki="ab12cd34"] [data-ki-bin]'));
   });
 
   it("Duplicate copies the AI and its key, redraws, and puts the focus on the copy; none at the limit", async () => {
@@ -245,6 +310,35 @@ describe("the list in the settings tab", () => {
     expect(t.buttons().some((b) => b.textContent?.startsWith("Use the key of"))).toBe(false);
     const dup = t.container.querySelector('[data-ki="main"] button[aria-label]');
     expect(dup?.getAttribute("aria-label")).toBe("Duplicate: Google Gemini (gemini-flash)");
+  });
+
+  it("asks before Remove at the key field removes the key, with the note on other vaults for the first AI (#572)", async () => {
+    const t = setup();
+    t.ctx.store.setSecret(AI_KEY_ID, "AI key", "k1");
+    const s = keyRow(t);
+    const remove = s.controls.find((c) => c.text === "Remove")!;
+    t.container.appendChild(remove.buttonEl);
+    await remove.fire();
+    // Nothing is removed yet; the question stands under the field, with the focus on it.
+    expect(t.ctx.store.secretSaved(AI_KEY_ID)).toBe(true);
+    const ask = s.descEl.querySelector(".rz-tab-ki-frage")!;
+    expect(ask.textContent).toContain("This removes the key of Google Gemini on this device.");
+    expect(ask.textContent).toContain("another vault on this device");
+    expect(document.activeElement).toBe(ask);
+    expect([...ask.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Remove the key of Google Gemini",
+      "Cancel",
+    ]);
+    // Cancel closes it and returns the focus; the key stays.
+    ask.querySelectorAll("button")[1].click();
+    expect(s.descEl.querySelector(".rz-tab-ki-frage")).toBeNull();
+    expect(document.activeElement).toBe(remove.buttonEl);
+    expect(t.ctx.store.secretSaved(AI_KEY_ID)).toBe(true);
+    // Confirmed: the key goes.
+    await remove.fire();
+    s.descEl.querySelector<HTMLButtonElement>(".rz-tab-ki-frage button")!.click();
+    expect(t.ctx.store.secretSaved(AI_KEY_ID)).toBe(false);
+    expect(s.descEl.querySelector(".rz-tab-ki-frage")).toBeNull();
   });
 
   it("offers Use the key of … only for an AI of the same address without a key", async () => {

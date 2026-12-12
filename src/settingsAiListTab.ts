@@ -1,10 +1,12 @@
 // The list "My AIs" in Obsidian's settings tab (ADR 0022 plan step 3): the rows in the description of one setting, "Add an
 // AI" as its button. The view draws the same list with src/ui/aiList.tsx; both read `AiListApi` (src/settingsAiList.ts).
 // The tab is drawn anew after each change, so the focus is set again as in the view: after "Set as default" on the row of
-// that AI, after "Remove" on "Add an AI".
+// that AI, after "Remove" on "Add an AI". "Remove" opens a visible question under the row (sentence, "Remove … with its key",
+// "Cancel"); Escape and "Cancel" close it and return the focus to "Remove".
 import type { Setting } from "obsidian";
 import { tr } from "./i18n";
-import type { AiListApi, AiRow } from "./settingsAiList";
+import { drawAsk } from "./settingsAsk";
+import { removeAsk, type AiListApi, type AiRow } from "./settingsAiList";
 import type { Row, RowContext } from "./settingsRows";
 import { settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
@@ -81,17 +83,30 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
       );
     if (!r.isDefault) button(tr("aiListMakeDefault"), () => api.setDefault(r.id), `[data-ki="${r.id}"] button`);
     for (const src of r.sources) button(tr("aiListUseKey", { name: src.label }), () => api.copyKey(src.id, r.id));
-    const remove = buttons.createEl("button", { text: tr("aiListRemove"), cls: "mod-warning" });
+    const remove = buttons.createEl("button", {
+      text: tr("aiListRemove"),
+      cls: "mod-warning",
+      attr: { "aria-label": `${tr("aiListRemove")}: ${r.label}`, "aria-expanded": "false", "data-ki-bin": r.id },
+    });
+    // The first click opens the question under the row (one per list); the key on this device goes with the AI and cannot
+    // be recovered, so the second step is its own button.
     remove.addEventListener("click", () => {
-      // A second click confirms: the key on this device goes with it and cannot be recovered.
-      if (remove.dataset.confirm !== "1") {
-        remove.dataset.confirm = "1";
-        remove.setText(tr("aiListRemoveConfirm", { name: r.label }));
-        return;
-      }
-      void api.remove(r.id).then((ok) => {
-        ctx.redraw();
-        if (ok) focusLater("[data-ki-add]");
+      for (const open of Array.from(list.querySelectorAll(".rz-tab-ki-frage"))) open.remove();
+      for (const bin of Array.from(list.querySelectorAll("[data-ki-bin]"))) bin.setAttribute("aria-expanded", "false");
+      remove.setAttribute("aria-expanded", "true");
+      const ask = removeAsk(r);
+      drawAsk(row, {
+        text: ask.text,
+        confirm: ask.confirm,
+        onClose: () => {
+          remove.setAttribute("aria-expanded", "false");
+          remove.focus();
+        },
+        onConfirm: () =>
+          api.remove(r.id).then((ok) => {
+            ctx.redraw();
+            focusLater(ok ? "[data-ki-add]" : `[data-ki-bin="${r.id}"]`);
+          }),
       });
     });
   });
