@@ -50,7 +50,7 @@ Options:
 
 **Chosen: B.**
 
-- The picker sits directly beside the button that starts the request, so the user sees before the click which AI will get the data. The receipt box already names the provider before the click (ADR 0014); there the picker replaces the fixed name.
+- The picker sits directly beside the button that starts the request, so the user sees before the click which AI will get the data. Where a page has two actions of one kind it stands once, at the first of them, and the other names the chosen AI in its sentence (see "Owner finding on 1.4.0-beta.1"). The receipt box already names the provider before the click (ADR 0014); there the picker replaces the fixed name.
 - Kinds: `import` (pasted text, page without recipe data, social media caption, "Fetch again", feedback), `translate`, `cook` (reading the ingredients, the ideas, the cover picture), `receipt`. The last choice per kind is kept **per device in the local storage**, not in `data.json`, so syncing does not move a choice that belongs to a screen on this device. The choice is one JSON object per kind in the local storage key `better-cooking-ai-choice` (named in `LOCAL_KEYS`, `src/localKeys.ts`, with `AI_KEY_HOST_STORAGE` and the per-profile binding keys). Without a remembered choice, or when the remembered profile is gone, not ready or cannot do the kind, the default is used.
 - **With one profile set up, no picker is shown**; the screens look as today. With several, the picker lists those that fit the kind (decision 4); if only one of them fits, a fixed line "with: X" is shown instead of a list. With none, the existing messages stand.
 - The picker is one component (`src/ui/aiPicker.tsx`) with one pure choice function (`src/aiChoice.ts`), so the rule exists once.
@@ -126,4 +126,8 @@ These choices were made while building plan steps 4 and 5. They do not change th
 - **Receipt pictures (decision 2):** the sentence before the click that names the recipient stays beside the picker and follows the choice, because the name of a profile is not the provider and the box must name the real recipient (provider and model).
 - **Import (decision 2):** the picker stands beside **Fetch** as soon as the route can use the own AI (processor "Own AI", social media with the AI), instead of silently taking the remembered choice. With the processors Claude and GitHub, which do not use the own AI, there is no picker.
 - **Fixed at the click (from #568):** the AI is fixed at the click, before any await. A chosen AI that is gone or not ready stops with a message and never redirects to another AI; the message is given only where the AI is needed (a page with recipe data is imported without it).
-- **Saving an idea (from #568):** one click on **Save as recipe** uses the choice shown in its section; text and cover picture come from that AI.
+- **Saving an idea (from #568):** one click on **Save as recipe** uses the choice of its page, read at the click (the picker stands beside **Read with my AI**; the sentence in the ideas section names the chosen AI); text and cover picture come from that AI.
+
+## Owner finding on 1.4.0-beta.1 (12.12.2026, #573)
+
+On **What can I cook?** the picker stood twice (beside **Read with my AI** and in the ideas section) although both share one choice (kind `cook`). Now a page with two actions of one kind shows one picker, at the first action; the other actions name the chosen AI in their sentence ("sends the ingredients to X"). The decisions above do not change: the AI is still fixed at the click, and what is shown and what is sent never differ.

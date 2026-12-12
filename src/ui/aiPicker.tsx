@@ -57,6 +57,19 @@ export function pickHint(pick: AiPick | undefined, id: string): string {
   return pick.show === "fixed" ? id : pick.skipped ? `${id}-grund` : "";
 }
 
+/** The id of the one picker of "What can I cook?": beside "Read with my AI", where the reading and the ideas share it (aiPicker.tsx, not the page, so both of its files can use it without an import cycle). */
+export const COOK_PICK_ID = "rz-da-ki-wahl";
+
+/** The label of the AI the picker names now, for the sentence at a button ("sends ... to X"); undefined without a picker. */
+export function pickedName(pick: AiPick | undefined): string | undefined {
+  if (!pick || pick.show === "none") return undefined;
+  return pick.options.find((o) => o.id === pick.id)?.label;
+}
+
+/** What a button adds to its `aria-describedby` when its sentence already names the AI: only the reason the default was not used. */
+export const pickReason = (pick: AiPick | undefined, id: string): string =>
+  pick && pick.show !== "none" && pick.skipped ? `${id}-grund` : "";
+
 /** The ids for `aria-describedby`, without empty ones. */
 export const describedBy = (...ids: string[]): string | undefined => ids.filter(Boolean).join(" ") || undefined;
 

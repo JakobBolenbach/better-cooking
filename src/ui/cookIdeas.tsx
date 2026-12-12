@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { readingKey } from "../haveCompare";
 import { tr } from "../i18n";
 import type { Idea } from "../suggestAi";
-import { AiPicker, describedBy, pickHint, type AiPickState } from "./aiPicker";
+import { AiPicker, COOK_PICK_ID, describedBy, pickedName, pickReason, type AiPickState } from "./aiPicker";
 import { PictureQuestion, usePictureQuestion, type PictureApi } from "./cookPictureQuestion";
 
 /** What the host gives the section: the own AI's two requests. */
@@ -24,14 +24,14 @@ export interface CookIdeasApi {
   picture?: PictureApi;
 }
 
-const PICK_ID = "rz-da-ideen-wahl";
-
 export function CookIdeas(p: {
   api: CookIdeasApi;
   /** The ingredients understood now (the chips). */
   items: string[];
   /** The choice of the AI (ADR 0022), shared with the reading of the page: the same kind of action. */
   choice: AiPickState;
+  /** Shows the picker here: only when the page has no "Read with my AI", whose row holds the page's one picker. */
+  picker?: boolean;
   onOpen: (path: string) => void;
   /** Announces a result for screen readers. */
   say: (text: string) => void;
@@ -114,26 +114,34 @@ export function CookIdeas(p: {
     reset: `${key}\n${p.choice.pick?.id ?? ""}`,
   });
   const working = busy || saving !== null;
-  const hint = pickHint(p.choice.pick, PICK_ID);
-  const chosen = !!p.choice.pick && p.choice.pick.show !== "none";
+  // The sentence under the button names the AI, so the buttons are described by it and by the reason only.
+  const hint = ["rz-da-ideen-hinweis", pickReason(p.choice.pick, COOK_PICK_ID)];
+  // With a choice the sentence names the AI, as the picker may stand far above (beside "Read with my AI").
+  const name = pickedName(p.choice.pick);
   return (
     <section class="rz-da-ideen" aria-labelledby="rz-da-ideen-titel">
       <h3 id="rz-da-ideen-titel" class="rz-da-ideen-titel" tabIndex={-1}>
         {tr("cookIdeasTitle")}
       </h3>
       <div class="rz-da-ki">
-        <AiPicker pick={p.choice.pick} choose={p.choice.choose} id={PICK_ID} name={tr("aiPickSuggest")} />
+        {p.picker && (
+          <AiPicker pick={p.choice.pick} choose={p.choice.choose} id={COOK_PICK_ID} name={tr("aiPickSuggest")} />
+        )}
         <button
           type="button"
           class="rz-knopf rz-knopf-klein"
           aria-disabled={working || p.items.length === 0}
-          aria-describedby={describedBy("rz-da-ideen-hinweis", hint)}
+          aria-describedby={describedBy(...hint)}
           onClick={() => void ask()}
         >
           {busy ? tr("cookIdeasAsking") : ideas.length ? tr("cookIdeasMore") : tr("cookIdeasAsk")}
         </button>
         <span id="rz-da-ideen-hinweis" class="rz-leise">
-          {p.items.length === 0 ? tr("cookIdeasNeed") : tr(chosen ? "cookIdeasNoteChosen" : "cookIdeasNote")}
+          {p.items.length === 0
+            ? tr("cookIdeasNeed")
+            : name
+              ? tr("cookIdeasNoteChosen", { name })
+              : tr("cookIdeasNote")}
         </span>
       </div>
       {error && (
@@ -168,8 +176,8 @@ function IdeaCard(p: {
   n: number;
   working: boolean;
   saving: boolean;
-  /** The fixed line "with: X" of the choice, so a screen reader hears it at the button that sends. */
-  hint: string;
+  /** What the button that sends is described by besides the idea: the sentence that names the AI. */
+  hint: string[];
   onSave: () => void;
   children?: ComponentChildren;
 }) {
@@ -190,7 +198,7 @@ function IdeaCard(p: {
         <button
           type="button"
           class="rz-knopf rz-knopf-klein"
-          aria-describedby={describedBy(`rz-da-idee-${n}`, p.hint)}
+          aria-describedby={describedBy(`rz-da-idee-${n}`, ...p.hint)}
           aria-disabled={p.working}
           onClick={p.onSave}
         >
