@@ -83,7 +83,13 @@ function Row(p: {
           <Icon n="kopie" />
         </button>
       )}
-      {!r.isDefault && (
+      {r.isDefault ? (
+        // The default keeps the star's place, filled and not a button, so the buttons of every row line up (#592). The
+        // name line says "Default" already, so the star is only drawn (not read out twice).
+        <span class="rz-symbol rz-ki-stern-voll" aria-hidden="true" title={tr("aiListDefault")}>
+          <Icon n="stern" />
+        </span>
+      ) : (
         <button
           type="button"
           class="rz-symbol"
