@@ -44,3 +44,22 @@ export function endRun(
 ): BatchResult[] {
   return [...results, ...files.slice(from).map((f): BatchResult => ({ name: f.name, verdict: "skipped", message }))];
 }
+
+/** A name that says "picture": such a file can only be read by the own AI (the kind is decided by its bytes later, see `ReceiptsApi.readFile`). */
+export const PICTURE_NAME = /\.(png|jpe?g|webp|heic|heif)$/i;
+
+/**
+ * The receipts one click on "Read all N with my AI" covers: the receipt of the turn `from` (it waits for the AI) and every later file whose name says picture.
+ * A PDF is not counted: it is read here first, and only one that has no text would be a receipt for the AI, which is not known before its bytes are read.
+ * A name can be wrong (a PDF named .png): such a file is then read here and nothing is sent for it, so N is the most that goes out.
+ */
+export function aiRunFrom(
+  files: readonly { name: string }[],
+  from: number,
+  /** A later file that was asked already (an earlier click): it is not covered again. */
+  asked: (i: number) => boolean = () => false,
+): number[] {
+  const out = [from];
+  for (let i = from + 1; i < files.length; i++) if (PICTURE_NAME.test(files[i].name) && !asked(i)) out.push(i);
+  return out;
+}
