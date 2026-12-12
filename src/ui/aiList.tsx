@@ -1,11 +1,11 @@
 // The list "My AIs" on the page "Settings" of the view (ADR 0022 decision 3, plan step 3): one row per AI; a tap on a row
 // chooses it for editing (the guided change "Change AI" and the AI fields below then show that AI), a star sets the
-// default, the bin removes it after a confirmation, and "Add an AI" adds one (at most 5). The settings tab draws the same
+// default, the bin opens a visible question in its row and removes it after that, and "Add an AI" adds one (at most 5). The settings tab draws the same
 // list from `AiListApi` in src/settingsAiList.ts. A button that disappears hands the focus on: after "Set as default" to the
 // row of that AI, after "Remove" to "Add an AI".
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import type { AiListApi, AiRow } from "../settingsAiList";
+import { removeAsk, type AiListApi, type AiRow } from "../settingsAiList";
 import { Icon } from "./icons";
 
 function Row(p: {
@@ -16,6 +16,7 @@ function Row(p: {
   /** "Add an AI" is allowed (fewer than the most), so a copy is too. */
   canAdd: boolean;
   onConfirm: (id: string) => void;
+  onCancel: (id: string) => void;
   /** Where the focus goes once the change is drawn. */
   focusAfter: (target: string) => void;
 }) {
@@ -92,12 +93,52 @@ function Row(p: {
       <button
         type="button"
         class={`rz-symbol${p.confirming ? " rz-ki-loeschen" : ""}`}
-        aria-label={p.confirming ? tr("aiListRemoveConfirm", { name: r.label }) : `${tr("aiListRemove")}: ${r.label}`}
-        title={p.confirming ? tr("aiListRemoveConfirm", { name: r.label }) : tr("aiListRemove")}
-        onClick={() => (p.confirming ? run(() => api.remove(r.id), "add") : p.onConfirm(r.id))}
+        data-ki-bin={r.id}
+        aria-label={`${tr("aiListRemove")}: ${r.label}`}
+        title={tr("aiListRemove")}
+        aria-expanded={p.confirming}
+        onClick={() => p.onConfirm(r.id)}
       >
         <Icon n="papierkorb" />
       </button>
+      {p.confirming && (
+        // The question stands in the row and takes the focus on opening: a screen reader reads the sentence first, and
+        // Enter cannot remove anything by accident (the first Tab reaches "Remove", the second "Cancel").
+        <div
+          class="rz-ki-frage"
+          role="group"
+          tabIndex={-1}
+          data-ki-ask={r.id}
+          aria-labelledby={`rz-ki-frage-${r.id}`}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            p.onCancel(r.id);
+          }}
+        >
+          <p id={`rz-ki-frage-${r.id}`} class="rz-ki-frage-satz">
+            {removeAsk(r)}
+          </p>
+          <div class="rz-ki-frage-knoepfe">
+            <button
+              type="button"
+              class="rz-knopf rz-knopf-gefahr"
+              onClick={() =>
+                void Promise.resolve(api.remove(r.id)).then((ok) => {
+                  // A refusal leaves the AI in the list: the focus goes back to its bin, which the redraw keeps.
+                  p.focusAfter(ok === false ? `bin:${r.id}` : "add");
+                  p.changed();
+                })
+              }
+            >
+              {tr("aiListRemoveConfirm", { name: r.label })}
+            </button>
+            <button type="button" class="rz-knopf" onClick={() => p.onCancel(r.id)}>
+              {tr("cancel")}
+            </button>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
@@ -115,7 +156,11 @@ export function AiList(p: { api?: AiListApi; onChanged: () => void }) {
     if (!target || !root.current) return;
     const el = target.startsWith("row:")
       ? root.current.querySelector<HTMLElement>(`[data-ki="${target.slice(4)}"]`)
-      : root.current.querySelector<HTMLElement>("[data-ki-add]");
+      : target.startsWith("bin:")
+        ? root.current.querySelector<HTMLElement>(`[data-ki-bin="${target.slice(4)}"]`)
+        : target.startsWith("ask:")
+          ? root.current.querySelector<HTMLElement>(`[data-ki-ask="${target.slice(4)}"]`)
+          : root.current.querySelector<HTMLElement>("[data-ki-add]");
     (el ?? root.current.querySelector<HTMLElement>("#rz-ki-titel"))?.focus();
   });
   const [, draw] = useState(0);
@@ -141,15 +186,19 @@ export function AiList(p: { api?: AiListApi; onChanged: () => void }) {
               changed={changed}
               confirming={confirm === r.id}
               canAdd={p.api!.canAdd()}
-              onConfirm={setConfirm}
+              onConfirm={(id) => {
+                focus.current = `ask:${id}`;
+                setConfirm(id);
+              }}
+              onCancel={(id) => {
+                focus.current = `bin:${id}`;
+                setConfirm(null);
+              }}
               focusAfter={(t) => (focus.current = t)}
             />
           ))}
         </ul>
       )}
-      <p class="rz-sr" role="status" aria-live="polite">
-        {confirm ? tr("aiListRemoveConfirm", { name: rows.find((r) => r.id === confirm)?.label ?? "" }) : ""}
-      </p>
       {p.api && (
         <div class="rz-ki-unten">
           <button

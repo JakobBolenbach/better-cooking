@@ -5,7 +5,7 @@
 import { currentPreset, presetName } from "./aiPresets";
 import type { AiService } from "./aiService";
 import { tr } from "./i18n";
-import { flatSetUp, splitFlat, type FlatAi } from "./aiProfiles";
+import { MAIN_ID, flatSetUp, splitFlat, type FlatAi } from "./aiProfiles";
 import type { Settings } from "./settings";
 
 /** One AI as the list shows it. */
@@ -41,6 +41,15 @@ export interface AiListApi {
   /** False if the secret storage refused to remove the key (nothing else changed then). */
   remove(id: string): Promise<boolean>;
   copyKey(from: string, to: string): boolean;
+}
+
+/**
+ * The question before an AI is removed (view and tab): what goes, and for the first AI, whose key sits in the fixed slot
+ * `better-cooking-ai-key`, that another vault on this device may lose that key too (the secret storage may be shared).
+ */
+export function removeAsk(r: Pick<AiRow, "id" | "label">): string {
+  const ask = tr("aiListRemoveAsk", { name: r.label });
+  return r.id === MAIN_ID ? `${ask} ${tr("aiListRemoveShared")}` : ask;
 }
 
 /** "Use the key of …" is offered only where no key is saved or the saved one is for another address: an unconfirmed key may be a good one. */

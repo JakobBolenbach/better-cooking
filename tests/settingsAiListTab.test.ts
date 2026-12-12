@@ -150,6 +150,40 @@ describe("the list in the settings tab", () => {
     expect(t.svc.profiles().map((p) => p.id)).toEqual(["main"]);
   });
 
+  it("shows the question as text with two buttons, and the other-vault sentence only for main (#572)", async () => {
+    const t = setup();
+    t.draw();
+    expect(t.container.querySelector(".rz-tab-ki-frage")).toBeNull();
+    await t.press("Remove", "ab12cd34");
+    const ask = t.container.querySelector(".rz-tab-ki-frage")!;
+    expect(ask.textContent).toContain("This removes Anthropic and its key on this device.");
+    expect(ask.textContent).not.toContain("vault");
+    expect([...ask.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Remove Anthropic and its key",
+      "Cancel",
+    ]);
+    expect(document.activeElement).toBe(ask);
+    // One question per list: opening the other closes this one.
+    await t.press("Remove", "main");
+    expect(t.container.querySelectorAll(".rz-tab-ki-frage")).toHaveLength(1);
+    expect(t.container.querySelector(".rz-tab-ki-frage")!.textContent).toContain("another vault on this device");
+  });
+
+  it("Cancel and Escape close the question, remove nothing and return the focus to Remove", async () => {
+    const t = setup();
+    t.draw();
+    await t.press("Remove", "ab12cd34");
+    await t.press("Cancel", "ab12cd34");
+    expect(t.container.querySelector(".rz-tab-ki-frage")).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Remove");
+    await t.press("Remove", "ab12cd34");
+    t.container
+      .querySelector(".rz-tab-ki-frage")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(t.container.querySelector(".rz-tab-ki-frage")).toBeNull();
+    expect(t.svc.profiles()).toHaveLength(2);
+  });
+
   it("puts the focus on the row of the AI after Set as default, and on Add an AI after Remove", async () => {
     const t = setup();
     const s = t.draw();

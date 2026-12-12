@@ -417,6 +417,8 @@ export const en: Record<Key, string> = {
   aiListMakeDefault: "Set as default",
   aiListRemove: "Remove",
   aiListRemoveConfirm: "Remove {name} and its key",
+  aiListRemoveAsk: "This removes {name} and its key on this device.",
+  aiListRemoveShared: "If another vault on this device uses Better Cooking, it may miss this key afterwards, too.",
   aiListDuplicate: "Duplicate",
   aiListUseKey: "Use the key of {name}",
   aiListNotSetUp: "Not set up yet",
