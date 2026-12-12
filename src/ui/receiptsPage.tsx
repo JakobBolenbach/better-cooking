@@ -1,4 +1,4 @@
-// The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx).
+// The page "Receipts" (ADR 0014): choose a PDF or a picture from the vault or from the device, or paste the text of a receipt; then the review (src/ui/receiptReview.tsx). Several files at once (issue #551) go through the queue of src/ui/receiptBatch.tsx.
 // A picture can also be pasted (Ctrl/Cmd+V, or the button on a phone, src/ui/receiptPasteArea.tsx). Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -7,6 +7,8 @@ import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { applyChoice, type DropChoice } from "../receiptDrop";
+import { limitFiles } from "../receiptBatch";
+import { ReceiptBatch } from "./receiptBatch";
 import { DropZone, useDrop } from "./receiptDropArea";
 import { withReadableTime } from "../receipts/dateForms";
 import { visionBlock } from "../receiptsAi";
@@ -24,6 +26,7 @@ import { useImportRead } from "./useImportRead";
 type Step =
   | { kind: "import" }
   | { kind: "review"; draft: ReceiptDraft; n: number }
+  | { kind: "batch"; files: PickedFile[]; left: number }
   | { kind: "saved"; saved: Extract<SaveOutcome, { ok: true }> };
 
 /** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text and nothing else is. */
@@ -96,12 +99,17 @@ function useFocusAfterRemove(box: RefObject<HTMLElement>, chosen: boolean) {
 function ImportStep(p: {
   api: ReceiptsApi;
   onDraft: (d: ReceiptDraft) => void;
-  /** The file dropped on the purchase history, once (see `useDrop`); handled like a drop here. */
-  takeDropped?: () => PickedFile | undefined;
+  /** The files dropped on the purchase history, once (see `useDrop`); handled like a drop here. */
+  takeDropped?: () => PickedFile[] | undefined;
+  /** Two or more files: the run of several receipts starts (the page has cut them to the cap). */
+  onBatch: (files: PickedFile[], left: number) => void;
 }) {
   const [text, setText] = useState("");
-  const read = useImportRead(p.api, p.onDraft, p.takeDropped);
-  const { busy, message, note, pending, pasted, run, readPicked, openFile, readWithAi } = read;
+  const read = useImportRead(p.api, p.onDraft, p.takeDropped, (files) => {
+    const { take, left } = limitFiles(files);
+    p.onBatch(take, left);
+  });
+  const { busy, message, note, pending, pasted, run, readPicked, openFiles, readWithAi } = read;
   const file = useRef<HTMLInputElement>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   // The AI that would read the pictures (the choice, ADR 0022): the page names it before the click.
@@ -110,8 +118,8 @@ function ImportStep(p: {
   // One main button at a time: the offer of the own AI, else "Read text" once text is in the open field, else the file.
   const aiPrimary = !!pending && !visionBlock(ai);
   const readPrimary = !aiPrimary && pasteOpen && text.trim() !== "";
-  const drop = useDrop(p.api.drop, busy, openFile, read.refuse);
-  const choose = (c: DropChoice) => applyChoice(c, (f) => openFile(f, true), read.refuse);
+  const drop = useDrop(p.api.drop, busy, openFiles, read.refuse);
+  const choose = (c: DropChoice) => applyChoice(c, (fs) => openFiles(fs, true), read.refuse);
   // The quiet line is gone with the next read, text or removal.
   useEffect(() => {
     if (busy) setNoPicture(false);
@@ -168,7 +176,7 @@ function ImportStep(p: {
             file={file}
             run={run}
             readPicked={readPicked}
-            openFile={openFile}
+            openFiles={openFiles}
             onPasted={choose}
             onNone={setNoPicture}
           />
@@ -205,12 +213,20 @@ export function ReceiptsPage(p: {
   /** Name of the page Back leads to. */
   backLabel?: string;
   /** The review to start on (the preview only). */ start?: ReceiptDraft;
-  /** Gives the file dropped on the purchase history once, then nothing. */ takeDropped?: () => PickedFile | undefined;
+  /** Gives the files dropped on the purchase history once, then nothing. */ takeDropped?: () =>
+    PickedFile[] | undefined;
+  /** The files the page starts a run of several receipts on (the preview only). */ startFiles?: PickedFile[];
   /** Opens the purchase history, offered once a receipt is saved (unset: no button). */ onHistory?: () => void;
   /** Gives the App the way back for Esc while a review is open (null: none). */
   registerBack?: (back: (() => void) | null) => void;
 }) {
-  const [step, setStep] = useState<Step>(p.start ? { kind: "review", draft: p.start, n: 0 } : { kind: "import" });
+  const [step, setStep] = useState<Step>(
+    p.start
+      ? { kind: "review", draft: p.start, n: 0 }
+      : p.startFiles
+        ? { kind: "batch", files: p.startFiles, left: 0 }
+        : { kind: "import" },
+  );
   // Back, Esc and Discard in the review lead to the import step; after corrections they ask first (#513).
   const toImport = () => setStep({ kind: "import" });
   const out = useReviewLeave({
@@ -219,6 +235,19 @@ export function ReceiptsPage(p: {
     toImport,
     register: p.registerBack,
   });
+  if (step.kind === "batch")
+    return (
+      <ReceiptBatch
+        api={p.api}
+        files={step.files}
+        left={step.left}
+        onAnother={toImport}
+        onBack={p.onBack}
+        backLabel={p.backLabel}
+        onHistory={p.onHistory}
+        registerBack={p.registerBack}
+      />
+    );
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
   return (
     <div class={`rz-uebersicht rz-seite-schmal rz-bon-seite${step.kind === "review" ? " rz-bon-pruefung" : ""}`}>
@@ -231,6 +260,7 @@ export function ReceiptsPage(p: {
         <ImportStep
           api={p.api}
           takeDropped={p.takeDropped}
+          onBatch={(files, left) => setStep({ kind: "batch", files, left })}
           onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })}
         />
       )}

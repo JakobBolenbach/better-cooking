@@ -44,7 +44,7 @@ function api(n: HistoryNotes) {
 
 const mount = async (
   a: ReceiptHistoryApi,
-  extra: { onImport?: (f?: PickedFile) => void; drop?: ReceiptsApi["drop"] } = {},
+  extra: { onImport?: (f?: PickedFile[]) => void; drop?: ReceiptsApi["drop"] } = {},
 ) => {
   g.root.classList.add("rz-app");
   await act(() => render(h(ReceiptHistoryPage, { api: a, onBack: () => undefined, ...extra }), g.root));
@@ -359,18 +359,25 @@ describe("the page Purchase history", () => {
       expect(e.defaultPrevented).toBe(true);
       expect(g.root.querySelector(".rz-bon-ablage")).toBeNull();
       expect(onImport).toHaveBeenCalledTimes(1);
-      expect((onImport.mock.calls[0] as [PickedFile])[0].name).toBe("bon.pdf");
+      expect((onImport.mock.calls[0] as [PickedFile[]])[0][0].name).toBe("bon.pdf");
     });
-    it("says so for more than one file and opens nothing", async () => {
+    it("opens the import with several files, in their order", async () => {
       const onImport = vi.fn();
       await mount(page(), { onImport, drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" } });
       await fire("drop", [fake("a.pdf"), fake("b.pdf")]);
+      expect(onImport).toHaveBeenCalledTimes(1);
+      expect((onImport.mock.calls[0] as [PickedFile[]])[0].map((f) => f.name)).toEqual(["a.pdf", "b.pdf"]);
+    });
+    it("says so for a drop without a file and opens nothing", async () => {
+      const onImport = vi.fn();
+      await mount(page(), { onImport, drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" } });
+      await fire("drop", []);
       expect(onImport).not.toHaveBeenCalled();
-      expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("one receipt at a time");
+      expect(g.root.querySelector('[role="alert"]')?.textContent).toContain("not a file");
     });
     it("clears the message of a refused drop with the next drag", async () => {
       await mount(page(), { onImport: vi.fn(), drop: { vaultFiles: () => [], pasteKey: "Ctrl+V" } });
-      await fire("drop", [fake("a.pdf"), fake("b.pdf")]);
+      await fire("drop", []);
       expect(g.root.querySelector('[role="alert"] svg')).not.toBeNull();
       await fire("dragenter", [fake("c.pdf")]);
       expect(g.root.querySelector('[role="alert"]')).toBeNull();

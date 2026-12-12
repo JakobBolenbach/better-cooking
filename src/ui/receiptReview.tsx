@@ -28,6 +28,8 @@ export function ReceiptReview(p: {
   leave: ReviewLeave;
   /** The AI read of the same file replaces this draft (the offer after a general read with a difference). */
   onReplace: (d: ReceiptDraft) => void;
+  /** The text of the left button in a run of several receipts ("Skip"). */
+  discardLabel?: string;
 }) {
   // The time is optional: one that does not read (`12.34`, `99:12`) is dropped when the review loads, so it cannot block Save.
   const draft = { ...p.draft, receipt: withReadableTime(p.draft.receipt) };
@@ -106,6 +108,7 @@ export function ReceiptReview(p: {
       <p class="rz-leise">{tr("receiptsSaveWarn")}</p>
       <ReviewFooter
         notice={notice}
+        discardLabel={p.discardLabel}
         saveLabel={difference(r) === 0 ? tr("receiptsSave") : tr("receiptsSaveDifference")}
         saveDisabled={problems(r).length > 0 || dateProblem(r.date, todayIso()) !== undefined || busy}
         busy={busy}

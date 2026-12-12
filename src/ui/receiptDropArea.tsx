@@ -46,15 +46,15 @@ export function DropZone(p: { over: boolean; pasteKey: string; busy: boolean; on
 }
 
 /**
- * A receipt file dragged onto the import step or the purchase history (desktop only, `drop` of the api): `over` is true while a file is over the page, and the drop is handled like a picked file.
+ * Receipt files dragged onto the import step or the purchase history (desktop only, `drop` of the api): `over` is true while a file is over the page, and the drop is handled like picked files (one is read at once, several go through the queue of src/receiptBatch.ts).
  * Only a drag with a file is taken over, or one that started in this window with a vault file of Obsidian's explorer; so text dragged into the paste field, a
  * stale entry of the explorer, a drag with Alt or Shift held (Obsidian's own "open") and any drag while a read is on its way are left alone.
- * More than one file, none or no receipt file: the message, and nothing is read.
+ * None or no receipt file: the message, and nothing is read.
  */
 export function useDrop(
   on: ReceiptsApi["drop"],
   busy: boolean,
-  onFile: (f: PickedFile) => unknown,
+  onFiles: (f: PickedFile[]) => unknown,
   onMessage: (m: string) => void,
 ) {
   const [over, setOver] = useState(false);
@@ -118,7 +118,7 @@ export function useDrop(
       // A file of the system is ours; a vault file of Obsidian's explorer still goes on to Obsidian's own drop handling.
       if (e.dataTransfer?.files?.length) e.stopPropagation();
       dark();
-      applyChoice(decideDrop(e.dataTransfer?.files, vault()), onFile, onMessage);
+      applyChoice(decideDrop(e.dataTransfer?.files, vault()), onFiles, onMessage);
     },
   };
   return { over, ref: box, handlers };

@@ -6234,6 +6234,55 @@ settings:
   margin: 0;
   font-size: 13px;
 }
+/* A run of several receipts (issue #551): the progress line over the review or the offer, and the summary at the end. */
+.rz-bon-folge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+}
+.rz-bon-folge:focus-visible {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 2px;
+}
+.rz-bon-folge .rz-leise {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.rz-bon-folge-ende {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+h2.rz-bon-folge-titel {
+  margin: 0;
+  font-size: 18px;
+}
+.rz-bon-folge-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rz-bon-folge-liste li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
+  overflow-wrap: anywhere;
+}
+.rz-bon-folge-fehler {
+  border-color: var(--k-warn, var(--k-linie));
+}
 /* The same control as the button where a phone cannot read the clipboard: an editable element that stays empty; its label is the text of the empty element. */
 .rz-bon-einfuegen {
   cursor: pointer;

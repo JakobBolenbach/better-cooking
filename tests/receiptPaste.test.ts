@@ -24,9 +24,9 @@ describe("a picture pasted onto the import step", () => {
     let read = 0;
     const f = { name: "image.png", size: 5, arrayBuffer: async () => (read++, new ArrayBuffer(5)) };
     const r = decidePaste({ files: [f] });
-    expect(r.ok && r.file.name).toBe("image.png");
+    expect(r.ok && r.files[0].name).toBe("image.png");
     expect(read).toBe(0);
-    if (r.ok) expect((await r.file.read()).byteLength).toBe(5);
+    if (r.ok) expect((await r.files[0].read()).byteLength).toBe(5);
   });
   it("names a picture of an unknown type without an extension", () => {
     expect(pastedFiles({ files: [file("", 3, "image/gif")] })[0].name).toBe("pasted");
@@ -43,9 +43,9 @@ describe("a picture pasted onto the import step", () => {
     ];
     expect(pastedFiles({ items }).map((f) => f.name)).toEqual(["image.png"]);
   });
-  it("gives the message of the drop for more than one picture and for none", () => {
+  it("takes several pictures in the order of the paste, and gives the message of the drop for none", () => {
     const many = decidePaste({ files: [file("a.png"), file("b.png")] });
-    expect(!many.ok && many.message).toMatch(/one receipt at a time|nach dem anderen/);
+    expect(many.ok && many.files.map((f) => f.name)).toEqual(["a.png", "b.png"]);
     expect(decidePaste({ files: [] }).ok).toBe(false);
   });
   it("opens the text for a text outside a field, takes a picture alone, and leaves text into a field to the field", () => {
@@ -74,8 +74,8 @@ describe("reading the clipboard (the button Paste picture, the key fallback)", (
   const reject = () => Promise.reject(new Error("NotAllowedError"));
   it("takes the one picture on the clipboard", async () => {
     const r = pictureOf(await readClipboard(clip(["text/plain", "image/png"])));
-    expect(r !== "none" && r !== "refused" && r?.ok && r.file.name).toBe("pasted.png");
-    expect(r !== "none" && r !== "refused" && r?.ok && r.file.size).toBe(4);
+    expect(r !== "none" && r !== "refused" && r?.ok && r.files[0].name).toBe("pasted.png");
+    expect(r !== "none" && r !== "refused" && r?.ok && r.files[0].size).toBe(4);
   });
   it("calls a read rejected at once, a denied permission or a missing read a refusal (no dialog was there)", async () => {
     expect(pictureOf(await readClipboard({ read: reject }))).toBe("refused");
@@ -94,12 +94,10 @@ describe("reading the clipboard (the button Paste picture, the key fallback)", (
     const granted = { query: async () => ({ state: "granted" }) };
     expect(pictureOf(await readClipboard(clip(["image/png"]), granted))).toMatchObject({ ok: true });
   });
-  it("says none for a clipboard without a picture, and refuses several as a drop does", async () => {
+  it("says none for a clipboard without a picture, and takes several as a drop does", async () => {
     expect(pictureOf(await readClipboard(clip(["text/plain"])))).toBe("none");
     const many = pictureOf(await readClipboard(clip(["image/png"], ["image/png"])));
-    expect(many !== "none" && many !== "refused" && many && !many.ok && many.message).toMatch(
-      /one receipt at a time|nach dem anderen/,
-    );
+    expect(many !== "none" && many !== "refused" && many && many.ok && many.files).toHaveLength(2);
   });
   it("makes a text of a key paste the text field's, else the picture, else nothing", async () => {
     expect(keyPasteOf(await readClipboard(clip(["text/plain"])))).toEqual({ text: "REWE 1,00" });

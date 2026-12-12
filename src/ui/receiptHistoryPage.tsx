@@ -59,7 +59,7 @@ export function ReceiptHistoryPage(p: {
   /** Name of the page Back leads to. */
   backLabel?: string;
   /** Opens the page "Receipts": the button "Add a receipt". */
-  onImport?: (file?: PickedFile) => void;
+  onImport?: (files?: PickedFile[]) => void;
   /** Desktop only: a receipt file dropped on this page opens the import with it (the same `drop` as of the import step). */
   drop?: ReceiptsApi["drop"];
   /** The year to start on (the preview only). */ startYear?: number;
@@ -67,7 +67,7 @@ export function ReceiptHistoryPage(p: {
   const { notes, tables, progress } = useHistory(p.api);
   const [dropMessage, setDropMessage] = useState("");
   const { onImport } = p;
-  const drop = useDrop(onImport ? p.drop : undefined, false, (f) => onImport?.(f), setDropMessage);
+  const drop = useDrop(onImport ? p.drop : undefined, false, (fs) => onImport?.(fs), setDropMessage);
   // A message of an earlier drop goes with the next drag.
   useEffect(() => {
     if (drop.over) setDropMessage("");
