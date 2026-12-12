@@ -136,6 +136,7 @@ describe("the list in the view", () => {
     detail: "Google Gemini · g",
     key: "",
     keyWarn: false,
+    hasKey: true,
     isDefault: true,
     editing: true,
     sources: [],
@@ -189,7 +190,7 @@ describe("the list in the view", () => {
     expect(spy.remove).not.toHaveBeenCalled();
     await act(() =>
       buttons()
-        .find((b) => b.getAttribute("aria-label") === "Remove Claude and its key")!
+        .find((b) => b.textContent === "Remove Claude and its key")!
         .click(),
     );
     expect(spy.remove).toHaveBeenCalledWith("ab12cd34");
@@ -204,6 +205,7 @@ describe("the list in the view", () => {
 
   const click = (el: Element | null | undefined) => act(async () => void (el as HTMLElement).click());
   const byLabel = (label: string) => g.root.querySelector(`button[aria-label="${label}"]`);
+  const byText = (text: string) => [...g.root.querySelectorAll("button")].find((b) => b.textContent === text);
 
   it("keeps Add an AI focusable at the limit: aria-disabled, no disabled, and a click does nothing", async () => {
     const { api, spy } = fake();
@@ -222,7 +224,7 @@ describe("the list in the view", () => {
     await click(byLabel("Set as default: Claude"));
     expect(document.activeElement).toBe(g.root.querySelector('[data-ki="ab12cd34"]'));
     await click(byLabel("Remove: Claude"));
-    await click(byLabel("Remove Claude and its key"));
+    await click(byText("Remove Claude and its key"));
     expect(document.activeElement).toBe(g.root.querySelector("[data-ki-add]"));
   });
 
@@ -231,11 +233,101 @@ describe("the list in the view", () => {
     spy.remove.mockResolvedValue(false);
     await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
     await click(byLabel("Remove: Claude"));
-    const remove = byLabel("Remove Claude and its key") as HTMLElement;
-    remove.focus();
-    await click(remove);
+    await click(byText("Remove Claude and its key"));
     expect(spy.remove).toHaveBeenCalled();
-    expect(document.activeElement).toBe(remove);
+    // The AI stays, so does its bin, and it gets the focus back; the question is closed.
+    expect(document.activeElement).toBe(byLabel("Remove: Claude"));
+    expect(g.root.querySelector("[data-ki-ask]")).toBeNull();
+  });
+
+  it("shows a visible question in the row at the first click, with the focus on it, and nothing is removed yet (#572)", async () => {
+    const { api, spy } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    expect(g.root.querySelector("[data-ki-ask]")).toBeNull();
+    await click(byLabel("Remove: Claude"));
+    const ask = g.root.querySelector<HTMLElement>('[data-ki-ask="ab12cd34"]')!;
+    // The text is in the page, directly in the row of that AI, not only in an attribute.
+    expect(ask.closest("li")).toBe(g.root.querySelector('[data-ki="ab12cd34"]')!.closest("li"));
+    expect(ask.textContent).toContain("This removes Claude and its key on this device.");
+    expect([...ask.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Remove Claude and its key",
+      "Cancel",
+    ]);
+    expect(document.activeElement).toBe(ask);
+    expect(spy.remove).not.toHaveBeenCalled();
+  });
+
+  it("closes the question with Cancel or Escape, removes nothing and returns the focus to the bin", async () => {
+    const { api, spy } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Remove: Claude"));
+    await click(byText("Cancel"));
+    expect(g.root.querySelector("[data-ki-ask]")).toBeNull();
+    expect(document.activeElement).toBe(byLabel("Remove: Claude"));
+    // Esc in the view goes through the page (the view's own Esc handling runs before any listener of an element).
+    let esc: (() => void) | null = null;
+    await act(() => render(h(AiList, { api, onChanged: vi.fn(), registerAsk: (c) => (esc = c) }), g.root));
+    await click(byLabel("Remove: Claude"));
+    expect(esc).not.toBeNull();
+    await act(async () => esc!());
+    expect(g.root.querySelector("[data-ki-ask]")).toBeNull();
+    expect(document.activeElement).toBe(byLabel("Remove: Claude"));
+    expect(spy.remove).not.toHaveBeenCalled();
+    // Closed: nothing is registered any more, so Esc goes on to the way back.
+    expect(esc).toBeNull();
+  });
+
+  it("names no key and no other vault for an AI without a key, and keeps the note for main with one", async () => {
+    const { api } = fake();
+    const rows = () => [
+      row({ hasKey: false }),
+      row({ id: "ab12cd34", label: "Claude", isDefault: false, editing: false }),
+    ];
+    await act(() => render(h(AiList, { api: { ...api, rows }, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Remove: Gemini"));
+    const ask = g.root.querySelector('[data-ki-ask="main"]')!;
+    expect(ask.textContent).toContain("This removes Gemini.");
+    expect(ask.textContent).not.toMatch(/key|vault/);
+    expect([...ask.querySelectorAll("button")][0].textContent).toBe("Remove Gemini");
+    await click(byLabel("Remove: Claude"));
+    expect(g.root.querySelector('[data-ki-ask="ab12cd34"]')!.textContent).toContain("and its key on this device");
+  });
+
+  it("locks the button of the question at its click, so a second click removes nothing twice", async () => {
+    const { api, spy } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Remove: Claude"));
+    const yes = byText("Remove Claude and its key") as HTMLButtonElement;
+    await act(async () => {
+      yes.click();
+      yes.click();
+    });
+    expect(spy.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps one question open per list, and warns about other vaults only for the first AI (main)", async () => {
+    const { api } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Remove: Gemini"));
+    const shared = "another vault on this device uses Better Cooking";
+    expect(g.root.querySelector('[data-ki-ask="main"]')!.textContent).toContain(shared);
+    await click(byLabel("Remove: Claude"));
+    expect(g.root.querySelectorAll("[data-ki-ask]")).toHaveLength(1);
+    expect(g.root.querySelector('[data-ki-ask="ab12cd34"]')!.textContent).not.toContain("vault");
+  });
+
+  it("says it in German too, without a dash", async () => {
+    setLanguage("de");
+    const { api } = fake();
+    await act(() => render(h(AiList, { api, onChanged: vi.fn() }), g.root));
+    await click(byLabel("Entfernen: Gemini"));
+    const text = g.root.querySelector('[data-ki-ask="main"]')!.textContent;
+    expect(text).toContain("Entfernt Gemini und den Schlüssel auf diesem Gerät.");
+    expect(text).toContain(
+      "Nutzt ein anderer Vault auf diesem Gerät Better Cooking, kann ihm dieser Schlüssel danach auch fehlen.",
+    );
+    expect(text).not.toMatch(/[–—]/);
+    setLanguage("en");
   });
 
   it("draws Use the key of … like the other small buttons", async () => {

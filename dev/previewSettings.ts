@@ -82,6 +82,7 @@ export function previewSettings(o: {
       return x ? flatOf(x) : NO_FLAT_AI;
     },
     keyState: (id: string) => (secrets.has(secretIdOf(id)) ? ("ok" as const) : ("none" as const)),
+    hasKey: (id: string) => secrets.has(secretIdOf(id)),
     // As in the plugin: another AI of the same address origin that has a key.
     keySources: (id: string) => {
       const origin = keyOrigin(aiOf(profileFromFlat(ai.flat(id))));

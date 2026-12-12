@@ -13,6 +13,7 @@ import {
 import { SETTING_SPECS, specsIn } from "../src/settingsSpecs";
 import { DEFAULT_REPO, DEFAULT_ROUTINE } from "../src/processor";
 import { setLanguage, tr } from "../src/i18n";
+import { AI_KEY_ID } from "../src/ai";
 import { fakeStore } from "./settingsStoreFake";
 
 const spec = (id: string) => SETTING_SPECS.find((s) => s.id === id)!;
@@ -170,5 +171,15 @@ describe("drawnInView", () => {
     expect(drawnInView({ ...base, type: "toggle", viewStep: "ai" } as unknown as SettingSpec, st)).toBe(false);
     expect(drawnInView({ ...base, type: "toggle", visible: () => false } as SettingSpec, st)).toBe(false);
     expect(drawnInView({ ...base, type: "custom" }, st)).toBe(false);
+  });
+});
+
+describe("secret fields of the view (#572)", () => {
+  it("the page draws no field for the key of an AI, so its Remove cannot reach it without the question", () => {
+    const st = fakeStore();
+    expect(drawnInView(spec(AI_KEY_ID), st)).toBe(false);
+    const drawn = SETTING_SPECS.filter((x) => x.type === "secret" && drawnInView(x, st)).map((x) => x.id);
+    expect(drawn).not.toContain(AI_KEY_ID);
+    expect(drawn.length).toBeGreaterThan(0);
   });
 });
