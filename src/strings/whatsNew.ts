@@ -11,14 +11,16 @@ export const RELEASES: Release[] = [
       'Choose the AI where you use it: with more than one AI, "with: …" stands beside the button of each AI action (import, translation, "What can I cook?", "Fetch again", feedback and receipt pictures). Only the AI you choose gets the data, and the choice is remembered on this device.',
       "For a receipt picture only AIs that can read pictures are offered.",
       "Duplicate an AI to add a second model of the same provider: the copy takes the key along, you only change the model.",
-      "Several receipts at once: choose or drop several PDFs or pictures, and check them one after the other.",
+      "Several receipts at once: choose or drop several PDFs or pictures, send all pictures to your AI with one click, and check the receipts one after the other.",
+      '"What can I cook?" has one AI button: "Suggest recipes" sends what you wrote, your AI reads the ingredients from it and suggests dishes in one go.',
     ],
     de: [
       "Mehrere KIs: Unter Einstellungen → KI und Import steht die Liste „Meine KIs“ mit bis zu fünf KIs, zum Beispiel Gemini und Anthropic oder zwei Modelle eines Anbieters, jede mit eigenem Schlüssel. Eine davon ist deine Standard-KI. Deine bisherige KI bleibt, wie sie ist, mit ihrem Schlüssel.",
       "Die KI dort wählen, wo du sie nutzt: Mit mehreren KIs steht „mit: …“ neben dem Knopf jeder KI-Aktion (Import, Übersetzung, „Was koche ich?“, „Erneut holen“, Feedback und Kassenbon-Bilder). Nur die gewählte KI bekommt die Daten, und die Wahl merkt sich dieses Gerät.",
       "Für ein Bild eines Kassenbons stehen nur KIs zur Wahl, die Bilder lesen können.",
       "Eine KI duplizieren, um ein zweites Modell desselben Anbieters anzulegen: Die Kopie nimmt den Schlüssel mit, du änderst nur das Modell.",
-      "Mehrere Kassenbons auf einmal: Wähle oder zieh mehrere PDFs oder Bilder herein und prüfe sie nacheinander.",
+      "Mehrere Kassenbons auf einmal: Wähle oder zieh mehrere PDFs oder Bilder herein, schick alle Bilder mit einem Klick an deine KI und prüfe die Bons nacheinander.",
+      "„Was koche ich?“ hat einen KI-Knopf: „Rezepte vorschlagen“ schickt, was du geschrieben hast; deine KI liest daraus die Zutaten und schlägt in einem Schritt Gerichte vor.",
     ],
   },
   {
