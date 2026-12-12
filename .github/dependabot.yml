@@ -9,6 +9,9 @@ updates:
       dev-tooling:
         dependency-type: development
         update-types: [minor, patch]
+        # The Obsidian types follow the public Obsidian release, not early access (#574): their own pull request,
+        # merged when that version is public, so the group stays mergeable.
+        exclude-patterns: [obsidian]
     ignore:
       # Matches the Node of Obsidian's Electron.
       - dependency-name: "@types/node"
