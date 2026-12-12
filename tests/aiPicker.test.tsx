@@ -122,11 +122,36 @@ describe("What can I cook?", () => {
     expect(suggest).toHaveBeenCalledWith(["egg"], [], ID_B);
   });
 
-  it("keeps the reading and the ideas on one choice: both pickers show it", async () => {
+  it("has exactly one picker on the page, beside Read with my AI, for both actions", async () => {
     await mount(choiceHost([info(ID_A), info(ID_B)], ID_A));
-    expect(g.root.querySelectorAll(".rz-ki-wahl select")).toHaveLength(2);
+    expect(g.root.querySelectorAll(".rz-ki-wahl")).toHaveLength(1);
+    expect(g.root.querySelectorAll("select")).toHaveLength(1);
+    expect(g.root.querySelector(".rz-da-ki .rz-ki-wahl")).not.toBeNull();
+    expect(g.root.querySelector(".rz-da-ideen .rz-ki-wahl")).toBeNull();
     await pick(ID_B);
-    for (const s of g.root.querySelectorAll<HTMLSelectElement>(".rz-ki-wahl select")) expect(s.value).toBe(ID_B);
+    expect(picker()!.value).toBe(ID_B);
+    // The ideas sentence below names the chosen AI.
+    expect(g.root.querySelector(".rz-da-ideen")!.textContent).toContain(`to AI ${ID_B}, when you click`);
+  });
+
+  it("shows the one picker in the ideas section when the page has no Read with my AI", async () => {
+    const host = choiceHost([info(ID_A), info(ID_B)], ID_A);
+    const suggest = vi.fn(async () => ({ ok: true as const, ideas: [] }));
+    await act(() =>
+      render(
+        h(CookPage, {
+          recipes: [],
+          onRecipe: vi.fn(),
+          onShop: vi.fn(),
+          onBack: vi.fn(),
+          ideas: { suggest, save: vi.fn() },
+          aiChoice: host.api("cook"),
+        }),
+        g.root,
+      ),
+    );
+    expect(g.root.querySelectorAll("select")).toHaveLength(1);
+    expect(g.root.querySelector(".rz-da-ideen select")).not.toBeNull();
   });
 });
 

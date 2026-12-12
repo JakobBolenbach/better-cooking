@@ -13,7 +13,7 @@ import { tr } from "../i18n";
 import type { RecipeView } from "../types";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
-import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
+import { CookIdeas, COOK_PICK_ID, type CookIdeasApi } from "./cookIdeas";
 import { AiPicker, describedBy, pickHint, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useCookAiRead, type CookRead } from "./cookAiRead";
 
@@ -43,7 +43,7 @@ export function CookPage(p: {
   const [said, setSaid] = useState("");
   // The chips the user took away; what the AI read is in `ai`.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  // One choice for reading and ideas (one kind): changing it at one of them changes the other.
+  // One choice, one picker for reading and ideas (one kind): it stands beside "Read with my AI", else in the ideas section.
   const choice = useAiPick(p.aiChoice);
   const ai = useCookAiRead(p.read, input, () => setRemoved(new Set()), choice.now);
   const { aiItems, aiAdded } = ai;
@@ -155,12 +155,12 @@ export function CookPage(p: {
       )}
       {p.read && (
         <div class="rz-da-ki">
-          <AiPicker pick={choice.pick} choose={choice.choose} id="rz-da-ki-wahl" name={tr("aiPickRead")} />
+          <AiPicker pick={choice.pick} choose={choice.choose} id={COOK_PICK_ID} name={tr("aiPickCook")} />
           <button
             type="button"
             class={ai.primary ? "rz-knopf rz-knopf-haupt rz-knopf-klein" : "rz-link"}
             aria-disabled={ai.busy}
-            aria-describedby={describedBy("rz-da-ki-hinweis", pickHint(choice.pick, "rz-da-ki-wahl"))}
+            aria-describedby={describedBy("rz-da-ki-hinweis", pickHint(choice.pick, COOK_PICK_ID))}
             onClick={() => void ai.readWithAi()}
           >
             {ai.busy ? tr("cookAiReading") : tr("cookAiRead")}
@@ -223,7 +223,9 @@ export function CookPage(p: {
           );
         })}
       </ul>
-      {p.ideas && <CookIdeas api={p.ideas} items={items} choice={choice} onOpen={p.onRecipe} say={setSaid} />}
+      {p.ideas && (
+        <CookIdeas api={p.ideas} items={items} choice={choice} picker={!p.read} onOpen={p.onRecipe} say={setSaid} />
+      )}
     </div>
   );
 }

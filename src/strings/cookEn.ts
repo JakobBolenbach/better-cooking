@@ -45,8 +45,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookIdeasAsk: "Suggest recipes",
   cookIdeasMore: "More suggestions",
   cookIdeasAsking: "AI is thinking …",
-  cookIdeasNoteChosen:
-    "Sends the understood ingredients to the chosen AI, when you click. Ideas mostly use what is there.",
+  cookIdeasNoteChosen: "Sends the understood ingredients to {name}, when you click. Ideas mostly use what is there.",
   cookIdeasNote: "Sends the understood ingredients to your AI, when you click. Ideas mostly use what is there.",
   cookIdeasNeed: "Write down what you have first.",
   cookIdeasBad: "The AI's answer held no recipe ideas. Try again.",

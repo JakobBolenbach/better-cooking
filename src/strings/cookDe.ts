@@ -46,8 +46,7 @@ export const cookDe = {
   cookIdeasAsk: "Rezepte vorschlagen",
   cookIdeasMore: "Weitere Vorschläge",
   cookIdeasAsking: "KI überlegt …",
-  cookIdeasNoteChosen:
-    "Schickt die verstandenen Zutaten auf Klick an die gewählte KI. Vorschläge nutzen vor allem, was da ist.",
+  cookIdeasNoteChosen: "Schickt die verstandenen Zutaten auf Klick an {name}. Vorschläge nutzen vor allem, was da ist.",
   cookIdeasNote: "Schickt die verstandenen Zutaten auf Klick an deine KI. Vorschläge nutzen vor allem, was da ist.",
   cookIdeasNeed: "Schreib zuerst auf, was du da hast.",
   cookIdeasBad: "Die Antwort der KI enthielt keine Rezeptideen. Versuch es noch einmal.",
