@@ -183,20 +183,22 @@ describe("the items of the purchase history", () => {
     expect(title()).toBe("Purchase history");
   });
 
-  it("puts the focus on the search field when the row is not in the list any more", async () => {
-    await mount();
+  it("puts the focus on the search field when the item vanished and its row is not in the list", async () => {
+    const a = await mount();
     await act(() => rows()[0].click());
-    const input = () => g.root.querySelector<HTMLInputElement>('.rz-suche input[type="search"]')!;
-    expect(input()).toBeNull();
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label^="Back to"]')!.click());
-    // The search is in the page: a query typed before the item stays; another one hides the row.
-    await act(() => {
-      input().value = "kiw";
-      input().dispatchEvent(new Event("input", { bubbles: true }));
+    expect(title()).toBe("Haferdrink");
+    // A full read without the item (its receipts are gone); another item of the year is left, so the list and its search stay.
+    a.bodies.mockImplementationOnce(async () => ({
+      ...notes,
+      receipts: [r("2026-03-06", "REWE", [L("KIWI", 100, { item: "Kiwi" })])],
+    }));
+    await act(() => listeners.forEach((f) => f()));
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 500));
     });
-    await act(() => rows()[0].click());
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label^="Back to"]')!.click());
-    expect(document.activeElement).toBe(rows()[0]);
+    expect(title()).toBe("Purchase history");
+    expect(rows().map((b) => b.dataset.item)).toEqual(["kiwi"]);
+    expect(document.activeElement).toBe(g.root.querySelector("[data-item-search]"));
   });
 
   it("tells two purchases of one store on one day apart by the time, and says offer and unit price to a screen reader", async () => {

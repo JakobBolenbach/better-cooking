@@ -27,10 +27,13 @@ export function useItemFocus(root: RefObject<HTMLElement>, key: string | undefin
     }
     const el = root.current;
     if (key !== undefined) el?.querySelector<HTMLElement>(".rz-ek-titel")?.focus();
-    else if (last.current !== undefined)
-      [...(el?.querySelectorAll<HTMLElement>("[data-item]") ?? [])]
-        .find((b) => b.dataset.item === last.current)
-        ?.focus();
+    else if (last.current !== undefined) {
+      // The row again; when it is not in the list any more (the item vanished after a read), the search field.
+      const row = [...(el?.querySelectorAll<HTMLElement>("[data-item]") ?? [])].find(
+        (b) => b.dataset.item === last.current,
+      );
+      (row ?? el?.querySelector<HTMLElement>("[data-item-search]"))?.focus();
+    }
     last.current = key;
   }, [key]);
 }
