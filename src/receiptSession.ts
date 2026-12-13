@@ -70,6 +70,14 @@ export class ReceiptSession extends Store<SessionState> {
   }
   /** Counts the changes of the step: a read of the import step that was started before one is not taken. */
   private reads = 0;
+  /** The files dropped on the purchase history for the import step: it takes them once (`takeDrop`). */
+  drop: PickedFile[] | undefined;
+  /** Gives the dropped files once, then nothing, so that no later show of the import step opens them again. */
+  takeDrop(): PickedFile[] | undefined {
+    const files = this.drop;
+    this.drop = undefined;
+    return files;
+  }
   /** The page is shown (a late result that finds it gone leaves no finished page behind). */
   shown = false;
   /** The host's functions, given by the page on every render. */
@@ -93,11 +101,12 @@ export class ReceiptSession extends Store<SessionState> {
   /** The page shows `step`; leaving a run for another step ends its state. */
   setStep(step: Step): void {
     this.reads++;
+    this.drop = undefined;
     if (step.kind === "batch") this.run.start(step.files);
     else if (this.get().step.kind === "batch") this.run.reset();
     // What the import step had chosen is spent once another step is shown.
     this.memo = undefined;
-    this.patch(step.kind === "import" ? { step } : { step, imp: IDLE });
+    this.patch(step.kind === "import" ? { step, again: undefined } : { step, imp: IDLE, again: undefined });
   }
   /** What the user did in the review of `draft`, to show it again when the page is shown again (#601). */
   recall(draft: ReceiptDraft): Partial<ReviewState> | undefined {
@@ -118,17 +127,22 @@ export class ReceiptSession extends Store<SessionState> {
     take: (d: ReceiptDraft) => void,
   ) {
     if (this.going) return;
-    const gen = this.run.lock();
-    if (gen === undefined) return;
+    const hold = this.run.lock();
+    if (!hold) return;
     this.going = true;
     this.patch({ again: { draft, busy: true, message: "" } });
-    const out: ReadOutcome = await api
-      .readWithAi(source, aiId)
-      .catch(() => ({ ok: false as const, message: tr("receiptsErrRead") }));
-    this.going = false;
-    this.run.unlock(gen);
+    let out: ReadOutcome;
+    try {
+      out = await api.readWithAi(source, aiId);
+    } catch {
+      out = { ok: false, message: tr("receiptsErrRead") };
+    } finally {
+      this.going = false;
+      this.run.unlock(hold);
+    }
     if (this.closed) return;
-    this.patch({ again: { draft, busy: false, message: out.ok ? "" : out.message } });
+    // Only a failure keeps the draft (for its message); it is gone with the next step. A good answer leaves nothing behind.
+    this.patch({ again: out.ok ? undefined : { draft, busy: false, message: out.message } });
     if (out.ok) take(out.draft);
   }
   /** The save of the review of `draft`: one at a time for the whole view; undefined when one is on its way already. */

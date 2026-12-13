@@ -1,5 +1,5 @@
 // What the page "Receipts" takes from the session of the open view when it is shown (issue #601): the session (the page's own where the host gives none), the
-// host's functions, the first step of the preview, the finished pieces of work cleared, the files dropped on the purchase history taken (and refused with a
+// host's functions, the first step of the preview, the finished pieces of work cleared, the files dropped on the purchase history taken (kept in the session until the import step takes them, once; refused with a
 // message while a run, a review or a read is open), and the step the page shows. Part of src/ui/receiptsPage.tsx.
 import { useEffect, useState } from "preact/hooks";
 import { tr } from "../i18n";
@@ -37,7 +37,8 @@ export function useReceiptsSession(p: {
     if (!files) return {};
     if (session.get().step.kind !== "import") return { notice: tr("receiptsRunOpen") };
     if (session.going) return { notice: tr("receiptsRunWait") };
-    return { dropped: files };
+    session.drop = files;
+    return {};
   });
   useEffect(() => {
     session.shown = true;
@@ -47,5 +48,12 @@ export function useReceiptsSession(p: {
     };
   }, []);
   const step = useSession(session, () => session.get().step);
-  return { session, step, setStep: (s: Step) => session.setStep(s), dropped: first.dropped, notice: first.notice };
+  // The warning is about the step the page was shown on; the next step change clears it.
+  const [noticeStep] = useState(() => session.get().step);
+  return {
+    session,
+    step,
+    setStep: (s: Step) => session.setStep(s),
+    notice: step === noticeStep ? first.notice : undefined,
+  };
 }

@@ -96,13 +96,11 @@ function ImportStep(p: {
   api: ReceiptsApi;
   session: ReceiptSession;
   onDraft: (d: ReceiptDraft) => void;
-  /** The files dropped on the purchase history, once (see `useDrop`); handled like a drop here. */
-  dropped?: PickedFile[];
   /** Two or more files: the run of several receipts starts (the page has cut them to the cap). */
   onBatch: (files: PickedFile[], rest: PickedFile[]) => void;
 }) {
   const [text, setText] = useState("");
-  const read = useImportRead(p.api, p.session, p.onDraft, p.dropped, (files) => {
+  const read = useImportRead(p.api, p.session, p.onDraft, (files) => {
     const { take, rest } = limitFiles(files);
     p.onBatch(take, rest);
   });
@@ -219,7 +217,7 @@ export function ReceiptsPage(p: {
   /** What the page holds for the open view (#601): the step, the import and the run, so that they survive the page being left. Without one the page has its own, which ends with it. */
   session?: ReceiptSession;
 }) {
-  const { session, step, setStep, dropped, notice } = useReceiptsSession(p);
+  const { session, step, setStep, notice } = useReceiptsSession(p);
   // Back, Esc and Discard in the review lead to the import step; after corrections they ask first (#513).
   const toImport = () => setStep({ kind: "import" });
   const out = useReviewLeave({
@@ -261,7 +259,6 @@ export function ReceiptsPage(p: {
         <ImportStep
           api={p.api}
           session={session}
-          dropped={dropped}
           onBatch={(files, rest) => setStep({ kind: "batch", files, rest })}
           onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })}
         />

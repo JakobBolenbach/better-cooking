@@ -20,6 +20,11 @@ export type Phase =
   /** "Read all N with my AI" is going: receipt `at` of `of` is asked now; `stopping`: a stop was asked, the request on its way ends it. */
   | { kind: "collect"; at: number; of: number; name: string; stopping: boolean };
 
+/** A paid request on its way, of the run `gen`. */
+export interface Hold {
+  readonly gen: number;
+}
+
 export interface BatchState {
   index: number;
   results: BatchResult[];
@@ -40,8 +45,8 @@ export class BatchRun {
   private turnNo = 0;
   /** Counts the runs. */
   private gen = 0;
-  /** A paid request is on its way (the own AI reads this receipt, or "Read all" goes): the run does not move on meanwhile. */
-  private busy = false;
+  /** The paid requests on their way (the own AI reads this receipt, "Read all" goes, the review's or the import step's read): none is started beside them. A run that ends leaves its holds until the request has returned. */
+  private readonly holds = new Set<Hold>();
   private stopAsked = false;
   private disposed = false;
   /** A paid request of the host outside the run (the import step) is on its way. */
@@ -56,18 +61,20 @@ export class BatchRun {
   get files(): readonly PickedFile[] {
     return this.fileList;
   }
+  /** A paid request of the current run is on its way: the run does not move on meanwhile. */
   get locked(): boolean {
-    return this.busy;
+    return [...this.holds].some((h) => h.gen === this.gen);
   }
   /** Takes the one lock for a paid request of this view (also the review's); undefined: another one is on its way. Give the result to `unlock`. */
-  lock(): number | undefined {
-    if (this.busy || this.elsewhere() || this.disposed) return undefined;
-    this.busy = true;
-    return this.gen;
+  lock(): Hold | undefined {
+    if (this.holds.size > 0 || this.elsewhere() || this.disposed) return undefined;
+    const hold = { gen: this.gen };
+    this.holds.add(hold);
+    return hold;
   }
-  /** Releases the lock of the run `gen`; the lock of a later run is not touched. */
-  unlock(gen: number): void {
-    if (gen === this.gen) this.busy = false;
+  /** Releases the hold when its request has returned. */
+  unlock(hold: Hold): void {
+    this.holds.delete(hold);
   }
   /** What the receipts of a click on "Read all" became until their turn comes: the answer or the failure, without bytes (fetched again at the turn). */
   private readonly pre = new Map<number, Held>();
@@ -109,7 +116,6 @@ export class BatchRun {
     this.gen++;
     this.turnNo++;
     this.stopAsked = true;
-    this.busy = false;
     this.pre.clear();
   }
 
@@ -127,11 +133,11 @@ export class BatchRun {
   }
   skip(at = this.turnNo): void {
     const file = this.fileList[this.state.index];
-    if (this.live(at) && !this.busy && !this.done && file) this.finish({ name: file.name, verdict: "skipped" }, at);
+    if (this.live(at) && !this.locked && !this.done && file) this.finish({ name: file.name, verdict: "skipped" }, at);
   }
   /** Back and Esc: the rest is not looked at, the summary comes; with answers of the AI waiting the page asks first, and `confirmed` is its "yes". */
   stop(confirmed = false, at = this.turnNo): void {
-    if (!this.live(at) || this.busy || this.done) return;
+    if (!this.live(at) || this.locked || this.done) return;
     if (!confirmed && this.state.held > 0) return this.store.patch({ leaving: true });
     const read = { has: (i: number) => !!this.pre.get(i)?.ok, message: tr("receiptsBatchReadUnsaved") };
     const results = endRun(this.state.results, this.fileList, this.state.index, tr("receiptsBatchStopped"), read);
@@ -189,14 +195,14 @@ export class BatchRun {
   async readOne(source: AiSource, aiId: string | undefined, at = this.turnNo): Promise<void> {
     const phase = this.state.phase;
     if (!this.live(at) || phase.kind !== "offer" || !this.api) return;
-    const gen = this.lock();
-    if (gen === undefined) return;
+    const hold = this.lock();
+    if (!hold) return;
     this.setPhase({ ...phase, busy: true, message: "" });
     const out: ReadOutcome = await this.api
       .readWithAi(source, aiId)
       .catch(() => ({ ok: false as const, message: tr("receiptsErrRead") }));
-    this.unlock(gen);
-    if (gen !== this.gen || !this.live(at)) return;
+    this.unlock(hold);
+    if (hold.gen !== this.gen || !this.live(at)) return;
     if (out.ok) this.setPhase({ kind: "review", draft: out.draft, n: 0 });
     else this.setPhase({ ...phase, busy: false, message: out.message });
   }
@@ -206,8 +212,9 @@ export class BatchRun {
    */
   readAll(source: AiSource, aiId: string | undefined, at = this.turnNo): void {
     if (!this.live(at) || this.done || this.state.phase.kind !== "offer" || !this.api) return;
-    const gen = this.lock();
-    if (gen === undefined) return;
+    const hold = this.lock();
+    if (!hold) return;
+    const gen = hold.gen;
     const turns = this.aiTurns();
     this.stopAsked = false;
     const mine = () => gen === this.gen && !this.stopAsked;
@@ -231,7 +238,7 @@ export class BatchRun {
         this.syncHeld();
       },
     }).finally(() => {
-      this.unlock(gen);
+      this.unlock(hold);
       if (gen !== this.gen || !this.live(at)) return;
       // Back to the turn: its answer (or its offer after a failure) is taken from `pre`, the others are read as before.
       this.setPhase({ kind: "reading" });

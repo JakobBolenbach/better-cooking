@@ -25,13 +25,20 @@ describe("a new run or the end of the run while a collect goes on", () => {
     expect(a.readWithAi).toHaveBeenCalledTimes(1);
     expect(s.run.state.held).toBe(0);
   });
-  it("is not carried into a run that starts meanwhile: its answers are not taken, its lock is not released", async () => {
+  it("is not carried into a run that starts meanwhile: its answers are not taken, and no second request runs before the old one returned", async () => {
     const { s, a, first } = await collecting(["a.png", "b.png", "c.png"]);
     s.setStep({ kind: "batch", files: [file("x.png"), file("y.png")], rest: [] });
     await flush();
+    // The old request is still running: no second paid request can start from the new run (one at a time, ADR 0014), and the new run cannot skip or stop.
+    expect(s.run.lock()).toBeUndefined();
+    await tap("Read only this receipt");
+    expect(a.readWithAi).toHaveBeenCalledTimes(1);
     await act(async () => first.done({ ok: true, draft: draft("a.png") }));
     await flush();
     expect(a.readWithAi).toHaveBeenCalledTimes(1);
+    const free = s.run.lock();
+    expect(free).toBeDefined();
+    if (free) s.run.unlock(free);
     expect(s.run.state.held).toBe(0);
     expect(s.run.state.phase.kind).toBe("offer");
     expect(head()).toContain("x.png");
@@ -135,5 +142,31 @@ describe("Skip of an earlier turn", () => {
     expect(s.run.state.index).toBe(1);
     s.run.skip(old);
     expect(s.run.state.index).toBe(1);
+  });
+});
+
+describe("files dropped on the purchase history", () => {
+  it("open once: after the review is left the import step is empty and the file was read exactly once", async () => {
+    const s = new ReceiptSession();
+    const a = api({ readFile: vi.fn(async () => ({ ok: true as const, draft: draft() })) });
+    await show(s, a, undefined, () => [file("d.pdf")]);
+    await flush();
+    expect(btn("Save")).toBeDefined();
+    await act(async () => void g.root.querySelector<HTMLElement>(".rz-ue-kopf button")!.click());
+    await flush();
+    expect(g.root.querySelector(".rz-bon-import")).not.toBeNull();
+    expect(btn("Save")).toBeUndefined();
+    expect(a.readFile).toHaveBeenCalledTimes(1);
+  });
+  it("clear the warning of a refused drop with the next step change", async () => {
+    const s = new ReceiptSession();
+    const a = api({ readFile: vi.fn(async () => ({ ok: true as const, draft: draft() })) });
+    s.setStep({ kind: "review", draft: draft(), n: 0 });
+    await show(s, a, undefined, () => [file("d.pdf")]);
+    expect(g.root.querySelector("[role=alert]")).not.toBeNull();
+    await act(async () => void g.root.querySelector<HTMLElement>(".rz-ue-kopf button")!.click());
+    await flush();
+    expect(g.root.querySelector("[role=alert]")).toBeNull();
+    expect(a.readFile).not.toHaveBeenCalled();
   });
 });

@@ -13,8 +13,6 @@ export function useImportRead(
   /** What the step has chosen and is reading lives here (#601), so that a read on its way is still there when the page is shown again. */
   session: ReceiptSession,
   onDraft: (d: ReceiptDraft) => void,
-  /** The files dropped on the purchase history, once; handled like a drop on this step. */
-  dropped?: PickedFile[],
   /** Two or more files chosen, dropped or pasted: the queue takes them. */
   onBatch?: (files: PickedFile[]) => void,
 ) {
@@ -70,8 +68,8 @@ export function useImportRead(
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
   const readWithAi = async (source: AiSource, aiId: string | undefined) => {
     if (session.going) return;
-    const gen = session.run.lock();
-    if (gen === undefined) return;
+    const hold = session.run.lock();
+    if (!hold) return;
     session.going = true;
     const token = session.readToken();
     set({ busy: true, ai: true, message: "" });
@@ -84,7 +82,7 @@ export function useImportRead(
       if (session.takes(token)) set({ message: tr("receiptsErrRead") });
     } finally {
       session.going = false;
-      session.run.unlock(gen);
+      session.run.unlock(hold);
       set({ busy: false, ai: false });
     }
   };
@@ -92,7 +90,8 @@ export function useImportRead(
   const clear = () => set({ pending: undefined, message: "", note: "" });
   const refuse = (m: string) => set({ message: m });
   useEffect(() => {
-    if (dropped) openFiles(dropped);
+    const files = session.takeDrop();
+    if (files) openFiles(files);
   }, []);
   return { busy, message, note, pending, pasted, clear, run, readPicked, openFile, openFiles, readWithAi, refuse };
 }
