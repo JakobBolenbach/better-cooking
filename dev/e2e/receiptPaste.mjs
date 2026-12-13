@@ -24,10 +24,55 @@ const putPicture = (page) =>
     }
   });
 
-/** The real Ctrl+V now; whether the page took the picture within a few seconds. */
-async function keyTakes(page) {
+/**
+ * What a Ctrl+V needs, for the log and for the wait. The checks of `front` and `dialog` mirror `mine()` in src/ui/pasteListener.ts (the page's tab is `mod-active`,
+ * no dialog on top), `bound` is the mark `bindPaste` sets on the page root (the listener is bound in an effect after the render), `focus` is the element the
+ * check put the focus on. `window` (document.hasFocus) is only logged: it can stay false for good in a headed run with another window in front.
+ */
+const readiness = (page, focusSel) =>
+  page.evaluate(
+    ([sel, focusSel]) => {
+      const content = document.querySelector(sel);
+      const want = focusSel ? document.querySelector(focusSel) : null;
+      return {
+        window: document.hasFocus(),
+        front: !!content?.closest(".workspace-leaf")?.classList.contains("mod-active"),
+        bound: !!content?.querySelector(".rz-bon-seite-fokus"),
+        dialog: !!document.querySelector(".modal-container, .rz-fenster-grund"),
+        focus: want ? document.activeElement === want : true,
+      };
+    },
+    [VIEW, focusSel],
+  );
+const missing = (r) => ["front", "bound", "focus"].filter((k) => !r[k]).concat(r.dialog ? ["no dialog"] : []);
+
+/**
+ * Waits until the real key can reach the page, polling the conditions of `readiness` (no fixed sleep, at most 10 s), after bringing the window to the front.
+ * Returns the first and the last state and how long it waited, so that a flake the wait cures still shows which condition was false and for how long (#598).
+ */
+async function untilReady(page, focusSel) {
+  await page.bringToFront().catch(() => {});
+  const start = Date.now();
+  const first = await readiness(page, focusSel);
+  let last = first;
+  while (missing(last).length && Date.now() - start < 10000) {
+    await page.waitForTimeout(50);
+    last = await readiness(page, focusSel);
+  }
+  return { first, last, waitedMs: Date.now() - start };
+}
+
+/** The real Ctrl+V now; whether the page took the picture within a few seconds (4 s; how long it took is logged). */
+async function keyTakes(page, what, problems, focusSel) {
+  const ready = await untilReady(page, focusSel);
+  console.log(`paste ${what}: before the key ${JSON.stringify(ready)}`);
+  if (missing(ready.last).length)
+    problems.push(
+      `${what}: not ready for the key after ${ready.waitedMs} ms: ${missing(ready.last).join(", ")} missing`,
+    );
+  const sent = Date.now();
   await page.keyboard.press("Control+V");
-  return page
+  const ok = await page
     .waitForFunction(
       (sel) => /This is a picture|Das ist ein Bild/.test(document.querySelector(sel)?.textContent ?? ""),
       `${VIEW} .rz-bon-import`,
@@ -37,6 +82,8 @@ async function keyTakes(page) {
       () => true,
       () => false,
     );
+  console.log(`paste ${what}: ${ok ? "taken" : "not taken"} ${Date.now() - sent} ms after the key`);
+  return ok;
 }
 
 /** Where the paste event of the key lands and what is focused, for the log (a miss can then be told from a listener that ignored it). */
@@ -59,12 +106,12 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
   if (!real) problems.push("the picture could not be put on the system clipboard, the paste checks prove nothing");
   const card = page.locator(`${VIEW} .rz-bon-gewaehlt`);
   const zone = page.locator(`${VIEW} .rz-bon-zone`);
-  const taken = async (what, act) => {
+  const taken = async (what, act, focusSel) => {
     await freshImport(page);
     if (TAKEN.test(await importText(page)))
       problems.push(`${what}: the import step says it read a picture before the paste`);
     await act();
-    const ok = real && (await keyTakes(page));
+    const ok = real && (await keyTakes(page, what, problems, focusSel));
     console.log(
       `paste ${what}: taken ${ok} (paste events: ${JSON.stringify(await page.evaluate(() => window.__pasteSeen))})`,
     );
@@ -99,15 +146,19 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
     await text();
   });
   // 1c. Focus on the leaf around the page (what Obsidian leaves after a click on the page), not inside it (#537).
-  await taken("with the focus on the leaf around the page", async () => {
-    await page.evaluate((sel) => {
-      const el = document.querySelector(sel);
-      el.tabIndex = -1;
-      el.focus();
-    }, VIEW);
-    if (!(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW)))
-      problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
-  });
+  await taken(
+    "with the focus on the leaf around the page",
+    async () => {
+      await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        el.tabIndex = -1;
+        el.focus();
+      }, VIEW);
+      if (!(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW)))
+        problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
+    },
+    VIEW,
+  );
   // 1d. The paste event swallowed before the page sees it (as where the platform raises none): only the key fallback can take the picture (#548).
   await freshImport(page);
   await page.evaluate(() => {
