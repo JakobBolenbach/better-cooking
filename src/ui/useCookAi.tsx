@@ -100,13 +100,20 @@ export function useCookAi(p: {
     } else setNote((n) => (n === tr("cookAiEmpty") ? "" : n));
     setError("");
   };
-  // Only for an answer that is still about the text on the page; after a change by typing the cross is a normal change.
-  const textTakenOut = (text: string, key: string) =>
-    setAnswer((a) =>
-      a && a.asked === p.input
-        ? { ...a, asked: text, before: haveItems(text), items: a.items.filter((i) => readingKey(i) !== key) }
-        : a,
-    );
+  // For an answer that is still about the text on the page nothing changed for the AI: it now belongs to the new text
+  // without the chip, and its line is worked out again. After a change by typing the cross is a normal change (an
+  // emptied field is not reset by a cross).
+  const textTakenOut = (text: string, key: string) => {
+    if (!answer || answer.asked !== p.input) {
+      if (text.trim()) textChanged(text);
+      return;
+    }
+    const items = answer.items.filter((i) => readingKey(i) !== key);
+    const before = haveItems(text);
+    const line = readingLine(compareReadings(before, items));
+    setAnswer({ ...answer, asked: text, before, items, line });
+    setNote(line);
+  };
   const ask = async () => {
     if (!p.suggest || lock.current) return;
     if (!typed) {

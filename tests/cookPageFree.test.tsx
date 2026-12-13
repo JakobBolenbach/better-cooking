@@ -171,6 +171,27 @@ describe("a cross after an answer of the AI (#600)", () => {
     await g.click("Suggest recipes");
     expect(suggest).toHaveBeenLastCalledWith("tomatoes, butter", [], ["egg"], undefined);
   });
+  it("keeps the note right when the cross undoes what was typed since the answer", async () => {
+    await mount(ok(["tomato", "ham"]));
+    await type("tomatoes, eggs");
+    await g.click("Suggest recipes");
+    const line = note();
+    await type("tomatoes, eggs, butter");
+    expect(note()).toContain("You changed the text");
+    await cross("butter");
+    expect(field()).toBe("tomatoes, eggs");
+    expect(note()).toBe(line);
+    expect(g.button("More suggestions")).toBeDefined();
+  });
+  it("works out the line of the answer again when the cross takes away a chip it names", async () => {
+    await mount(ok(["tomato", "x"]));
+    await type("tomatoes, x");
+    await g.click("Suggest recipes");
+    expect(note()).toBe("Your AI found 1 more ingredient: x.");
+    await cross("x");
+    expect(field()).toBe("tomatoes");
+    expect(note()).toBe("");
+  });
   it("keeps a chip away for a compound typed after it, and brings it back only as a word of its own", async () => {
     const suggest = ok(["butter", "egg"]);
     await mount(suggest);
