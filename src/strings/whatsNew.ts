@@ -12,6 +12,7 @@ export const RELEASES: Release[] = [
       "For a receipt picture only AIs that can read pictures are offered.",
       "Duplicate an AI to add a second model of the same provider: the copy takes the key along, you only change the model.",
       "Several receipts at once: choose or drop several PDFs or pictures, send all pictures to your AI with one click, and check the receipts one after the other. While your AI reads them you can look at other pages; the run goes on.",
+      "Purchase history: under Items, search an item and see what you paid for it over time, per kg, litre or piece, with offers marked.",
       '"What can I cook?" has one AI button: "Suggest recipes" sends what you wrote, your AI reads the ingredients from it and suggests dishes in one go. The ideas stay while you change the text, and a chip you take away also leaves the text.',
     ],
     de: [
@@ -20,6 +21,7 @@ export const RELEASES: Release[] = [
       "Für ein Bild eines Kassenbons stehen nur KIs zur Wahl, die Bilder lesen können.",
       "Eine KI duplizieren, um ein zweites Modell desselben Anbieters anzulegen: Die Kopie nimmt den Schlüssel mit, du änderst nur das Modell.",
       "Mehrere Kassenbons auf einmal: Wähle oder zieh mehrere PDFs oder Bilder herein, schick alle Bilder mit einem Klick an deine KI und prüfe die Bons nacheinander. Während deine KI liest, kannst du andere Seiten ansehen; der Lauf geht weiter.",
+      "Kaufverlauf: Unter „Artikel“ suchst du einen Artikel und siehst, was du über die Zeit dafür bezahlt hast, je kg, Liter oder Stück, Angebote markiert.",
       "„Was koche ich?“ hat einen KI-Knopf: „Rezepte vorschlagen“ schickt, was du geschrieben hast; deine KI liest daraus die Zutaten und schlägt in einem Schritt Gerichte vor. Die Ideen bleiben, während du den Text änderst, und eine Zutat, die du per × entfernst, verschwindet auch aus dem Text.",
     ],
   },
