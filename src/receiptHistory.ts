@@ -102,12 +102,22 @@ export const defaultYear = (years: readonly number[], current: number): number |
 export const inYear = (receipts: readonly HistoryReceipt[], year: number): HistoryReceipt[] =>
   receipts.filter((r) => Number(r.date.slice(0, 4)) === year);
 
-/** The receipts of one year, newest first (day, then time, then path, so the order does not change from read to read). */
+/** Newest first: day, then time, then path, so the order does not change from read to read. */
+export const newestFirst = (
+  a: { date: string; time?: string; path: string },
+  b: { date: string; time?: string; path: string },
+): number => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || b.path.localeCompare(a.path);
+
+/** The receipts of one year, newest first. */
 export const purchasesOf = (receipts: readonly HistoryReceipt[], year: number): HistoryReceipt[] =>
-  inYear(receipts, year).sort(
-    (a, b) =>
-      b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || b.path.localeCompare(a.path),
-  );
+  inYear(receipts, year).sort(newestFirst);
+
+/** The day and store that more than one row has (two purchases of one store on one day): they are told apart by the time. The key is `date\nchain`. */
+export function crowdedKeys(rows: readonly { date: string; chain: string }[]): Set<string> {
+  const seen = new Map<string, number>();
+  for (const r of rows) seen.set(`${r.date}\n${r.chain}`, (seen.get(`${r.date}\n${r.chain}`) ?? 0) + 1);
+  return new Set([...seen].filter(([, n]) => n > 1).map(([k]) => k));
+}
 
 export interface Spend {
   cents: number;

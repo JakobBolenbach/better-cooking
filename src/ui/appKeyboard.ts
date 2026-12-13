@@ -43,7 +43,7 @@ export interface AppKeyboard {
   registerEscape?: (handle: EscapeHandler | null) => void;
   /** The way back one level on the page Settings; null when it is on its list. */
   settingsBack: (() => void) | null;
-  /** The way back from the review of a receipt to the import step; null when the page Receipts is not on a review. */
+  /** The way back one level on the page Receipts (the review to the import step) and on the page Purchase history (an open item to the history); null when neither is on such a step. */
   receiptsBack: (() => void) | null;
   storesUi: StoresUi;
 }

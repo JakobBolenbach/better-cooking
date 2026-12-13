@@ -4,14 +4,13 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { locale, tr } from "../i18n";
 import { defaultYear, summarize, yearsOf, type HistoryNotes } from "../receiptHistory";
-import { itemsOf } from "../receiptItems";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { DropOverlay, useDrop } from "./receiptDropArea";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { Notices } from "./receiptHistoryParts";
 import { HistoryEmpty, HistorySum } from "./receiptHistorySum";
-import { useItemBack, useItemFocus } from "./receiptItemNav";
+import { useHistoryItems } from "./receiptItemNav";
 import { ItemView } from "./receiptItemView";
 import type { ReceiptHistoryApi } from "./receiptHistoryUi";
 
@@ -81,12 +80,7 @@ export function ReceiptHistoryPage(p: {
     if (drop.over) setDropMessage("");
   }, [drop.over]);
   const lang = locale();
-  const [openKey, setOpenKey] = useState<string | undefined>(p.startItem);
-  // The items of all years, read from the tables; none before they are in.
-  const items = useMemo(() => (notes && tables ? itemsOf(notes.receipts) : []), [notes, tables]);
-  const item = openKey === undefined ? undefined : items.find((i) => i.key === openKey);
-  useItemBack(item !== undefined, () => setOpenKey(undefined), p.registerBack);
-  useItemFocus(drop.ref, openKey);
+  const it = useHistoryItems({ notes, tables, root: drop.ref, registerBack: p.registerBack, start: p.startItem });
   const years = useMemo(() => (notes ? yearsOf(notes.receipts) : []), [notes]);
   const [picked, setPicked] = useState<number | undefined>(p.startYear);
   // A year picked and gone after a reload (its receipts deleted or moved) is dropped.
@@ -105,26 +99,29 @@ export function ReceiptHistoryPage(p: {
       )}
     </div>
   );
+  // A refused drop says so under the title, in the history and in the view of an item alike.
+  const notice = dropMessage && (
+    <p class="rz-hinweis rz-hinweis-warn" role="alert">
+      <Icon n="warnung" large={16} />
+      {dropMessage}
+    </p>
+  );
   return (
     <div class="rz-uebersicht rz-seite-schmal rz-bon-seite rz-bon-ziel" ref={drop.ref} {...drop.handlers}>
       {drop.over && <DropOverlay />}
-      {item ? (
+      {it.item ? (
         <ItemView
-          item={item}
+          item={it.item}
           lang={lang}
-          onBack={() => setOpenKey(undefined)}
+          onBack={it.close}
           backLabel={tr("pageReceiptHistory")}
           onOpen={p.api.openNote}
+          notice={notice}
         />
       ) : (
         <>
           <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
-          {dropMessage && (
-            <p class="rz-hinweis rz-hinweis-warn" role="alert">
-              <Icon n="warnung" large={16} />
-              {dropMessage}
-            </p>
-          )}
+          {notice}
           <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
           {add}
           {!notes && (
@@ -144,8 +141,10 @@ export function ReceiptHistoryPage(p: {
               lang={lang}
               now={new Date()}
               onOpen={p.api.openNote}
-              items={items}
-              onItem={setOpenKey}
+              items={it.items}
+              query={it.query}
+              onQuery={it.setQuery}
+              onItem={it.open}
             />
           )}
           {notes && <Notices notes={notes} onOpen={p.api.openNote} />}

@@ -5,7 +5,8 @@
 // once, unreadable and foreign notes left out). Tested in tests/receiptItems.test.ts.
 import { ingredientKey } from "./ingredientKey";
 import { oneLine } from "./lineEscape";
-import type { HistoryReceipt } from "./receiptHistory";
+import { normalize } from "./ingredientWords";
+import { newestFirst, type HistoryReceipt } from "./receiptHistory";
 import type { LineKind, ReceiptLine } from "./receipts/types";
 import { countUnit, parseAmount } from "./shopAmount";
 import { baseUnit } from "./units";
@@ -64,6 +65,8 @@ export interface HistoryItem {
   name: string;
   /** Newest first. */
   purchases: ItemPurchase[];
+  /** What the search looks in, folded once: the name and the printed names of the purchases. */
+  search: string;
   summary: ItemSummary;
 }
 
@@ -81,11 +84,14 @@ export function unitPriceOf(l: ReceiptLine): UnitPrice | undefined {
   const total = l.totalCents;
   if (total === undefined || total <= 0) return undefined;
   const qty = l.qty !== undefined && l.qty > 0 ? l.qty : undefined;
+  // The line total is net of the discount of the line, the printed unit price is not: with a discount the price is computed from the total.
+  const printed =
+    l.discountCents === undefined && l.unitCents !== undefined && l.unitCents > 0 ? l.unitCents : undefined;
   const [lineBase, lineFactor] = baseUnit(countUnit(l.unit));
   if (qty && WEIGHED_OR_FILLED.has(lineBase)) {
     const per = PER[lineBase];
     // The printed price per kg is exact; the line total is rounded to the cent.
-    if (lineFactor === 1000 && l.unitCents !== undefined && l.unitCents > 0) return { cents: l.unitCents, per };
+    if (lineFactor === 1000 && printed !== undefined) return { cents: printed, per };
     return { cents: perThousand(total, qty * lineFactor), per };
   }
   const pack = l.pack.trim() ? parseAmount(l.pack) : null;
@@ -99,10 +105,8 @@ export function unitPriceOf(l: ReceiptLine): UnitPrice | undefined {
   }
   // A quantity that is not a count of pieces (a unit we do not know) cannot be priced.
   if (l.unit && countUnit(l.unit)) return undefined;
-  return {
-    cents: l.unitCents !== undefined && l.unitCents > 0 ? l.unitCents : Math.round(total / (qty ?? 1)),
-    per: "piece",
-  };
+  // Also a pack the reader cannot divide ("6 x 1,5 l"): the price of the whole pack, per piece (a pack is one piece; its content is not guessed).
+  return { cents: printed ?? Math.round(total / (qty ?? 1)), per: "piece" };
 }
 
 /** A line of a receipt that is an item: no deposit row (it has no amount), no discount row of no line (it is negative). */
@@ -132,9 +136,6 @@ function purchaseOf(r: HistoryReceipt, l: ReceiptLine): ItemPurchase {
   };
 }
 
-const newestFirst = (a: ItemPurchase, b: ItemPurchase): number =>
-  b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || b.path.localeCompare(a.path);
-
 /** The summary of purchases, newest first. Lines without a usable price are counted but give no price. */
 export function summaryOf(purchases: readonly ItemPurchase[]): ItemSummary {
   const priced = purchases.flatMap((p) =>
@@ -156,7 +157,9 @@ function itemOf(key: string, rows: { p: ItemPurchase; item: string }[]): History
   rows.sort((a, b) => newestFirst(a.p, b.p));
   const purchases = rows.map((r) => r.p);
   // The newest line that has an `Item` cell names the item; else the printed name of the newest line.
-  return { key, name: rows.find((r) => r.item)?.item || purchases[0].name, purchases, summary: summaryOf(purchases) };
+  const name = rows.find((r) => r.item)?.item || purchases[0].name;
+  const search = normalize([name, ...new Set(purchases.map((p) => p.name))].join("\n"));
+  return { key, name, purchases, search, summary: summaryOf(purchases) };
 }
 
 /** The items of the receipts, most purchases first (then by name). */
@@ -165,7 +168,9 @@ export function itemsOf(receipts: readonly HistoryReceipt[]): HistoryItem[] {
   for (const r of receipts)
     for (const l of (r.lines ?? []).filter(isItem)) {
       const key = keyOf(l);
-      groups.set(key, [...(groups.get(key) ?? []), { p: purchaseOf(r, l), item: oneLine(l.item) }]);
+      const rows = groups.get(key) ?? [];
+      rows.push({ p: purchaseOf(r, l), item: oneLine(l.item) });
+      groups.set(key, rows);
     }
   return [...groups]
     .map(([key, rows]) => itemOf(key, rows))
@@ -183,14 +188,8 @@ export function itemsOfYear(items: readonly HistoryItem[], year: number): Histor
     .sort((a, b) => b.purchases.length - a.purchases.length || a.name.localeCompare(b.name));
 }
 
-const fold = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** The items whose name, or a printed name of a purchase, holds every word of the search (case and accents ignored). */
+/** The items whose name, or a printed name of a purchase, holds every word of the search (case and accents ignored, "ß" as "ss"). */
 export function searchItems(items: readonly HistoryItem[], query: string): HistoryItem[] {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return [...items];
-  return items.filter((i) => {
-    const hay = fold([i.name, ...new Set(i.purchases.map((p) => p.name))].join("\n"));
-    return words.every((w) => hay.includes(w));
-  });
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  return words.length ? items.filter((i) => words.every((w) => i.search.includes(w))) : [...items];
 }

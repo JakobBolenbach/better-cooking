@@ -452,11 +452,13 @@ async function checkReceiptItems({ page, shot, view }) {
   await page.locator(`${view} .rz-ue-titelzeile button`).first().click();
   await page.locator(`${view} button.rz-art-zeile`).first().waitFor({ timeout: 5000 });
   if ((await heading()) !== historyTitle) throw new Error("back from an item does not show the history");
-  const focused = await page.evaluate(() => {
-    const a = document.activeElement;
-    return a?.getAttribute("data-item") ?? `${a?.tagName}.${a?.className}`;
-  });
-  if (focused !== key) throw new Error(`the focus is not on the item row after back (${focused} instead of ${key})`);
+  // The focus is set by an effect after the row is drawn: wait for it, do not read it at once.
+  await page
+    .waitForFunction((k) => document.activeElement?.getAttribute("data-item") === k, key, { timeout: 3000 })
+    .catch(async () => {
+      const at = await page.evaluate(() => `${document.activeElement?.tagName}.${document.activeElement?.className}`);
+      throw new Error(`the focus is not on the item row after back (${at} instead of ${key})`);
+    });
   console.log("history items: opened and closed", key);
 }
 

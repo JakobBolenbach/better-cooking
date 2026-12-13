@@ -53,8 +53,10 @@ export function HistorySum(p: {
   lang: string;
   now: Date;
   onOpen: (path: string) => void;
-  /** The items of all years (empty until the tables are read) and the opener of one by its key. */
-  items: readonly HistoryItem[];
+  /** The items of all years (undefined until the tables are read once; a re-read keeps the last ones) and the opener of one by its key. */
+  items?: readonly HistoryItem[];
+  query: string;
+  onQuery: (q: string) => void;
   onItem: (key: string) => void;
 }) {
   const { sum, lang } = p;
@@ -104,7 +106,9 @@ export function HistorySum(p: {
         </p>
       )}
       <PurchaseList receipts={p.notes.receipts} year={sum.year} onOpen={p.onOpen} />
-      {p.tables && <ItemList items={p.items} year={sum.year} lang={lang} onOpen={p.onItem} />}
+      {p.items && (
+        <ItemList items={p.items} year={sum.year} lang={lang} query={p.query} onQuery={p.onQuery} onOpen={p.onItem} />
+      )}
     </>
   );
 }

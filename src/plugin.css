@@ -6220,17 +6220,9 @@ settings:
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-/* A small label, not a button: the offer is marked by its word, so colour is not the only sign. */
-.rz-art-angebot {
-  display: inline-block;
+/* The offer label is the shared mark (.rz-marke); only the gap to the store name is ours. */
+.rz-art-marke {
   margin-left: 4px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--k-safran-zart);
-  color: var(--k-safran-tinte);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
 }
 .rz-art-verlauf {
   display: block;
@@ -6241,7 +6233,7 @@ settings:
 }
 .rz-art-linie {
   fill: none;
-  stroke: var(--k-linie-stark);
+  stroke: var(--k-leise);
   stroke-width: 1.5;
 }
 .rz-art-punkt {
@@ -6251,6 +6243,17 @@ settings:
   fill: var(--k-flaeche);
   stroke: var(--k-safran-tinte);
   stroke-width: 2;
+}
+/* The line and the rings carry meaning: stronger with more contrast asked for. */
+@media (prefers-contrast: more) {
+  .rz-art-linie {
+    stroke: var(--k-tinte);
+    stroke-width: 2;
+  }
+  .rz-art-ring {
+    stroke: var(--k-tinte);
+    stroke-width: 2.5;
+  }
 }
 /* The drop zone of the import step (desktop, always there) and the overlay of the purchase history while a file is dragged over it. */
 .rz-bon-import,

@@ -46,11 +46,14 @@ const notes: HistoryNotes = {
   possibleDoubles: [],
 };
 
-async function mount(extra: { registerBack?: (b: (() => void) | null) => void } = {}) {
+const listeners: (() => void)[] = [];
+async function mount(extra: { registerBack?: (b: (() => void) | null) => void } = {}, data: HistoryNotes = notes) {
+  listeners.length = 0;
+  const heads = { ...data, receipts: data.receipts.map(({ lines: _l, ...x }) => x) };
   const a = {
-    heads: vi.fn(async () => notes),
-    bodies: vi.fn(async () => notes),
-    onChange: vi.fn(() => () => undefined),
+    heads: vi.fn(async () => heads),
+    bodies: vi.fn(async () => data),
+    onChange: vi.fn((f: () => void) => (listeners.push(f), () => undefined)),
     openNote: vi.fn(),
   } satisfies ReceiptHistoryApi;
   g.root.classList.add("rz-app");
@@ -100,7 +103,7 @@ describe("the items of the purchase history", () => {
     const buys = [...g.root.querySelectorAll<HTMLButtonElement>("button.rz-art-kauf")];
     expect(buys).toHaveLength(3);
     expect(buys[0].textContent).toContain("REWE");
-    expect(buys[0].querySelector(".rz-art-angebot")?.textContent).toBe("Offer");
+    expect(buys[0].querySelector(".rz-marke")?.textContent).toBe("Offer");
     expect(buys[2].textContent).toContain("Lidl");
     const facts = g.root.querySelector(".rz-art-fakten")?.textContent ?? "";
     expect(facts).toMatch(/Lowest[\s\S]*1[.,]09/);
@@ -125,5 +128,92 @@ describe("the items of the purchase history", () => {
     await act(() => back());
     expect(title()).toBe("Purchase history");
     expect(register.mock.calls.at(-1)?.[0]).toBeNull();
+  });
+
+  it("keeps the open item and the search while the notes are read again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let release: () => void = () => undefined;
+      const a = await mount();
+      const input = g.root.querySelector<HTMLInputElement>('.rz-suche input[type="search"]')!;
+      await act(() => {
+        input.value = "hafer";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(() => rows()[0].click());
+      const back = g.root.querySelector<HTMLButtonElement>('button[aria-label^="Back to"]')!;
+      back.focus();
+      // A note changed: the heads come first (no tables), the bodies a moment later.
+      a.bodies.mockImplementationOnce(() => new Promise((res) => (release = () => res(notes))));
+      await act(() => {
+        listeners.forEach((f) => f());
+        vi.advanceTimersByTime(500);
+      });
+      await act(async () => {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      });
+      expect(title()).toBe("Haferdrink");
+      expect(g.root.querySelectorAll("button.rz-art-kauf")).toHaveLength(3);
+      await act(async () => {
+        release();
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      });
+      expect(title()).toBe("Haferdrink");
+      await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label^="Back to"]')!.click());
+      // The search was kept, and the focus is on the row.
+      expect(g.root.querySelector<HTMLInputElement>('.rz-suche input[type="search"]')?.value).toBe("hafer");
+      expect(document.activeElement).toBe(rows()[0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("closes an item that is gone after a full read", async () => {
+    const a = await mount();
+    await act(() => rows()[0].click());
+    expect(title()).toBe("Haferdrink");
+    a.bodies.mockImplementationOnce(async () => ({
+      ...notes,
+      receipts: [r("2026-03-06", "REWE", [L("KIWI", 100, { item: "Kiwi" })])],
+    }));
+    await act(() => listeners.forEach((f) => f()));
+    await act(async () => {
+      await new Promise((res) => setTimeout(res, 500));
+    });
+    expect(title()).toBe("Purchase history");
+  });
+
+  it("puts the focus on the search field when the row is not in the list any more", async () => {
+    await mount();
+    await act(() => rows()[0].click());
+    const input = () => g.root.querySelector<HTMLInputElement>('.rz-suche input[type="search"]')!;
+    expect(input()).toBeNull();
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label^="Back to"]')!.click());
+    // The search is in the page: a query typed before the item stays; another one hides the row.
+    await act(() => {
+      input().value = "kiw";
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => rows()[0].click());
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label^="Back to"]')!.click());
+    expect(document.activeElement).toBe(rows()[0]);
+  });
+
+  it("tells two purchases of one store on one day apart by the time, and says offer and unit price to a screen reader", async () => {
+    const day = (time: string, path: string): HistoryReceipt => ({
+      ...r("2026-03-05", "REWE", [L("MILCH", 99, { item: "Milch", pack: "1 l", kind: "offer" })]),
+      time,
+      path,
+    });
+    await mount({}, { ...notes, receipts: [day("09:15", "K/2026/a.md"), day("17:40", "K/2026/b.md")] });
+    await act(() => rows()[0].click());
+    const buys = [...g.root.querySelectorAll<HTMLButtonElement>("button.rz-art-kauf")];
+    expect(buys.map((b) => b.querySelector(".rz-vl-name")?.textContent)).toEqual([
+      expect.stringContaining("17:40"),
+      expect.stringContaining("09:15"),
+    ]);
+    // No aria-label that hides the rest: the text is read, with the action last.
+    expect(buys[0].getAttribute("aria-label")).toBeNull();
+    expect(buys[0].textContent).toMatch(/Offer[\s\S]*0[.,]99 per l[\s\S]*open note/);
   });
 });

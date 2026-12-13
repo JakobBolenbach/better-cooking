@@ -33,6 +33,21 @@ describe("unitPriceOf", () => {
       per: "kg",
     });
   });
+  it("takes the discount into account: the line total is net, the printed unit price is not", () => {
+    // 0.8 kg at 2,49 less 0,50: 1,49 paid, 1,86 per kg.
+    expect(unitPriceOf(L("BANANEN", 149, { qty: 0.8, unit: "kg", unitCents: 249, discountCents: -50 }))).toEqual({
+      cents: 186,
+      per: "kg",
+    });
+    // 4 at 0,79 less 0,40: 2,76 paid, 0,69 per piece.
+    expect(unitPriceOf(L("KIWI", 276, { qty: 4, unit: "Stk", unitCents: 79, discountCents: -40 }))).toEqual({
+      cents: 69,
+      per: "piece",
+    });
+  });
+  it("keeps a pack like 6 x 1,5 l as the price of the whole pack, per piece", () => {
+    expect(unitPriceOf(L("WASSER", 420, { pack: "6 x 1,5 l" }))).toEqual({ cents: 420, per: "piece" });
+  });
   it("computes per kg from the weight when no unit price is printed, and from grams", () => {
     expect(unitPriceOf(L("KÄSE", 300, { qty: 250, unit: "g" }))).toEqual({ cents: 1200, per: "kg" });
   });
@@ -108,6 +123,13 @@ describe("itemsOf", () => {
     expect([mixed.summary.lowest?.cents, mixed.summary.highest?.cents]).toEqual([1200, 1240]);
     // The piece price stays in the purchase, out of the summary.
     expect(mixed.purchases.find((p) => p.date === "2026-02-01")?.unitPrice?.per).toBe("piece");
+  });
+  it("lists a line whose discount takes the price to 0 but keeps it out of the summary", () => {
+    const i = itemsOf([
+      R("2026-01-01", [L("GRATIS", 0, { item: "Probe", qty: 1, unitCents: 100, discountCents: -100 })]),
+    ])[0];
+    expect(i.purchases).toHaveLength(1);
+    expect(i.summary).toEqual({ count: 1 });
   });
   it("lists a line without a usable price but keeps it out of the summary", () => {
     const i = itemsOf([

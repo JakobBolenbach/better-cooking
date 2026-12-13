@@ -1,6 +1,6 @@
 // The section "Items" of the page "Purchase history" (ADR 0014 "History view", part 10): a search field (local, no request) and the items bought in the
 // chosen year, most purchases first; a tap opens the item. View only, no Obsidian.
-import { useMemo, useState } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 import { tr } from "../i18n";
 import { itemsOfYear, searchItems, type HistoryItem } from "../receiptItems";
 import { Icon } from "./icons";
@@ -15,9 +15,12 @@ export function ItemList(p: {
   items: readonly HistoryItem[];
   year: number;
   lang: string;
+  /** The search lives in the page, so it stays while an item is open. */
+  query: string;
+  onQuery: (q: string) => void;
   onOpen: (key: string) => void;
 }) {
-  const [query, setQuery] = useState("");
+  const { query, onQuery: setQuery } = p;
   const ofYear = useMemo(() => itemsOfYear(p.items, p.year), [p.items, p.year]);
   const found = useMemo(() => searchItems(ofYear, query), [ofYear, query]);
   const rows = query.trim() ? found : found.slice(0, SHOWN);
@@ -33,6 +36,7 @@ export function ItemList(p: {
             <span class="rz-sr">{tr("receiptItemsSearch")}</span>
             <input
               type="search"
+              data-item-search
               enterkeyhint="search"
               autocomplete="off"
               spellcheck={false}

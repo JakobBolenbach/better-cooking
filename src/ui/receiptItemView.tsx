@@ -1,6 +1,8 @@
 // The view of one item inside the page "Purchase history" (ADR 0014 "History view", part 10): the summary, the unit price over time and the purchases of
 // all years, newest first; a tap on a purchase opens its receipt note. View only, no Obsidian.
+import type { ComponentChildren } from "preact";
 import { formatDate, tr } from "../i18n";
+import { crowdedKeys } from "../receiptHistory";
 import type { HistoryItem, ItemPurchase, PricePoint } from "../receiptItems";
 import { PageTitle } from "./pageTitle";
 import { euro } from "./receiptHistoryParts";
@@ -36,13 +38,18 @@ export function ItemView(p: {
   onBack: () => void;
   backLabel: string;
   onOpen: (path: string) => void;
+  /** A refused drop: under the title, as on the history. */
+  notice?: ComponentChildren;
 }) {
   const { item, lang } = p;
+  // Two purchases of one store on one day are told apart by the time (the rule of the list "Purchases").
+  const crowded = crowdedKeys(item.purchases);
   const s = item.summary;
   const mixed = item.purchases.some((x) => x.unitPrice && x.unitPrice.per !== s.per);
   return (
     <>
       <PageTitle title={item.name} onBack={p.onBack} backAlways backLabel={p.backLabel} />
+      {p.notice}
       <p class="rz-ue-info">{tr("receiptItemAllYears")}</p>
       <div class="rz-art-fakten" role="status">
         <Fact label={tr("receiptItemLast")} point={s.last} lang={lang} />
@@ -57,21 +64,18 @@ export function ItemView(p: {
         </h2>
         <ul class="rz-vl-liste">
           {item.purchases.map((x, i) => {
-            const amount = euro(x.totalCents, lang);
+            const time = x.time && crowded.has(`${x.date}\n${x.chain}`) ? x.time : "";
             return (
               <li key={`${x.path}#${i}`}>
-                <button
-                  type="button"
-                  class="rz-art-kauf"
-                  aria-label={tr("receiptItemOpenNote", { date: formatDate(x.date), chain: x.chain, amount })}
-                  onClick={() => p.onOpen(x.path)}
-                >
+                <button type="button" class="rz-art-kauf" onClick={() => p.onOpen(x.path)}>
                   <span class="rz-vl-datum">{formatDate(x.date)}</span>
                   <span class="rz-vl-name">
-                    {x.chain} <OfferMark kind={x.kind} />
+                    {x.chain}
+                    {time && <span class="rz-leise"> {time}</span>} <OfferMark kind={x.kind} />
                   </span>
-                  <span class="rz-vl-wert">{amount}</span>
+                  <span class="rz-vl-wert">{euro(x.totalCents, lang)}</span>
                   <span class="rz-leise rz-art-detail">{detail(x, lang)}</span>
+                  <span class="rz-sr">, {tr("receiptItemOpenNote")}</span>
                 </button>
               </li>
             );

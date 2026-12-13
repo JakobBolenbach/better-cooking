@@ -44,7 +44,7 @@ export type EscapeLayer =
 /** Which layers are open right now. */
 export type OpenLayers = Record<EscapeLayer, boolean>;
 
-/** Topmost first. "ask" (question on the shopping list), "details" (an opened item) and "planDialog" and "undo" (the bar after removing an entry) on the meal plan page and "cards" (a card full screen, or its dialog) on the page Cards lie on a page; "settingsBack" is a category or step of the page Settings, which goes back one level; "receiptsBack" is the review of a receipt, which goes back to the import step (and asks after corrections). */
+/** Topmost first. "ask" (question on the shopping list), "details" (an opened item) and "planDialog" and "undo" (the bar after removing an entry) on the meal plan page and "cards" (a card full screen, or its dialog) on the page Cards lie on a page; "settingsBack" is a category or step of the page Settings, which goes back one level; "receiptsBack" is the review of a receipt, which goes back to the import step (and asks after corrections), or an open item of the page Purchase history, which goes back to the history. */
 export const ESCAPE_ORDER: readonly EscapeLayer[] = [
   "attempt",
   "dialog",
