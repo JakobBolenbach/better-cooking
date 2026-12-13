@@ -24,45 +24,55 @@ const putPicture = (page) =>
     }
   });
 
-/** What a Ctrl+V needs, for the log and for the wait: the window has the focus, the page's tab is in front, the paste listener is bound (it marks the page root), no dialog is open, and the focus is where the check put it. */
+/**
+ * What a Ctrl+V needs, for the log and for the wait. The checks of `front` and `dialog` mirror `mine()` in src/ui/pasteListener.ts (the page's tab is `mod-active`,
+ * no dialog on top), `bound` is the mark `bindPaste` sets on the page root (the listener is bound in an effect after the render), `focus` is the element the
+ * check put the focus on. `window` (document.hasFocus) is only logged: it can stay false for good in a headed run with another window in front.
+ */
 const readiness = (page, focusSel) =>
   page.evaluate(
     ([sel, focusSel]) => {
-      const leaf = document.querySelector(sel);
+      const content = document.querySelector(sel);
       const want = focusSel ? document.querySelector(focusSel) : null;
       return {
         window: document.hasFocus(),
-        front: !!leaf?.closest(".workspace-leaf")?.classList.contains("mod-active"),
-        bound: !!leaf?.querySelector(".rz-bon-seite-fokus"),
+        front: !!content?.closest(".workspace-leaf")?.classList.contains("mod-active"),
+        bound: !!content?.querySelector(".rz-bon-seite-fokus"),
         dialog: !!document.querySelector(".modal-container, .rz-fenster-grund"),
         focus: want ? document.activeElement === want : true,
       };
     },
     [VIEW, focusSel],
   );
-const isReady = (r) => r.window && r.front && r.bound && !r.dialog && r.focus;
+const missing = (r) => ["front", "bound", "focus"].filter((k) => !r[k]).concat(r.dialog ? ["no dialog"] : []);
 
 /**
- * Waits until the real key can reach the page: a script's focus() on an element gives an unfocused window no focus (a window has none right after a popout
- * window closed, as in a first run), so the window is brought to the front and the conditions are polled, never a fixed sleep (#598).
+ * Waits until the real key can reach the page, polling the conditions of `readiness` (no fixed sleep, at most 10 s), after bringing the window to the front.
+ * Returns the first and the last state and how long it waited, so that a flake the wait cures still shows which condition was false and for how long (#598).
  */
 async function untilReady(page, focusSel) {
-  await page.bringToFront();
-  const deadline = Date.now() + 10000;
-  let r = await readiness(page, focusSel);
-  while (!isReady(r) && Date.now() < deadline) {
+  await page.bringToFront().catch(() => {});
+  const start = Date.now();
+  const first = await readiness(page, focusSel);
+  let last = first;
+  while (missing(last).length && Date.now() - start < 10000) {
     await page.waitForTimeout(50);
-    r = await readiness(page, focusSel);
+    last = await readiness(page, focusSel);
   }
-  return r;
+  return { first, last, waitedMs: Date.now() - start };
 }
 
-/** The real Ctrl+V now; whether the page took the picture within a few seconds. */
-async function keyTakes(page, focusSel) {
-  const r = await untilReady(page, focusSel);
-  console.log(`paste: ready for the key: ${JSON.stringify(r)}`);
+/** The real Ctrl+V now; whether the page took the picture within a few seconds (4 s; how long it took is logged). */
+async function keyTakes(page, what, problems, focusSel) {
+  const ready = await untilReady(page, focusSel);
+  console.log(`paste ${what}: before the key ${JSON.stringify(ready)}`);
+  if (missing(ready.last).length)
+    problems.push(
+      `${what}: not ready for the key after ${ready.waitedMs} ms: ${missing(ready.last).join(", ")} missing`,
+    );
+  const sent = Date.now();
   await page.keyboard.press("Control+V");
-  return page
+  const ok = await page
     .waitForFunction(
       (sel) => /This is a picture|Das ist ein Bild/.test(document.querySelector(sel)?.textContent ?? ""),
       `${VIEW} .rz-bon-import`,
@@ -72,6 +82,8 @@ async function keyTakes(page, focusSel) {
       () => true,
       () => false,
     );
+  console.log(`paste ${what}: ${ok ? "taken" : "not taken"} ${Date.now() - sent} ms after the key`);
+  return ok;
 }
 
 /** Where the paste event of the key lands and what is focused, for the log (a miss can then be told from a listener that ignored it). */
@@ -99,7 +111,7 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
     if (TAKEN.test(await importText(page)))
       problems.push(`${what}: the import step says it read a picture before the paste`);
     await act();
-    const ok = real && (await keyTakes(page, focusSel));
+    const ok = real && (await keyTakes(page, what, problems, focusSel));
     console.log(
       `paste ${what}: taken ${ok} (paste events: ${JSON.stringify(await page.evaluate(() => window.__pasteSeen))})`,
     );
