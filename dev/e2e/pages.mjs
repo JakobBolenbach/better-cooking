@@ -5,6 +5,7 @@ import { QR_TEXT, qrPng } from "./qrPicture.mjs";
 import { checkAiRemoveInView } from "./aiRemoveAsk.mjs";
 import { readReceiptPdf } from "./receiptPdf.mjs";
 import { checkReceiptBatch } from "./receiptBatch.mjs";
+import { checkCookChipText } from "./cookText.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
 const RECIPES = {
@@ -490,7 +491,7 @@ export function pagesFor(lang) {
     { name: "receipts", start: { page: "receipts" }, after: readReceiptText },
     { name: "receipt-history", start: { page: "receiptHistory" }, after: checkReceiptHistory },
     { name: "plan", start: { page: "plan" } },
-    { name: "what-to-cook", start: { page: "cook" } },
+    { name: "what-to-cook", start: { page: "cook" }, after: checkCookChipText },
     { name: "stores", start: { page: "stores" }, after: scrollToEdeka },
     { name: "shopping-plan", start: { page: "shopPlan" }, after: rejectFirstProduct },
     { name: "whats-new", start: { whatsNew: true } },

@@ -27,10 +27,10 @@ export function compareReadings(local: readonly string[], ai: readonly string[])
 
 const names = (list: string[]) => list.slice(0, LISTED).join(", ") + (list.length > LISTED ? " …" : "");
 
-/** The visible line under the button, in the UI language. */
+/** The visible line under the button, in the UI language; empty when the AI read the same as the plugin. */
 export function readingLine(diff: ReadingDiff): string {
   const { added, dropped } = diff;
-  if (added.length === 0 && dropped.length === 0) return tr("cookAiSame");
+  if (added.length === 0 && dropped.length === 0) return "";
   const more = added.length
     ? tr(added.length === 1 ? "cookAiAddedOne" : "cookAiAdded", { n: added.length, list: names(added) })
     : "";

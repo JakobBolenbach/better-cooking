@@ -152,7 +152,7 @@ describe("ideas from your AI", () => {
     expect(g.root.querySelector('[role="alert"]')?.textContent).toBe("The AI refused the key.");
     expect(p.onRecipe).not.toHaveBeenCalled();
   });
-  it("drops the ideas when the text changes, and an answer that was asked for another text", async () => {
+  it("keeps the ideas when the text changes, and drops an answer that was asked for another text", async () => {
     let done: (r: Suggested) => void = () => undefined;
     const suggest = vi
       .fn<CookIdeasApi["suggest"]>()
@@ -163,13 +163,13 @@ describe("ideas from your AI", () => {
     await g.click("Suggest recipes");
     expect(titles()).toEqual(["One"]);
     await type("cream, eggs");
-    expect(titles()).toEqual([]);
+    expect(titles()).toEqual(["One"]);
     expect(g.button("Suggest recipes")).toBeDefined();
     await g.click("Suggest recipes");
     expect(suggest).toHaveBeenLastCalledWith("cream, eggs", [], [], undefined);
     await type("cream, eggs, ham");
     await act(async () => done({ ok: true, items: ["cream"], ideas: [idea("Late")] }));
-    expect(titles()).toEqual([]);
+    expect(titles()).toEqual(["One"]);
     expect(g.root.querySelector(".rz-sr")?.textContent).not.toContain("3 ideas");
   });
   it("keeps the ideas when a chip is taken away by hand", async () => {
