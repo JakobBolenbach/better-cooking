@@ -4,27 +4,28 @@
 // One request per receipt in every case, only after a click (ADR 0014 route 2). Part of src/ui/receiptBatch.tsx.
 import { tr } from "../i18n";
 import { visionBlock } from "../receiptsAi";
-import type { AiSource, ReceiptDraft } from "../receiptsService";
+import type { AiSource } from "../receiptsService";
 import { useAiPick } from "./aiPicker";
 import { Icon } from "./icons";
 import { ReceiptAiBox } from "./receiptAiBox";
 import { ChosenFile } from "./receiptChosen";
 import type { ReceiptsApi } from "./receiptsUi";
-import { useAiRead } from "./useAiRead";
 
 export function BatchOffer(p: {
   api: ReceiptsApi;
   source: AiSource;
   /** What was said about the file: calm text when it is no error ("no reader of our own"), else a warning. */
   note: { text: string; quiet: boolean };
-  onDraft: (d: ReceiptDraft) => void;
+  /** The receipt's own request is on its way, or why the last one failed (kept by the run, so that a page shown again still tells). */
+  busy: boolean;
+  message: string;
+  /** The click on "Read with my AI" for this receipt alone (`aiId` is the AI chosen at the click). */
+  onRead: (source: AiSource, aiId: string | undefined) => void;
   onSkip: () => void;
-  /** A request is on its way (true) or over: the run does not move on meanwhile. */
-  onBusy: (busy: boolean) => void;
   /** More than one receipt of the run waits for the AI (this one and later pictures): how many, and the click that asks all of them (`aiId` is the AI chosen at that click). */
   all?: { count: number; onReadAll: (source: AiSource, aiId: string | undefined) => void };
 }) {
-  const { busy, message, run } = useAiRead(p.api.readWithAi, p.onBusy);
+  const { busy, message } = p;
   const aiPick = useAiPick(p.api.aiChoice);
   const ai = p.api.aiInfo(aiPick.pick?.id);
   return (
@@ -49,7 +50,7 @@ export function BatchOffer(p: {
         info={ai}
         ai={aiPick}
         busy={busy}
-        onRead={(aiId) => void run(p.source, aiId, p.onDraft)}
+        onRead={(aiId) => p.onRead(p.source, aiId)}
         all={p.all && { count: p.all.count, onReadAll: (aiId) => p.all?.onReadAll(p.source, aiId) }}
       />
     </div>

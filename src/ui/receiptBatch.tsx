@@ -2,21 +2,24 @@
 // review steps through them ("Receipt 2 of 5") with Save and Skip. A receipt that was not read here (a picture, a PDF without text) stands in the run with the
 // offer of the own AI: its own click with the text before it, or, where later pictures wait too, the one click "Read all N with my AI" (#594), which sends one
 // request per receipt one after the other and shows "The AI is reading receipt n of N" with Stop; nothing is sent without a click. At the end a summary. The state of the
-// run is src/ui/useBatchRun.ts, what a receipt became is src/receiptBatch.ts. Part of src/ui/receiptsPage.tsx.
+// run is src/receiptBatchRun.ts (it belongs to the open view, #601; src/ui/useBatchRun.ts reads it), what a receipt became is src/receiptBatch.ts. Part of src/ui/receiptsPage.tsx.
 import { useEffect, useRef } from "preact/hooks";
 import { tr } from "../i18n";
 import { withReadableTime } from "../receipts/dateForms";
+import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { BatchOffer } from "./receiptBatchOffer";
 import { BatchSummary } from "./receiptBatchSummary";
 import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
+import type { ReceiptSession } from "../receiptSession";
 import { useBatchRun } from "./useBatchRun";
 import { useReviewLeave } from "./useReviewLeave";
 
 export function ReceiptBatch(p: {
   api: ReceiptsApi;
-  files: PickedFile[];
+  /** The run belongs to the open view (issue #601): it goes on while the page is not shown. */
+  session: ReceiptSession;
   /** The files the cap left out (named at the end, and told while the run goes on). */
   rest: PickedFile[];
   onAnother: () => void;
@@ -25,8 +28,10 @@ export function ReceiptBatch(p: {
   backLabel?: string;
   onHistory?: () => void;
   registerBack?: (back: (() => void) | null) => void;
+  /** A warning to show (files that were dropped while this run was open are not taken). */
+  notice?: string;
 }) {
-  const run = useBatchRun(p.api, p.files);
+  const run = useBatchRun(p.session);
   const { phase, file, index, total } = run;
   const review = phase?.kind === "review" ? phase : undefined;
   const out = useReviewLeave({
@@ -74,6 +79,12 @@ export function ReceiptBatch(p: {
         onBack={() => (review ? out.leave("stop") : run.stop())}
         backLabel={review ? tr("pageReceipts") : p.backLabel}
       />
+      {p.notice && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {p.notice}
+        </p>
+      )}
       <p class="rz-bon-folge" role="status" tabIndex={-1} ref={head}>
         <strong>
           {phase.kind === "collect"
@@ -110,9 +121,10 @@ export function ReceiptBatch(p: {
           api={p.api}
           source={phase.source}
           note={phase.note}
-          onDraft={run.guard((draft) => run.setPhase({ kind: "review", draft, n: 0 }))}
+          busy={!!phase.busy}
+          message={phase.message ?? ""}
+          onRead={run.readOne}
           onSkip={run.skip}
-          onBusy={run.busy}
           all={allCount > 1 ? { count: allCount, onReadAll: run.guard(run.readAll) } : undefined}
         />
       )}
@@ -131,6 +143,7 @@ export function ReceiptBatch(p: {
           key={`${index}-${review.n}`}
           draft={review.draft}
           api={p.api}
+          session={p.session}
           discardLabel={tr("receiptsBatchSkip")}
           stopAsk={tr("receiptsBatchStopAsk")}
           leave={out.leaveProps}

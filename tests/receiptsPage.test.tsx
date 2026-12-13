@@ -488,6 +488,8 @@ describe("leaving the review by Esc and while saving", () => {
     await act(async () =>
       done({ ok: true, path: "x.md", folder: "f", chain: "REWE", date: "2026-12-04", totalCents: 935 }),
     );
+    // The save goes through the session (one at a time for the view), which takes a few more ticks.
+    await act(async () => void (await new Promise((r) => setTimeout(r, 0))));
     expect(g.root.textContent).toContain("Receipt saved");
   });
 });

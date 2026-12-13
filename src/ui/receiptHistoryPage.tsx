@@ -60,6 +60,8 @@ export function ReceiptHistoryPage(p: {
   backLabel?: string;
   /** Opens the page "Receipts": the button "Add a receipt". */
   onImport?: (files?: PickedFile[]) => void;
+  /** A quiet line under "Add a receipt" when a run of receipts goes on or waits for the user (#601); unset: none. */
+  receiptsHint?: string;
   /** Desktop only: a receipt file dropped on this page opens the import with it (the same `drop` as of the import step). */
   drop?: ReceiptsApi["drop"];
   /** The year to start on (the preview only). */ startYear?: number;
@@ -84,6 +86,11 @@ export function ReceiptHistoryPage(p: {
       <button type="button" class="rz-knopf rz-knopf-haupt" onClick={() => onImport?.()}>
         {tr("receiptHistoryImport")}
       </button>
+      {p.receiptsHint && (
+        <p class="rz-leise" role="status">
+          {p.receiptsHint}
+        </p>
+      )}
     </div>
   );
   return (

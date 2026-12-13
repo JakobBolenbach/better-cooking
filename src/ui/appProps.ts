@@ -1,4 +1,5 @@
 // What the host (the plugin, or the preview) gives the App: the recipes, the settings it shows and what it does.
+import type { ReceiptSession } from "../receiptSession";
 import type { Job, ColorMode, Palette, RecipeView, Status, Theme, ImportResult } from "../types";
 import type { ActiveProcessor } from "../processor";
 import type { Kind } from "../source";
@@ -118,4 +119,6 @@ export interface AppProps extends SubPageProps {
    * Without this prop (preview) the App listens for Esc on the window itself.
    */
   registerEscape?: (handle: EscapeHandler | null) => void;
+  /** The run of the receipts page, kept by the open view so that it survives a rebuild of the App (#601); without one (the preview, tests) the App has its own. */
+  receiptsSession?: ReceiptSession;
 }

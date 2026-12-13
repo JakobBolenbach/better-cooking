@@ -2,17 +2,21 @@
 // Pure state, no Obsidian; the corrections themselves are src/receiptEdit.ts.
 import { useEffect, useState } from "preact/hooks";
 import { markRegular, patchLine, removeLine } from "../receiptEdit";
+import type { ReceiptSession } from "../receiptSession";
 import type { ReceiptDraft } from "../receiptsService";
 import type { Receipt, ReceiptLine } from "../receipts/types";
 import type { ReceiptsApi } from "./receiptsUi";
 
-export function useReview(draft: ReceiptDraft, api: ReceiptsApi) {
-  const [receipt, setReceipt] = useState<Receipt>(draft.receipt);
+/** `key` is the draft as the session holds it: what the user did to it is kept in the session and found again when the page is shown again (#601). */
+export function useReview(draft: ReceiptDraft, api: ReceiptsApi, session: ReceiptSession, key: ReceiptDraft) {
+  const saved = session.recall(key);
+  const [receipt, setReceipt] = useState<Receipt>(saved?.receipt ?? draft.receipt);
   /** A line keeps its id while the cells are edited and when another line is removed, so its fields keep the focus and their text. */
-  const [ids, setIds] = useState(() => draft.receipt.lines.map((_, i) => i));
-  const [hints, setHints] = useState(draft.packHints);
-  const [revs, setRevs] = useState(() => draft.receipt.lines.map(() => 0));
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
+  const [ids, setIds] = useState(() => saved?.ids ?? draft.receipt.lines.map((_, i) => i));
+  const [hints, setHints] = useState(saved?.hints ?? draft.packHints);
+  const [revs, setRevs] = useState(() => saved?.revs ?? draft.receipt.lines.map(() => 0));
+  const [selected, setSelected] = useState<ReadonlySet<number>>(saved?.selected ?? new Set());
+  session.remember(key, { receipt, ids, hints, revs, selected });
   const [duplicate, setDuplicate] = useState<string | undefined>();
   // The duplicate question is asked again when what the hash is made of changes (chain, date, time, total, number of lines).
   const hashKey = [receipt.chain, receipt.date, receipt.time, receipt.totalCents, receipt.lines.length].join("|");

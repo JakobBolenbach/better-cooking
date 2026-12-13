@@ -5,6 +5,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { receiptPdf } from "./receiptPdf.mjs";
+import { openFreshReceipts } from "./receiptsFresh.mjs";
 
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
 const brief = (r) => JSON.stringify(r, (k, v) => (k === "firstJpeg" ? undefined : v));
@@ -85,7 +86,7 @@ export async function checkReceiptImage({ page, shot, outDir }) {
     );
 
   // The page: a picture from the device is offered to the AI and nothing is read or sent; no AI is set up here, so the page says so.
-  await page.evaluate(async () => app.plugins.plugins["better-cooking"].open({ page: "receipts" }));
+  await openFreshReceipts(page);
   await page.waitForSelector(`${VIEW} .rz-bon-wahl`, { state: "visible", timeout: 15000 });
   const png = await page.evaluate(async () => {
     const c = document.createElement("canvas");

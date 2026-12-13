@@ -2,8 +2,10 @@
 // A picture can also be pasted (Ctrl/Cmd+V, or the button on a phone, src/ui/receiptPasteArea.tsx). Reading makes no request and writes nothing, except the click on "Read with my AI" (a picture or a PDF without readable text, ADR 0014 route 2: the text before the click names the provider); `start` lets the browser preview open on a review. The notes are the storage. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { ReceiptSession } from "../receiptSession";
+import { useReceiptsSession } from "./useReceiptsSession";
 import { tr } from "../i18n";
-import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
+import type { ReceiptDraft } from "../receiptsService";
 import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { applyChoice, type DropChoice } from "../receiptDrop";
@@ -22,12 +24,6 @@ import { ReceiptReview } from "./receiptReview";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { useReviewLeave } from "./useReviewLeave";
 import { useImportRead } from "./useImportRead";
-
-type Step =
-  | { kind: "import" }
-  | { kind: "review"; draft: ReceiptDraft; n: number }
-  | { kind: "batch"; files: PickedFile[]; rest: PickedFile[] }
-  | { kind: "saved"; saved: Extract<SaveOutcome, { ok: true }> };
 
 /** The text of a receipt, one level deeper than the file: a row that opens the field; "Read text" is the main button once there is text and nothing else is. */
 function PasteText(p: {
@@ -98,14 +94,13 @@ function useFocusAfterRemove(box: RefObject<HTMLElement>, chosen: boolean) {
 
 function ImportStep(p: {
   api: ReceiptsApi;
+  session: ReceiptSession;
   onDraft: (d: ReceiptDraft) => void;
-  /** The files dropped on the purchase history, once (see `useDrop`); handled like a drop here. */
-  takeDropped?: () => PickedFile[] | undefined;
   /** Two or more files: the run of several receipts starts (the page has cut them to the cap). */
   onBatch: (files: PickedFile[], rest: PickedFile[]) => void;
 }) {
   const [text, setText] = useState("");
-  const read = useImportRead(p.api, p.onDraft, p.takeDropped, (files) => {
+  const read = useImportRead(p.api, p.session, p.onDraft, (files) => {
     const { take, rest } = limitFiles(files);
     p.onBatch(take, rest);
   });
@@ -219,18 +214,11 @@ export function ReceiptsPage(p: {
   /** Opens the purchase history, offered once a receipt is saved (unset: no button). */ onHistory?: () => void;
   /** Gives the App the way back for Esc while a review is open (null: none). */
   registerBack?: (back: (() => void) | null) => void;
+  /** What the page holds for the open view (#601): the step, the import and the run, so that they survive the page being left. Without one the page has its own, which ends with it. */
+  session?: ReceiptSession;
 }) {
-  const [step, setStep] = useState<Step>(
-    p.start
-      ? { kind: "review", draft: p.start, n: 0 }
-      : p.startFiles
-        ? { kind: "batch", files: p.startFiles, rest: [] }
-        : { kind: "import" },
-  );
+  const { session, step, setStep, notice } = useReceiptsSession(p);
   // Back, Esc and Discard in the review lead to the import step; after corrections they ask first (#513).
-  /** The step the page shows now (a late answer finds it changed). */
-  const shown = useRef(step);
-  shown.current = step;
   const toImport = () => setStep({ kind: "import" });
   const out = useReviewLeave({
     read: step.kind === "review" ? withReadableTime(step.draft.receipt) : undefined,
@@ -243,13 +231,14 @@ export function ReceiptsPage(p: {
     return (
       <ReceiptBatch
         api={p.api}
-        files={step.files}
+        session={session}
         rest={step.rest}
         onAnother={toImport}
         onBack={p.onBack}
         backLabel={p.backLabel}
         onHistory={p.onHistory}
         registerBack={p.registerBack}
+        notice={notice}
       />
     );
   const title = step.kind === "review" ? tr("receiptsReviewTitle") : tr("pageReceipts");
@@ -260,10 +249,16 @@ export function ReceiptsPage(p: {
         onBack={step.kind === "review" ? out.leave : p.onBack}
         backLabel={step.kind === "review" ? tr("pageReceipts") : p.backLabel}
       />
+      {notice && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {notice}
+        </p>
+      )}
       {step.kind === "import" && (
         <ImportStep
           api={p.api}
-          takeDropped={p.takeDropped}
+          session={session}
           onBatch={(files, rest) => setStep({ kind: "batch", files, rest })}
           onDraft={(draft) => setStep({ kind: "review", draft, n: 0 })}
         />
@@ -273,12 +268,16 @@ export function ReceiptsPage(p: {
           key={step.n}
           draft={step.draft}
           api={p.api}
-          onSaved={(saved) => out.accept(step.n) && setStep({ kind: "saved", saved })}
+          session={session}
+          // A save that ends after the page was left leaves no finished page behind (a finished piece of work is not shown again, see useReceiptsSession).
+          onSaved={(saved) =>
+            out.accept(step.n) && setStep(session.shown ? { kind: "saved", saved } : { kind: "import" })
+          }
           leave={out.leaveProps}
           // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.
           onReplace={(draft) => {
             // An answer that comes after the receipt was saved or left is not taken.
-            if (shown.current !== step) return;
+            if (session.get().step !== step) return;
             out.reset();
             setStep({ kind: "review", draft, n: step.n + 1 });
           }}

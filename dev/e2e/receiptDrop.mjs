@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { receiptPdf } from "./receiptPdf.mjs";
 import { checkReceiptPaste } from "./receiptPaste.mjs";
+import { openFreshReceipts } from "./receiptsFresh.mjs";
 
 const VIEW = '.workspace-leaf-content[data-type="rezepte-view"]';
 
@@ -62,8 +63,7 @@ async function freshImport(page) {
     await app.plugins.plugins["better-cooking"].open({ page: "receiptHistory" });
   });
   await page.locator(`${VIEW} .rz-bon-ziel`).waitFor({ timeout: 15000 });
-  await page.evaluate(() => app.plugins.plugins["better-cooking"].open({ page: "receipts" }));
-  await page.locator(`${VIEW} .rz-bon-import`).waitFor({ timeout: 15000 });
+  await openFreshReceipts(page);
 }
 
 export async function checkReceiptDrop({ page, runDir, shot }) {
@@ -84,8 +84,7 @@ export async function checkReceiptDrop({ page, runDir, shot }) {
   const before = await vaultFiles(page);
   try {
     // 1. The import step: the zone is there before any drag, lights up during it, and the file reaches the review.
-    await page.evaluate(() => app.plugins.plugins["better-cooking"].open({ page: "receipts" }));
-    await page.locator(`${VIEW} .rz-bon-import`).waitFor({ timeout: 15000 });
+    await openFreshReceipts(page);
     const idle = await looks(page);
     const over = await dragOntoPage(
       cdp,
