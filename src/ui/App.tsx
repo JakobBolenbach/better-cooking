@@ -40,9 +40,10 @@ export function App(p: AppProps) {
   const { list, setList, search, setSearch, visible, byPath, originals, categories, lists, discarded } = lib;
   const planUi = usePlanUi();
   const cardsUi = useCardsUi();
-  // The run of the receipts page belongs to the open view, not to the page (#601); closing the view ends it.
-  const [receiptsSession] = useState(() => new ReceiptSession());
-  useEffect(() => () => receiptsSession.dispose(), []);
+  // The run of the receipts page belongs to the open view, not to the page (#601): the view keeps it (the App's own one is for the preview and the tests) and ends it when it closes.
+  const [own] = useState(() => (p.receiptsSession ? undefined : new ReceiptSession()));
+  const receiptsSession = p.receiptsSession ?? own!;
+  useEffect(() => () => own?.dispose(), []);
   const receiptsHint = useRunHint(receiptsSession);
   const layers = useLayers(p, byPath);
   const { importOpen, setImportOpen, timersOpen, setTimersOpen, viewOpen, setViewOpen } = layers;

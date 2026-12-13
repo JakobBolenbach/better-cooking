@@ -21,6 +21,8 @@ export interface ImportState {
   message: string;
   /** What the AI route would read, from the file just handled; set only when the file could not be read without the AI. */
   pending?: AiSource;
+  /** The request on its way is the own AI's (not a local read): the hint says so. */
+  ai: boolean;
   note: string;
   /** Whether the chosen file was pasted. */
   pasted: boolean;
@@ -48,14 +50,16 @@ export interface SessionState {
   imp: ImportState;
   /** The AI read of the same file in the review that is open. */
   again?: ReadAgain;
+  /** The review of this draft is being saved: nothing else is saved or left meanwhile, also not after the page was shown again. */
+  saving?: ReceiptDraft;
   /** The page was given its first step (the preview's start); later shows of the page keep what the session holds. */
   seeded: boolean;
 }
 
-const IDLE: ImportState = { busy: false, message: "", note: "", pasted: false };
+const IDLE: ImportState = { busy: false, ai: false, message: "", note: "", pasted: false };
 
 export class ReceiptSession extends Store<SessionState> {
-  readonly run = new BatchRun();
+  readonly run = new BatchRun(() => this.going);
   /** One read of the import step at a time, also between two events before the page shows that it is busy. */
   going = false;
   private closed = false;
@@ -64,15 +68,31 @@ export class ReceiptSession extends Store<SessionState> {
   constructor() {
     super({ step: { kind: "import" }, imp: IDLE, seeded: false });
   }
+  /** Counts the changes of the step: a read of the import step that was started before one is not taken. */
+  private reads = 0;
+  /** The page is shown (a late result that finds it gone leaves no finished page behind). */
+  shown = false;
+  /** The host's functions, given by the page on every render. */
+  bind(api: ReceiptsApi): void {
+    this.run.bind(api);
+  }
   /** The first step of the page, once per session (the preview's `start` and `startFiles`). */
-  seed(step: Step | undefined, api: ReceiptsApi): void {
+  seed(step: Step | undefined): void {
     if (this.get().seeded) return;
     this.patch({ seeded: true });
-    if (step) this.setStep(step, api);
+    if (step) this.setStep(step);
+  }
+  /** A read of the import step starts: the token is given back to `takes`. */
+  readToken(): number {
+    return this.reads;
+  }
+  /** Whether the result of the read with `token` may still be shown: the page is still on the import step it was started on. */
+  takes(token: number): boolean {
+    return !this.closed && token === this.reads && this.get().step.kind === "import";
   }
   /** The page shows `step`; leaving a run for another step ends its state. */
-  setStep(step: Step, api?: ReceiptsApi): void {
-    if (api) this.run.api = api;
+  setStep(step: Step): void {
+    this.reads++;
     if (step.kind === "batch") this.run.start(step.files);
     else if (this.get().step.kind === "batch") this.run.reset();
     // What the import step had chosen is spent once another step is shown.
@@ -97,18 +117,29 @@ export class ReceiptSession extends Store<SessionState> {
     aiId: string | undefined,
     take: (d: ReceiptDraft) => void,
   ) {
-    if (this.going || this.run.aiBusy || this.closed) return;
+    if (this.going) return;
+    const gen = this.run.lock();
+    if (gen === undefined) return;
     this.going = true;
-    this.run.aiBusy = true;
     this.patch({ again: { draft, busy: true, message: "" } });
     const out: ReadOutcome = await api
       .readWithAi(source, aiId)
       .catch(() => ({ ok: false as const, message: tr("receiptsErrRead") }));
     this.going = false;
-    this.run.aiBusy = false;
+    this.run.unlock(gen);
     if (this.closed) return;
     this.patch({ again: { draft, busy: false, message: out.ok ? "" : out.message } });
     if (out.ok) take(out.draft);
+  }
+  /** The save of the review of `draft`: one at a time for the whole view; undefined when one is on its way already. */
+  async save(save: () => Promise<SaveOutcome>, draft: ReceiptDraft): Promise<SaveOutcome | undefined> {
+    if (this.get().saving || this.closed) return undefined;
+    this.patch({ saving: draft });
+    try {
+      return await save();
+    } finally {
+      this.patch({ saving: undefined });
+    }
   }
   setImport(part: Partial<ImportState>): void {
     this.patch({ imp: { ...this.get().imp, ...part } });
@@ -126,21 +157,31 @@ export class ReceiptSession extends Store<SessionState> {
     this.closed = true;
     this.memo = undefined;
     this.run.dispose();
-    this.patch({ step: { kind: "import" }, imp: IDLE, again: undefined });
+    this.patch({ step: { kind: "import" }, imp: IDLE, again: undefined, saving: undefined });
   }
 }
 
-/** The quiet line that tells a run is going or waits, or undefined when none does. */
+/** The quiet line that tells a run is going or waits, or undefined when none does. It says what is the case: the AI reads (a paid request is on its way), or receipts wait for the user. */
 export function runHint(s: ReceiptSession): string | undefined {
-  const { step, imp } = s.get();
+  const { step, imp, again } = s.get();
   if (step.kind === "batch") {
     const b = s.run.state;
     if (s.run.done) return undefined;
+    const n = b.index + 1;
+    const total = s.run.files.length;
+    const reading =
+      b.phase.kind === "offer"
+        ? b.phase.busy
+        : b.phase.kind === "review" && again?.draft === b.phase.draft && again.busy;
     if (b.phase.kind === "collect") return tr("receiptsBatchAllProgress", { n: b.phase.at + 1, total: b.phase.of });
-    if (b.held > 0) return tr("receiptsRunHeld", { count: b.held });
-    return tr("receiptsRunAt", { n: b.index + 1, total: s.run.files.length });
+    if (reading) return tr("receiptsBatchAllProgress", { n, total });
+    // The receipts read by the AI that nobody has looked at: those ahead (`held`) and the one in the review.
+    const waiting = b.held + (b.phase.kind === "review" ? 1 : 0);
+    if (b.held > 0) return tr("receiptsRunHeld", { count: waiting });
+    return tr("receiptsRunAt", { n, total });
   }
-  if (step.kind === "review") return tr("receiptsRunOne");
-  if (imp.busy) return tr("receiptsRunReading");
+  if (step.kind === "review")
+    return again?.draft === step.draft && again.busy ? tr("receiptsRunReading") : tr("receiptsRunOne");
+  if (imp.busy && imp.ai) return tr("receiptsRunReading");
   return undefined;
 }

@@ -21,6 +21,10 @@ export async function openFreshReceipts(page) {
       await page.waitForTimeout(500);
       return;
     }
+    // Only the receipts page is left with Back (its title is the page's or the review's); on another page something is wrong, not stale.
+    const title = (await page.locator(`${VIEW} .rz-ue-titelzeile h1`).first().textContent()) ?? "";
+    if (!/^(Receipts|Kassenbons|Check the receipt|Kassenbon prüfen)$/.test(title.trim()))
+      throw new Error(`the receipts page is not open, the page says "${title}"`);
     await page.locator(`${VIEW} .rz-ue-kopf button`).first().click();
   }
   await page.locator(`${VIEW} .rz-bon-import`).waitFor({ timeout: 15000 });

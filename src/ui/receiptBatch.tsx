@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "preact/hooks";
 import { tr } from "../i18n";
 import { withReadableTime } from "../receipts/dateForms";
+import { Icon } from "./icons";
 import { PageTitle } from "./pageTitle";
 import { BatchOffer } from "./receiptBatchOffer";
 import { BatchSummary } from "./receiptBatchSummary";
@@ -27,8 +28,10 @@ export function ReceiptBatch(p: {
   backLabel?: string;
   onHistory?: () => void;
   registerBack?: (back: (() => void) | null) => void;
+  /** A warning to show (files that were dropped while this run was open are not taken). */
+  notice?: string;
 }) {
-  const run = useBatchRun(p.session, p.api);
+  const run = useBatchRun(p.session);
   const { phase, file, index, total } = run;
   const review = phase?.kind === "review" ? phase : undefined;
   const out = useReviewLeave({
@@ -76,6 +79,12 @@ export function ReceiptBatch(p: {
         onBack={() => (review ? out.leave("stop") : run.stop())}
         backLabel={review ? tr("pageReceipts") : p.backLabel}
       />
+      {p.notice && (
+        <p class="rz-hinweis rz-hinweis-warn" role="alert">
+          <Icon n="warnung" large={16} />
+          {p.notice}
+        </p>
+      )}
       <p class="rz-bon-folge" role="status" tabIndex={-1} ref={head}>
         <strong>
           {phase.kind === "collect"

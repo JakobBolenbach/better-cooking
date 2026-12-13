@@ -8,6 +8,7 @@ import { RecipeReader } from "./recipeReader";
 import { isFailureNote } from "./importFailure";
 import type { RecipeView, Theme } from "./types";
 import { App } from "./ui/App";
+import { ReceiptSession } from "./receiptSession";
 import type { AppProps } from "./ui/appProps";
 import { appStart, type OpenStart } from "./openRequest";
 import type { GoTo, Page } from "./ui/pages";
@@ -185,7 +186,11 @@ export class BetterCookingView extends ItemView {
     });
   }
 
+  /** The run of the receipts page belongs to the open view (#601): it survives the page and a rebuild of the App, and ends with the view. */
+  private readonly receiptSession = new ReceiptSession();
+
   async onClose() {
+    this.receiptSession.dispose();
     render(null, this.contentEl);
     void this.plugin.keepAwake(false);
   }
@@ -332,9 +337,8 @@ export class BetterCookingView extends ItemView {
   render() {
     const theme = this.applyTheme();
     render(
-      h(
-        App,
-        appProps(
+      h(App, {
+        ...appProps(
           {
             app: this.app,
             plugin: this.plugin,
@@ -364,7 +368,8 @@ export class BetterCookingView extends ItemView {
           },
           theme,
         ),
-      ),
+        receiptsSession: this.receiptSession,
+      }),
       this.contentEl,
     );
   }

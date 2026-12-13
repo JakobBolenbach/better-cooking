@@ -35,4 +35,6 @@ export const receiptsBatchDe = {
   receiptsRunAt: "Bon {n} von {total} wartet auf deine Prüfung",
   receiptsRunOne: "Ein Bon wartet auf deine Prüfung",
   receiptsRunReading: "Die KI liest einen Bon",
+  receiptsRunOpen: "Ein Lauf ist noch offen. Schließ ihn zuerst ab.",
+  receiptsRunWait: "Eine andere Anfrage läuft noch. Warte, bis sie fertig ist.",
 } as const;

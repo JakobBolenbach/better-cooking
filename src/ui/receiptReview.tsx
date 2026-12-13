@@ -47,16 +47,17 @@ export function ReceiptReview(p: {
   const book = usePriceBook(p.api, r.chain);
   const [keep, setKeep] = useState(p.session.recall(p.draft)?.keep ?? (p.api.keepOriginalPreset && !!p.draft.original));
   p.session.remember(p.draft, { keep });
-  const [busy, setBusy] = useState(false);
   // The own AI is reading this receipt again: nothing leaves and nothing is saved meanwhile, so that its answer cannot land on another receipt.
   const again = useSession(p.session, () => p.session.get().again);
   const mine = again?.draft === p.draft ? again : undefined;
   const aiBusy = !!mine?.busy;
+  // A save is on its way (the session holds it, so a page shown again still says so and a second Save does nothing).
+  const busy = useSession(p.session, () => p.session.get().saving) === p.draft;
   useEffect(() => {
-    if (!aiBusy) return;
+    if (!aiBusy && !busy) return;
     p.leave.busy(true);
     return () => p.leave.busy(false);
-  }, [aiBusy]);
+  }, [aiBusy, busy]);
   const [message, setMessage] = useState("");
   // After a line is removed from its open form the focus goes to the row that took its place (else the one before, else the list), not to the page.
   const list = useRef<HTMLUListElement>(null);
@@ -68,12 +69,9 @@ export function ReceiptReview(p: {
     removed.current = null;
   }, [r.lines.length]);
   const save = async () => {
-    setBusy(true);
-    p.leave.busy(true);
     setMessage("");
-    const out = await p.api.save(p.draft, r, keep && !!p.draft.original, book.feed);
-    p.leave.busy(false);
-    setBusy(false);
+    const out = await p.session.save(() => p.api.save(p.draft, r, keep && !!p.draft.original, book.feed), p.draft);
+    if (!out) return;
     if (out.ok) p.onSaved(out);
     else setMessage(out.message);
   };

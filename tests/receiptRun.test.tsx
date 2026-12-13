@@ -3,75 +3,12 @@
 // Stop works after the page came back, the hint tells that a run goes on, and closing the view ends it. Invented bons only.
 import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
-import { h, render } from "preact";
 import { ReceiptSession, runHint } from "../src/receiptSession";
-import { Store } from "../src/runStore";
-import { ReceiptsPage } from "../src/ui/receiptsPage";
 import { GENERIC_PARSER } from "../src/receipts/genericLayout";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
-import { readReceiptText } from "../src/receipts/readReceipt";
 import type { ReadOutcome, ReceiptDraft } from "../src/receiptsService";
-import { useGuide } from "./setupHarness";
-import { REWE_BON } from "./receipts/fixtures";
-
-const g = useGuide();
-
-const draft = (name?: string): ReceiptDraft => {
-  const r = readReceiptText(REWE_BON);
-  if (!r.ok) throw new Error(r.reason);
-  return {
-    receipt: r.receipt,
-    source: "ai-photo",
-    packHints: r.receipt.lines.map(() => ""),
-    ...(name ? { original: { name, data: new ArrayBuffer(4), kind: "png" as const } } : {}),
-  };
-};
-const picture = (name: string): ReadOutcome => ({
-  ok: false,
-  message: "A picture.",
-  aiSource: { name, data: new ArrayBuffer(4), kind: "image", fileKind: "png" },
-  quiet: true,
-});
-const later = <T,>() => {
-  let done!: (v: T) => void;
-  const promise = new Promise<T>((r) => (done = r));
-  return { promise, done };
-};
-function api(over: Partial<ReceiptsApi> = {}) {
-  return {
-    keepOriginalPreset: false,
-    pickFromVault: vi.fn(async () => undefined),
-    readFile: vi.fn(async (f: { name: string }) => picture(f.name)),
-    aiInfo: vi.fn(() => ({ state: "ready" as const, provider: "Google Gemini", model: "gem-1", unsure: false })),
-    readWithAi: vi.fn<ReceiptsApi["readWithAi"]>(async (s) => ({ ok: true, draft: draft(s.name) })),
-    readText: vi.fn(),
-    duplicate: vi.fn(async () => undefined),
-    priceBookStop: vi.fn(async () => undefined),
-    openNote: vi.fn(),
-    save: vi.fn(),
-    ...over,
-  };
-}
-const file = (name: string) => ({ name, size: 3, read: async () => new ArrayBuffer(3) });
-const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
-const btn = (label: string) =>
-  [...g.root.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === label);
-const tap = async (label: string) => {
-  const b = btn(label);
-  if (!b) throw new Error(`no button "${label}" in: ${g.root.textContent}`);
-  await act(async () => {
-    b.click();
-    await new Promise((r) => setTimeout(r, 0));
-  });
-  await flush();
-};
-const head = () => g.root.querySelector(".rz-bon-folge")?.textContent ?? "";
-/** The page shown, and left again (the sub page of another page replaces it). */
-const show = (s: ReceiptSession, a: ReceiptsApi, names?: string[]) =>
-  act(() =>
-    render(h(ReceiptsPage, { api: a, session: s, onBack: () => undefined, startFiles: names?.map(file) }), g.root),
-  );
-const leave = () => act(() => render(h("p", {}, "recipes"), g.root));
+import { Store } from "../src/runStore";
+import { draft, later, api, flush, btn, tap, head, show, leave, g } from "./receiptRunKit";
 
 describe("the store", () => {
   it("tells its subscribers about every change, until they stop", () => {
@@ -106,7 +43,7 @@ describe("a run that survives the page", () => {
     await act(async () => first.done({ ok: true, draft: draft("a.png") }));
     await flush();
     expect(a.readWithAi).toHaveBeenCalledTimes(3);
-    expect(runHint(s)).toBe("Receipts waiting for your review: 2");
+    expect(runHint(s)).toBe("Receipts waiting for your review: 3");
     await show(s, a);
     await flush();
     expect(head()).toContain("Receipt 1 of 3");
@@ -162,7 +99,6 @@ describe("a run that survives the page", () => {
     await show(s, a, ["a.png", "b.png"]);
     await flush();
     await tap("Read only this receipt");
-    s.run.aiBusy = false;
     const at = s.run.turn;
     s.run.finish({ name: "a.png", verdict: "skipped" }, at);
     await flush();
@@ -226,7 +162,10 @@ describe("the hint of a run", () => {
   it("names a single read on its way and a review that waits, and nothing for an idle page", () => {
     const s = new ReceiptSession();
     expect(runHint(s)).toBeUndefined();
-    s.setImport({ busy: true });
+    // A local read says nothing; the own AI's request does.
+    s.setImport({ busy: true, ai: false });
+    expect(runHint(s)).toBeUndefined();
+    s.setImport({ busy: true, ai: true });
     expect(runHint(s)).toBe("The AI is reading a receipt");
     s.setStep({ kind: "review", draft: draft(), n: 0 });
     expect(runHint(s)).toBe("A receipt is waiting for your review");
@@ -243,8 +182,8 @@ describe("a finished piece of work", () => {
     await tap("Skip");
     expect(g.root.querySelector(".rz-bon-folge-ende")).not.toBeNull();
     await leave();
-    expect(s.get().step.kind).toBe("import");
     await show(s, api());
+    expect(s.get().step.kind).toBe("import");
     expect(g.root.querySelector(".rz-bon-folge-ende")).toBeNull();
   });
 });

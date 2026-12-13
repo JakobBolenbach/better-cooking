@@ -4,14 +4,12 @@ import type { ReceiptSession } from "../receiptSession";
 import type { BatchResult } from "../receiptBatch";
 import type { Phase } from "../receiptBatchRun";
 import type { AiSource } from "../receiptsService";
-import type { ReceiptsApi } from "./receiptsUi";
 import { useSession } from "./useSession";
 
 export type { Phase };
 
-export function useBatchRun(session: ReceiptSession, api: ReceiptsApi) {
+export function useBatchRun(session: ReceiptSession) {
   const run = session.run;
-  run.api = api;
   const b = useSession(session, () => run.state);
   /** The turn this render belongs to; what was started in an earlier turn finds it changed. */
   const at = run.turn;
@@ -32,10 +30,9 @@ export function useBatchRun(session: ReceiptSession, api: ReceiptsApi) {
     stopAll: () => run.stopAll(),
     setPhase: (p: Phase) => run.show(p, at),
     finish: (r: BatchResult) => run.finish(r, at),
-    skip: () => run.skip(),
+    skip: () => run.skip(at),
     stop: (confirmed = false) => run.stop(confirmed, at),
     keepGoing: () => run.keepGoing(),
-    busy: (v: boolean) => void (run.aiBusy = v),
     /** A handler that does nothing once the turn has moved on. */
     guard:
       <A extends unknown[]>(fn: (...a: A) => void) =>

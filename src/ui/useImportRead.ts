@@ -14,7 +14,7 @@ export function useImportRead(
   session: ReceiptSession,
   onDraft: (d: ReceiptDraft) => void,
   /** The files dropped on the purchase history, once; handled like a drop on this step. */
-  takeDropped?: () => PickedFile[] | undefined,
+  dropped?: PickedFile[],
   /** Two or more files chosen, dropped or pasted: the queue takes them. */
   onBatch?: (files: PickedFile[]) => void,
 ) {
@@ -25,9 +25,12 @@ export function useImportRead(
   const run = async (read: () => Promise<ReadOutcome | undefined>) => {
     if (session.going) return;
     session.going = true;
-    set({ busy: true });
+    const token = session.readToken();
+    set({ busy: true, ai: false });
     try {
       const out = await read();
+      // The page went to another step meanwhile (a run, a review): the result is not shown there.
+      if (!session.takes(token)) return;
       // A cancelled pick (nothing read) leaves what was chosen as it is; a new file replaces it, a failed one keeps it with its message.
       if (out) set({ message: "", note: "" });
       if (out?.ok) onDraft(out.draft);
@@ -40,10 +43,10 @@ export function useImportRead(
       else if (out) set({ message: out.message });
     } catch {
       // A read that fails for a reason of its own (not a message) must not leave the page on "Reading".
-      set({ message: tr("receiptsErrRead") });
+      if (session.takes(token)) set({ message: tr("receiptsErrRead") });
     } finally {
       session.going = false;
-      set({ busy: false });
+      set({ busy: false, ai: false });
     }
   };
   /** A file that cannot be read (a folder, a file deleted or locked since it was chosen or dragged) is a message, not an error. */
@@ -59,30 +62,36 @@ export function useImportRead(
   const openFile = (picked: PickedFile, fromPaste = false) => run(() => readPicked(picked, fromPaste));
   /** The files the user gave: one is handled like before, several start the queue (nothing is read here). */
   const openFiles = (files: PickedFile[], fromPaste = false) => {
-    if (files.length > 1 && onBatch) onBatch(fromPaste ? numberPasted(files, tr("receiptsChosenPasted")) : files);
+    // A read is on its way (a paid request may be): a run does not start beside it.
+    if (files.length > 1 && onBatch && session.going) set({ message: tr("receiptsRunWait") });
+    else if (files.length > 1 && onBatch) onBatch(fromPaste ? numberPasted(files, tr("receiptsChosenPasted")) : files);
     else if (files.length > 0) void openFile(files[0], fromPaste);
   };
   /** The click on "Read with my AI": one request, and a failure keeps the offer so that the user can decide to try again. */
   const readWithAi = async (source: AiSource, aiId: string | undefined) => {
     if (session.going) return;
+    const gen = session.run.lock();
+    if (gen === undefined) return;
     session.going = true;
-    set({ busy: true, message: "" });
+    const token = session.readToken();
+    set({ busy: true, ai: true, message: "" });
     try {
       const out = await api.readWithAi(source, aiId);
+      if (!session.takes(token)) return;
       if (out.ok) onDraft(out.draft);
       else set({ message: out.message });
     } catch {
-      set({ message: tr("receiptsErrRead") });
+      if (session.takes(token)) set({ message: tr("receiptsErrRead") });
     } finally {
       session.going = false;
-      set({ busy: false });
+      session.run.unlock(gen);
+      set({ busy: false, ai: false });
     }
   };
   /** "Remove" on the card of the chosen file: the choice and what was said about it go, the drop zone is back. */
   const clear = () => set({ pending: undefined, message: "", note: "" });
   const refuse = (m: string) => set({ message: m });
   useEffect(() => {
-    const dropped = takeDropped?.();
     if (dropped) openFiles(dropped);
   }, []);
   return { busy, message, note, pending, pasted, clear, run, readPicked, openFile, openFiles, readWithAi, refuse };

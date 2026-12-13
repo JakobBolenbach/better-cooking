@@ -34,4 +34,6 @@ export const receiptsBatchEn: Record<keyof typeof receiptsBatchDe, string> = {
   receiptsRunAt: "Receipt {n} of {total} is waiting for your review",
   receiptsRunOne: "A receipt is waiting for your review",
   receiptsRunReading: "The AI is reading a receipt",
+  receiptsRunOpen: "A run is still open. Finish it first.",
+  receiptsRunWait: "Another read is still going. Wait for it.",
 };
