@@ -1,55 +1,83 @@
-// "What can I cook?" (#600): the text is the one source of the chips. Pure functions for the three places where the
-// text and the chips meet: taking a chip's name out of the text, carrying the AI's reading over a change of the text,
-// and letting a chip that was taken away come back when its name is typed again. Tested in tests/cookReading.test.ts.
+// "What can I cook?" (#600): the text is the one source of the chips. Pure functions for the places where the text and
+// the chips meet: taking a chip away (the name is marked as not at home and its entry leaves the text), carrying the
+// AI's reading over a change of the text, and letting a chip that was taken away come back when its name is typed
+// again. Tested in tests/cookReading.test.ts.
 import { compareReadings, readingKey } from "./haveCompare";
-import { haveItems } from "./haveText";
 
 /** The separators of a list the plugin reads: comma, semicolon and a new line. */
 const SEPARATOR = /([,;\n])/;
+/** A list marker in front of an entry: "- ", "* ", "• ", "1. ", "2) ". */
+const MARKER = /^\s*(?:[-*•]|\d+[.)])\s+/u;
 
-/** The text of one entry as the plugin reads it: without blanks and a closing sentence mark. */
-const entryText = (entry: string) =>
-  entry
-    .trim()
-    .replace(/[.!?]+$/u, "")
-    .toLowerCase();
+/** The identity of one entry of the text: without list marker, blanks and a closing sentence mark. */
+const entryKey = (entry: string) =>
+  readingKey(
+    entry
+      .replace(MARKER, "")
+      .trim()
+      .replace(/[.!?]+$/u, ""),
+  );
 
-/** The parts of a list (entry, separator, entry, ...) without the entry at `at` and the separator that joins it to the one before (the one after for the first). */
-function withoutEntry(parts: string[], at: number): string[] {
-  if (at > 0) return [...parts.slice(0, at - 1), ...parts.slice(at + 1)];
-  const rest = parts.slice(2);
-  if (rest.length) rest[0] = rest[0].replace(/^[ \t]+/u, "");
-  return rest;
+const isEntry = (key: string) => (p: string, i: number) => i % 2 === 0 && key !== "" && entryKey(p) === key;
+
+/** The text from the parts without the entry at `at`, keeping the line structure and leaving no empty line behind. */
+function withoutEntry(parts: string[], at: number): string {
+  const before = parts[at - 1];
+  const after = parts[at + 1];
+  const blanks = (s: string) => s.replace(/^[ \t]+/u, "");
+  if (at === 0) return blanks(parts.slice(2).join("")).replace(/^(?:[ \t]*\n)+/u, "");
+  // The first entry of its line with more entries after it on that line: the separator after it goes.
+  if (before === "\n" && (after === "," || after === ";"))
+    return parts.slice(0, at).join("") + blanks(parts.slice(at + 2).join(""));
+  const left = parts.slice(0, at - 1).join("");
+  const right = parts.slice(at + 1).join("");
+  return left + (left.endsWith("\n") ? right.replace(/^[ \t]*\n/u, "") : right);
 }
 
 /**
- * The text without `name`, when the name stands in it as an entry of its own (case ignored, the whole entry between
- * separators, taken out together with one separator): "Paprika, Tomaten" minus "Tomaten" is "Paprika". The rest of the
- * text stays as it is. Null when the name is no entry of its own (a word in a sentence, a translation).
+ * The text without the entries that read as `name` (compared by `readingKey` as the whole entry between separators, so
+ * "Tomate" finds "Tomaten"; a list marker and a closing sentence mark do not count). Each is taken out together with one
+ * separator, the line structure stays: "Paprika, Tomaten" minus "Tomaten" is "Paprika". Null when no entry reads so (a
+ * word in a sentence, a translation).
  */
 export function takeOutOfText(text: string, name: string): string | null {
-  const want = name.trim().toLowerCase();
-  if (!want) return null;
+  const key = readingKey(name);
   let out = text;
   let took = false;
   for (;;) {
     const parts = out.split(SEPARATOR);
-    const at = parts.findIndex((p, i) => i % 2 === 0 && entryText(p) === want);
+    const at = parts.findIndex(isEntry(key));
     if (at < 0) break;
-    out = withoutEntry(parts, at).join("");
+    out = withoutEntry(parts, at);
     took = true;
   }
   return took ? out : null;
 }
 
+/** How many entries of the text read as `name` (the whole entry, as in `takeOutOfText`). */
+export function countEntries(text: string, name: string): number {
+  return text.split(SEPARATOR).filter(isEntry(readingKey(name))).length;
+}
+
 /**
- * The AI's reading of the text it was asked about (`asked`), carried over to the text as it is now: entries that are
- * new in the plugin's reading of `now` come on top, entries of the reading of `asked` that are gone leave the AI's list
- * (by `readingKey`). The same text gives the AI's list as it is.
+ * A chip taken away with its cross: the name is always marked as not at home (it also goes to the AI so), and its entries
+ * leave the text where there are any. After that no entry reads as the name, so typing it again as an entry releases it.
  */
-export function carryReading(ai: readonly string[], asked: string, now: string): string[] {
-  if (asked === now) return [...ai];
-  const { added, dropped } = compareReadings(haveItems(asked), haveItems(now));
+export function takeAway(
+  text: string,
+  removed: ReadonlyMap<string, string>,
+  name: string,
+): { text: string; removed: ReadonlyMap<string, string> } {
+  return { text: takeOutOfText(text, name) ?? text, removed: new Map(removed).set(readingKey(name), name) };
+}
+
+/**
+ * The AI's reading carried over to the text as it is now: entries that are new in the plugin's reading `now` against the
+ * reading `before` of the text the AI was asked about come on top, entries of `before` that are gone leave the AI's list
+ * (by `readingKey`). The same reading gives the AI's list as it is.
+ */
+export function carryReading(ai: readonly string[], before: readonly string[], now: readonly string[]): string[] {
+  const { added, dropped } = compareReadings(before, now);
   const gone = new Set(dropped.map(readingKey));
   const out = ai.filter((i) => !gone.has(readingKey(i)));
   const have = new Set(out.map(readingKey));
@@ -58,18 +86,13 @@ export function carryReading(ai: readonly string[], asked: string, now: string):
 }
 
 /**
- * The chips taken away (key to name) after the text changed from `before` to `after`: a name leaves the set as soon as it
- * is in the plugin's reading of the new text and was not in the one before, so typing it again gives the chip again.
+ * The chips taken away (key to name) after the text changed to `text`: a name leaves the set as soon as an entry of its
+ * own reads as it. Taking a chip away leaves no such entry, so it is the typing that brings one, whole, and a name that is
+ * half typed or only a word in a sentence does not count.
  */
-export function releaseRemoved(
-  removed: ReadonlyMap<string, string>,
-  before: string,
-  after: string,
-): ReadonlyMap<string, string> {
+export function releaseRemoved(removed: ReadonlyMap<string, string>, text: string): ReadonlyMap<string, string> {
   if (removed.size === 0) return removed;
-  const was = new Set(haveItems(before).map(readingKey));
-  const now = new Set(haveItems(after).map(readingKey));
   const next = new Map(removed);
-  for (const key of removed.keys()) if (now.has(key) && !was.has(key)) next.delete(key);
+  for (const [key, name] of removed) if (countEntries(text, name) > 0) next.delete(key);
   return next.size === removed.size ? removed : next;
 }

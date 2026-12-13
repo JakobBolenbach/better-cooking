@@ -102,7 +102,7 @@ describe("a chip and the text (#600)", () => {
     expect(chips()).toEqual(["tomatoes", "spaghetti", "ham"]);
     await type("I still have some tomatoes, half a pack of spaghetti");
     expect(chips()).toEqual(["tomatoes", "spaghetti"]);
-    await type(sentence);
+    await type(`${sentence}, cream`);
     expect(chips()).toEqual(["tomatoes", "spaghetti", "cream"]);
   });
   it("takes a chip of the AI's list out of the text too, and keeps the ideas", async () => {
@@ -113,6 +113,63 @@ describe("a chip and the text (#600)", () => {
     expect(field()).toBe("cream");
     expect(chips()).toEqual(["ham"]);
     expect(g.root.querySelector(".rz-da-idee")).not.toBeNull();
+  });
+});
+
+describe("a cross after an answer of the AI (#600)", () => {
+  const field = () => g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!.value;
+  const cross = (name: string) =>
+    act(() => g.root.querySelector<HTMLButtonElement>(`button[aria-label="Remove ${name}"]`)!.click());
+  it("is no change of the text for the AI: More suggestions stays, no note, the ideas stay, also on the last chip", async () => {
+    const suggest = ok(["tomato", "cream"]);
+    await mount(suggest);
+    await type("tomatoes, cream");
+    await g.click("Suggest recipes");
+    await cross("tomato");
+    expect(field()).toBe("cream");
+    expect(chips()).toEqual(["cream"]);
+    expect(note()).not.toContain("You changed the text");
+    expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Read by your AI:");
+    await cross("cream");
+    expect(field()).toBe("");
+    expect(g.root.querySelector(".rz-da-idee")).not.toBeNull();
+    await type("cream");
+    await type("");
+    expect(g.root.querySelector(".rz-da-idee")).toBeNull();
+  });
+  it("sends the name as not at home with the next click and keeps More suggestions", async () => {
+    const suggest = ok(["tomato", "cream"]);
+    await mount(suggest);
+    await type("tomatoes, cream");
+    await g.click("Suggest recipes");
+    await cross("tomato");
+    await g.click("More suggestions");
+    expect(suggest).toHaveBeenLastCalledWith("cream", ["Ham salad"], ["tomato"], undefined);
+  });
+  it("says that the chip is removed once, and puts the focus on the next cross", async () => {
+    await mount();
+    await type("tomatoes, cream, eggs");
+    const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
+    await cross("tomatoes");
+    expect(
+      [...g.root.querySelectorAll('[role="status"]')].filter((e) => e.textContent === "tomatoes removed."),
+    ).toHaveLength(1);
+    expect(document.activeElement).not.toBe(box);
+  });
+  it("does nothing while the AI works", async () => {
+    let answer: (r: Awaited<ReturnType<Suggest>>) => void = () => undefined;
+    await mount(() => new Promise((res) => (answer = res)));
+    await type("tomatoes, cream");
+    await g.click("Suggest recipes");
+    const x = g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove cream"]')!;
+    expect(x.getAttribute("aria-disabled")).toBe("true");
+    await act(() => x.click());
+    expect(field()).toBe("tomatoes, cream");
+    await act(async () => {
+      answer({ ok: true, items: ["cream"], ideas: [one] });
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(chips()).toEqual(["cream"]);
   });
 });
 
@@ -215,7 +272,7 @@ describe("suggest recipes: reading and ideas in one click", () => {
     await g.click("Suggest recipes");
     await type(`${sentence} and eggs`);
     expect(chips()).toEqual(["ham", "eggs"]);
-    expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Read by your AI:");
+    expect(g.root.querySelector(".rz-da-verstanden-name")?.textContent).toBe("Understood:");
     expect(g.root.querySelector(".rz-da-idee")).not.toBeNull();
     expect(note()).toBe('You changed the text. Your AI reads it again at your next click on "Suggest recipes".');
     expect(g.button("Suggest recipes")).toBeDefined();

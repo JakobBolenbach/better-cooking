@@ -20,6 +20,14 @@ export type CookAsk = (
   aiId: string | undefined,
 ) => Promise<{ ok: true; items: string[]; ideas: Idea[] } | { ok: false; message: string }>;
 
+interface Answer {
+  asked: string;
+  /** The plugin's reading of `asked`. */
+  before: string[];
+  items: string[];
+  line: string;
+}
+
 export interface CookAiState {
   /** What the AI read, with the change of the text since then applied on top; null without an answer. */
   aiItems: string[] | null;
@@ -39,8 +47,10 @@ export interface CookAiState {
   setSaving: (n: number | null) => void;
   /** Set from a click until the request is over, also in the time before the next render; one action at a time. */
   lock: { current: boolean };
-  /** To call when the text changed (a different text, not the same one again). */
+  /** To call when the text changed by typing (a different text, not the same one again). */
   textChanged: (text: string) => void;
+  /** To call when a chip's cross took its entry out of the text: no change for the AI, the answer now belongs to this text. */
+  textTakenOut: (text: string) => void;
   ask: () => Promise<void>;
 }
 
@@ -52,13 +62,15 @@ export interface CookAiState {
 export function useCookAi(p: {
   suggest: CookAsk | undefined;
   input: string;
+  /** The plugin's reading of `input` (the page works it out once). */
+  local: string[];
   aiId: () => string | undefined | null;
   removed: () => string[];
   /** Announces a result for screen readers. */
   say: (text: string) => void;
 }): CookAiState {
-  // The answer: the text it belongs to, the list the AI read and the line about it.
-  const [answer, setAnswer] = useState<{ asked: string; items: string[]; line: string } | null>(null);
+  // The answer: the text it belongs to and the plugin's reading of it, the list the AI read and the line about it.
+  const [answer, setAnswer] = useState<Answer | null>(null);
   const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [note, setNote] = useState("");
@@ -70,7 +82,10 @@ export function useCookAi(p: {
   const current = useRef(p.input);
   current.current = p.input;
   const typed = p.input.trim().length > 0;
-  const aiItems = useMemo(() => (answer ? carryReading(answer.items, answer.asked, p.input) : null), [answer, p.input]);
+  const aiItems = useMemo(
+    () => (answer ? carryReading(answer.items, answer.before, p.local) : null),
+    [answer, p.local],
+  );
   const changed = answer !== null && answer.asked !== p.input;
   const textChanged = (text: string) => {
     if (!text.trim()) {
@@ -81,10 +96,11 @@ export function useCookAi(p: {
       setNote("");
     } else if (answer) {
       // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
-      setNote(text === answer.asked ? answer.line : tr("cookAiChanged"));
+      setNote(text === answer.asked ? answer.line : tr("cookAiChanged", { button: tr("cookIdeasAsk") }));
     } else setNote((n) => (n === tr("cookAiEmpty") ? "" : n));
     setError("");
   };
+  const textTakenOut = (text: string) => setAnswer((a) => (a ? { ...a, asked: text, before: haveItems(text) } : a));
   const ask = async () => {
     if (!p.suggest || lock.current) return;
     if (!typed) {
@@ -114,9 +130,10 @@ export function useCookAi(p: {
       setError(r.message);
       return;
     }
-    const diff = compareReadings(haveItems(asked), r.items);
+    const diffBase = haveItems(asked);
+    const diff = compareReadings(diffBase, r.items);
     const line = readingLine(diff);
-    setAnswer({ asked, items: r.items, line });
+    setAnswer({ asked, before: diffBase, items: r.items, line });
     setAiAdded(new Set(diff.added.map(readingKey)));
     setIdeas((old) => (replace ? r.ideas : [...old, ...r.ideas]));
     setNote(line);
@@ -124,5 +141,19 @@ export function useCookAi(p: {
     if (r.ideas.length === 0) setError(tr(ideas.length && !replace ? "cookIdeasNone" : "cookIdeasEmpty"));
     else p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
   };
-  return { aiItems, changed, aiAdded, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };
+  return {
+    aiItems,
+    changed,
+    aiAdded,
+    ideas,
+    note,
+    error,
+    busy,
+    saving,
+    setSaving,
+    lock,
+    textChanged,
+    textTakenOut,
+    ask,
+  };
 }

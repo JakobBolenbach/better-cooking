@@ -1,26 +1,42 @@
-// "What can I cook?" (#600): a chip taken away with its cross also leaves the text when it stands there as an entry of
-// its own, and typing the name again gives the chip again. Runs on the shot of the page "what-to-cook".
-const NAMES = ["paprika", "tomaten", "eier"];
+// "What can I cook?" (#600): a chip taken away with its cross also leaves the text where an entry of its own reads as the
+// name (a typed plural and a singular are the same ingredient), the line structure stays, and typing the name again gives
+// the chip again. Runs on the shot of the page "what-to-cook". (The e2e vault has no AI, so only the plugin's own chips.)
 
-/** The chips by their text. */
-const chipTexts = (page, view) =>
-  page.locator(`${view} .rz-da-chip > span:first-child`).evaluateAll((els) => els.map((e) => e.textContent));
+/** Waits until the text of the field is `want`; a clear message if it never is. */
+async function fieldIs(page, view, want, what) {
+  const sel = `${view} .rz-da-feld textarea`;
+  await page
+    .waitForFunction(([s, w]) => document.querySelector(s)?.value === w, [sel, want], { timeout: 5000 })
+    .catch(async () => {
+      throw new Error(`cook text ${what}: "${await page.locator(sel).inputValue()}", wanted "${want}"`);
+    });
+}
+
+/** Waits until exactly `n` chips are shown. */
+async function chipsAre(page, view, n, what) {
+  const sel = `${view} .rz-da-chip`;
+  await page
+    .waitForFunction(([s, c]) => document.querySelectorAll(s).length === c, [sel, n], { timeout: 5000 })
+    .catch(async () => {
+      throw new Error(`cook chips ${what}: ${await page.locator(sel).count()}, wanted ${n}`);
+    });
+}
 
 export async function checkCookChipText({ page, shot, view }) {
   const field = page.locator(`${view} .rz-da-feld textarea`);
+  const chip = (name) => page.locator(`${view} .rz-da-chip`).filter({ hasText: name });
   await field.fill("Paprika, Tomaten, Eier");
-  await page.locator(`${view} .rz-da-chip`).nth(2).waitFor({ timeout: 5000 });
-  const before = await chipTexts(page, view);
-  if (before.map((c) => c.toLowerCase()).join() !== NAMES.join()) throw new Error(`cook chips: ${before.join(", ")}`);
-  await page.locator(`${view} .rz-da-chip`).filter({ hasText: "Tomaten" }).locator("button").click();
-  await page.waitForTimeout(300);
-  const text = await field.inputValue();
-  if (text !== "Paprika, Eier") throw new Error(`cook text after the cross: "${text}"`);
-  const after = await chipTexts(page, view);
-  if (after.length !== 2) throw new Error(`cook chips after the cross: ${after.join(", ")}`);
+  await chipsAre(page, view, 3, "after typing");
+  await chip("Tomaten").locator("button").click();
+  await fieldIs(page, view, "Paprika, Eier", "after the cross");
+  await chipsAre(page, view, 2, "after the cross");
   await shot("what-to-cook-chip-removed");
   await field.fill("Paprika, Eier, Tomaten");
-  await page.waitForTimeout(300);
-  if ((await chipTexts(page, view)).length !== 3) throw new Error("cook: the typed name gave no chip again");
+  await chipsAre(page, view, 3, "after typing the name again");
+  // The line structure stays, and a singular and a plural entry are one ingredient.
+  await field.fill("Paprika\nTomaten, Eier, Tomate");
+  await chipsAre(page, view, 4, "of two lines");
+  await chip("Tomaten").locator("button").click();
+  await fieldIs(page, view, "Paprika\nEier", "after the cross in the middle of a line");
   await field.fill("");
 }

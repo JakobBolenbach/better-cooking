@@ -33,7 +33,7 @@ export const cookDe = {
   cookAiAddedOne: "Deine KI hat 1 Zutat mehr erkannt: {list}.",
   cookAiDropped: "Sie hat weggelassen: {list}.",
   cookAiDroppedOnly: "Deine KI hat keine Zutat mehr erkannt und weggelassen: {list}.",
-  cookAiChanged: "Du hast den Text geändert. Deine KI liest ihn beim nächsten Klick auf „Rezepte vorschlagen“ neu.",
+  cookAiChanged: "Du hast den Text geändert. Deine KI liest ihn beim nächsten Klick auf „{button}“ neu.",
   cookAiStale:
     "Der Text hat sich geändert, während deine KI arbeitete. Ihre Antwort wurde nicht verwendet. Versuch es noch einmal.",
   cookAiEmpty: "Schreib zuerst auf, was du hast, dann kann deine KI Rezepte vorschlagen.",

@@ -34,7 +34,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookAiAddedOne: "Your AI found 1 more ingredient: {list}.",
   cookAiDropped: "It left out: {list}.",
   cookAiDroppedOnly: "Your AI found no more ingredients and left out: {list}.",
-  cookAiChanged: 'You changed the text. Your AI reads it again at your next click on "Suggest recipes".',
+  cookAiChanged: 'You changed the text. Your AI reads it again at your next click on "{button}".',
   cookAiStale: "The text changed while your AI was working, so its answer was not used. Try again.",
   cookAiEmpty: "Write down what you have first, then your AI can suggest recipes.",
   cookAiMark: "+ AI",

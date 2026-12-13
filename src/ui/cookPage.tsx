@@ -4,13 +4,14 @@
 // The user types or dictates free text (#249); what was understood is shown as chips that can be removed. With an own AI
 // set up, one button, "Suggest recipes" (#593), sends the text to it on a click; the answer carries the ingredients it
 // read (they replace the chips, src/ui/useCookAi.tsx) and the recipe ideas (src/ui/cookIdeas.tsx), in one request.
-// The text stays the one source (#600): a chip taken away with its cross also leaves the text when it stands there as an
-// entry of its own (src/cookReading.ts), otherwise it is kept as "taken away" until the name is typed again; a change of
-// the text keeps the ideas and carries the AI's reading over. Nothing is stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+// The text stays the one source (#600): a chip taken away with its cross is marked as not at home (also for the AI) until
+// its name is typed again as an entry, and its entry also leaves the text (src/cookReading.ts); a change of the text keeps
+// the ideas and carries the AI's reading over. Nothing is stored; the text leaves the device only on that click. Part of the
+// UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { readingKey } from "../haveCompare";
-import { releaseRemoved, takeOutOfText } from "../cookReading";
+import { releaseRemoved, takeAway } from "../cookReading";
 import { haveItems, isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
@@ -44,10 +45,12 @@ export function CookPage(p: {
   const [removed, setRemoved] = useState<ReadonlyMap<string, string>>(new Map());
   // One choice, one picker (one kind of action): it stands beside "Suggest recipes".
   const choice = useAiPick(p.aiChoice);
+  const local = useMemo(() => haveItems(input), [input]);
   // The chips the user took away go to the AI with the text, so they stay away from the ingredients and the ideas.
   const ai = useCookAi({
     suggest: p.ideas?.suggest,
     input,
+    local,
     aiId: choice.now,
     removed: () => [...removed.values()],
     say: setSaid,
@@ -59,7 +62,6 @@ export function CookPage(p: {
   const chipList = useRef<HTMLUListElement>(null);
   const focusChip = useRef<number | null>(null);
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
-  const local = useMemo(() => haveItems(input), [input]);
   const read = aiItems ?? local;
   const items = useMemo(() => read.filter((i) => !removed.has(readingKey(i))), [read, removed]);
   // Words typed without a separator are also tried one by one (only for the reading of the text, never for the AI's list).
@@ -96,14 +98,18 @@ export function CookPage(p: {
     setInput(text);
     ai.textChanged(text);
     // A chip taken away stays away (also for the AI) until its name is typed again or the field is emptied.
-    setRemoved((r) => (!text.trim() ? (r.size ? new Map() : r) : releaseRemoved(r, input, text)));
+    setRemoved((r) => (!text.trim() ? (r.size ? new Map() : r) : releaseRemoved(r, text)));
   };
   const remove = (item: string, index: number) => {
+    // A paid answer is not thrown away by a cross; the text is the one source, so its entry goes too.
+    if (ai.busy) return;
     focusChip.current = index;
-    // The text is the one source: a name that stands in it as an entry goes from it, otherwise the chip is marked as taken away.
-    const without = takeOutOfText(input, item);
-    if (without !== null) change(without);
-    else setRemoved((r) => new Map(r).set(readingKey(item), item));
+    const gone = takeAway(input, removed, item);
+    setRemoved(gone.removed);
+    if (gone.text !== input) {
+      setInput(gone.text);
+      ai.textTakenOut(gone.text);
+    }
     setSaid(tr("cookRemoved", { name: item }));
   };
   // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
@@ -134,7 +140,7 @@ export function CookPage(p: {
       {typed && (
         <div class="rz-da-verstanden">
           <span id="rz-da-verstanden" class="rz-da-verstanden-name">
-            {aiItems ? tr("cookUnderstoodAi") : tr("cookUnderstood")}
+            {aiItems && !ai.changed ? tr("cookUnderstoodAi") : tr("cookUnderstood")}
           </span>
           {items.length === 0 ? (
             <span class="rz-leise">{tr("cookUnderstoodNone")}</span>
@@ -148,7 +154,12 @@ export function CookPage(p: {
                       {tr("cookAiMark")}
                     </span>
                   )}
-                  <button type="button" aria-label={tr("cookRemove", { name: i })} onClick={() => remove(i, n)}>
+                  <button
+                    type="button"
+                    aria-label={tr("cookRemove", { name: i })}
+                    aria-disabled={ai.busy}
+                    onClick={() => remove(i, n)}
+                  >
                     <Icon n="x" large={14} />
                   </button>
                 </li>
