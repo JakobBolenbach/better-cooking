@@ -1,7 +1,7 @@
 // "What can I cook?" (#600): the text is the one source of the chips. Pure functions for the places where the text and
 // the chips meet: taking a chip away (the name is marked as not at home and its entry leaves the text), carrying the
-// AI's reading over a change of the text, and letting a chip that was taken away come back when its name is typed
-// again. Tested in tests/cookReading.test.ts.
+// AI's reading over a change of the text, and working out which chips that were taken away stay away. Tested in
+// tests/cookReading.test.ts.
 import { compareReadings, readingKey } from "./haveCompare";
 
 /** The separators of a list the plugin reads: comma, semicolon and a new line. */
@@ -86,13 +86,12 @@ export function carryReading(ai: readonly string[], before: readonly string[], n
 }
 
 /**
- * The chips taken away (key to name) after the text changed to `text`: a name leaves the set as soon as an entry of its
- * own reads as it. Taking a chip away leaves no such entry, so it is the typing that brings one, whole, and a name that is
- * half typed or only a word in a sentence does not count.
+ * The chips that stay away now: the names taken away whose key no entry of the text reads as. It is worked out from the
+ * text each time and nothing is released for good, so a name that is only half typed ("Buttermilch" while "Butter" was
+ * taken away) or typed and deleted again stays away, and the name comes back only while an entry of its own reads as it.
  */
-export function releaseRemoved(removed: ReadonlyMap<string, string>, text: string): ReadonlyMap<string, string> {
+export function activeRemoved(removed: ReadonlyMap<string, string>, text: string): ReadonlyMap<string, string> {
   if (removed.size === 0) return removed;
-  const next = new Map(removed);
-  for (const [key, name] of removed) if (countEntries(text, name) > 0) next.delete(key);
-  return next.size === removed.size ? removed : next;
+  const kept = new Map([...removed].filter(([, name]) => countEntries(text, name) === 0));
+  return kept.size === removed.size ? removed : kept;
 }

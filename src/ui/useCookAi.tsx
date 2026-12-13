@@ -49,8 +49,8 @@ export interface CookAiState {
   lock: { current: boolean };
   /** To call when the text changed by typing (a different text, not the same one again). */
   textChanged: (text: string) => void;
-  /** To call when a chip's cross took its entry out of the text: no change for the AI, the answer now belongs to this text. */
-  textTakenOut: (text: string) => void;
+  /** To call when a chip's cross (`key`: the chip) took its entry out of the text: for an answer about the text on the page nothing changed for the AI, it now belongs to `text`. */
+  textTakenOut: (text: string, key: string) => void;
   ask: () => Promise<void>;
 }
 
@@ -100,7 +100,13 @@ export function useCookAi(p: {
     } else setNote((n) => (n === tr("cookAiEmpty") ? "" : n));
     setError("");
   };
-  const textTakenOut = (text: string) => setAnswer((a) => (a ? { ...a, asked: text, before: haveItems(text) } : a));
+  // Only for an answer that is still about the text on the page; after a change by typing the cross is a normal change.
+  const textTakenOut = (text: string, key: string) =>
+    setAnswer((a) =>
+      a && a.asked === p.input
+        ? { ...a, asked: text, before: haveItems(text), items: a.items.filter((i) => readingKey(i) !== key) }
+        : a,
+    );
   const ask = async () => {
     if (!p.suggest || lock.current) return;
     if (!typed) {

@@ -1,7 +1,7 @@
 // The text and the chips of "What can I cook?" (#600): taking a chip away, carrying the AI's reading over a change of
 // the text, and letting a chip that was taken away come back when it is typed again.
 import { describe, expect, it } from "vitest";
-import { carryReading, countEntries, releaseRemoved, takeAway, takeOutOfText } from "../src/cookReading";
+import { carryReading, countEntries, activeRemoved, takeAway, takeOutOfText } from "../src/cookReading";
 import { readingKey } from "../src/haveCompare";
 import { haveItems } from "../src/haveText";
 
@@ -61,7 +61,7 @@ describe("takeAway", () => {
     const r = takeAway("Tomaten, Nudeln, ich habe noch Tomaten", new Map(), "Tomaten");
     expect(r.text).toBe("Nudeln, ich habe noch Tomaten");
     expect(countEntries(r.text, "Tomaten")).toBe(0);
-    expect(releaseRemoved(r.removed, `${r.text}, Tomaten`).size).toBe(0);
+    expect(activeRemoved(r.removed, `${r.text}, Tomaten`).size).toBe(0);
   });
 });
 
@@ -89,27 +89,35 @@ describe("carryReading", () => {
   });
 });
 
-describe("releaseRemoved", () => {
+describe("activeRemoved", () => {
   const removed = new Map([[readingKey("Sahne"), "Sahne"]]);
-  it("lets a name go when it is typed again as an entry", () => {
-    expect(releaseRemoved(removed, "Eier, Sahne").size).toBe(0);
-    expect(releaseRemoved(removed, "Eier, sahnes").size).toBe(0);
+  it("brings a name back while an entry of its own reads as it", () => {
+    expect(activeRemoved(removed, "Eier, Sahne").size).toBe(0);
+    expect(activeRemoved(removed, "Eier, sahnes").size).toBe(0);
   });
-  it("lets it go once, typing character by character, and not before the name stands whole", () => {
-    let set: ReadonlyMap<string, string> = removed;
-    const seen: boolean[] = [];
-    const target = "Eier, Sahne und Butter";
-    for (let n = "Eier, ".length; n <= target.length; n++) {
-      set = releaseRemoved(set, target.slice(0, n));
-      seen.push(set.size === 0);
-    }
-    // Not released while "S", "Sa", "Sah", "Sahn" are typed; released at "Sahne" and not brought back.
-    expect(seen.slice(0, 4)).toEqual([false, false, false, false]);
-    expect(seen[4]).toBe(true);
-    expect(seen.slice(4).every(Boolean)).toBe(true);
+  it("keeps the name away for a compound typed character by character, and for a name typed and deleted", () => {
+    const butter = new Map([[readingKey("Butter"), "Butter"]]);
+    const target = "Eier, Buttermilch";
+    const away = (text: string) => activeRemoved(butter, text).size === 1;
+    // Never away only for the moment the word "Butter" stands whole; a word that goes on is another ingredient.
+    expect(away("Eier, Butterm")).toBe(true);
+    expect(away(target)).toBe(true);
+    expect(away("Eier, B")).toBe(true);
+    expect(away("Eier, Butter")).toBe(false);
+    expect(away("Eier, ")).toBe(true);
   });
   it("keeps a name that is only a word in a sentence or not typed", () => {
-    expect(releaseRemoved(removed, "Eier mit Sahne")).toBe(removed);
-    expect(releaseRemoved(removed, "Eier, Butter")).toBe(removed);
+    expect(activeRemoved(removed, "Eier mit Sahne")).toBe(removed);
+    expect(activeRemoved(removed, "Eier, Butter")).toBe(removed);
+  });
+});
+
+describe("an entry with an amount (#600)", () => {
+  it("is not taken out by the cross on the bare name: its key is another one, the name is only marked", () => {
+    expect(readingKey("2 Becher Sahne")).not.toBe(readingKey("Sahne"));
+    const r = takeAway("Eier, 2 Becher Sahne", new Map(), "Sahne");
+    expect(r.text).toBe("Eier, 2 Becher Sahne");
+    expect(r.removed.size).toBe(1);
+    expect(activeRemoved(r.removed, `${r.text}, Sahne`).size).toBe(0);
   });
 });

@@ -154,7 +154,37 @@ describe("a cross after an answer of the AI (#600)", () => {
     expect(
       [...g.root.querySelectorAll('[role="status"]')].filter((e) => e.textContent === "tomatoes removed."),
     ).toHaveLength(1);
-    expect(document.activeElement).not.toBe(box);
+    expect(box).not.toBe(document.activeElement);
+    expect(document.activeElement).toBe(g.root.querySelector('button[aria-label="Remove cream"]'));
+  });
+  it("after a typed entry the cross is a normal change: the typed chip stays and the next click replaces", async () => {
+    const suggest = ok(["tomato", "egg"]);
+    await mount(suggest);
+    await type("tomatoes, eggs");
+    await g.click("Suggest recipes");
+    await type("tomatoes, eggs, butter");
+    await cross("egg");
+    expect(field()).toBe("tomatoes, butter");
+    expect(chips()).toEqual(["tomato", "butter"]);
+    expect(g.button("Suggest recipes")).toBeDefined();
+    expect(note()).toContain("You changed the text");
+    await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenLastCalledWith("tomatoes, butter", [], ["egg"], undefined);
+  });
+  it("keeps a chip away for a compound typed after it, and brings it back only as a word of its own", async () => {
+    const suggest = ok(["butter", "egg"]);
+    await mount(suggest);
+    await type("butter, eggs");
+    await g.click("Suggest recipes");
+    await cross("butter");
+    for (const t of ["eggs, b", "eggs, butterm", "eggs, buttermilk"]) await type(t);
+    expect(chips()).toEqual(["egg", "buttermilk"]);
+    await g.click("Suggest recipes");
+    expect(suggest).toHaveBeenLastCalledWith("eggs, buttermilk", [], ["butter"], undefined);
+    await type("eggs, butter");
+    expect(chips()).toContain("butter");
+    await type("eggs, butterm");
+    expect(chips()).not.toContain("butter");
   });
   it("does nothing while the AI works", async () => {
     let answer: (r: Awaited<ReturnType<Suggest>>) => void = () => undefined;
