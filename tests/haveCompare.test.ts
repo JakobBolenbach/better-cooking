@@ -22,8 +22,8 @@ describe("compareReadings", () => {
 });
 
 describe("readingLine", () => {
-  it("says the same, more, and less, in the UI language", () => {
-    expect(readingLine({ added: [], dropped: [] })).toBe("Deine KI liest dasselbe wie das Plugin.");
+  it("says nothing for the same, and more and less, in the UI language", () => {
+    expect(readingLine({ added: [], dropped: [] })).toBe("");
     expect(readingLine({ added: ["Ei", "Butter"], dropped: [] })).toBe(
       "Deine KI hat 2 Zutaten mehr erkannt: Ei, Butter.",
     );
