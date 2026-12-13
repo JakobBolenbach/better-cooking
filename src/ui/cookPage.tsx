@@ -4,10 +4,13 @@
 // The user types or dictates free text (#249); what was understood is shown as chips that can be removed. With an own AI
 // set up, one button, "Suggest recipes" (#593), sends the text to it on a click; the answer carries the ingredients it
 // read (they replace the chips, src/ui/useCookAi.tsx) and the recipe ideas (src/ui/cookIdeas.tsx), in one request.
-// Nothing is stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+// The text stays the one source (#600): a chip taken away with its cross also leaves the text when it stands there as an
+// entry of its own (src/cookReading.ts), otherwise it is kept as "taken away" until the name is typed again; a change of
+// the text keeps the ideas and carries the AI's reading over. Nothing is stored; the text leaves the device only on that click. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { readingKey } from "../haveCompare";
+import { releaseRemoved, takeOutOfText } from "../cookReading";
 import { haveItems, isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
@@ -92,12 +95,15 @@ export function CookPage(p: {
     if (text === input) return;
     setInput(text);
     ai.textChanged(text);
-    // A chip taken away stays away (also for the AI) until the field is emptied.
-    if (!text.trim()) setRemoved((r) => (r.size ? new Map() : r));
+    // A chip taken away stays away (also for the AI) until its name is typed again or the field is emptied.
+    setRemoved((r) => (!text.trim() ? (r.size ? new Map() : r) : releaseRemoved(r, input, text)));
   };
   const remove = (item: string, index: number) => {
     focusChip.current = index;
-    setRemoved((r) => new Map(r).set(readingKey(item), item));
+    // The text is the one source: a name that stands in it as an entry goes from it, otherwise the chip is marked as taken away.
+    const without = takeOutOfText(input, item);
+    if (without !== null) change(without);
+    else setRemoved((r) => new Map(r).set(readingKey(item), item));
     setSaid(tr("cookRemoved", { name: item }));
   };
   // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
@@ -161,7 +167,11 @@ export function CookPage(p: {
             aria-describedby={describedBy("rz-da-ki-hinweis", pickReason(choice.pick, COOK_PICK_ID))}
             onClick={() => void ai.ask()}
           >
-            {ai.busy ? tr("cookIdeasAsking") : ai.ideas.length ? tr("cookIdeasMore") : tr("cookIdeasAsk")}
+            {ai.busy
+              ? tr("cookIdeasAsking")
+              : ai.ideas.length && !ai.changed
+                ? tr("cookIdeasMore")
+                : tr("cookIdeasAsk")}
           </button>
           <span id="rz-da-ki-hinweis" class="rz-leise">
             {pickedName(choice.pick)

@@ -29,13 +29,11 @@ export const cookDe = {
     "Schickt deinen Text auf deinen Klick an {name}. Die KI liest die Zutaten heraus und schlägt Rezepte vor, die vor allem nutzen, was da ist.",
   cookAiBad: "Die Antwort der KI enthielt keine Zutatenliste. Versuch es noch einmal.",
   cookAiFailed: "Die KI konnte nicht gefragt werden. Versuch es noch einmal.",
-  cookAiSame: "Deine KI liest dasselbe wie das Plugin.",
   cookAiAdded: "Deine KI hat {n} Zutaten mehr erkannt: {list}.",
   cookAiAddedOne: "Deine KI hat 1 Zutat mehr erkannt: {list}.",
   cookAiDropped: "Sie hat weggelassen: {list}.",
   cookAiDroppedOnly: "Deine KI hat keine Zutat mehr erkannt und weggelassen: {list}.",
-  cookAiReset:
-    "Der Text hat sich geändert: Die Zutaten sind wieder ohne KI gelesen, die Ideen sind weg. Lass deine KI noch einmal Rezepte vorschlagen, wenn du magst.",
+  cookAiChanged: "Du hast den Text geändert. Deine KI liest ihn beim nächsten Klick auf „Rezepte vorschlagen“ neu.",
   cookAiStale:
     "Der Text hat sich geändert, während deine KI arbeitete. Ihre Antwort wurde nicht verwendet. Versuch es noch einmal.",
   cookAiEmpty: "Schreib zuerst auf, was du hast, dann kann deine KI Rezepte vorschlagen.",

@@ -1,8 +1,11 @@
 // "What can I cook?": the one AI action of the page (#593), "Suggest recipes": the state of its answer and the request on
 // a click. The answer holds the ingredients the AI read out of the text (they replace the reading of the plugin and
-// become the chips) and the recipe ideas, both from one request. The page (src/ui/cookPage.tsx) keeps the text and the
-// chips and draws the button; the ideas are drawn by src/ui/cookIdeas.tsx.
-import { useRef, useState } from "preact/hooks";
+// become the chips) and the recipe ideas, both from one request. When the text changes afterwards (#600) the ideas and
+// the AI's reading stay: the chips are the AI's reading with the change applied on top (src/cookReading.ts), a quiet
+// line says that the AI has not read the change, and only the next click asks again and replaces the ideas. The page
+// (src/ui/cookPage.tsx) keeps the text and the chips and draws the button; the ideas are drawn by src/ui/cookIdeas.tsx.
+import { useMemo, useRef, useState } from "preact/hooks";
+import { carryReading } from "../cookReading";
 import { compareReadings, readingKey, readingLine } from "../haveCompare";
 import { haveItems } from "../haveText";
 import { tr } from "../i18n";
@@ -18,11 +21,13 @@ export type CookAsk = (
 ) => Promise<{ ok: true; items: string[]; ideas: Idea[] } | { ok: false; message: string }>;
 
 export interface CookAiState {
-  /** What the AI read (replaces the reading of the text until the text really changes); null without an answer. */
+  /** What the AI read, with the change of the text since then applied on top; null without an answer. */
   aiItems: string[] | null;
+  /** The text changed since the AI read it: the next click on the button asks again and replaces the ideas. */
+  changed: boolean;
   /** The keys of the chips the AI added to the plugin's reading, to mark them. */
   aiAdded: ReadonlySet<string>;
-  /** The ideas given so far for this text ("More suggestions" adds to them). */
+  /** The ideas given so far ("More suggestions" adds to them; after a change of the text the next answer replaces them). */
   ideas: Idea[];
   /** The visible line under the button: what the AI read differently, or why nothing happened (also for screen readers). */
   note: string;
@@ -52,7 +57,8 @@ export function useCookAi(p: {
   /** Announces a result for screen readers. */
   say: (text: string) => void;
 }): CookAiState {
-  const [aiItems, setAiItems] = useState<string[] | null>(null);
+  // The answer: the text it belongs to, the list the AI read and the line about it.
+  const [answer, setAnswer] = useState<{ asked: string; items: string[]; line: string } | null>(null);
   const [aiAdded, setAiAdded] = useState<ReadonlySet<string>>(new Set());
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [note, setNote] = useState("");
@@ -64,12 +70,19 @@ export function useCookAi(p: {
   const current = useRef(p.input);
   current.current = p.input;
   const typed = p.input.trim().length > 0;
+  const aiItems = useMemo(() => (answer ? carryReading(answer.items, answer.asked, p.input) : null), [answer, p.input]);
+  const changed = answer !== null && answer.asked !== p.input;
   const textChanged = (text: string) => {
-    // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
-    setNote((n) => (!text.trim() ? "" : aiItems ? tr("cookAiReset") : n === tr("cookAiEmpty") ? "" : n));
-    setAiItems(null);
-    setAiAdded(new Set());
-    setIdeas([]);
+    if (!text.trim()) {
+      // An empty field resets everything.
+      setAnswer(null);
+      setAiAdded(new Set());
+      setIdeas([]);
+      setNote("");
+    } else if (answer) {
+      // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
+      setNote(text === answer.asked ? answer.line : tr("cookAiChanged"));
+    } else setNote((n) => (n === tr("cookAiEmpty") ? "" : n));
     setError("");
   };
   const ask = async () => {
@@ -81,17 +94,14 @@ export function useCookAi(p: {
     const aiNow = p.aiId();
     if (aiNow === null) return;
     const asked = p.input;
+    // After a change of the text the answer replaces the ideas, so the titles given so far are not sent.
+    const replace = changed;
     lock.current = true;
     setBusy(true);
     setNote("");
     setError("");
     const r = await p
-      .suggest(
-        asked,
-        ideas.map((i) => i.title),
-        p.removed(),
-        aiNow,
-      )
+      .suggest(asked, replace ? [] : ideas.map((i) => i.title), p.removed(), aiNow)
       .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     lock.current = false;
     setBusy(false);
@@ -105,13 +115,14 @@ export function useCookAi(p: {
       return;
     }
     const diff = compareReadings(haveItems(asked), r.items);
-    setAiItems(r.items);
+    const line = readingLine(diff);
+    setAnswer({ asked, items: r.items, line });
     setAiAdded(new Set(diff.added.map(readingKey)));
-    setIdeas((old) => [...old, ...r.ideas]);
-    setNote(readingLine(diff));
+    setIdeas((old) => (replace ? r.ideas : [...old, ...r.ideas]));
+    setNote(line);
     // Good ingredients are kept even when there is nothing new to suggest.
-    if (r.ideas.length === 0) setError(tr(ideas.length ? "cookIdeasNone" : "cookIdeasEmpty"));
+    if (r.ideas.length === 0) setError(tr(ideas.length && !replace ? "cookIdeasNone" : "cookIdeasEmpty"));
     else p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
   };
-  return { aiItems, aiAdded, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };
+  return { aiItems, changed, aiAdded, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };
 }
