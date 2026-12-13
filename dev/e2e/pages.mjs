@@ -5,6 +5,7 @@ import { QR_TEXT, qrPng } from "./qrPicture.mjs";
 import { checkAiRemoveInView } from "./aiRemoveAsk.mjs";
 import { readReceiptPdf } from "./receiptPdf.mjs";
 import { checkReceiptBatch } from "./receiptBatch.mjs";
+import { checkReceiptRunSurvives } from "./receiptRunSurvives.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
 const RECIPES = {
@@ -428,6 +429,7 @@ async function readReceiptText(ctx) {
   console.log("receipt note:", note);
   await shot("receipts-saved");
   await checkReceiptBatch(ctx);
+  await checkReceiptRunSurvives(ctx);
   await readReceiptPdf({ page });
 }
 

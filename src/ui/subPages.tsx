@@ -33,6 +33,7 @@ import type { NearApi } from "../nearApi";
 import type { MigrateApi } from "../migrateService";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
+import type { ReceiptSession } from "../receiptSession";
 import { ReceiptsPage } from "./receiptsPage";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { ReceiptHistoryPage } from "./receiptHistoryPage";
@@ -128,6 +129,9 @@ export interface SubPageState {
   /** The installed version, for the line "Better Cooking 1.3.0 · What's new" at the end of the settings list. */
   newsVersion?: string;
   cardsUi: CardsUi;
+  /** What the page "Receipts" holds for the open view (#601), and the quiet line about a run that goes on (unset: none). */
+  receiptsSession: ReceiptSession;
+  receiptsHint?: string;
   /** Back from the page "Stores & prices" or "Cards" to the page it was opened from. */
   onLeave: () => void;
   /** The page `onLeave` leads to; its name is the label of Back. */
@@ -158,6 +162,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         version={p.newsVersion}
         onCards={p.cards ? () => p.onPage("cards") : undefined}
         onReceipts={p.receipts ? () => p.onPage("receipts") : undefined}
+        receiptsHint={p.receiptsHint}
         onHistory={p.receiptHistory ? () => p.onPage("receiptHistory") : undefined}
       />
     ) : null;
@@ -242,6 +247,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
     return p.receipts ? (
       <ReceiptsPage
         api={p.receipts}
+        session={p.receiptsSession}
         start={p.receiptsStart}
         startFiles={p.receiptsStartFiles}
         registerBack={p.registerReceiptsBack}

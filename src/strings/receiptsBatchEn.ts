@@ -30,4 +30,8 @@ export const receiptsBatchEn: Record<keyof typeof receiptsBatchDe, string> = {
   receiptsBatchAllStopping:
     "Stopping: the running request finishes and its answer is kept. No further request is sent; the review goes on afterwards.",
   receiptsBatchEntry: "{name}: {chain}, {date}, {amount}",
+  receiptsRunHeld: "Receipts waiting for your review: {count}",
+  receiptsRunAt: "Receipt {n} of {total} is waiting for your review",
+  receiptsRunOne: "A receipt is waiting for your review",
+  receiptsRunReading: "The AI is reading a receipt",
 };

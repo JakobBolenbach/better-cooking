@@ -35,6 +35,8 @@ export type SettingsPageProps = SetupPageProps & {
   onCards?: () => void;
   /** Goes to the page Receipts (a link under the options of the shopping list, ADR 0014); unset: no link. */
   onReceipts?: () => void;
+  /** A quiet line under the buttons when a run of receipts goes on or waits for the user (#601); unset: none. */
+  receiptsHint?: string;
   /** Goes to the page Purchase history (a link next to the receipt import, ADR 0014); unset: no link. Given only while the price comparison is off, which hides the other way in (the button on Stores & prices). */
   onHistory?: () => void;
 };
@@ -169,6 +171,11 @@ function CategoryPage(
               <Icon n="verlauf" large={16} />
               {tr("pageReceiptHistory")}
             </button>
+          )}
+          {p.receiptsHint && (
+            <p class="rz-leise" role="status">
+              {p.receiptsHint}
+            </p>
           )}
         </div>
       )}

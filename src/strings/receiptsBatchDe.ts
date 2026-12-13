@@ -31,4 +31,8 @@ export const receiptsBatchDe = {
   receiptsBatchAllStopping:
     "Wird angehalten: Die laufende Anfrage läuft noch zu Ende und ihre Antwort wird übernommen. Es wird keine weitere gesendet, danach geht es mit der Prüfung weiter.",
   receiptsBatchEntry: "{name}: {chain}, {date}, {amount}",
+  receiptsRunHeld: "Bons warten auf deine Prüfung: {count}",
+  receiptsRunAt: "Bon {n} von {total} wartet auf deine Prüfung",
+  receiptsRunOne: "Ein Bon wartet auf deine Prüfung",
+  receiptsRunReading: "Die KI liest einen Bon",
 } as const;
