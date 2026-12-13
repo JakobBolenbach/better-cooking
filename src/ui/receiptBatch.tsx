@@ -134,6 +134,7 @@ export function ReceiptBatch(p: {
           key={`${index}-${review.n}`}
           draft={review.draft}
           api={p.api}
+          session={p.session}
           discardLabel={tr("receiptsBatchSkip")}
           stopAsk={tr("receiptsBatchStopAsk")}
           leave={out.leaveProps}

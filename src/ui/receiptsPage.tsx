@@ -230,7 +230,8 @@ export function ReceiptsPage(p: {
     },
     [],
   );
-  // The first step is the preview's start, given once; a page shown again finds what the session holds.
+  // The first step is the preview's start, given once; a page shown again finds what the session holds. It is given in the first render (not in an effect), so that
+  // the first frame already shows it and no import step flashes before it.
   const first = useRef(true);
   if (first.current) {
     first.current = false;
@@ -290,6 +291,7 @@ export function ReceiptsPage(p: {
           key={step.n}
           draft={step.draft}
           api={p.api}
+          session={session}
           onSaved={(saved) => out.accept(step.n) && setStep({ kind: "saved", saved })}
           leave={out.leaveProps}
           // A replaced draft is a new review: the key makes the state and the typed fields start from it, not from the read before.

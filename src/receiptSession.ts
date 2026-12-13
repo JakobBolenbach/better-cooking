@@ -4,7 +4,8 @@
 // for the entries of the page. No Obsidian, no Preact. Tested in tests/receiptRun.test.tsx.
 import { tr } from "./i18n";
 import { BatchRun } from "./receiptBatchRun";
-import type { AiSource, ReceiptDraft, SaveOutcome } from "./receiptsService";
+import type { Receipt } from "./receipts/types";
+import type { AiSource, ReadOutcome, ReceiptDraft, SaveOutcome } from "./receiptsService";
 import { Store } from "./runStore";
 import type { PickedFile, ReceiptsApi } from "./ui/receiptsUi";
 
@@ -25,9 +26,28 @@ export interface ImportState {
   pasted: boolean;
 }
 
+/** What the user did in the review of a draft: the corrected receipt, which line is which, the selection and the box "Keep the original". */
+export interface ReviewState {
+  receipt: Receipt;
+  ids: number[];
+  hints: string[];
+  revs: number[];
+  selected: ReadonlySet<number>;
+  keep: boolean;
+}
+
+/** The AI read of the same file in a review (`draft` is the review it belongs to): its own request is on the way, or why the last one failed. */
+export interface ReadAgain {
+  draft: ReceiptDraft;
+  busy: boolean;
+  message: string;
+}
+
 export interface SessionState {
   step: Step;
   imp: ImportState;
+  /** The AI read of the same file in the review that is open. */
+  again?: ReadAgain;
   /** The page was given its first step (the preview's start); later shows of the page keep what the session holds. */
   seeded: boolean;
 }
@@ -38,6 +58,9 @@ export class ReceiptSession extends Store<SessionState> {
   readonly run = new BatchRun();
   /** One read of the import step at a time, also between two events before the page shows that it is busy. */
   going = false;
+  private closed = false;
+  /** The corrections of the review of `draft` (the draft object is the key: a replaced draft is a new review). */
+  private memo: { draft: ReceiptDraft; state: Partial<ReviewState> } | undefined;
   constructor() {
     super({ step: { kind: "import" }, imp: IDLE, seeded: false });
   }
@@ -53,7 +76,39 @@ export class ReceiptSession extends Store<SessionState> {
     if (step.kind === "batch") this.run.start(step.files);
     else if (this.get().step.kind === "batch") this.run.reset();
     // What the import step had chosen is spent once another step is shown.
+    this.memo = undefined;
     this.patch(step.kind === "import" ? { step } : { step, imp: IDLE });
+  }
+  /** What the user did in the review of `draft`, to show it again when the page is shown again (#601). */
+  recall(draft: ReceiptDraft): Partial<ReviewState> | undefined {
+    return this.memo?.draft === draft ? this.memo.state : undefined;
+  }
+  remember(draft: ReceiptDraft, part: Partial<ReviewState>): void {
+    this.memo = { draft, state: { ...(this.memo?.draft === draft ? this.memo.state : {}), ...part } };
+  }
+  /**
+   * The click on "Read with my AI" in a review (the same file again): one paid request at a time for the whole view, so a second click, also after the page was
+   * shown again, does nothing; `take` gets the new draft.
+   */
+  async readAgain(
+    api: ReceiptsApi,
+    draft: ReceiptDraft,
+    source: AiSource,
+    aiId: string | undefined,
+    take: (d: ReceiptDraft) => void,
+  ) {
+    if (this.going || this.run.aiBusy || this.closed) return;
+    this.going = true;
+    this.run.aiBusy = true;
+    this.patch({ again: { draft, busy: true, message: "" } });
+    const out: ReadOutcome = await api
+      .readWithAi(source, aiId)
+      .catch(() => ({ ok: false as const, message: tr("receiptsErrRead") }));
+    this.going = false;
+    this.run.aiBusy = false;
+    if (this.closed) return;
+    this.patch({ again: { draft, busy: false, message: out.ok ? "" : out.message } });
+    if (out.ok) take(out.draft);
   }
   setImport(part: Partial<ImportState>): void {
     this.patch({ imp: { ...this.get().imp, ...part } });
@@ -68,8 +123,10 @@ export class ReceiptSession extends Store<SessionState> {
   }
   /** The view closes: the run ends and nothing stays. */
   dispose(): void {
+    this.closed = true;
+    this.memo = undefined;
     this.run.dispose();
-    this.patch({ step: { kind: "import" }, imp: IDLE });
+    this.patch({ step: { kind: "import" }, imp: IDLE, again: undefined });
   }
 }
 

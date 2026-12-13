@@ -18,11 +18,15 @@ import { ReviewFooter } from "./receiptFooter";
 import { ReviewRow } from "./receiptLineRow";
 import type { ReviewLeave } from "./useReviewLeave";
 import { useReview } from "./receiptReviewState";
+import type { ReceiptSession } from "../receiptSession";
 import type { ReceiptsApi } from "./receiptsUi";
+import { useSession } from "./useSession";
 
 export function ReceiptReview(p: {
   draft: ReceiptDraft;
   api: ReceiptsApi;
+  /** What the user did here and the AI read of the same file live in the session, so they are still there when the page is shown again (#601). */
+  session: ReceiptSession;
   onSaved: (r: Extract<SaveOutcome, { ok: true }>) => void;
   /** Back, Esc and Discard: the page decides whether they ask first (src/ui/useReviewLeave.ts). */
   leave: ReviewLeave;
@@ -35,16 +39,19 @@ export function ReceiptReview(p: {
 }) {
   // The time is optional: one that does not read (`12.34`, `99:12`) is dropped when the review loads, so it cannot block Save.
   const draft = { ...p.draft, receipt: withReadableTime(p.draft.receipt) };
-  const v = useReview(draft, p.api);
+  const v = useReview(draft, p.api, p.session, p.draft);
   const r = v.receipt;
   p.leave.edit(r);
   // The price comparison is experimental and off by default (ADR 0020): without it the review shows no pack, kind, mark or price book box; item stays (it drives the history).
   const on = p.api.priceBook === true;
   const book = usePriceBook(p.api, r.chain);
-  const [keep, setKeep] = useState(p.api.keepOriginalPreset && !!p.draft.original);
+  const [keep, setKeep] = useState(p.session.recall(p.draft)?.keep ?? (p.api.keepOriginalPreset && !!p.draft.original));
+  p.session.remember(p.draft, { keep });
   const [busy, setBusy] = useState(false);
   // The own AI is reading this receipt again: nothing leaves and nothing is saved meanwhile, so that its answer cannot land on another receipt.
-  const [aiBusy, setAiBusy] = useState(false);
+  const again = useSession(p.session, () => p.session.get().again);
+  const mine = again?.draft === p.draft ? again : undefined;
+  const aiBusy = !!mine?.busy;
   useEffect(() => {
     if (!aiBusy) return;
     p.leave.busy(true);
@@ -82,7 +89,14 @@ export function ReceiptReview(p: {
       <p class="rz-ue-info">{tr("receiptsReviewIntro")}</p>
       <Header r={r} onChange={v.setReceipt} />
       <StatusBand r={r} read={draft.receipt} source={p.draft.source} duplicate={v.duplicate} />
-      <ReviewAiOffer draft={p.draft} api={p.api} onReplace={p.onReplace} onBusy={setAiBusy} disabled={busy} />
+      <ReviewAiOffer
+        draft={p.draft}
+        api={p.api}
+        busy={aiBusy}
+        message={mine?.message ?? ""}
+        onRead={(source, aiId) => void p.session.readAgain(p.api, p.draft, source, aiId, p.onReplace)}
+        disabled={busy}
+      />
       {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
       <ul class="rz-bon-liste" ref={list} tabIndex={-1}>
         {r.lines.map((l, i) => (

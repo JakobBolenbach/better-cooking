@@ -229,6 +229,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
     return p.receiptHistory ? (
       <ReceiptHistoryPage
         api={p.receiptHistory}
+        receiptsHint={p.receiptsHint}
         startYear={p.receiptHistoryYear}
         drop={p.receipts?.drop}
         onImport={

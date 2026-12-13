@@ -4,12 +4,11 @@
 import { tr } from "../i18n";
 import { GENERIC_PARSER } from "../receipts/genericLayout";
 import { difference } from "../receipts/sumCheck";
-import type { ReceiptDraft } from "../receiptsService";
+import type { AiSource, ReceiptDraft } from "../receiptsService";
 import { visionBlock, type VisionInfo } from "../receiptsAi";
 import { Icon } from "./icons";
 import { AiPicker, describedBy, pickHint, useAiPick, type AiPickState } from "./aiPicker";
 import type { ReceiptsApi } from "./receiptsUi";
-import { useAiRead } from "./useAiRead";
 
 export function ReceiptAiBox(p: {
   /** The AI shown in the choice: provider and model are named in the text before the click. */
@@ -87,13 +86,15 @@ export function ReceiptAiBox(p: {
 export function ReviewAiOffer(p: {
   draft: ReceiptDraft;
   api: ReceiptsApi;
-  onReplace: (d: ReceiptDraft) => void;
-  /** A request is on its way (true) or over: the review locks Save, Discard and Back meanwhile. */
-  onBusy?: (busy: boolean) => void;
+  /** The offer's own request is on its way (the session holds it, so a page shown again still says so and a second click does nothing), or why the last one failed. */
+  busy: boolean;
+  message: string;
+  /** The click: one request for the file of the draft, to the AI chosen at the click. */
+  onRead: (source: AiSource, aiId: string | undefined) => void;
   /** A save is on its way: the offer cannot be clicked. */
   disabled?: boolean;
 }) {
-  const { busy, message, run } = useAiRead(p.api.readWithAi, p.onBusy);
+  const { busy, message } = p;
   const ai = useAiPick(p.api.aiChoice);
   const { draft } = p;
   const original = draft.original;
@@ -103,7 +104,7 @@ export function ReviewAiOffer(p: {
   // Without an AI that takes pictures the review stays as it is (the page does not nag about an AI nobody asked for).
   if (info.state !== "ready") return null;
   const read = (aiId: string | undefined) =>
-    run({ name: original.name, data: original.data, kind: "pdf", fileKind: "pdf" }, aiId, p.onReplace);
+    p.onRead({ name: original.name, data: original.data, kind: "pdf", fileKind: "pdf" }, aiId);
   return (
     <>
       <ReceiptAiBox info={info} ai={ai} busy={busy} disabled={p.disabled} onRead={(aiId) => void read(aiId)} />

@@ -7,6 +7,7 @@ import { h, render } from "preact";
 import { ReceiptSession, runHint } from "../src/receiptSession";
 import { Store } from "../src/runStore";
 import { ReceiptsPage } from "../src/ui/receiptsPage";
+import { GENERIC_PARSER } from "../src/receipts/genericLayout";
 import type { ReceiptsApi } from "../src/ui/receiptsUi";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import type { ReadOutcome, ReceiptDraft } from "../src/receiptsService";
@@ -245,5 +246,66 @@ describe("a finished piece of work", () => {
     expect(s.get().step.kind).toBe("import");
     await show(s, api());
     expect(g.root.querySelector(".rz-bon-folge-ende")).toBeNull();
+  });
+});
+
+describe("the review keeps what the user did", () => {
+  const lines = () => g.root.querySelectorAll("li.rz-bon-zeile").length;
+  it("shows the corrected receipt again after the page was left and shown again", async () => {
+    const s = new ReceiptSession();
+    const a = api({ readFile: vi.fn(async () => ({ ok: true as const, draft: draft() })) });
+    await show(s, a, ["a.pdf", "b.pdf"]);
+    await flush();
+    const before = lines();
+    await act(async () => void g.root.querySelector<HTMLButtonElement>('button[aria-label^="Remove line"]')!.click());
+    expect(lines()).toBe(before - 1);
+    await leave();
+    await show(s, a);
+    await flush();
+    expect(lines()).toBe(before - 1);
+    // The leave logic knows the receipt was corrected: Skip asks before it throws the corrections away.
+    await tap("Skip");
+    expect(head()).toContain("Receipt 1 of 2");
+  });
+});
+
+describe("the AI read of the same file in a review", () => {
+  const again = (): ReceiptDraft => {
+    const d = draft();
+    return {
+      ...d,
+      source: "pdf",
+      receipt: { ...d.receipt, parser: GENERIC_PARSER, totalCents: d.receipt.totalCents + 100 },
+      original: { name: "a.pdf", data: new ArrayBuffer(4), kind: "pdf" },
+    };
+  };
+  it("is still shown as running after the page came back, a second click is not possible, and the answer lands on its receipt", async () => {
+    const s = new ReceiptSession();
+    const wait = later<ReadOutcome>();
+    const a = api({
+      readFile: vi.fn(async () => ({ ok: true as const, draft: again() })),
+      readWithAi: vi.fn<ReceiptsApi["readWithAi"]>(() => wait.promise),
+    });
+    await show(s, a, ["a.pdf", "b.pdf"]);
+    await flush();
+    await tap("Read with my AI");
+    expect(btn("Skip")!.disabled).toBe(true);
+    await leave();
+    await show(s, a);
+    await flush();
+    expect(btn("Skip")!.disabled).toBe(true);
+    expect(btn("Read with my AI")?.disabled ?? true).toBe(true);
+    await s.readAgain(
+      a,
+      s.run.state.phase.kind === "review" ? s.run.state.phase.draft : again(),
+      { name: "a.pdf", data: new ArrayBuffer(4), kind: "pdf", fileKind: "pdf" },
+      undefined,
+      () => undefined,
+    );
+    expect(a.readWithAi).toHaveBeenCalledTimes(1);
+    await act(async () => wait.done({ ok: true, draft: draft() }));
+    await flush();
+    expect(head()).toContain("Receipt 1 of 2");
+    expect(btn("Skip")!.disabled).toBe(false);
   });
 });

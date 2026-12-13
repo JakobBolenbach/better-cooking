@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The review with reading rows and a one-line head that open their fields (issue #514). Invented receipt only.
+import { ReceiptSession } from "../src/receiptSession";
 import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { readFileSync } from "node:fs";
@@ -64,7 +65,12 @@ async function mount(r: Receipt, over: Partial<ReceiptsApi> = {}) {
   const lv = leave();
   const onSaved = vi.fn();
   g.root.classList.add("rz-app");
-  await act(() => render(h(ReceiptReview, { draft, api, onSaved, leave: lv, onReplace: () => undefined }), g.root));
+  await act(() =>
+    render(
+      h(ReceiptReview, { draft, api, session: new ReceiptSession(), onSaved, leave: lv, onReplace: () => undefined }),
+      g.root,
+    ),
+  );
   return { save, lv, onSaved };
 }
 const rows = () => [...g.root.querySelectorAll<HTMLButtonElement>("button.rz-bon-lesen")];

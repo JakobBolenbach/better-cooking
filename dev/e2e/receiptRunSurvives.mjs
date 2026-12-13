@@ -55,6 +55,15 @@ export async function checkReceiptRunSurvives({ page, shot, view }) {
     await wait("(reading receipt|liest Bon) [12] (of|von) 3|(waiting for your review|warten auf deine)", hint);
     await page.locator(hint).scrollIntoViewIfNeeded();
     await shot("receipts-run-hint");
+    // The purchase history, which leads to the page too, says it as well.
+    await page.evaluate(() => app.plugins.plugins["better-cooking"].open({ page: "receiptHistory" }));
+    await wait(
+      "(reading receipt|liest Bon) [123] (of|von) 3|(waiting for your review|warten auf deine)",
+      `${view} .rz-bon-ziel`,
+    );
+    await shot("receipts-run-hint-history");
+    await page.evaluate(() => app.plugins.plugins["better-cooking"].open({ page: "settings" }));
+    await page.locator(`${view} [data-row="shopping"]`).click();
     await page.waitForTimeout(3000);
     await page
       .locator(`${view} .rz-bon-wahl .rz-knopf`)
