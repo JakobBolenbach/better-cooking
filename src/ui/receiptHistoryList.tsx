@@ -3,17 +3,13 @@
 import { useMemo } from "preact/hooks";
 import { locale, tr } from "../i18n";
 import { shortDate } from "../mealPlan";
-import { purchasesOf, type HistoryReceipt } from "../receiptHistory";
+import { crowdedKeys, purchasesOf, type HistoryReceipt } from "../receiptHistory";
 import { euro } from "./receiptHistoryParts";
 
 export function PurchaseList(p: { receipts: readonly HistoryReceipt[]; year: number; onOpen: (path: string) => void }) {
   const rows = useMemo(() => purchasesOf(p.receipts, p.year), [p.receipts, p.year]);
   // Two purchases of one store on one day are told apart by the time.
-  const crowded = useMemo(() => {
-    const seen = new Map<string, number>();
-    for (const r of rows) seen.set(`${r.date}\n${r.chain}`, (seen.get(`${r.date}\n${r.chain}`) ?? 0) + 1);
-    return new Set([...seen].filter(([, n]) => n > 1).map(([k]) => k));
-  }, [rows]);
+  const crowded = useMemo(() => crowdedKeys(rows), [rows]);
   return (
     <section class="rz-vl-gruppe" aria-label={tr("receiptHistoryList")}>
       <h2 class="rz-h2">{tr("receiptHistoryList")}</h2>

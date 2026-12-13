@@ -10,6 +10,8 @@ import { DropOverlay, useDrop } from "./receiptDropArea";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { Notices } from "./receiptHistoryParts";
 import { HistoryEmpty, HistorySum } from "./receiptHistorySum";
+import { useHistoryItems } from "./receiptItemNav";
+import { ItemView } from "./receiptItemView";
 import type { ReceiptHistoryApi } from "./receiptHistoryUi";
 
 /** The notes read so far, whether their tables are in, and how far the reading is. */
@@ -64,7 +66,10 @@ export function ReceiptHistoryPage(p: {
   receiptsHint?: string;
   /** Desktop only: a receipt file dropped on this page opens the import with it (the same `drop` as of the import step). */
   drop?: ReceiptsApi["drop"];
+  /** Esc in the view of an item goes back to the history; the page tells the App how. */
+  registerBack?: (back: (() => void) | null) => void;
   /** The year to start on (the preview only). */ startYear?: number;
+  /** The item to open at once (the preview only), by its key. */ startItem?: string;
 }) {
   const { notes, tables, progress } = useHistory(p.api);
   const [dropMessage, setDropMessage] = useState("");
@@ -75,6 +80,7 @@ export function ReceiptHistoryPage(p: {
     if (drop.over) setDropMessage("");
   }, [drop.over]);
   const lang = locale();
+  const it = useHistoryItems({ notes, tables, root: drop.ref, registerBack: p.registerBack, start: p.startItem });
   const years = useMemo(() => (notes ? yearsOf(notes.receipts) : []), [notes]);
   const [picked, setPicked] = useState<number | undefined>(p.startYear);
   // A year picked and gone after a reload (its receipts deleted or moved) is dropped.
@@ -93,38 +99,57 @@ export function ReceiptHistoryPage(p: {
       )}
     </div>
   );
+  // A refused drop says so under the title, in the history and in the view of an item alike.
+  const notice = dropMessage && (
+    <p class="rz-hinweis rz-hinweis-warn" role="alert">
+      <Icon n="warnung" large={16} />
+      {dropMessage}
+    </p>
+  );
   return (
     <div class="rz-uebersicht rz-seite-schmal rz-bon-seite rz-bon-ziel" ref={drop.ref} {...drop.handlers}>
       {drop.over && <DropOverlay />}
-      <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
-      {dropMessage && (
-        <p class="rz-hinweis rz-hinweis-warn" role="alert">
-          <Icon n="warnung" large={16} />
-          {dropMessage}
-        </p>
-      )}
-      <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
-      {add}
-      {!notes && (
-        <p class="rz-leise" role="status">
-          {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
-        </p>
-      )}
-      {notes && notes.receipts.length === 0 && <HistoryEmpty />}
-      {notes && sum && (
-        <HistorySum
-          notes={notes}
-          sum={sum}
-          years={years}
-          onPick={setPicked}
-          tables={tables}
-          progress={progress}
+      {it.item ? (
+        <ItemView
+          item={it.item}
           lang={lang}
-          now={new Date()}
+          onBack={it.close}
+          backLabel={tr("pageReceiptHistory")}
           onOpen={p.api.openNote}
+          notice={notice}
         />
+      ) : (
+        <>
+          <PageTitle title={tr("pageReceiptHistory")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
+          {notice}
+          <p class="rz-ue-info">{tr("receiptHistoryIntro")}</p>
+          {add}
+          {!notes && (
+            <p class="rz-leise" role="status">
+              {progress ? tr("receiptHistoryReading", { read: progress.read, of: progress.of }) : tr("receiptsReading")}
+            </p>
+          )}
+          {notes && notes.receipts.length === 0 && <HistoryEmpty />}
+          {notes && sum && (
+            <HistorySum
+              notes={notes}
+              sum={sum}
+              years={years}
+              onPick={setPicked}
+              tables={tables}
+              progress={progress}
+              lang={lang}
+              now={new Date()}
+              onOpen={p.api.openNote}
+              items={it.items}
+              query={it.query}
+              onQuery={it.setQuery}
+              onItem={it.open}
+            />
+          )}
+          {notes && <Notices notes={notes} onOpen={p.api.openNote} />}
+        </>
       )}
-      {notes && <Notices notes={notes} onOpen={p.api.openNote} />}
     </div>
   );
 }
