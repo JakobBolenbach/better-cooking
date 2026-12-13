@@ -24,8 +24,43 @@ const putPicture = (page) =>
     }
   });
 
+/** What a Ctrl+V needs, for the log and for the wait: the window has the focus, the page's tab is in front, the paste listener is bound (it marks the page root), no dialog is open, and the focus is where the check put it. */
+const readiness = (page, focusSel) =>
+  page.evaluate(
+    ([sel, focusSel]) => {
+      const leaf = document.querySelector(sel);
+      const want = focusSel ? document.querySelector(focusSel) : null;
+      return {
+        window: document.hasFocus(),
+        front: !!leaf?.closest(".workspace-leaf")?.classList.contains("mod-active"),
+        bound: !!leaf?.querySelector(".rz-bon-seite-fokus"),
+        dialog: !!document.querySelector(".modal-container, .rz-fenster-grund"),
+        focus: want ? document.activeElement === want : true,
+      };
+    },
+    [VIEW, focusSel],
+  );
+const isReady = (r) => r.window && r.front && r.bound && !r.dialog && r.focus;
+
+/**
+ * Waits until the real key can reach the page: a script's focus() on an element gives an unfocused window no focus (a window has none right after a popout
+ * window closed, as in a first run), so the window is brought to the front and the conditions are polled, never a fixed sleep (#598).
+ */
+async function untilReady(page, focusSel) {
+  await page.bringToFront();
+  const deadline = Date.now() + 10000;
+  let r = await readiness(page, focusSel);
+  while (!isReady(r) && Date.now() < deadline) {
+    await page.waitForTimeout(50);
+    r = await readiness(page, focusSel);
+  }
+  return r;
+}
+
 /** The real Ctrl+V now; whether the page took the picture within a few seconds. */
-async function keyTakes(page) {
+async function keyTakes(page, focusSel) {
+  const r = await untilReady(page, focusSel);
+  console.log(`paste: ready for the key: ${JSON.stringify(r)}`);
   await page.keyboard.press("Control+V");
   return page
     .waitForFunction(
@@ -59,12 +94,12 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
   if (!real) problems.push("the picture could not be put on the system clipboard, the paste checks prove nothing");
   const card = page.locator(`${VIEW} .rz-bon-gewaehlt`);
   const zone = page.locator(`${VIEW} .rz-bon-zone`);
-  const taken = async (what, act) => {
+  const taken = async (what, act, focusSel) => {
     await freshImport(page);
     if (TAKEN.test(await importText(page)))
       problems.push(`${what}: the import step says it read a picture before the paste`);
     await act();
-    const ok = real && (await keyTakes(page));
+    const ok = real && (await keyTakes(page, focusSel));
     console.log(
       `paste ${what}: taken ${ok} (paste events: ${JSON.stringify(await page.evaluate(() => window.__pasteSeen))})`,
     );
@@ -99,15 +134,19 @@ export async function checkReceiptPaste({ page, problems, freshImport }) {
     await text();
   });
   // 1c. Focus on the leaf around the page (what Obsidian leaves after a click on the page), not inside it (#537).
-  await taken("with the focus on the leaf around the page", async () => {
-    await page.evaluate((sel) => {
-      const el = document.querySelector(sel);
-      el.tabIndex = -1;
-      el.focus();
-    }, VIEW);
-    if (!(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW)))
-      problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
-  });
+  await taken(
+    "with the focus on the leaf around the page",
+    async () => {
+      await page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        el.tabIndex = -1;
+        el.focus();
+      }, VIEW);
+      if (!(await page.evaluate((sel) => document.activeElement === document.querySelector(sel), VIEW)))
+        problems.push("the focus could not be put on the leaf around the page, the check proves nothing");
+    },
+    VIEW,
+  );
   // 1d. The paste event swallowed before the page sees it (as where the platform raises none): only the key fallback can take the picture (#548).
   await freshImport(page);
   await page.evaluate(() => {
