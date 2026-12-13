@@ -434,6 +434,32 @@ async function readReceiptText(ctx) {
   await readReceiptPdf({ page });
 }
 
+/** The section "Items" of the history (ADR 0014 part 10): the list has rows, a tap opens one item with its purchases (each opens a receipt note), the back button leads to the history again and the focus is on the row. */
+async function checkReceiptItems({ page, shot, view }) {
+  const rows = page.locator(`${view} button.rz-art-zeile`);
+  await rows.first().waitFor({ timeout: 15000 });
+  const heading = () => page.locator(`${view} h1`).innerText();
+  const historyTitle = await heading();
+  await rows.first().scrollIntoViewIfNeeded();
+  await shot("receipt-items");
+  const key = await rows.first().getAttribute("data-item");
+  await rows.first().click();
+  await page.locator(`${view} button.rz-art-kauf`).first().waitFor({ timeout: 5000 });
+  if ((await heading()) === historyTitle) throw new Error("the item view still shows the title of the history");
+  if ((await page.locator(`${view} button.rz-vl-bon`).count()) !== 0)
+    throw new Error("the history list is shown in the item view");
+  await shot("receipt-item");
+  await page.locator(`${view} .rz-ue-titelzeile button`).first().click();
+  await page.locator(`${view} button.rz-art-zeile`).first().waitFor({ timeout: 5000 });
+  if ((await heading()) !== historyTitle) throw new Error("back from an item does not show the history");
+  const focused = await page.evaluate(() => {
+    const a = document.activeElement;
+    return a?.getAttribute("data-item") ?? `${a?.tagName}.${a?.className}`;
+  });
+  if (focused !== key) throw new Error(`the focus is not on the item row after back (${focused} instead of ${key})`);
+  console.log("history items: opened and closed", key);
+}
+
 /** The history reads the receipts the steps before saved (marked notes in the vault): it counts the same number of purchases, month and store carry the same sum, and the deposit stands on its own. */
 async function checkReceiptHistory({ page, shot, view }) {
   const marked = await page.evaluate(async () => {
@@ -458,6 +484,7 @@ async function checkReceiptHistory({ page, shot, view }) {
     throw new Error(`the list shows ${await rows.count()} purchases, the vault holds ${marked}`);
   await rows.last().scrollIntoViewIfNeeded();
   await shot("receipt-history-list");
+  await checkReceiptItems({ page, shot, view });
   // The year switch: a receipt of the year before is there for a moment; one tap back shows it (no running month in it), one tap forward is the year again.
   const oldPath = "Privat/Kassenbons/2025/2025-12-04 REWE e2e2025.md";
   await page.evaluate(async (path) => {

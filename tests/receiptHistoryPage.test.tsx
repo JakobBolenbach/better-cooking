@@ -59,7 +59,8 @@ describe("the page Purchase history", () => {
     await mount(a);
     const text = g.root.textContent ?? "";
     expect(text).toContain("2026");
-    expect(g.root.querySelectorAll(".rz-vl-gruppe")).toHaveLength(4);
+    // Month, store, category, purchases and items.
+    expect(g.root.querySelectorAll(".rz-vl-gruppe")).toHaveLength(5);
     expect(g.root.querySelector(".rz-vl-summe strong")?.textContent).toMatch(/15[.,]00/);
     expect(g.root.querySelector(".rz-vl-pfand")).toBeTruthy();
     expect(text).not.toMatch(/99[.,]99/);

@@ -98,6 +98,8 @@ export interface SubPageProps {
   receiptHistory?: ReceiptHistoryApi;
   /** The year the purchase history opens on (the browser preview only). */
   receiptHistoryYear?: number;
+  /** The item the purchase history opens on, by its key (the browser preview only). */
+  receiptHistoryItem?: string;
   /** The review the page "Receipts" opens on (the browser preview only; the plugin starts at the import). */
   receiptsStart?: ReceiptDraft;
   /** The files the page "Receipts" starts a run of several receipts on (the preview only). */
@@ -231,6 +233,8 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         api={p.receiptHistory}
         receiptsHint={p.receiptsHint}
         startYear={p.receiptHistoryYear}
+        startItem={p.receiptHistoryItem}
+        registerBack={p.registerReceiptsBack}
         drop={p.receipts?.drop}
         onImport={
           p.receipts

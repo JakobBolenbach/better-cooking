@@ -72,7 +72,7 @@ export function useAppKeyboard(k: AppKeyboard) {
       storesForm: [page === "stores" && !!k.storesUi.form, () => k.storesUi.setForm(null)],
       cards: [page === "cards" && !!(cardsUi.shown || cardsUi.dialog), cardsUi.close],
       settingsBack: [page === "settings" && !!k.settingsBack, () => k.settingsBack?.()],
-      receiptsBack: [page === "receipts" && !!k.receiptsBack, () => k.receiptsBack?.()],
+      receiptsBack: [(page === "receipts" || page === "receiptHistory") && !!k.receiptsBack, () => k.receiptsBack?.()],
       page: [
         page !== "overview",
         () =>

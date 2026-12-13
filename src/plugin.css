@@ -491,7 +491,9 @@ settings:
     .rz-kk-voll-knopf,
     .rz-near-chip,
     .rz-sp-variante,
-    .rz-vl-bon
+    .rz-vl-bon,
+    .rz-art-zeile,
+    .rz-art-kauf
   ) {
   padding: var(--rz-pad);
 }
@@ -6136,7 +6138,9 @@ settings:
   color: var(--k-tinte);
 }
 /* A purchase of the list: day, store, amount on one line, the whole row is the tap target. */
-.rz-root .rz-vl-bon {
+.rz-root .rz-vl-bon,
+.rz-root .rz-art-zeile,
+.rz-root .rz-art-kauf {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto;
   gap: 12px;
@@ -6153,7 +6157,9 @@ settings:
   text-align: left;
   cursor: pointer;
 }
-.rz-root .rz-vl-bon:hover {
+.rz-root .rz-vl-bon:hover,
+.rz-root .rz-art-zeile:hover,
+.rz-root .rz-art-kauf:hover {
   --rz-bg: var(--k-tief);
 }
 .rz-vl-datum {
@@ -6174,6 +6180,77 @@ settings:
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: left;
+}
+/* The items of the purchase history (part 10): a row of name, count and last unit price; the view of one item with its facts, its course and its purchases. */
+.rz-art-liste {
+  gap: 8px;
+}
+.rz-root .rz-art-zeile {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+}
+.rz-art-preis {
+  grid-column: 1 / -1;
+  color: var(--k-tinte-weich);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rz-art-fakten {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rz-art-fakt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0;
+}
+.rz-art-fakt .rz-leise {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.rz-root .rz-art-kauf {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+}
+.rz-art-detail {
+  grid-column: 2 / -1;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* A small label, not a button: the offer is marked by its word, so colour is not the only sign. */
+.rz-art-angebot {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--k-safran-zart);
+  color: var(--k-safran-tinte);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.rz-art-verlauf {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 72px;
+  color: var(--k-tinte-weich);
+}
+.rz-art-linie {
+  fill: none;
+  stroke: var(--k-linie-stark);
+  stroke-width: 1.5;
+}
+.rz-art-punkt {
+  fill: currentColor;
+}
+.rz-art-ring {
+  fill: var(--k-flaeche);
+  stroke: var(--k-safran-tinte);
+  stroke-width: 2;
 }
 /* The drop zone of the import step (desktop, always there) and the overlay of the purchase history while a file is dragged over it. */
 .rz-bon-import,

@@ -1,6 +1,7 @@
 // Preview of the page "Purchase history" (ADR 0014): ?verlauf=1 shows a year of invented receipts (verlauf=leer: none, verlauf=hinweise: a currency, a
-// broken date, a receipt in two places and a possible double, verlauf=lade: the tables are still being read, verlauf=lesen: the fields are still being read). The sums are the real ones
+// broken date, a receipt in two places and a possible double, verlauf=lade: the tables are still being read, verlauf=lesen: the fields are still being read, verlauf=artikel: the view of one item (Milch) is open). The sums are the real ones
 // (src/receiptHistory.ts); every receipt here is invented, nothing is read or written.
+import { ingredientKey } from "../src/ingredientKey";
 import { readHistory } from "../src/receiptHistory";
 import type { ReceiptEntry, ReceiptFields } from "../src/receiptIndex";
 import type { ReceiptLine } from "../src/receipts/types";
@@ -39,8 +40,39 @@ const BASKETS: ReceiptLine[][] = [
   ],
 ];
 
+/** The prices of a few items move from receipt to receipt, so the item views have a course to show (invented numbers). */
+function vary(l: ReceiptLine, i: number): ReceiptLine {
+  const offer = i % 5 === 0;
+  if (l.item === "Milch")
+    return L(l.name, 99 + (i % 4) * 10 - (offer ? 20 : 0), {
+      item: "Milch",
+      pack: "1 l",
+      kind: offer ? "offer" : "regular",
+    });
+  if (l.item === "Haferdrink")
+    return L(l.name, 2 * (109 + (i % 3) * 10), {
+      item: "Haferdrink",
+      qty: 2,
+      unit: "Stk",
+      pack: "1 l",
+      kind: "regular",
+    });
+  if (l.item === "Bananen") {
+    const perKg = 189 + (i % 3) * 10;
+    return L(l.name, Math.round(perKg * 0.8), {
+      item: "Bananen",
+      qty: 0.8,
+      unit: "kg",
+      unitCents: perKg,
+      kind: "regular",
+    });
+  }
+  if (l.item === "Kiwi") return L(l.name, 4 * 79, { item: "Kiwi", qty: 4, unit: "Stk", unitCents: 79 });
+  return l;
+}
+
 function entry(path: string, date: string, chain: string, i: number, o: Partial<ReceiptFields> = {}): ReceiptEntry {
-  const lines = BASKETS[i % BASKETS.length];
+  const lines = BASKETS[i % BASKETS.length].map((l) => vary(l, i));
   const cents = lines.reduce((s, l) => s + (l.totalCents ?? 0) + (l.depositCents ?? 0), 0);
   const deposit = lines.reduce((s, l) => s + (l.depositCents ?? 0), 0);
   return {
@@ -99,6 +131,10 @@ function entries(mode: string | null): ReceiptEntry[] {
   }
   return out;
 }
+
+/** The item the preview opens at once for ?verlauf=artikel (its key is the one of the shopping list). */
+export const previewHistoryItem = (mode: string | null): string | undefined =>
+  mode === "artikel" ? ingredientKey("Milch") : undefined;
 
 export function previewReceiptHistory(o: { mode: string | null }): ReceiptHistoryApi {
   const notes = readHistory(entries(o.mode));

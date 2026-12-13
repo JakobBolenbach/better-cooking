@@ -1,8 +1,10 @@
 // The body of the page "Purchase history" (src/ui/receiptHistoryPage.tsx): the empty state, and the year with its switch, total, charts, deposit and list. View only, no Obsidian.
 import { tr } from "../i18n";
 import { type HistoryNotes, type YearSummary } from "../receiptHistory";
+import type { HistoryItem } from "../receiptItems";
 import { Icon } from "./icons";
 import { PurchaseList } from "./receiptHistoryList";
+import { ItemList } from "./receiptItemList";
 import { Bars, euro, type BarRow } from "./receiptHistoryParts";
 import { AISLE_LABEL } from "./shoppingAisles";
 import { Stepper } from "./stepper";
@@ -51,6 +53,9 @@ export function HistorySum(p: {
   lang: string;
   now: Date;
   onOpen: (path: string) => void;
+  /** The items of all years (empty until the tables are read) and the opener of one by its key. */
+  items: readonly HistoryItem[];
+  onItem: (key: string) => void;
 }) {
   const { sum, lang } = p;
   const monthName = (i: number) => new Intl.DateTimeFormat(lang, { month: "long" }).format(new Date(2026, i, 1));
@@ -99,6 +104,7 @@ export function HistorySum(p: {
         </p>
       )}
       <PurchaseList receipts={p.notes.receipts} year={sum.year} onOpen={p.onOpen} />
+      {p.tables && <ItemList items={p.items} year={sum.year} lang={lang} onOpen={p.onItem} />}
     </>
   );
 }
