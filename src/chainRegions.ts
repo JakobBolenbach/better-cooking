@@ -52,8 +52,7 @@ export function regionOfStop(
 
 /**
  * Does the run of a chain read the national flyer because the region of its market is unknown (ADR 0012 "One chain, one flyer", owner answer E1 of
- * 05.12.2026)? It asks the target the run uses (src/chainUse.ts `chainTargets`: the used stop nearest to the place), so the plan and the Stores page
- * say the same. A target without a market (no Lidl stop in use, or none with Lidl's own id) has no question.
+ * 05.12.2026)? It asks the target the run uses (src/chainUse.ts `chainTargets`: the used stop nearest to the place, or the one the plan visits when the offers are due, #628), so the plan says what the run does; the Stores page's hint asks the nearest-first one. A target without a market (no Lidl stop in use, or none with Lidl's own id) has no question.
  */
 export const lidlRegionUnknown = (target: Pick<ChainTarget, "market"> | undefined): boolean =>
   !!target?.market && !hasOfferRegion(target.market.region);

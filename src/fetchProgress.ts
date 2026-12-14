@@ -55,6 +55,8 @@ export interface RunRequest {
   flyer?: string;
   /** An automatic try (the user opened the shopping plan): only the stores that may be asked, the smaller regular budget, no summary line for the others. */
   auto?: boolean;
+  /** The stop ids the plan the user sees visits, by chain id (src/visitedMarkets.ts `visitedFrom`): the markets the run asks (ADR 0012 D1, #628). Unset: the default plan's. */
+  visited?: Record<string, string>;
 }
 
 /** What the small documents say before a big download: its size (and whether it is the second try of the day), or why nothing is offered. */
@@ -76,7 +78,13 @@ export interface PricesApi {
   /** A big file is closed for today on this device by an answer (a body, a refusal, a body over the cap, or two transfers without an answer): it is read again tomorrow, not today. */
   largeClosed?(): boolean;
   /** Reads the small documents of the big download of one store (Lidl's overview and flyer JSON) and gives the size the question names, with the store and the flyer. Nothing big is requested. */
-  largeSize?(store: string): Promise<LargeSize>;
+  largeSize?(store: string, visited?: Record<string, string>): Promise<LargeSize>;
+  /** The stop ids the default plan visits by chain id, for a page that has no plan of its own (the Stores page): the same ones a run without `RunRequest.visited` asks. Unset: none. */
+  visited?(
+    shoppingText: string,
+    storesText: string,
+    catalogs?: Record<string, string | undefined>,
+  ): Record<string, string>;
   cancel(): void;
   /** The first-run notice of this device was confirmed. */
   confirmed(): boolean;

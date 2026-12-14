@@ -13,6 +13,7 @@ import { wantedOf } from "./fetchPlan";
 import type { FetchState, RunRequest } from "./fetchProgress";
 import type { FetchHost } from "./fetchPricesService";
 import { ledgerOver } from "./largeBudget";
+import { visitedOf } from "./fetchVisited";
 import { referenceItems, referenceTarget } from "./fetchReference";
 import { shopItemsFromList } from "./shopPlanItems";
 import { parseProductChoices } from "./productChoices";
@@ -61,6 +62,7 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
     request.force === true,
     searches,
     foundRegionsOfText(host.searchRecord?.(), storesText),
+    visitedOf(host, request.visited, shopping, storesText, texts, day),
   );
   const states = request.large === undefined ? undefined : largeStatesOf(texts, largeTries, day);
   let targets = targetsForRun(all, request.large, states);

@@ -5,8 +5,8 @@ import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
-import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
-import { lacking as lackingOf, nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
+import { shopSettingsOf } from "../shopPlanItems";
+import { lacking as lackingOf, nothingPriced, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
 import type { MigrateApi } from "../migrateService";
@@ -20,6 +20,7 @@ import { Missing, Notes, StoreSections, Total, type PlanChoice } from "./shopPla
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
 import { useChoice } from "./useChoice";
+import { usePlanData } from "./usePlanData";
 import { PlanVariants } from "./shopPlanVariants";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
@@ -157,42 +158,26 @@ export function ShopPlanPage(p: {
   /** A notice about two notes for the Stores note, shown under the title. */
   conflict?: ComponentChildren;
 }) {
-  const { mode, picked } = p.ui;
+  const { mode } = p.ui;
   const today = todayIso();
   const settings = shopSettingsOf(p.settings);
-  const input = useMemo(
-    () =>
-      planInput(p.shopping, p.stores, {
-        catalogs: p.catalogs ?? {},
-        today,
-        includeAppOnly: settings.includeAppOnly,
-        searchRecord: p.searchRecord,
-      }),
-    [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly, JSON.stringify(p.searchRecord ?? null)],
-  );
-  const { rejected, undo, choose } = useChoice(p.onEdit);
-  const ids = input.stores.map((s) => s.id);
-  // Until the user ticks, every store is used; a store that is gone from the note is dropped.
-  const chosen = (picked ?? ids).filter((id) => ids.includes(id));
-  const empty = planEmpty(input);
-  const none = mode === "chosen" && chosen.length === 0;
   const reference = referenceFlags({ ...p, today });
-  const key = JSON.stringify([settings, today, mode, chosen, reference, p.ui.storeCount ?? null]);
-  const view = useMemo(() => {
-    if (empty || none) return null;
-    const req = {
-      today,
-      mode,
-      chosen,
-      settings,
-      reference,
-      ...(p.ui.storeCount ? { storeCount: p.ui.storeCount } : {}),
-    };
-    return planView(runPlan(input, req), input, req);
-  }, [input, key]);
+  const { input, chosen, empty, view, visited } = usePlanData({
+    shopping: p.shopping,
+    stores: p.stores,
+    catalogs: p.catalogs ?? {},
+    searchRecord: p.searchRecord,
+    today,
+    settings,
+    mode,
+    picked: p.ui.picked,
+    storeCount: p.ui.storeCount,
+    reference,
+  });
+  const { rejected, undo, choose } = useChoice(p.onEdit);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
-  const sources = useSourcesNote({ ...p, today }, reference, input, view?.sources, empty);
+  const sources = useSourcesNote({ ...p, today, visited }, reference, input, view?.sources, empty);
   const missing = lackingOf(input);
   const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
@@ -208,6 +193,7 @@ export function ShopPlanPage(p: {
           api={p.prices}
           stores={p.stores}
           catalogs={p.catalogs}
+          visited={visited}
           onPlace={p.onNear ?? p.onStores}
           openBack={sources.bar.openBack}
           onAnswer={sources.bar.onAnswer}
