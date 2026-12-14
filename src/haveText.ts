@@ -31,21 +31,19 @@ import {
   AS_LITTLE,
   ABBREVIATION,
   LATIN,
-  JOIN,
   HAS_JOIN,
-  ADDS,
-  ADDS_LEAD,
   RESET,
   GONE_LEAD,
 } from "./haveWords";
 import {
-  cutFurther,
   isAlsoPiece,
+  isRelative,
   kindOf,
   markPlace,
   nameIn,
   opensCarry,
-  takesCarry,
+  runOut,
+  slotsOf,
   tokensOf,
   wordOf,
 } from "./haveName";
@@ -141,26 +139,23 @@ function dropGone(out: Piece[], start: number, text: string, k: ReturnType<typeo
  * what "mit"/"with" names, and the plain pieces and wishes after it, are at home, until a negation, a need or a "gone"
  * ends it.
  */
-function clausePieces(clause: string, out: Piece[]): void {
+function clausePieces(clause: string, out: Piece[], resetAfter: boolean): void {
   const start = out.length;
   const asking = QUESTION.test(clause);
   let carry = false;
-  // A missing, needed or gone piece without a name: its effect goes to the next piece only ("Was fehlt, sind Eier").
-  let hold = false;
-  // The piece before was taken by `hold`: an "und" addition to it is taken too ("Was alle ist, Milch und Eier").
-  let held = false;
   let withOpen = false;
-  const parts = cutFurther(clause).split(JOIN);
-  for (let n = 0; n < parts.length; n += 2) {
-    // "Eier, Milch, und Butter" (comma before "und", as dictated or in English): the "und" word is no part of the name.
-    const lead = ADDS_LEAD.exec(parts[n]);
-    const text = lead ? parts[n].slice(lead[0].length) : parts[n];
-    const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
-    const k = kindOf(text);
+  const slots = slotsOf(clause);
+  // Slots that a missing, needed or gone piece without a name before them takes (`runOut`).
+  const taken = slots.map(() => false);
+  for (const [n, s] of slots.entries()) {
+    const { text, joined, named, k } = s;
     const { kind, at, possession, stated } = k;
-    const named = nameIn(text) !== "";
-    if (kind === "after" && !named && !k.summary) dropLastNamed(out);
-    else if (kind === "after" || kind === "missing") dropGone(out, start, text, k, joined);
+    const opens = opensCarry(s);
+    if (opens) runOut(slots, n, resetAfter).forEach((t, m) => (taken[m] ||= t));
+    // "Ich habe Reis, was alle ist, sind Eier": a relative opener takes nothing back.
+    if (kind === "after" && !named && !k.summary) {
+      if (!(opens && isRelative(text))) dropLastNamed(out);
+    } else if (kind === "after" || kind === "missing") dropGone(out, start, text, k, joined);
     const withAt = asking && WITH_WORD.test(` ${text} `) && (kind === "want" || kind === "plain");
     if (withAt) withOpen = true;
     const piece = { possession, stated, joined };
@@ -177,31 +172,21 @@ function clausePieces(clause: string, out: Piece[]): void {
     } else if (kind === "plain") {
       if (possession) carry = false;
       // "Die Eier sind alle, die Milch auch": a name with "auch"/"too" follows the statement before it.
-      const follows = isAlsoPiece(text) && out.length > start && out[out.length - 1].out;
-      const takes: boolean = named && ((hold && takesCarry(text)) || (held && joined));
-      out.push({ text, out: carry || follows || takes, ...piece });
-      if (named) {
-        held = takes;
-        hold = false;
-      }
-      continue;
+      const follows = isAlsoPiece(s) && out.length > start && out[out.length - 1].out;
+      out.push({ text, out: carry || follows || taken[n], ...piece });
     } else {
       withOpen = false;
       out.push({ text, out: true, ...piece });
       if (kind !== "after") carry = named || (possession && !k.much);
-      hold = opensCarry(text, k);
-      held = false;
-      continue;
     }
-    hold = false;
-    held = false;
   }
 }
 
 /** The pieces of a sentence in order, each marked as out or not. */
 function piecesOf(sentence: string): Piece[] {
   const all: Piece[] = [];
-  for (const clause of sentence.split(RESET)) clausePieces(clause, all);
+  const clauses = sentence.split(RESET);
+  clauses.forEach((clause, i) => clausePieces(clause, all, i < clauses.length - 1));
   return all;
 }
 

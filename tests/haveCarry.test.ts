@@ -37,10 +37,37 @@ describe("a piece without a name carries to the next piece", () => {
     expect(haveItems(text)).toEqual([]);
   });
 
-  it("goes only to the next piece", () => {
+  it("covers the whole run of names, commas and und alike", () => {
+    expect(haveItems("Was mir fehlt, sind Eier, Milch und Butter")).toEqual([]);
+    expect(haveItems("Was fehlt, Eier, Milch, Butter")).toEqual([]);
     expect(haveItems("Was fehlt, sind Eier, Butter habe ich")).toEqual(["Butter"]);
-    expect(haveItems("Was fehlt, Eier, Milch")).toEqual(["Milch"]);
     expect(lower(haveItems("What's missing is eggs, I have milk"))).toEqual(["milk"]);
+  });
+
+  it("reads a run that ends in a statement of having as there", () => {
+    expect(haveItems("Ich muss einkaufen, Reis und Nudeln sind noch übrig")).toEqual(["Reis", "Nudeln"]);
+    expect(haveItems("Ich brauche was, Eier und Milch habe ich")).toEqual(["Eier", "Milch"]);
+    expect(lower(haveItems("I need to shop, eggs and milk are still there"))).toEqual(["eggs", "milk"]);
+  });
+
+  it("ends at a piece with a verb of having without a name", () => {
+    expect(haveItems("Was ich brauche, hab ich da, Eier und Milch")).toEqual(["Eier", "Milch"]);
+  });
+
+  it.each(["What's gone, eggs", "What's out, milk", "What we ran out of, milk and eggs", "What's missing, eggs"])(
+    "reads what's and ran out of as openers: %s",
+    (text) => {
+      expect(haveItems(text)).toEqual([]);
+    },
+  );
+
+  it("does not take a last piece that ends at aber", () => {
+    expect(haveItems("Ich muss einkaufen, Reis ist aber noch da")).toEqual(["Reis"]);
+  });
+
+  it("does not take back what stands before a relative opener", () => {
+    expect(haveItems("Ich habe Reis, was alle ist, sind Eier")).toEqual(["Reis"]);
+    expect(haveItems("Reis, das ist alle")).toEqual([]);
   });
 
   it("does not take a statement that says it is there", () => {
@@ -80,6 +107,10 @@ describe("a name with auch/too follows the statement before it", () => {
     "Eggs are gone, milk also",
     "Eggs are gone, milk as well",
     "Ich habe keine Eier, Milch auch",
+    "Die Eier sind alle, auch die Milch",
+    "Die Eier sind alle, die Milch auch schon",
+    "Die Eier sind alle, die Milch ebenso",
+    "Die Eier sind alle, die Milch genauso",
   ])("gone stays gone: %s", (text) => {
     expect(haveItems(text)).toEqual([]);
   });

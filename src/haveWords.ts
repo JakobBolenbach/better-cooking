@@ -85,7 +85,21 @@ export const SENTENCE = folded(
   ["i", "ive", "im", "we", "you", "have", "has", "had", "got", "still", "left", "leftover", "leftovers", "remaining"],
   ["over", "there", "theres", "is", "are", "was", "were", "it", "its", "just", "only", "maybe", "perhaps"],
   ["um", "uh", "well", "yes", "please", "recipe", "recipes", "idea", "ideas", "today", "tonight", "dinner", "lunch"],
-  ["something", "anything", "what", "home", "fridge", "pantry", "cupboard", "kitchen", "now", "right"],
+  [
+    "something",
+    "anything",
+    "what",
+    "whats",
+    "shop",
+    "shopping",
+    "home",
+    "fridge",
+    "pantry",
+    "cupboard",
+    "kitchen",
+    "now",
+    "right",
+  ],
   ["currently", "took", "take", "seit", "bei", "since", "yesterday", "gestern", "wieder", ...TRAILING],
 );
 
@@ -146,11 +160,11 @@ export const STATING = folded(
 );
 /** Words that close a statement after its marker without naming anything: "Milch fehlt mir", "the milk is gone too". */
 export const CLOSERS = folded(
-  ["mir", "uns", "auch", "ebenfalls", "komplett", "leider", "völlig"],
+  ["mir", "uns", "auch", "komplett", "leider", "völlig"],
   ["me", "us", "too", "also", "completely", "totally", "unfortunately"],
 );
 /** The words of an elliptic addition ("die Milch auch", "the milk too", "the milk as well"): the piece follows the statement before it. */
-export const ALSO = folded(["auch", "ebenfalls"], ["too", "also", "well"]);
+export const ALSO = folded(["auch", "ebenfalls", "ebenso", "genauso"], ["too", "also", "well"]);
 /** "ist"/"is": a "gone" with one is about the one name before it ("Milch ist alle"), not about a list ("Eier und Milch sind alle"). */
 export const BEING_SINGULAR = folded(["ist", "war"], ["is", "was"]);
 /** Words of an amount that make a negation say nothing about a name ("nicht viel", "not much"). */

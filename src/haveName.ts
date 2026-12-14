@@ -21,6 +21,7 @@ import {
   MARKERS,
   SENTENCE,
   CLOSERS,
+  TRAILING,
   ALSO,
   AMOUNT,
   UNIT_WORDS,
@@ -30,6 +31,8 @@ import {
   DETERMINERS,
   GONE_LEAD,
   JOIN,
+  ADDS,
+  ADDS_LEAD,
   FURTHER_CUT,
   PLACE_MARK,
   PLACE,
@@ -135,32 +138,98 @@ export function nameIn(text: string, stopAtMarker = false): string {
   return kept.join(" ");
 }
 
-/** Is the piece only a name with "auch"/"ebenfalls"/"too"/"also"/"as well" at its end ("die Milch auch")? Then it follows the statement before it. */
-export function isAlsoPiece(text: string): boolean {
-  const words = tokensOf(text).map(wordOf).filter(Boolean);
+/** A piece of a clause with what is read from it once: the text, its kind (`kindOf`), whether it has a name and whether an "und" joined it. */
+export interface Slot {
+  text: string;
+  k: ReturnType<typeof kindOf>;
+  named: boolean;
+  joined: boolean;
+}
+
+/** The pieces of a clause as slots; "Eier, Milch, und Butter" (comma before "und"): the "und" word is no part of the name. */
+export function slotsOf(clause: string): Slot[] {
+  const parts = cutFurther(clause).split(JOIN);
+  const slots: Slot[] = [];
+  for (let n = 0; n < parts.length; n += 2) {
+    const lead = ADDS_LEAD.exec(parts[n]);
+    const text = lead ? parts[n].slice(lead[0].length) : parts[n];
+    const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
+    slots.push({ text, k: kindOf(text), named: nameIn(text) !== "", joined });
+  }
+  return slots;
+}
+
+const hasStating = (text: string) => tokensOf(text).some((t) => STATING.has(wordOf(t)));
+
+/**
+ * Is the slot only a name with "auch"/"ebenfalls"/"too"/"also"/"as well" in front or at its end ("die Milch auch",
+ * "auch die Milch", "die Milch auch schon")? Then it follows the statement before it. Known limit: "aber auch" is a cut
+ * and starts a clause of its own, so "Eier sind alle, aber Milch auch" is not read here.
+ */
+export function isAlsoPiece(s: Slot): boolean {
+  if (s.k.kind !== "plain" || s.k.possession || s.k.stated || !s.named) return false;
+  const words = tokensOf(s.text).map(wordOf).filter(Boolean);
+  while (words.length > 1 && (TRAILING.has(words[words.length - 1]) || CLOSERS.has(words[words.length - 1]))) {
+    if (ALSO.has(words[words.length - 1])) break;
+    words.pop();
+  }
   const last = words[words.length - 1] ?? "";
   const alsoEnd = ALSO.has(last) && (last !== "well" || words[words.length - 2] === "as");
-  const k = kindOf(text);
-  return alsoEnd && k.kind === "plain" && !k.possession && !k.stated && nameIn(text) !== "";
+  return alsoEnd || ALSO.has(words[0]);
 }
 
 /**
  * A missing, needed or gone piece without a name and without a negation word ("Was fehlt", "Was ich brauche", "Was alle
- * ist", "what's missing"): what it says goes on to the next piece, if that is a plain name (`takesCarry`).
+ * ist", "what's missing", "ich muss einkaufen") opens a carry (`runOut`). "Nonemore" (from "ran out of") is no negation word
+ * here: "What we ran out of, milk" opens it.
  */
-export function opensCarry(text: string, k: ReturnType<typeof kindOf>): boolean {
-  if (k.possession || k.summary || !["not", "missing", "after"].includes(k.kind)) return false;
-  return nameIn(text) === "" && !tokensOf(text).some((t) => NEGATORS.has(wordOf(t)));
+export function opensCarry(s: Slot): boolean {
+  const { k } = s;
+  if (k.possession || k.summary || !["not", "missing", "after"].includes(k.kind) || s.named) return false;
+  return !tokensOf(s.text).some((t) => NEGATORS.has(wordOf(t)) && wordOf(t) !== "nonemore");
 }
 
+/** A relative opener ("Was alle ist", "What's gone") says nothing about the piece before it, so it takes nothing back. */
+export const isRelative = (text: string) => ["was", "what", "whats"].includes(wordOf(tokensOf(text)[0] ?? ""));
+
+/** A piece that ends in "ist"/"sind"/"is"/"are" has a verb left open ("Reis ist aber noch da"). */
+const dangling = (text: string) => {
+  const last = wordOf(tokensOf(text).pop() ?? "");
+  return BEING_SINGULAR.has(last) || BEING_PLURAL.has(last);
+};
+
 /**
- * Does a piece take such a carry: a plain name ("Eier", "Milch und Eier") or a "sind"/"is" statement ("sind Eier"), but
- * no verb of having and no "noch"/"still"/"left": those say that something is there ("Eier liegen noch im Kühlschrank").
+ * The run after an opener at slot `i` of a clause: the pure name pieces, comma pieces and "und" additions alike, up to a
+ * piece that is no plain name. If the run ends in a piece with a verb of having or a statement word ("noch", "still",
+ * "left") it says that this is there: that piece and the "und" list it belongs to are there, the pieces before that
+ * list are out, being on the safe side. Without such an end the whole run is out ("Was fehlt, Eier, Milch, Butter").
+ * A piece without a name that has a verb of having or such a word ends the run without being in it. `resetAfter`: a "aber"
+ * follows the clause, so a last piece that ends in "ist"/"sind" is not in the run ("Reis ist aber noch da").
+ * Returns the flags of the slots that are out.
  */
-export function takesCarry(text: string): boolean {
-  const k = kindOf(text);
-  const stating = tokensOf(text).some((t) => STATING.has(wordOf(t)));
-  return k.kind === "plain" && !k.possession && !stating && nameIn(text) !== "";
+export function runOut(slots: Slot[], i: number, resetAfter: boolean): boolean[] {
+  const flags = slots.map(() => false);
+  const run: number[] = [];
+  let ends = false;
+  for (let m = i + 1; m < slots.length; m++) {
+    const s = slots[m];
+    const says = s.k.possession || hasStating(s.text);
+    if (s.k.kind !== "plain") break;
+    if (!s.named) {
+      if (says) break;
+      continue;
+    }
+    if (resetAfter && m === slots.length - 1 && dangling(s.text)) break;
+    run.push(m);
+    if (says) {
+      ends = true;
+      break;
+    }
+  }
+  let from = run.length;
+  if (ends) for (from = run.length - 1; from > 0 && slots[run[from]].joined; from--);
+  for (const m of run.slice(0, from)) flags[m] = true;
+  return flags;
 }
 
 /** A piece that says nothing but "there" and has a name of its own: no negation, need, wish or "gone". */
