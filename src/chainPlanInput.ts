@@ -12,7 +12,7 @@ import { addDays } from "./dates";
 import { ROAD_FACTOR } from "./geoRoute";
 import type { LatLng } from "./geo";
 import type { CatalogHeader } from "./priceCatalog";
-import type { Stop } from "./stops";
+import { ownId, type Stop } from "./stops";
 import { planStops } from "./stopsPlan";
 import { isUsed, ownNote, placeOfText } from "./chainUse";
 import { needsInput } from "./nearHint";
@@ -114,6 +114,7 @@ function chainStore(
   const choices = placedStops(mine, at.place.coords).map((c): StopChoice => ({
     at: { lat: c.lat, lng: c.lng },
     stop: { name: c.name || chain.name, ...(c.address ? { address: c.address } : {}) },
+    ...(ownId(c.id, chain.id) ? { id: c.id } : {}),
     ...(market && c.id === market ? { market: true as const } : {}),
     ...differingMarket(c, market, at.names),
   }));
@@ -126,6 +127,7 @@ function chainStore(
     ...(own !== undefined ? { km: own } : {}),
     ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
     ...(named ? { stop: named } : {}),
+    ...(stop && ownId(stop.id, chain.id) ? { stopId: stop.id } : {}),
     ...(choices.length > 1 ? { stops: choices } : {}),
     ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
     ...(chain.chain?.fullRange ? { fullRange: true as const } : {}),

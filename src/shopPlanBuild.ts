@@ -211,11 +211,13 @@ function storesOf(ctx: Context, subset: number[], lines: PlanLine[][], tour: Tou
     const at = pick?.at ?? st.at;
     const stop = pick?.stop ?? st.stop;
     const market = pick ? pick.priceMarket : st.priceMarket;
+    const stopId = pick ? pick.id : st.stopId;
     return {
       id: st.id,
       name: st.name,
       ...(ctx.tour && at && stop ? { stop: { ...stop, at } } : {}),
       ...(ctx.tour && at && market ? { priceMarket: market } : {}),
+      ...(ctx.tour && at && stopId ? { stopId } : {}),
       items: lines[pos],
       sum: cents(smooth(lines[pos].reduce((t, l) => t + l.price, 0))),
       nothingToBuy: lines[pos].length === 0,

@@ -6,6 +6,7 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
+import { visitedMarkets } from "./visitedMarkets";
 import { chainTargets, foundRegionsOfText, searchesOfText, type ChainTarget } from "./chainUse";
 import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { markTriedIn } from "./fetchAuto";
@@ -109,10 +110,11 @@ export class PriceFetcher implements PricesApi {
     this.active = gets;
     try {
       const day = todayIso((this.host.now ?? (() => new Date()))());
-      const [storesText, texts, old] = await Promise.all([
+      const [storesText, texts, old, shopping] = await Promise.all([
         this.host.storesText(),
         this.host.catalogs.readTexts(),
         this.host.catalogs.readOld(),
+        this.host.shoppingText(),
       ]);
       // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
       if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
@@ -123,6 +125,12 @@ export class PriceFetcher implements PricesApi {
         false,
         this.searches(storesText),
         this.foundRegions(storesText),
+        visitedMarkets(shopping, storesText, {
+          catalogs: texts,
+          today: day,
+          searchRecord: this.host.searchRecord?.(),
+          settings: this.host.shopSettings?.(),
+        }),
       );
       const tries = ledgerOver(this.host.largeTries, day).read();
       const states = largeStatesOf(texts, tries, day);

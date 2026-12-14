@@ -82,8 +82,9 @@ export function barModel(
   closedToday = true,
   searches: Readonly<Record<string, SearchState | undefined>> = {},
   found: RegionsByChain = {},
+  visited: Readonly<Record<string, string>> = {},
 ): BarModel {
-  const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches, found);
+  const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches, found, visited);
   const idle = idleChains(storesText, new Set(targets.map((t) => t.id)));
   const model: BarModel = {
     fetchable: 0,

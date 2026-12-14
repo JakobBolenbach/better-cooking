@@ -29,6 +29,8 @@ export interface ShopItem {
 export interface StopChoice {
   at: LatLng;
   stop: { name: string; address?: string };
+  /** The stop's own market id (ADR 0012 D1, #628), set only when it has one: the next fetch asks this market when the plan visits the stop. */
+  id?: string;
   /** The prices are of this other market (its name), not of this stop. */
   priceMarket?: string;
   /** This stop is the price market of its chain (D1): at a tie of two tours the one with more of them wins. */
@@ -42,6 +44,8 @@ export interface ShopStore {
   /** The stop the chain drives to: its position (a store without it is "not on the route"), its names for the plan and the link. */
   at?: LatLng;
   stop?: { name: string; address?: string };
+  /** The market id of `stop` when it has the chain's own one (#628). */
+  stopId?: string;
   /** The user switched a stop of the chain to "yes": a candidate that the bound of eight keeps first (ADR 0012 D8). */
   ja?: boolean;
   /** Every used stop of the chain that has a position, in table order (at least two, else none): the tour of a set of stores chooses among them, pruned exactly (src/shopStopChoice.ts). `at`, `stop` and `priceMarket` are the nearest one, for a set that has no choice. */
@@ -147,6 +151,8 @@ export interface PlanStore {
   stop?: { name: string; address?: string; at: LatLng };
   /** The prices of the chain are those of this other market, the route goes to the stop above (chosen with the stops of the whole plan). */
   priceMarket?: string;
+  /** The market id of the stop the route goes to, when it has the chain's own one (ADR 0012 D1, #628): what the next fetch asks. */
+  stopId?: string;
   items: PlanLine[];
   sum: number;
   /** Mode "chosen" only: nothing to buy here; the store costs nothing. */

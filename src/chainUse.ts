@@ -8,7 +8,8 @@
 // `hand:` or `osm:` id never counts, such stops serve only the route), skipping markets the chain's note lists as `unlisted` for 7 days (D14);
 // without place coordinates, or for stops without coordinates, the table order decides. A chain without markets (Aldi Nord, Aldi Süd) needs
 // none. All the markets that qualify are given in that order, so a market that turns out to be gone is followed by the next one in the same
-// run. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
+// run. When the plan's route visits a stop of the chain that has the chain's own market id, that market goes first (`visited`, ADR 0012 D1 as amended
+// 14.12.2026, #628); the others follow in the nearest-first order, so a visited market that is gone falls back to the old rule. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
 
 import { chainWide } from "./chainCandidates";
 import { needsInput } from "./nearHint";
@@ -135,12 +136,16 @@ export function targetOf(
   today: string,
   force: boolean,
   found: readonly RegionEntry[] = [],
+  visited?: string,
 ): ChainTarget {
   const chain = chainOf(id);
   const base = { id, name: chain?.name ?? group.name, ...(chain ? { chain } : {}), stops: group.stops };
   if (!chain) return { ...base, status: "unknown", candidates: [], market: null };
   if (!chain.needsMarket) return { ...base, status: "ready", candidates: [], market: null };
-  const own = marketStops(group.stops, chain.id, home);
+  const nearest = marketStops(group.stops, chain.id, home);
+  // The stop the plan visits goes first, when it has the chain's own id (it is among `nearest` then); else the nearest-first order stays.
+  const seen = visited ? nearest.find((s) => s.id === visited) : undefined;
+  const own = seen ? [seen, ...nearest.filter((s) => s !== seen)] : nearest;
   if (!own.length) return { ...base, status: "noMarket", candidates: [], market: null };
   const skip = force ? new Set<string>() : unlistedNow(header, today);
   const candidates = own.filter((s) => !skip.has(s.id ?? "")).map((s) => marketOf(s, chain, header, found));
@@ -160,6 +165,7 @@ export function targetOf(
  * answers of the store searches: a chain that needs no market and is a plan candidate by rule (3) (src/chainCandidates.ts `chainWide`) is a target too, so
  * a device that never fetched it fetches its offers on the next run (they are chain-wide, nothing personal is sent). Such a target is marked `wide`: its regular
  * prices are not asked for (the product paths would show the shopping list to a chain the user may not shop at). A chain whose stops are all `no` never is.
+ * `visited` is the market id of the stop the plan's route goes to, by chain id (src/visitedMarkets.ts): that market is the one fetched (#628).
  */
 export function chainTargets(
   storesText: string,
@@ -168,13 +174,14 @@ export function chainTargets(
   force = false,
   searches: Readonly<Record<string, SearchState | undefined>> = {},
   found: RegionsByChain = {},
+  visited: Readonly<Record<string, string>> = {},
 ): ChainTarget[] {
   const place = placeOfText(storesText);
   const stops = planStops(storesText).stops;
   const used = groupUsed(stops, place);
   const input = !needsInput(storesText);
   const targets = [...used].map(([id, group]) =>
-    targetOf(id, group, place.coords, headers[id], today, force, found[id]),
+    targetOf(id, group, place.coords, headers[id], today, force, found[id], visited[id]),
   );
   for (const chain of CHAINS) {
     if (used.has(chain.id)) continue;
@@ -190,6 +197,7 @@ export function chainTargets(
         today,
         force,
         found[chain.id],
+        visited[chain.id],
       ),
       wide: true as const,
     });

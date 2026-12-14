@@ -5,6 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useMemo } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
+import { visitedMarkets } from "../visitedMarkets";
 import { planInput, runPlan, shopSettingsOf } from "../shopPlanItems";
 import { lacking as lackingOf, nothingPriced, planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
@@ -170,6 +171,19 @@ export function ShopPlanPage(p: {
       }),
     [p.shopping, p.stores, p.catalogs, today, settings.includeAppOnly, JSON.stringify(p.searchRecord ?? null)],
   );
+  // The market the plan's route visits per chain: what a fetch asks (ADR 0012 D1, #628); worked out from the same notes as the plan.
+  const visited = useMemo(
+    () =>
+      p.prices
+        ? visitedMarkets(p.shopping, p.stores, {
+            catalogs: p.catalogs ?? {},
+            today,
+            settings,
+            searchRecord: p.searchRecord,
+          })
+        : undefined,
+    [input, today, JSON.stringify(settings)],
+  );
   const { rejected, undo, choose } = useChoice(p.onEdit);
   const ids = input.stores.map((s) => s.id);
   // Until the user ticks, every store is used; a store that is gone from the note is dropped.
@@ -192,7 +206,7 @@ export function ShopPlanPage(p: {
   }, [input, key]);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
-  const sources = useSourcesNote({ ...p, today }, reference, input, view?.sources, empty);
+  const sources = useSourcesNote({ ...p, today, visited }, reference, input, view?.sources, empty);
   const missing = lackingOf(input);
   const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
@@ -208,6 +222,7 @@ export function ShopPlanPage(p: {
           api={p.prices}
           stores={p.stores}
           catalogs={p.catalogs}
+          visited={visited}
           onPlace={p.onNear ?? p.onStores}
           openBack={sources.bar.openBack}
           onAnswer={sources.bar.onAnswer}

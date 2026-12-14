@@ -45,7 +45,14 @@ const choicesOf = (st: ShopStore): StopChoice[] =>
   st.stops?.length
     ? st.stops
     : st.at
-      ? [{ at: st.at, stop: st.stop ?? { name: st.name }, ...(st.priceMarket ? { priceMarket: st.priceMarket } : {}) }]
+      ? [
+          {
+            at: st.at,
+            stop: st.stop ?? { name: st.name },
+            ...(st.stopId ? { id: st.stopId } : {}),
+            ...(st.priceMarket ? { priceMarket: st.priceMarket } : {}),
+          },
+        ]
       : [];
 
 /** The stops of a set chosen together (src/shopStopChoice.ts), as the tour with the picks per store. */

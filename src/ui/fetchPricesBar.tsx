@@ -28,6 +28,8 @@ export function FetchPricesBar(p: {
   /** Text of the Stores note and the prices notes per store id. */
   stores: string;
   catalogs?: Record<string, string>;
+  /** The stop ids the plan visits by chain id (src/visitedMarkets.ts); only the plan page knows them. */
+  visited?: Record<string, string>;
   /** Say so when no store has a chain yet (the page "Stores & prices"). */
   hint?: boolean;
   /** Takes the user to the place block of the page: the button of the hint "Enter your place" (not shown without it). */
@@ -48,8 +50,17 @@ export function FetchPricesBar(p: {
   const searched = useSearchVersion(api);
   const day = todayIso();
   const model = useMemo(
-    () => barModel(p.stores, p.catalogs ?? {}, day, closed, api.searches?.(p.stores), api.foundRegions?.(p.stores)),
-    [p.stores, p.catalogs, closed, api, searched, day],
+    () =>
+      barModel(
+        p.stores,
+        p.catalogs ?? {},
+        day,
+        closed,
+        api.searches?.(p.stores),
+        api.foundRegions?.(p.stores),
+        p.visited,
+      ),
+    [p.stores, p.catalogs, closed, api, searched, day, p.visited],
   );
   const notice = useNotice(api, p.stores, p.catalogs);
   const large = useAskLarge(api, model);
