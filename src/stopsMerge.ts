@@ -32,6 +32,11 @@ export interface MergeInput {
   /** The place and radius (km) of the search; without a place nothing is checked against the radius. */
   home?: LatLng;
   radius: number;
+  /**
+   * Stores read for rows of the note that have an id but no coordinates (#625), whatever their distance: they only fill the coordinates and address
+   * of a row of the same id (a row `yes` or `no` outside the radius is then marked), never add a row. A row with `auto` is still filled only by a store inside the radius.
+   */
+  fill?: readonly FoundStop[];
   /** Chains whose search failed (a refusal, a 502): their rows stay as they were. */
   failed?: readonly string[];
   /**
@@ -142,6 +147,17 @@ export function mergeStops(
     }
   }
 
+  // `fillable`: the fill-only stores that lie inside the radius, which may fill a row with `auto` (the top ten cut is about adding rows, not about filling them); a row the search wrote itself stays under the rule of D4 above.
+  const fillable = new Set<string>();
+  for (const f of input.fill ?? []) {
+    const stop = stopFrom(f);
+    if (stop && !(stop.chainId && failed.has(stop.chainId))) {
+      const key = idKey(stop.chainId, stop.id);
+      if (!found.has(key)) found.set(key, stop);
+      if (!wrote.has(key) && (!input.home || distanceKm(input.home, stop) <= input.radius)) fillable.add(key);
+    }
+  }
+
   const known = new Set<string>();
   for (const r of existing) if (r.stop.id) known.add(idKey(r.stop.chainId, r.stop.id));
   for (const r of invalid) if (r.key) known.add(r.key);
@@ -160,7 +176,8 @@ export function mergeStops(
       continue;
     }
     // A hand-made row with `auto` is filled only by a store inside the radius (a store outside it is no match for this search); the fill never adds its id to `wrote`.
-    const hit = first && key && (r.stop.use !== "auto" || inside.has(key)) ? found.get(key) : undefined;
+    const hit =
+      first && key && (r.stop.use !== "auto" || inside.has(key) || fillable.has(key)) ? found.get(key) : undefined;
     const stop: Stop = hit
       ? {
           ...r.stop,

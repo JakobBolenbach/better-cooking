@@ -5,7 +5,6 @@ import { sitemap } from "./chains/kauflandFixtures";
 import { parseSitemap } from "../src/chains/kauflandMarkets";
 import { FetchFailure, PageChanged, type Market } from "../src/chains/types";
 import {
-  MAX_KAUFLAND_FILES,
   MAX_PER_CHAIN,
   NOT_SEARCHABLE,
   addressOf,
@@ -15,11 +14,9 @@ import {
   foundStop,
   globusPrefilter,
   inRadius,
-  kauflandCandidates,
-  lidlTownSlugs,
-  townIndex,
   type ChainRead,
 } from "../src/radiusSearch";
+import { kauflandCandidates, lidlTownSlugs, MAX_KAUFLAND_FILES, townIndex } from "../src/radiusTowns";
 import { HOME } from "./radiusFixtures";
 import { mergeStops } from "../src/stopsMerge";
 import type { StopRow } from "../src/stops";

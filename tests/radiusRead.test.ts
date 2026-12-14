@@ -51,6 +51,7 @@ function ctx(over: Partial<ReadContext> & { bytes?: () => number } = {}) {
     radius: 15,
     ticked: ["penny"],
     known: [],
+    rows: [],
     getFor: (id) => {
       if (!gets.has(id))
         gets.set(

@@ -37,6 +37,8 @@ function setup(
     table?: Record<string, string | FetchResponse | Error>;
     geo?: Record<string, string | FetchResponse | Error>;
     known?: Stop[];
+    /** The stops of the plan that come from a section of an earlier beta, not from the table. */
+    legacy?: Stop[];
     gate?: RequestGate;
     /** Where the answer per chain is kept (the plan reads it). */
     kept?: { load(): unknown; save(v: unknown): void };
@@ -73,13 +75,17 @@ function setup(
     geoTransport: watch(geo.transport),
     stores: {
       stops: async () => ({
-        stops: (over.known ?? []).map((stop) => ({ stop, source: "table" as const })),
+        stops: [
+          ...(over.known ?? []).map((stop) => ({ stop, source: "table" as const })),
+          ...(over.legacy ?? []).map((stop) => ({ stop, source: "legacy" as const })),
+        ],
         invalid: [],
       }),
       mergeSearch: async (input) => {
         merges.push(input);
         if (over.mergeFails) return undefined;
-        return { result: mergeStops([], { ...input, written: [] }), reason: "written" };
+        const existing = (over.known ?? []).map((stop, i) => ({ stop, raw: "", nth: 0, index: i + 1 }));
+        return { result: mergeStops(existing, { ...input, written: [] }), reason: "written" };
       },
     },
   };
@@ -116,6 +122,50 @@ describe("search", () => {
     await again.s.search({ home: HOME, radius: 15, chains: ["lidl"] });
     expect(calls.flat().length).toBeGreaterThan(0);
     expect(calls.flat().every((id) => found.some((f) => f.id === id))).toBe(true);
+  });
+  it("remembers the region of a Lidl store read for a row without coordinates, also outside the radius (#625)", async () => {
+    const calls: string[][] = [];
+    const row: Stop = {
+      chain: "Lidl",
+      chainId: "lidl",
+      name: "Lidl Entenhausen",
+      address: "Dorfstr. 1, 50999 Entenhausen",
+      id: "DE90077",
+      use: "yes",
+    };
+    const { s } = setup({
+      known: [row],
+      table: {
+        "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": lidlSitemap(["koeln", "bergisch-gladbach", "entenhausen"]),
+        "https://www.lidl.de/s/de-DE/filialen/entenhausen/": townPage("b9"),
+        "https://www.lidl.de/s/de-DE/filialen/entenhausen/_payload.json?_b=b9": townPayload(
+          [{ id: "DE90077", zip: "50999", city: "Entenhausen", street: "Dorfstr. 1", lat: 51.4, lon: 7.6 }],
+          [],
+        ),
+      },
+      regions: { rememberRegions: async (_c, entries) => (calls.push(entries.map((e) => e.id)), "written") },
+    });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    expect(r.merge?.result.rows.find((x) => x.stop.id === "DE90077")?.stop.lat).toBe(51.4);
+    expect(calls.flat()).toContain("DE90077");
+  });
+  it("reads no own row from a section of an earlier beta, only rows of the table (#625)", async () => {
+    const legacy: Stop = {
+      chain: "Lidl",
+      chainId: "lidl",
+      name: "Lidl",
+      address: "Dorfstr. 1, 50999 Entenhausen",
+      id: "DE90077",
+      use: "yes",
+    };
+    const { s, chains } = setup({
+      legacy: [legacy],
+      table: {
+        "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": lidlSitemap(["koeln", "bergisch-gladbach", "entenhausen"]),
+      },
+    });
+    await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+    expect(chains.calls.some((u) => u.includes("entenhausen"))).toBe(false);
   });
   it("remembers the region of a found Lidl store in Lidl's note, so that the stores page has nothing to say about it (#402)", async () => {
     const calls: { chain: string; entries: { id: string; region: string }[] }[] = [];

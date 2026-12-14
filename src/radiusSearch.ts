@@ -5,27 +5,23 @@
 // exact pin by Photon for the few that are inside); the Aldi Nord rule with coordinates (the store list decides); and the report per chain
 // (found, none in the radius, failed with its reason, not searchable with its one-line reason). Texts are for the UI of the next PR: this file
 // gives codes. `buildOutcome` turns what the readers (src/radiusRead.ts) got into the stores to write and the input of `mergeSearch`
-// (src/stopsMerge.ts). Pure. Tests: tests/radiusSearch.test.ts, tests/radiusCoverage.test.ts.
+// (src/stopsMerge.ts). The town index lives in src/radiusTowns.ts. Pure. Tests: tests/radiusSearch.test.ts, tests/radiusCoverage.test.ts.
 
 import { CHAINS, RADIUS_CHAINS } from "./chains";
-import { candidatesFor, MAX_CANDIDATES, type StoreSlug } from "./chains/kauflandMarkets";
-import { MAX_TOWN_PAGES } from "./chains/lidlMarkets";
 import { FetchFailure, PageChanged, type ChainId, type Market } from "./chains/types";
 import { haversineKm } from "./geo";
 import { centroids, type Centroids } from "./geocode";
 
 export { centroids, type Centroids };
-import { MAX_MARKETS_PER_CHAIN, townKey } from "./marketSearch";
-import { foldName } from "./shopPrices";
+import { MAX_MARKETS_PER_CHAIN } from "./marketSearch";
+import { placed } from "./radiusTowns";
 import { roundTo, type LatLng } from "./stopGeo";
+import { unplacedRows } from "./radiusOwn";
+import type { Stop } from "./stops";
 import type { FoundStop } from "./stopsMerge";
 
 /** Stores kept per chain, nearest first: the same ten as "Find stores"; the planner chooses among them for the shortest tour, the map offers them all. */
 export const MAX_PER_CHAIN = MAX_MARKETS_PER_CHAIN;
-/** Kaufland: towns of the index count up to this far beyond the radius (a store just outside a town of the index). */
-export const KAUFLAND_REACH_KM = 5;
-/** Store files of one Kaufland search (ADR D5, the cap of `MAX_CANDIDATES`). */
-export const MAX_KAUFLAND_FILES = MAX_CANDIDATES;
 /** Globus: a store whose postcode has a centroid counts as inside up to this far beyond the radius (median error of a centroid 1.9 km, maximum 4.1). */
 export const GLOBUS_MARGIN_KM = 10;
 /** Globus: a store known only by the three-digit prefix of its postcode (median 8.9 km, maximum 47.8): a wider margin, so the pin decides. */
@@ -40,8 +36,6 @@ export interface Hit {
   km: number;
 }
 
-const placed = (m: Market): m is Market & { lat: number; lon: number } => m.lat !== undefined && m.lon !== undefined;
-
 /** The markets within `radiusKm` of `home`, nearest first; markets without coordinates are not in it. */
 export function inRadius(markets: readonly Market[], home: LatLng, radiusKm: number): Hit[] {
   const out: Hit[] = [];
@@ -51,107 +45,6 @@ export function inRadius(markets: readonly Market[], home: LatLng, radiusKm: num
     if (km <= radiusKm) out.push({ market: m, km });
   }
   return out.sort((a, b) => a.km - b.km);
-}
-
-export interface IndexTown {
-  town: string;
-  km: number;
-}
-
-/**
- * The towns of the lists that lie within `reachKm` of `home`, nearest first, each town once (by `townKey`: "Köln" and "Köln-Ostheim" are one).
- * A store without coordinates or town adds nothing. This is the index that tells where Kaufland and Lidl store files are worth reading.
- */
-export function townIndex(lists: readonly (readonly Market[])[], home: LatLng, reachKm: number): IndexTown[] {
-  const best = new Map<string, IndexTown>();
-  for (const list of lists)
-    for (const m of list) {
-      if (!placed(m) || !m.town) continue;
-      const key = townKey(m.town);
-      if (!key) continue;
-      const km = haversineKm(home, { lat: m.lat, lng: m.lon });
-      const old = best.get(key);
-      if (km <= reachKm && (!old || km < old.km)) best.set(key, { town: m.town, km });
-    }
-  return [...best.values()].sort((a, b) => a.km - b.km);
-}
-
-/** The Kaufland store files to read: the candidates of each town of the index, the nearest town first, each store once, at most `cap`. */
-export function kauflandCandidates(
-  stores: StoreSlug[],
-  towns: readonly IndexTown[],
-  cap = MAX_KAUFLAND_FILES,
-): StoreSlug[] {
-  const out: StoreSlug[] = [];
-  const seen = new Set<string>();
-  for (const t of towns) {
-    for (const c of candidatesFor(stores, t.town)) {
-      if (out.length >= cap) return out;
-      if (!seen.has(c.id)) {
-        seen.add(c.id);
-        out.push(c);
-      }
-    }
-  }
-  return out;
-}
-
-/** Lidl's payload names the stores of a town and the nearby ones; only the town's own stores have coordinates, and it covers about this many km around the town. */
-export const LIDL_REACH_KM = 22;
-
-/**
- * The Lidl towns to read: for each town of the index (nearest first) the sitemap slug that is exactly its name ("Köln" is `koeln`), each slug once.
- * The budget `cap` counts pages (three, ADR D5, two requests each): `pagesOf(slug)` is what a town costs (a town page one, a town with only street pages one per
- * street). A town is taken while pages are left, so the last one may be read only in part (`pages` says how many of it). A town without a page of its
- * own of that name is skipped, never guessed by a prefix. `more` says that pages of the index's towns were left out.
- */
-export function lidlTownSlugs(
-  slugs: readonly string[],
-  towns: readonly IndexTown[],
-  cap = MAX_TOWN_PAGES,
-  pagesOf: (slug: string) => number = () => 1,
-): { picked: { slug: string; pages: number }[]; more: boolean } {
-  // Compared folded on both sides ("Köln" and `koeln`, "Mülheim" and `muelheim` are the same town: `foldName` writes umlauts one way).
-  const folded = (text: string): string =>
-    foldName(text.replace(/-/g, " "))
-      .split(" ")
-      .map((w) => w.replace(/[^a-z0-9]/g, ""))
-      .filter(Boolean)
-      .join("-");
-  const bySlug = new Map<string, string>();
-  for (const slug of slugs) if (!bySlug.has(folded(slug))) bySlug.set(folded(slug), slug);
-  const picked: { slug: string; pages: number }[] = [];
-  let left = cap;
-  let more = false;
-  for (const t of towns) {
-    // The town as the list wrote it ("Köln-Ostheim" is `koeln-ostheim`, rarely a page), then its head without district ("Köln" is `koeln`): exact both, never a prefix.
-    const slug = bySlug.get(folded(t.town)) ?? bySlug.get(folded(townKey(t.town)));
-    if (!slug || picked.some((p) => p.slug === slug)) continue;
-    if (left <= 0) {
-      more = true;
-      break;
-    }
-    const pages = Math.max(1, pagesOf(slug));
-    picked.push({ slug, pages: Math.min(pages, left) });
-    if (pages > left) more = true;
-    left -= Math.min(pages, left);
-  }
-  return { picked, more };
-}
-
-export interface Coverage {
-  /** Kaufland stores in the sitemap. */
-  stores: number;
-  /** Of those, how many are a candidate of at least one town of the index (so a search near them would read their file). */
-  covered: number;
-}
-
-/** How many Kaufland stores a set of index towns reaches by name (the measure of the ADR's open point): a store is covered when some town's candidates include it. */
-export function kauflandCoverage(stores: StoreSlug[], towns: readonly string[]): Coverage {
-  const hit = new Set<string>();
-  for (const t of new Set(towns.map((x) => townKey(x)).filter(Boolean)))
-    for (const c of candidatesFor(stores, t)) hit.add(c.id);
-  return { stores: stores.length, covered: hit.size };
 }
 
 export interface GlobusPrefilter {
@@ -298,6 +191,8 @@ export interface ChainRead {
 export interface Outcome {
   reports: ChainReport[];
   found: FoundStop[];
+  /** Stores with coordinates whose id is that of a row of the note without coordinates, inside the radius or not, top ten or not: they only fill that row (#625). */
+  fill: FoundStop[];
   /** Chains whose search failed (input of the merge: rows stay). */
   failed: string[];
   /** Chains whose search was complete enough to remove rows the search wrote (input of the merge). */
@@ -364,9 +259,12 @@ export function buildOutcome(
   radiusKm: number,
   ticked: readonly ChainId[],
   reads: ReadonlyMap<string, ChainRead>,
+  /** The stops of the note: a store read with the id of a row without coordinates fills that row, whatever its distance (#625). */
+  known: readonly Stop[] = [],
 ): Outcome {
   const reports: ChainReport[] = [];
   const found: FoundStop[] = [];
+  const fill: FoundStop[] = [];
   const failed: string[] = [];
   const searched: string[] = [];
   for (const id of RADIUS_CHAINS.map((c) => c.id).filter((c) => ticked.includes(c))) {
@@ -375,6 +273,10 @@ export function buildOutcome(
     const { report, stops, removes } = chainReport(id, NAME.get(id) ?? id, read, home, radiusKm);
     reports.push(report);
     found.push(...stops);
+    if (!read.error) {
+      const wanted = new Set(unplacedRows(known, id).map((r) => r.id));
+      for (const m of read.markets) if (placed(m) && wanted.has(m.id)) fill.push(foundStop(m, NAME.get(id) ?? id));
+    }
     if (report.status === "failed") failed.push(id);
     else if (removes) searched.push(id);
   }
@@ -393,7 +295,7 @@ export function buildOutcome(
       noCoordinates: 0,
       incomplete: false,
     });
-  return { reports, found, failed, searched };
+  return { reports, found, fill, failed, searched };
 }
 
 /** The rounded place, as the search reads and sends it (2 decimals, ADR D2). */
