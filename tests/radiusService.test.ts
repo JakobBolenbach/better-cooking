@@ -539,6 +539,24 @@ describe("search", () => {
       });
     });
 
+    it("finds the store of a town that has only a street page in the sitemap (#618)", async () => {
+      const street = "https://www.lidl.de/s/de-DE/filialen/beispielhausen/hauptweg-1/";
+      const loc = (u: string): string => `<url><loc>${u}</loc></url>`;
+      const { s } = setup({
+        table: {
+          "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": `<urlset>${loc("https://www.lidl.de/s/de-DE/filialen/koeln/")}${loc(street)}</urlset>`,
+          [street]: townPage("b4"),
+          [`${street}_payload.json?_b=b4`]: townPayload(
+            [{ id: "DE90031", zip: "50667", city: "Beispielhausen", lat: 50.94, lon: 6.96 }],
+            [],
+          ),
+        },
+      });
+      const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      expect(r.reports.find((x) => x.id === "lidl")?.kept).toBeGreaterThanOrEqual(1);
+      expect(r.merge?.result.rows.some((x) => x.stop.id === "DE90031")).toBe(true);
+    });
+
     it("never guesses a town page by a prefix: Hamm has no page of its own, so none is read for it", async () => {
       const { s, chains } = setup({
         table: {

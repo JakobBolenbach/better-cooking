@@ -1,7 +1,7 @@
-// Lidl, find stores (issue #238, ADR 0012 "Markets"): the store sitemap lists the towns (`/s/de-DE/filialen/<town>/`), a town's page names the
-// build id of its payload, and the payload holds the town's stores and the nearby ones with their offer region (lidlPayload.ts). The sitemap
+// Lidl, find stores (issue #238, ADR 0012 "Markets"): the store sitemap lists the towns (`/s/de-DE/filialen/<town>/`, only for a town with two or
+// more stores) and the street pages (`.../<town>/<street>/`, the only page of a town with one store; issue #618). A page names the build id of its payload, and the payload holds the town's stores and the nearby ones with their offer region (lidlPayload.ts). The sitemap
 // carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing). A search reads the sitemap (855 KB) and
-// two files per candidate town, at most three towns. What is sent is the town's slug in an address; the postcode never leaves the device.
+// two files per page of a candidate town (one page, or one per street for a street-only town), at most three towns. What is sent is the town's slug in an address; the postcode never leaves the device.
 // Pure parsers, the fetch is the injected `get`. Tests: tests/chains/lidlMarkets.test.ts.
 
 import { searchMarkets, type MarketQuery } from "../marketSearch";
@@ -16,23 +16,45 @@ export const SITEMAP_PATH = "/s/de-DE/filialen/sitemap.xml";
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const BUILD = /_payload\.json\?_b=([A-Za-z0-9_-]{1,60})/;
 const MAX_TOWNS = 4000;
-/** Most towns one search reads (two requests each). */
+/** Most towns one search reads. */
 export const MAX_TOWN_PAGES = 3;
+/** Most street pages read for a town that has no page of its own (two requests per page): such a town has one store, rarely a few. */
+export const MAX_STREET_PAGES = 5;
+
+/** One town of the sitemap and the pages to read for it: its own page when it has one (it places all its stores), else its street pages (each places its own store). */
+export interface LidlTown {
+  slug: string;
+  /** Page paths (`/s/de-DE/filialen/<town>/` or `.../<town>/<street>/`), at most MAX_STREET_PAGES of them for a town without a page. */
+  pages: string[];
+}
 
 export const townPath = (slug: string): string => `/s/de-DE/filialen/${slug}/`;
-export const payloadPath = (slug: string, build: string): string => `${townPath(slug)}_payload.json?_b=${build}`;
+/** The payload of a page: the page's path plus `_payload.json?_b=<build>`. */
+export const payloadPath = (pagePath: string, build: string): string => `${pagePath}_payload.json?_b=${build}`;
 
-/** The town slugs of the sitemap: only `/filialen/<town>/`, not the street pages below them. */
-export function parseSitemap(xml: string): string[] {
-  const re = /<loc>https:\/\/www\.lidl\.de\/s\/de-DE\/filialen\/([a-z0-9-]{1,80})\/<\/loc>/g;
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (let m = re.exec(xml); m && out.length < MAX_TOWNS; m = re.exec(xml)) {
-    if (!SLUG.test(m[1]) || seen.has(m[1])) continue;
-    seen.add(m[1]);
-    out.push(m[1]);
+/**
+ * The towns of the sitemap with their pages. A town page `/filialen/<town>/` exists only for a town with two or more stores; a town with one store has
+ * only a street page `/filialen/<town>/<street>/`. A town with a page reads only that page; one without reads its street pages (the first MAX_STREET_PAGES).
+ */
+export function parseSitemap(xml: string): LidlTown[] {
+  const re = /<loc>https:\/\/www\.lidl\.de\/s\/de-DE\/filialen\/([a-z0-9-]{1,80})\/(?:([a-z0-9-]{1,80})\/)?<\/loc>/g;
+  const towns = new Map<string, { page: boolean; streets: string[] }>();
+  for (let m = re.exec(xml); m; m = re.exec(xml)) {
+    const [, slug, street] = m;
+    if (!SLUG.test(slug) || (street !== undefined && !SLUG.test(street))) continue;
+    let t = towns.get(slug);
+    if (!t) {
+      if (towns.size >= MAX_TOWNS) continue;
+      t = { page: false, streets: [] };
+      towns.set(slug, t);
+    }
+    if (street === undefined) t.page = true;
+    else if (t.streets.length < MAX_STREET_PAGES && !t.streets.includes(street)) t.streets.push(street);
   }
-  return out;
+  return [...towns].map(([slug, t]) => ({
+    slug,
+    pages: t.page ? [townPath(slug)] : t.streets.map((st) => `${townPath(slug)}${st}/`),
+  }));
 }
 
 /** The build id the town page names for its payload, or undefined. */
@@ -59,24 +81,43 @@ export function townCandidates(slugs: string[], town: string): string[] {
   return ordered.slice(0, MAX_TOWN_PAGES);
 }
 
-/** One town: its page, then its payload. Null for a town page that is gone (404); a page without a build id or a payload that is not one is a `PageChanged`. */
-export async function readLidlTown(slug: string, get: Get): Promise<Market[] | null> {
-  const page = await get(`${ORIGIN}${townPath(slug)}`);
+/** One page and its payload. Null for a page that is gone (404); a page without a build id or a payload that is not one is a `PageChanged`. */
+async function readPage(path: string, get: Get): Promise<Market[] | null> {
+  const page = await get(`${ORIGIN}${path}`);
   if (page.status !== 200) return null;
   const build = buildOf(page.text);
   if (!build) throw new PageChanged("Lidl: the store page names no data file any more.");
-  const data = await get(`${ORIGIN}${payloadPath(slug, build)}`);
+  const data = await get(`${ORIGIN}${payloadPath(path, build)}`);
   const stores = data.status === 200 ? parsePayload(data.text) : null;
   if (!stores) throw new PageChanged("Lidl: the store data of a town could not be read.");
   return stores;
 }
 
-/** The town slugs of the store sitemap (one request); a sitemap without a town page is a `PageChanged`. */
-export async function listLidlTowns(get: Get): Promise<string[]> {
+/**
+ * One town: each of its pages, then its payload (two requests per page; a town with a page of its own costs two, a street-only town two per street).
+ * The stores are merged by id, the one with coordinates wins. Null when no page of the town exists (404).
+ */
+export async function readLidlTown(town: LidlTown, get: Get): Promise<Market[] | null> {
+  const found = new Map<string, Market>();
+  let any = false;
+  for (const path of town.pages) {
+    const stores = await readPage(path, get);
+    if (!stores) continue;
+    any = true;
+    for (const m of stores) {
+      const had = found.get(m.id);
+      if (!had || (had.lat === undefined && m.lat !== undefined)) found.set(m.id, m);
+    }
+  }
+  return any ? [...found.values()] : null;
+}
+
+/** The towns of the store sitemap (one request); a sitemap without a town is a `PageChanged`. */
+export async function listLidlTowns(get: Get): Promise<LidlTown[]> {
   const sitemap = await get(`${ORIGIN}${SITEMAP_PATH}`);
-  const slugs = sitemap.status === 200 ? parseSitemap(sitemap.text) : [];
-  if (!slugs.length) throw new PageChanged("Lidl: the list of towns has no town page.");
-  return slugs;
+  const towns = sitemap.status === 200 ? parseSitemap(sitemap.text) : [];
+  if (!towns.length) throw new PageChanged("Lidl: the list of towns has no town page.");
+  return towns;
 }
 
 /**
@@ -90,11 +131,12 @@ export async function findLidlMarkets(query: MarketQuery, get: Get): Promise<Mar
     if (/\d/.test(query.zip ?? "")) throw new NeedsTown("Lidl");
     return { markets: [] };
   }
-  const slugs = await listLidlTowns(get);
+  const towns = await listLidlTowns(get);
+  const bySlug = new Map(towns.map((t) => [t.slug, t]));
   const found = new Map<string, Market>();
-  for (const slug of townCandidates(slugs, town)) {
+  for (const slug of townCandidates([...bySlug.keys()], town)) {
     try {
-      for (const m of (await readLidlTown(slug, get)) ?? []) if (!found.has(m.id)) found.set(m.id, m);
+      for (const m of (await readLidlTown(bySlug.get(slug)!, get)) ?? []) if (!found.has(m.id)) found.set(m.id, m);
     } catch (e) {
       if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled")) break;
       throw e;
