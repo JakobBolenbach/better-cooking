@@ -174,10 +174,16 @@ export const ABBREVIATION = new RegExp(
 );
 export const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
 
-/** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or". */
-export const JOIN = /(\s*[,;&+/]\s*|\s+(?:und|and|sowie|plus|oder|or|dann|then)\s+)/iu;
+/** Words that start a further statement ("außerdem", "besides"): a cut like "dann", not an addition (`ADDS`). */
+export const FURTHER = "außerdem|ausserdem|zudem|zusätzlich|zusaetzlich|ebenso|weiterhin|besides|as\\s+well\\s+as";
+/** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or", "dann"/"then" and `FURTHER`. */
+export const JOIN = new RegExp(`(\\s*[,;&+/]\\s*|\\s+(?:und|and|sowie|plus|oder|or|dann|then|${FURTHER})\\s+)`, "iu");
+/** The same words for a quick test: does a text have a separator of its own (`isLoose`)? */
+export const HAS_JOIN = new RegExp(`[,;&+/\\n]|\\s(?:und|and|oder|or|sowie|plus|dann|then|${FURTHER})\\s`, "iu");
 /** The joins that add to a list ("Eier und Butter"), unlike a comma, which may start a new subject. */
 export const ADDS = new Set(["&", "+", "und", "and", "sowie", "plus"]);
+/** A piece that starts with a `FURTHER` word: the join stood after a comma ("Eier, außerdem Milch"); the word is no part of the name. */
+export const FURTHER_LEAD = new RegExp(`^(?:${FURTHER})\\s+`, "iu");
 /** A piece that starts with such a join: the join stood after a comma ("Eier, Milch, und Butter"). */
 export const ADDS_LEAD = /^(?:und|and|sowie|plus)\s+/iu;
 /** What ends a clause, and with it a negation. */

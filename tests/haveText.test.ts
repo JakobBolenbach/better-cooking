@@ -2,7 +2,7 @@
 // packaging and sentence words fall away, negations are never "there", typos are corrected only to words of the
 // user's own recipes and only where that is safe. Self-written sentences.
 import { describe, expect, it } from "vitest";
-import { correctTypos, haveItems, makeVocabulary } from "../src/haveText";
+import { correctTypos, haveItems, isLoose, makeVocabulary } from "../src/haveText";
 import { cookFromHome, haveFrom, prepareRecipes, type CookRecipe } from "../src/cookFromHome";
 
 const lower = (xs: string[]) => xs.map((x) => x.toLowerCase());
@@ -491,5 +491,57 @@ describe("what follows a gone marker is no name (#279)", () => {
     ["Ich habe alle Zutaten", ["Zutaten"]],
   ])("%s", (text, items) => {
     expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("words that start a further statement are cuts (#619)", () => {
+  it.each([
+    [
+      "Ich habe noch Tomaten und Paprika im Kühlschrank außerdem noch Hähnchenbrustfilet",
+      ["Tomaten", "Paprika", "Hähnchenbrustfilet"],
+    ],
+    [
+      "Ich habe noch Tomaten und Paprika im Kühlschrank, außerdem noch Hähnchenbrustfilet",
+      ["Tomaten", "Paprika", "Hähnchenbrustfilet"],
+    ],
+    ["Eier ausserdem Mehl", ["Eier", "Mehl"]],
+    ["Milch zudem Butter", ["Milch", "Butter"]],
+    ["Ich habe Reis zusätzlich Linsen", ["Reis", "Linsen"]],
+    ["Ich habe Reis zusaetzlich Linsen", ["Reis", "Linsen"]],
+    ["Reis ebenso Linsen", ["Reis", "Linsen"]],
+    ["Reis weiterhin Linsen", ["Reis", "Linsen"]],
+    ["Reis, zudem Linsen", ["Reis", "Linsen"]],
+    ["also ich habe Eier", ["Eier"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+
+  it.each([
+    ["I have eggs besides milk", ["eggs", "milk"]],
+    ["I have eggs, besides milk", ["eggs", "milk"]],
+    ["I have eggs as well as milk", ["eggs", "milk"]],
+    ["I also have eggs", ["eggs"]],
+  ])("%s", (text, items) => {
+    expect(lower(haveItems(text))).toEqual(items);
+  });
+
+  it("reads a negation across the new words like across a comma", () => {
+    expect(haveItems("keine Eier außerdem Milch")).toEqual(haveItems("keine Eier, Milch"));
+    expect(haveItems("keine Eier zudem Milch")).toEqual([]);
+    expect(haveItems("Eier sind alle außerdem Milch")).toEqual(["Milch"]);
+    expect(haveItems("no eggs besides milk")).toEqual([]);
+  });
+
+  it("cuts at a place phrase between two names only", () => {
+    expect(haveItems("Paprika im Kühlschrank Hähnchen")).toEqual(["Paprika", "Hähnchen"]);
+    expect(haveItems("Ich habe im Kühlschrank Tomaten")).toEqual(["Tomaten"]);
+    expect(haveItems("Ich habe Eier im Kühlschrank noch Milch")).toEqual(["Eier Milch"]);
+    expect(haveItems("Milch im Kühlschrank ist alle")).toEqual([]);
+  });
+
+  it("does not take the single text with a new word for a loose run", () => {
+    expect(isLoose("eier außerdem butter", ["eier"])).toBe(false);
+    expect(isLoose("eier zusätzlich butter", ["eier"])).toBe(false);
+    expect(isLoose("tomaten eier", ["tomaten eier"])).toBe(true);
   });
 });
