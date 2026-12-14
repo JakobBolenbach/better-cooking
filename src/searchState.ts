@@ -9,7 +9,7 @@
 import { mergeRegions, type RegionEntry } from "./chainRegions";
 import type { LatLng } from "./geo";
 import type { ChainReport } from "./radiusSearch";
-import { ownValue, setOwn } from "./ownKeys";
+import { ownValue, dict } from "./ownKeys";
 
 export type SearchState = "none" | "failed";
 
@@ -46,13 +46,13 @@ export function recordSearch(
 ): StoredSearch {
   const at = searchKey(home, radius);
   const old = readStored(prev);
-  const chains: Record<string, SearchState> = old && old.at === at ? { ...old.chains } : {};
+  const chains: Record<string, SearchState> = dict(old && old.at === at ? Object.entries(old.chains) : []);
   for (const r of reports) {
     if (r.status === "notSearchable") continue;
     const s = stateOf(r);
     // A search that failed does not undo what an earlier one of the same place and radius read completely: the list showed no store in the radius (D5, D8).
     if (s === "failed" && ownValue(chains, r.id) === "none") continue;
-    if (s) setOwn(chains, r.id, s);
+    if (s) chains[r.id] = s;
     else delete chains[r.id];
   }
   return { at, day, chains, ...(old && old.at === at && old.regions ? { regions: old.regions } : {}) };
@@ -69,10 +69,10 @@ export function recordRegions(
   const at = searchKey(home, radius);
   const old = readStored(prev);
   const same = old && old.at === at ? old : undefined;
-  const regions: Record<string, RegionEntry[]> = { ...(same?.regions ?? {}) };
+  const regions = dict(Object.entries(same?.regions ?? {}));
   for (const [id, entries] of Object.entries(found))
     if (entries.length) regions[id] = mergeRegions(regions[id] ?? [], entries);
-  return { at, day, chains: { ...(same?.chains ?? {}) }, regions };
+  return { at, day, chains: dict(Object.entries(same?.chains ?? {})), regions };
 }
 
 function readStored(raw: unknown): StoredSearch | undefined {
@@ -80,7 +80,7 @@ function readStored(raw: unknown): StoredSearch | undefined {
   const o = raw as Record<string, unknown>;
   if (typeof o.at !== "string" || typeof o.day !== "string" || !o.chains || typeof o.chains !== "object")
     return undefined;
-  const chains: Record<string, SearchState> = {};
+  const chains = dict<SearchState>();
   for (const [id, v] of Object.entries(o.chains as Record<string, unknown>))
     if (v === "none" || v === "failed") chains[id] = v;
   return { at: o.at, day: o.day, chains, ...readRegions(o.regions) };
@@ -88,7 +88,7 @@ function readStored(raw: unknown): StoredSearch | undefined {
 
 function readRegions(raw: unknown): { regions: Record<string, RegionEntry[]> } | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const regions: Record<string, RegionEntry[]> = {};
+  const regions = dict<RegionEntry[]>();
   for (const [id, list] of Object.entries(raw as Record<string, unknown>)) {
     if (!Array.isArray(list)) continue;
     const ok = list.flatMap((e: unknown): RegionEntry[] => {

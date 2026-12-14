@@ -12,7 +12,6 @@ export const hasOwn = (obj: object, key: string): boolean => Object.prototype.ha
 export const ownValue = <T>(obj: Record<string, T>, key: string): T | undefined =>
   hasOwn(obj, key) ? obj[key] : undefined;
 
-/** Sets an own property, also for `__proto__`, which a plain assignment would take as the prototype. */
-export const setOwn = <T>(obj: Record<string, T>, key: string, value: T): void => {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
-};
+/** A record without a prototype, for keys that come from notes or stored data: `__proto__` and `constructor` are ordinary keys in it and nothing is inherited. */
+export const dict = <T>(entries: Iterable<readonly [string, T]> = []): Record<string, T> =>
+  Object.assign(Object.create(null) as Record<string, T>, Object.fromEntries(entries));

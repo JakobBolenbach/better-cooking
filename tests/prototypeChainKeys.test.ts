@@ -6,14 +6,15 @@ import { chainTargets } from "../src/chainUse";
 import { headersOf } from "../src/fetchMerge";
 import { fetchedRows } from "../src/fetchedRows";
 import { planSources } from "../src/shopPlanSources";
-import { recordSearch, searchesFor } from "../src/searchState";
-import { ownValue, setOwn } from "../src/ownKeys";
+import { recordRegions, recordSearch, searchesFor } from "../src/searchState";
+import { dict, ownValue } from "../src/ownKeys";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import type { PriceCatalog } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
 const TODAY = "2026-12-02";
-const NAMES = ["Constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"];
+// Reachable names: the id of a chain is its name folded to lower case without marks, so only "constructor" is a prototype member.
+const NAMES = ["Constructor", "CONSTRUCTOR", "constructor!"];
 const stores = (name: string): string =>
   `# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| ${name} | X | | | | ja |\n| Penny | Penny | | | | yes |\n`;
 const pennyNote = (): string => {
@@ -47,17 +48,23 @@ const LIST = "# List\n\n- [ ] 1 l Milch\n";
 
 describe.each(NAMES)("a used store row of the chain %s", (name) => {
   const text = stores(name);
-  it("the plan input and the plan run through (with a prices note present)", () => {
+  it("is a candidate without a note, and the plan runs", () => {
     const input = planInput(LIST, text, { catalogs: { penny: pennyNote() }, today: TODAY });
-    expect(input.sources?.chains.length).toBeGreaterThan(0);
     const ids = input.stores.map((s) => s.id);
-    expect(ids).toContain("penny");
-    expect(() => runPlan(input, { mode: "cheapest", today: TODAY } as never)).not.toThrow();
+    expect(ids).toEqual(expect.arrayContaining(["penny", "constructor"]));
+    expect(input.fetched).toEqual({ penny: { state: "ok" } });
+    expect(Object.keys(input.fetched)).not.toContain("constructor");
+    const mine = input.sources?.chains.find((c) => c.id === "constructor");
+    expect(mine).toBeDefined();
+    const result = runPlan(input, { mode: "atMost", storeCount: 2, today: TODAY });
+    expect(result).toBeDefined();
   });
   it("the bar and the targets read no inherited header", () => {
     const catalogs = { penny: pennyNote() };
-    expect(() => barModel(text, catalogs, TODAY)).not.toThrow();
-    expect(() => chainTargets(text, headersOf(catalogs), TODAY)).not.toThrow();
+    expect(barModel(text, catalogs, TODAY).withChain).toBe(2);
+    expect(chainTargets(text, headersOf(catalogs), TODAY).map((t) => t.id)).toEqual(
+      expect.arrayContaining(["penny", "constructor"]),
+    );
   });
 });
 
@@ -73,37 +80,53 @@ describe("maps keyed by an id that is a prototype member", () => {
       today: TODAY,
     });
     expect(Object.keys(out.stores)).toEqual([]);
-    const ref = { id, name: "X" };
-    const src = planSources({ chains: new Map([[id, ref]]), catalogs: {}, headers: {}, targets: [], today: TODAY });
+    const src = planSources({
+      chains: new Map([[id, { id, name: "X" }]]),
+      catalogs: {},
+      headers: {},
+      targets: [],
+      today: TODAY,
+    });
     expect(src.chains.find((c) => c.id === id)).toBeDefined();
   });
-  it("a damaged or readable state of the id __proto__ stays an own entry", () => {
+  it("a readable note of the store __proto__ is an own entry of the result", () => {
     const out = fetchedRows({
       items: [],
       stores: [{ id: "__proto__", name: "X" }],
-      catalogs: { ["__proto__"]: "" },
+      catalogs: { ["__proto__"]: pennyNote() },
       choices: [],
       hand: [],
       today: TODAY,
     });
-    expect(Object.getPrototypeOf(out.stores)).toBe(Object.prototype);
+    expect(Object.keys(out.stores)).toEqual(["__proto__"]);
+    expect(Object.getPrototypeOf(out.stores)).toBeNull();
   });
-  it("setOwn and ownValue keep __proto__ off the prototype", () => {
-    const o: Record<string, number> = {};
-    setOwn(o, "__proto__", 1);
-    expect(Object.getPrototypeOf(o)).toBe(Object.prototype);
+  it("dict and ownValue keep __proto__ and constructor ordinary", () => {
+    const o = dict([["__proto__", 1]]);
+    expect(Object.keys(o)).toEqual(["__proto__"]);
     expect(ownValue(o, "__proto__")).toBe(1);
     expect(ownValue(o, "constructor")).toBeUndefined();
+    expect(ownValue({}, "constructor")).toBeUndefined();
   });
-  it("a search record keeps a state under a prototype id and reads none for an absent one", () => {
-    const rec = recordSearch(
+  it("headersOf keeps a header of the chain __proto__ as an own entry", () => {
+    const h = headersOf({ ["__proto__"]: pennyNote() });
+    expect(Object.keys(h)).toEqual(["__proto__"]);
+  });
+  it("a search record keeps a state under a prototype id, run after run", () => {
+    const home = { lat: 50, lng: 7 };
+    const one = recordSearch(
       undefined,
-      { lat: 50, lng: 7 },
+      home,
       10,
-      [{ id: "constructor", status: "failed" } as never],
+      [{ id: "__proto__", status: "failed", incomplete: false }],
       "2026-12-02",
     );
-    expect(Object.getPrototypeOf(rec.chains)).toBe(Object.prototype);
-    expect(searchesFor(undefined, { lat: 50, lng: 7 }, 10)).toEqual({});
+    expect(Object.keys(one.chains)).toEqual(["__proto__"]);
+    const two = recordSearch(one, home, 10, [{ id: "constructor", status: "failed", incomplete: false }], "2026-12-03");
+    expect(Object.keys(two.chains).sort()).toEqual(["__proto__", "constructor"]);
+    expect(Object.getPrototypeOf(two.chains)).toBeNull();
+    expect(searchesFor(two, home, 10)).toEqual(two.chains);
+    const regions = recordRegions(two, home, 10, { ["__proto__"]: [{ id: "1", region: "r" }] }, "2026-12-03");
+    expect(Object.keys(regions.regions ?? {})).toEqual(["__proto__"]);
   });
 });

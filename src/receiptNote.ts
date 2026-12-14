@@ -9,6 +9,7 @@ import { joinRow, cellText, isRow, isSeparator, parseMoney, readCell, splitRow }
 import { centsNumber, formatCents, formatQty, parseQty } from "./receipts/amounts";
 import { checkValue, depositSum } from "./receipts/sumCheck";
 import type { LineKind, Receipt, ReceiptLine, ReceiptSource } from "./receipts/types";
+import { ownValue } from "./ownKeys";
 
 export const RECEIPT_KEY = "better-cooking";
 export const RECEIPT_VALUE = "receipt";
@@ -261,7 +262,7 @@ export function readLines(text: string): ReceiptLine[] {
       ...(get("vat") ? { vat: get("vat") } : {}),
       pack: get("pack"),
       item: get("item"),
-      kind: KIND_WORDS[get("kind").toLowerCase()] ?? "",
+      kind: ownValue(KIND_WORDS, get("kind").toLowerCase()) ?? "",
     });
   }
   return out;

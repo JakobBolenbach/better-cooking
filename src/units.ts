@@ -1,5 +1,6 @@
 // Units of ingredient quantities: the list the parser knows, their plural forms and the metric base units.
 // One place for all unit tables; src/quantities.ts and src/shopping.ts derive from them. Pure, no Obsidian.
+import { ownValue } from "./ownKeys";
 
 /** Units after which a number counts as a quantity. Order: long forms first. */
 export const UNITS = [
@@ -205,12 +206,12 @@ const UNIT_SINGULAR: Record<string, string> = Object.fromEntries(
 );
 
 /** Singular of a unit written in either form ("Prisen" → "Prise"); other units stay as they are. */
-export const singularUnit = (unit: string): string => UNIT_SINGULAR[unit] ?? unit;
+export const singularUnit = (unit: string): string => ownValue(UNIT_SINGULAR, unit) ?? unit;
 
 /** The unit in the form for the amount: more than 1 → plural ("2 Prisen"), 1 and less → singular ("1 Prise"). */
 export function unitFor(unit: string, amount: number): string {
   const one = singularUnit(CANONICAL.get(unit.toLowerCase()) ?? unit);
-  const many = UNIT_FORMS[one];
+  const many = ownValue(UNIT_FORMS, one);
   if (!many) return one;
   return amount > 1 + 1e-9 ? many : one;
 }
@@ -309,7 +310,7 @@ const BASE: Record<string, [string, number]> = {
 export const baseUnit = (unit?: string): [string, number] => {
   if (!unit) return ["", 1];
   const one = singularUnit(unit);
-  return METRIC_BASE[one.toLowerCase()] ?? BASE[one.toLowerCase()] ?? [one, 1];
+  return ownValue(METRIC_BASE, one.toLowerCase()) ?? ownValue(BASE, one.toLowerCase()) ?? [one, 1];
 };
 
 /** Spellings of "gram" that are no unit symbol: "250 gr Mandeln", "250 Gr. Zucker". */
