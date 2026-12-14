@@ -123,9 +123,12 @@ describe("maps keyed by an id that is a prototype member", () => {
     );
     expect(Object.keys(one.chains)).toEqual(["__proto__"]);
     const two = recordSearch(one, home, 10, [{ id: "constructor", status: "failed", incomplete: false }], "2026-12-03");
-    expect(Object.keys(two.chains).sort()).toEqual(["__proto__", "constructor"]);
+    // Read back, a stored state keeps only the ids of real chains (#633): "__proto__" from the first run is dropped, never set as a prototype.
+    expect(Object.keys(two.chains)).toEqual(["constructor"]);
     expect(Object.getPrototypeOf(two.chains)).toBeNull();
-    expect(searchesFor(two, home, 10)).toEqual(two.chains);
+    // A later read accepts only real chain ids, so neither id comes back as a search state, and nothing is inherited.
+    expect(searchesFor(two, home, 10)).toEqual({});
+    expect(Object.getPrototypeOf(searchesFor(two, home, 10))).toBeNull();
     const regions = recordRegions(two, home, 10, { ["__proto__"]: [{ id: "1", region: "r" }] }, "2026-12-03");
     expect(Object.keys(regions.regions ?? {})).toEqual(["__proto__"]);
   });
