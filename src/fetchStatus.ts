@@ -41,8 +41,8 @@ export interface ResponseLike {
 
 /**
  * Whether an answer may be read, or why not: null for a readable answer; "blocked" for a refusal (401, 403, 429, 503, other 4xx except
- * 404 and 410, a `cf-mitigated` header, a small page that is a challenge or "access denied"); "offline" for a server error or an unexpected
- * status (3xx that was not followed, other 5xx). Redirects are followed by Obsidian itself and are not visible here.
+ * 404 and 410, a `cf-mitigated` header, a small page that is a challenge or "access denied"); "server" for a server error (5xx other than a refusal);
+ * "offline" for an unexpected status (3xx that was not followed). Redirects are followed by Obsidian itself and are not visible here.
  */
 export function classifyResponse(res: ResponseLike): FailKind | null {
   if (BLOCKED_STATUS.has(res.status)) return "blocked";
@@ -52,7 +52,7 @@ export function classifyResponse(res: ResponseLike): FailKind | null {
   }
   if (READABLE_STATUS.has(res.status)) return null;
   if (res.status >= 400 && res.status < 500) return "blocked";
-  return "offline";
+  return res.status >= 500 && res.status < 600 ? "server" : "offline";
 }
 
 /** A note for a page whose share of implausible prices is above the limit, else undefined. */
@@ -81,6 +81,7 @@ export function countCheck(count: number, baseline: number | undefined): ChainOu
 const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: ChainOutcome["docState"] }> = {
   blocked: { status: "blocked", note: "The site refused the request." },
   offline: { status: "offline", note: "No connection or no usable answer." },
+  server: { status: "offline", note: "The server answered with an error." },
   timeout: { status: "offline", note: "The site did not answer in time." },
   tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
   limit: { status: "partial", note: "The limit of requests or bytes for this run was reached." },

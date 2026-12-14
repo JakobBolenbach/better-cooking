@@ -8,7 +8,7 @@ import { CHAINS, RADIUS_CHAINS } from "../chains";
 import { radiusLabel } from "../geoRoute";
 import { tr } from "../i18n";
 import { searchHosts } from "../nearHosts";
-import { failKey, whyKey } from "../nearView";
+import { placeFailedSays, whyKey } from "../nearView";
 import { NOT_SEARCHABLE } from "../radiusSearch";
 import type { GateHolder } from "../requestGate";
 import { RADII, type Place } from "../storesPlace";
@@ -16,7 +16,7 @@ import { Icon } from "./icons";
 import { Field } from "./storesFields";
 import type { Message, Near } from "./useNear";
 
-const say = (m: Message): string => tr(m.key, m.reason ? { why: tr(failKey(m.reason)).replace(/\.$/, "") } : undefined);
+const say = (m: Message): string => (m.reason ? placeFailedSays(tr, m.key, m.reason) : tr(m.key));
 
 function Candidates(p: { near: Near; locked: boolean }) {
   const { near } = p;

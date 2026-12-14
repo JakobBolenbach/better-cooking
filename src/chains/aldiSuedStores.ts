@@ -86,10 +86,10 @@ export function parseOverpass(text: string): Market[] | null {
  * A query that Overpass could not finish says so in a `remark` ("runtime error: Query timed out ..."), with HTTP 200 and an empty or partial list: that is
  * no "no Aldi Süd store here". Returns the kind of failure it is, or undefined for an answer that finished.
  */
-export function overpassFailure(text: string): "timeout" | "offline" | undefined {
+export function overpassFailure(text: string): "timeout" | "server" | undefined {
   const remark = asRecord(parseJson(text))?.remark;
   if (typeof remark !== "string" || !/runtime error|out of memory|too busy/i.test(remark)) return undefined;
-  return /timed out/i.test(remark) ? "timeout" : "offline";
+  return /timed out/i.test(remark) ? "timeout" : "server";
 }
 
 /**

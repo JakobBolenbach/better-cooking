@@ -11,10 +11,13 @@ import {
   itemByMapId,
   mapStops,
   mergeLine,
+  placeFailedSays,
   reportSays,
   stopGroups,
   toggledUse,
 } from "../src/nearView";
+import { trIn, type Key } from "../src/i18n";
+
 import type { CatalogHeader } from "../src/priceCatalog";
 import type { ChainReport } from "../src/radiusSearch";
 import type { MergeResult } from "../src/stopsMerge";
@@ -128,6 +131,22 @@ const report = (r: Partial<ChainReport>): ChainReport => ({
   ...r,
 });
 
+describe("placeFailedSays", () => {
+  it("makes a sentence of the place lookup line and the reason, in German and English", () => {
+    const de = (k: Key, v?: Record<string, string | number>) => trIn("de", k, v);
+    const en = (k: Key, v?: Record<string, string | number>) => trIn("en", k, v);
+    expect(placeFailedSays(de, "nearPlaceFailed", "server")).toBe(
+      "Die Ortssuche (Photon) ist gerade nicht erreichbar: Der Dienst ist gestört oder überlastet.",
+    );
+    expect(placeFailedSays(en, "nearPlaceFailed", "server")).toBe(
+      "The place lookup (Photon) cannot be reached right now: The service is down or overloaded.",
+    );
+    expect(placeFailedSays(de, "nearPlaceFailed", "offline")).toBe(
+      "Die Ortssuche (Photon) ist gerade nicht erreichbar: Keine Verbindung.",
+    );
+  });
+});
+
 describe("reportSays", () => {
   it("says found N, and how many were kept when there are more", () => {
     expect(reportSays(report({})).headline).toEqual({ key: "nearFound", vars: { n: 3 } });
@@ -151,6 +170,23 @@ describe("reportSays", () => {
     const s = reportSays(report({ status: "failed", reason: "blocked", inRadius: 0, kept: 0 }));
     expect(s.headline.key).toBe("nearFailed");
     expect(s.notes[0].key).toBe("nearFailBlocked");
+  });
+  it("says a busy service as such, with the ways out for Aldi Süd only (issue #612)", () => {
+    const failed = { status: "failed", reason: "server", inRadius: 0, kept: 0 } as const;
+    const penny = reportSays(report(failed));
+    expect(penny.notes.map((n) => n.key)).toEqual(["nearFailServer"]);
+    expect(trIn("de", "nearFailServer")).toBe("Der Dienst ist gestört oder überlastet.");
+    expect(trIn("en", "nearFailServer")).toBe("The service is down or overloaded.");
+    const sued = reportSays(report({ ...failed, id: "aldi-sued", name: "Aldi Süd" }));
+    expect(sued.notes.map((n) => n.key)).toEqual(["nearFailServer", "nearFailServerOsm"]);
+    expect(trIn("en", "nearFailServerOsm")).toBe(
+      'OpenStreetMap is often busy. Try again later, or enter the chain with "Add chain anyway".',
+    );
+    expect(trIn("de", "nearFailServerOsm")).toMatch(/OpenStreetMap.*später.*„Kette trotzdem hinzufügen“/);
+    // no connection stays no connection, without the hint
+    const off = reportSays(report({ ...failed, reason: "offline", id: "aldi-sued", name: "Aldi Süd" }));
+    expect(off.notes.map((n) => n.key)).toEqual(["nearFailOffline"]);
+    expect(trIn("de", "nearFailOffline")).toBe("Keine Verbindung.");
   });
   it("notes best effort, a cut reading with its reason and missing pins", () => {
     const s = reportSays(report({ hints: ["bestEffort", "cut"], reason: "limit", pinsMissing: 2 }));

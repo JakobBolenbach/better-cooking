@@ -133,6 +133,7 @@ describe("findAldiSuedStores", () => {
     await expect(findAldiSuedStores(HOME, 15, fakeGet(path(busy), url).get)).rejects.toMatchObject({ kind: "timeout" });
     const mem = answer([], { remark: "runtime error: Query run out of memory using about 2048 MB" });
     await expect(findAldiSuedStores(HOME, 15, fakeGet(path(mem), url).get)).rejects.toBeInstanceOf(FetchFailure);
+    expect(overpassFailure(mem)).toBe("server");
     expect(overpassFailure(answer([], { remark: "something harmless" }))).toBeUndefined();
     expect(overpassFailure("not json")).toBeUndefined();
   });

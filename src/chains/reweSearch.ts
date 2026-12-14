@@ -114,7 +114,7 @@ interface Run {
 }
 
 /** Failures of one search answer that end the reading but keep what was read. */
-const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "tooLarge"]);
+const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "server", "tooLarge"]);
 
 const gone = "REWE: the product search has not the expected shape.";
 /** A market that answers 404 or 410 to its product search (ADR 0018 "Errors"): closed or never there, so "search for the market again" as for EDEKA. Nothing is written. */

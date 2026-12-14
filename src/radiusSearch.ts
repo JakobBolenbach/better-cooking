@@ -199,7 +199,7 @@ export function foundStop(m: Market & { lat: number; lon: number }, chainName: s
 }
 
 /** Why a chain's search failed. */
-export type FailReason = "blocked" | "changed" | "offline" | "timeout" | "limit" | "cancelled" | "error";
+export type FailReason = "blocked" | "changed" | "offline" | "server" | "timeout" | "limit" | "cancelled" | "error";
 
 export function failReason(e: unknown): FailReason {
   if (e instanceof PageChanged) return "changed";
