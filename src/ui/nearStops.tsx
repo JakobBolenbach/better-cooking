@@ -4,6 +4,7 @@
 // edit. Names and addresses are untrusted text, shown as text only. Part of the UI from src/ui/storesPage.tsx (Preact).
 import { useMemo, useState } from "preact/hooks";
 import type { LatLng } from "../geo";
+import { CHAINS } from "../chains";
 import { language, tr, type Key } from "../i18n";
 import type { NearApi } from "../nearApi";
 import {
@@ -15,7 +16,6 @@ import {
   type StopGroup,
   type StopItem,
 } from "../nearView";
-import type { SearchState } from "../searchState";
 import type { StopUse } from "../stops";
 import { stopReason } from "../stopReason";
 import { StoreMap } from "./storeMap";
@@ -59,12 +59,12 @@ const km = (n: number): string =>
 function StopRow(p: {
   item: StopItem;
   busy: boolean;
-  searches: Readonly<Record<string, SearchState>>;
+  notFound: Readonly<Record<string, readonly string[]>>;
   onUse: (it: StopItem, use: StopUse) => void;
 }) {
   const { item } = p;
   // Only a row of the table: a store section of the beta is not edited here, so "enter it again" does not fit it.
-  const reason = item.row && item.notOnRoute ? stopReason(item, p.searches) : undefined;
+  const reason = item.row && item.notOnRoute ? stopReason(item, { notFound: p.notFound }) : undefined;
   return (
     <li class="rz-near-stop" data-stop-use={item.use}>
       <div class="rz-near-stop-text">
@@ -77,7 +77,10 @@ function StopRow(p: {
         </span>
         {reason && (
           <span class="rz-leise" data-stop-reason={reason}>
-            {tr(reason, { search: tr("nearSearch") })}
+            {tr(reason, {
+              search: tr("nearSearch"),
+              block: CHAINS.find((c) => c.id === item.chainId)?.name ?? item.chain,
+            })}
           </span>
         )}
       </div>
@@ -135,8 +138,8 @@ export function NearStops(p: {
   groups: readonly StopGroup[];
   home?: LatLng;
   radius: number;
-  /** The answers of the last store search for this place and radius (src/searchState.ts): "not found" needs one. Unset: none. */
-  searches?: Readonly<Record<string, SearchState>>;
+  /** The ids the last store search of this place and radius looked for and did not find, per chain (src/searchState.ts). Unset: none. */
+  notFound?: Readonly<Record<string, readonly string[]>>;
   /** The edits of the page: one at a time, what did not write is said. */
   edit: NearEdit;
   /** A Lidl stop in use has no known offer region: one line under the Lidl stops says the national flyer is used (#402). */
@@ -178,7 +181,7 @@ export function NearStops(p: {
           )}
           <ul class="rz-near-liste">
             {g.items.map((it) => (
-              <StopRow key={it.key} item={it} busy={edit.busy} searches={p.searches ?? {}} onUse={write} />
+              <StopRow key={it.key} item={it} busy={edit.busy} notFound={p.notFound ?? {}} onUse={write} />
             ))}
           </ul>
         </section>

@@ -96,11 +96,16 @@ export const nearDe = {
   nearLidlRegion:
     "Die Region der Lidl-Filiale ist unbekannt, deshalb gilt der nationale Prospekt. Liegt die Filiale in deinem Umkreis, führe „{search}“ mit Lidl noch einmal aus: Danach gilt der Prospekt der Region dieser Filiale.",
   nearNotOnRoute: "nicht auf der Route",
-  nearReasonNoPosition:
-    "Keine Position. Tippe auf „{search}“, trage die Filiale neu ein oder entferne die Zeile in der Notiz.",
-  nearReasonSearchFills: "Noch keine Position. „{search}“ holt sie.",
-  nearReasonNoSource: "Diese Kette liefert keine Position. Die Route rechnet ohne diesen Laden.",
-  nearReasonNotFound: "Bei der letzten Suche nicht gefunden (geschlossen oder außerhalb des Umkreises?).",
+  nearReasonWholeChain: "Gilt für die ganze Kette. Die Fahrt dorthin wird nicht gezählt.",
+  nearReasonNoPosition: "Position fehlt. Trage die Filiale neu ein oder entferne die Zeile in der Notiz.",
+  nearReasonPickAgain:
+    "Position fehlt. Entferne die Zeile in der Notiz und wähle den Markt im Block „{block}“ neu. Die Fahrt dorthin wird nicht gezählt.",
+  nearReasonOsmChain:
+    "Position fehlt. Die Suche findet Läden dieser Kette über OpenStreetMap und legt sie als eigene Zeilen an, diese Zeile füllt sie nicht. Die Fahrt dorthin wird nicht gezählt.",
+  nearReasonNotFound: "Bei der letzten Suche nicht gefunden. Vielleicht ist der Laden geschlossen.",
+  nearReasonSearchFills: "Position fehlt. „{search}“ holt sie, wenn die Kette angehakt ist.",
+  nearReasonSearchFillsInside:
+    "Position fehlt. „{search}“ holt sie, wenn die Kette angehakt ist und der Laden in deinem Umkreis liegt.",
   nearOutside: "außerhalb des Umkreises",
   nearUse: "nutzen",
   nearUseYes: "ja",

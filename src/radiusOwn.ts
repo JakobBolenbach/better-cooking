@@ -8,6 +8,7 @@ import type { ChainId } from "./chains/types";
 import type { StoreSlug } from "./chains/kauflandMarkets";
 import type { IndexTown } from "./radiusTowns";
 import { STORE_ID } from "./chains/kauflandData";
+import { RADIUS_CHAINS } from "./chains";
 import { ownId, type Stop } from "./stops";
 
 /** The rows of the chain without coordinates that have the chain's own id and are not switched off; each id once, in table order. */
@@ -20,6 +21,28 @@ export function unplacedRows(known: readonly Stop[], chain: ChainId): Stop[] {
     out.push(s);
   }
   return out;
+}
+
+/**
+ * Does the radius search fill the position of a row by its id (#633)? `always`: whatever the distance of the store (rows with `yes`; the lists of Penny, Aldi Nord,
+ * Fristo and the store files of Kaufland, the town of Lidl); `inside`: only a store inside the radius fills it (a row with `auto`, and Globus, whose pins are read
+ * inside the radius only); `never`: the search does not fill it (not a row without position, switched off, no own id, a chain without a radius search, Aldi Süd:
+ * its stores come from OpenStreetMap with `osm:` ids, so an own id never matches). The same rule as `unplacedRows` and `mergeStops`, tested against both.
+ */
+export type SearchFill = "always" | "inside" | "never";
+
+/** Chains whose stores the search reads with ids that are not the chain's own (OpenStreetMap): rows with an own id are never matched. */
+const OSM_CHAINS: ReadonlySet<string> = new Set(["aldi-sued"]);
+
+export function searchFill(s: Pick<Stop, "chainId" | "id" | "use" | "lat">): SearchFill {
+  const chain = RADIUS_CHAINS.find((c) => c.id === s.chainId);
+  if (
+    !chain ||
+    OSM_CHAINS.has(chain.id) ||
+    unplacedRows([{ ...s, name: "", address: "", chain: "" }], chain.id).length === 0
+  )
+    return "never";
+  return s.use === "auto" || chain.id === "globus" ? "inside" : "always";
 }
 
 /** Most Lidl pages (of the 3) that the towns of rows of the note may take. */

@@ -207,7 +207,10 @@ export class RadiusReader {
     if (id === "kaufland") return this.kaufland();
     if (id === "globus") return this.globus();
     if (id === "lidl") return this.lidl();
-    return { markets: await this.list(id) };
+    const markets = await this.list(id);
+    // The list is the chain's whole list: a row of the note with an id that it does not hold is a store that is gone (#633).
+    const have = new Set(markets.map((m) => m.id));
+    return { markets, absent: unplacedRows(this.ctx.rows, id).flatMap((r) => (have.has(r.id!) ? [] : [r.id!])) };
   }
 
   private async aldiSued(): Promise<ChainRead> {
@@ -243,12 +246,16 @@ export class RadiusReader {
       for (const id of got.asked) cache.setStore(id, byId.get(id) ?? null);
     }
     const markets = wanted.map((id) => cache.store(id)).filter((m): m is Market => !!m);
+    // The sitemap lists every store file: an id of a row that is not in it is a store that is gone (#633).
+    const inMap = new Set(slugs.map((x) => x.id));
+    const absent = own.filter((id) => !inMap.has(id));
     const hints: Hint[] = ["townsOnly"];
     if (capped) hints.push("capped");
     // A list of the index that failed leaves towns out: the result is cut (rows of earlier searches stay) and says why.
     if (first) hints.push("indexGaps");
     return {
       markets,
+      absent,
       ...(cut || first ? { cut: true } : {}),
       ...(first ? { cutReason: failReason(first) } : {}),
       hints,

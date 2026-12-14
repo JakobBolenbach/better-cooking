@@ -19,6 +19,8 @@ export interface StoredSearch {
   chains: Record<string, SearchState>;
   /** The regions of the stores the search found, per chain id (the offer region of a Lidl store, the selling region of a Penny store). */
   regions?: Record<string, RegionEntry[]>;
+  /** Per chain id: the ids of rows without position that the latest search of this place and radius looked for and the chain's complete list does not hold (#633). */
+  absent?: Record<string, string[]>;
 }
 
 /** The regions found, per chain id. */
@@ -42,10 +44,13 @@ export function recordSearch(
   radius: number,
   reports: readonly Pick<ChainReport, "id" | "status" | "incomplete">[],
   day: string,
+  /** `Outcome.absent`: a chain read without error replaces its ids, a failed one drops them (an older answer is not the latest any more). */
+  absent: Readonly<Record<string, readonly string[]>> = {},
 ): StoredSearch {
   const at = searchKey(home, radius);
   const old = readStored(prev);
   const chains: Record<string, SearchState> = old && old.at === at ? { ...old.chains } : {};
+  const gone: Record<string, string[]> = old && old.at === at ? { ...(old.absent ?? {}) } : {};
   for (const r of reports) {
     if (r.status === "notSearchable") continue;
     const s = stateOf(r);
@@ -53,8 +58,17 @@ export function recordSearch(
     if (s === "failed" && chains[r.id] === "none") continue;
     if (s) chains[r.id] = s;
     else delete chains[r.id];
+    if (r.status === "failed") delete gone[r.id];
+    else if (absent[r.id]?.length) gone[r.id] = [...absent[r.id]];
+    else if (r.id in absent) delete gone[r.id];
   }
-  return { at, day, chains, ...(old && old.at === at && old.regions ? { regions: old.regions } : {}) };
+  return {
+    at,
+    day,
+    chains,
+    ...(old && old.at === at && old.regions ? { regions: old.regions } : {}),
+    ...(Object.keys(gone).length ? { absent: gone } : {}),
+  };
 }
 
 /** The record after a search found stores with regions: they join the ones of the same place and radius (the later entry of a market wins); another place starts afresh. */
@@ -71,7 +85,7 @@ export function recordRegions(
   const regions: Record<string, RegionEntry[]> = { ...(same?.regions ?? {}) };
   for (const [id, entries] of Object.entries(found))
     if (entries.length) regions[id] = mergeRegions(regions[id] ?? [], entries);
-  return { at, day, chains: { ...(same?.chains ?? {}) }, regions };
+  return { at, day, chains: { ...(same?.chains ?? {}) }, regions, ...(same?.absent ? { absent: same.absent } : {}) };
 }
 
 function readStored(raw: unknown): StoredSearch | undefined {
@@ -82,7 +96,17 @@ function readStored(raw: unknown): StoredSearch | undefined {
   const chains: Record<string, SearchState> = {};
   for (const [id, v] of Object.entries(o.chains as Record<string, unknown>))
     if (v === "none" || v === "failed") chains[id] = v;
-  return { at: o.at, day: o.day, chains, ...readRegions(o.regions) };
+  return { at: o.at, day: o.day, chains, ...readRegions(o.regions), ...readAbsent(o.absent) };
+}
+
+function readAbsent(raw: unknown): { absent: Record<string, string[]> } | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const absent: Record<string, string[]> = {};
+  for (const [id, list] of Object.entries(raw as Record<string, unknown>)) {
+    const ids = Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+    if (ids.length) absent[id] = ids;
+  }
+  return Object.keys(absent).length ? { absent } : undefined;
 }
 
 function readRegions(raw: unknown): { regions: Record<string, RegionEntry[]> } | undefined {
@@ -112,4 +136,10 @@ export function searchesFor(raw: unknown, home: LatLng | undefined, radius: numb
 export function foundRegionsFor(raw: unknown, home: LatLng | undefined, radius: number): RegionsByChain {
   const s = readStored(raw);
   return s && home && s.at === searchKey(home, radius) ? (s.regions ?? {}) : {};
+}
+
+/** The ids per chain that the latest search of this place and radius looked for and did not find in the chain's list; none for another place, another radius, or a value that cannot be read. */
+export function notFoundFor(raw: unknown, home: LatLng | undefined, radius: number): Record<string, string[]> {
+  const s = readStored(raw);
+  return s && home && s.at === searchKey(home, radius) ? (s.absent ?? {}) : {};
 }

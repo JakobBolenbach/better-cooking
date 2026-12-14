@@ -6,7 +6,7 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, foundRegionsOfText, searchesOfText, type ChainTarget } from "./chainUse";
+import { chainTargets, foundRegionsOfText, notFoundOfText, searchesOfText, type ChainTarget } from "./chainUse";
 import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
@@ -263,6 +263,11 @@ export class PriceFetcher implements PricesApi {
   /** The device's answers of the store searches for the place of this Stores note (src/searchState.ts). */
   searches(storesText: string) {
     return searchesOfText(this.host.searchRecord?.(), storesText);
+  }
+
+  /** The ids the device's latest store search did not find in the chain's list, per chain (#633). */
+  notFound(storesText: string) {
+    return notFoundOfText(this.host.searchRecord?.(), storesText);
   }
 
   /** The regions the device's store searches found for the place of this Stores note (src/searchState.ts): the market's region while no prices note holds it. */

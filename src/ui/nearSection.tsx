@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 import { needsInput, placeOfText } from "../nearHint";
 import { CHAINS } from "../chains";
 import type { NearApi } from "../nearApi";
-import type { RegionsByChain, SearchState } from "../searchState";
+import type { RegionsByChain } from "../searchState";
 import { headersOf } from "../fetchMerge";
 import { chainStopRow, lidlRegionHint, stopGroups } from "../nearView";
 import type { StoresEdit } from "../storesEdit";
@@ -19,6 +19,7 @@ import type { StoresResult } from "./storesUi";
 import { useNear } from "./useNear";
 import { useNearEdit } from "./useNearEdit";
 import { useGate } from "./useGate";
+import { useSearchVersion, type SearchWatch } from "./useSearchVersion";
 import { tr } from "../i18n";
 
 export function NearSection(p: {
@@ -29,8 +30,10 @@ export function NearSection(p: {
   catalogs?: Record<string, string>;
   /** The regions the device's store searches found for this place and radius (src/searchState.ts): a Lidl store with one needs no hint. Unset: none. */
   foundRegions?: (storesText: string) => RegionsByChain;
-  /** The answers of the device's last store search for this place and radius (src/searchState.ts), for the reason of a row without position. Unset: none. */
-  searches?: (storesText: string) => Record<string, SearchState>;
+  /** The ids the device's last store search of this place and radius did not find, per chain (src/searchState.ts), for the reason of a row without position. Unset: none. */
+  notFound?: (storesText: string) => Record<string, string[]>;
+  /** Tells when the device's record of the searches changed (any search, not only this panel's, #610). */
+  searchWatch?: SearchWatch;
   onEdit: (edit: StoresEdit) => Promise<StoresResult>;
   /** The plan page's hint button asked to start here: the place field is focused once. */
   focus: boolean;
@@ -49,8 +52,8 @@ export function NearSection(p: {
     () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl, p.foundRegions?.(p.text)),
     [p.text, p.catalogs?.lidl, near.searching, near.runs],
   );
-  // The search writes its answer before it ends, so a finished run (`runs`) is the moment to read it again.
-  const searches = useMemo(() => p.searches?.(p.text) ?? {}, [p.text, near.searching, near.runs]);
+  const searchVersion = useSearchVersion(p.searchWatch);
+  const notFound = useMemo(() => p.notFound?.(p.text) ?? {}, [p.text, searchVersion]);
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
   const edit = useNearEdit(p.onEdit, p.announce);
   // A new search starts from a clean page: an earlier "tap once more" no longer fits.
@@ -106,7 +109,7 @@ export function NearSection(p: {
         groups={groups}
         home={place.coords}
         radius={place.radius}
-        searches={searches}
+        notFound={notFound}
         edit={edit}
         lidlRegion={lidlRegion}
       />

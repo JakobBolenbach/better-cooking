@@ -179,6 +179,17 @@ describe("the radius search places a stored row through the chain's own source (
     expect(r.calls.some((u) => u.includes("DE8802"))).toBe(true);
     expect(read.error).toBeUndefined();
     expect(read.markets.map((m) => m.id)).not.toContain("DE8802");
+    // The id that the sitemap does not list is a store that is gone: the reading says so (#633).
+    expect(read.absent).toEqual(["DE8801"]);
+  });
+  it("buildOutcome hands on the absent ids of a chain read without error, none after a cut or an error (#633)", () => {
+    const reads = new Map<string, import("../src/radiusSearch").ChainRead>([
+      ["kaufland", { markets: [], absent: ["DE8801"] }],
+      ["lidl", { markets: [], absent: ["DE90077"], cut: true }],
+      ["penny", { markets: [], absent: ["1"], error: "changed" }],
+    ]);
+    const o = buildOutcome(HOME, 15, ["kaufland", "lidl", "penny"], reads, []);
+    expect(o.absent).toEqual({ kaufland: ["DE8801"], lidl: [] });
   });
   it("Kaufland: a row set to 'no' causes no request", async () => {
     const { context, r } = setup([row("Kaufland", "DE8801", { use: "no" })], ["kaufland"]);

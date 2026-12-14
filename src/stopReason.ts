@@ -1,34 +1,46 @@
 // Why a row of the Stores list has no position, and what helps (issue #633, ADR 0012 D4): one short line under the mark "not on the route". Pure: it takes the
-// chain and id of the row and the answers of the last store search (src/searchState.ts) and gives the key of the line, or nothing for a row that has a position.
-// Tested in tests/stopReason.test.ts.
+// chain, id and use of the row and what the device kept of the last store search, and gives the key of the line, or nothing. What the radius search fills is not
+// modelled here but asked of `searchFill` (src/radiusOwn.ts, tested against the merge); what it looked for and did not find is what the search recorded
+// (`notFound`, src/searchState.ts). Where this is not sure, it says less. Tested in tests/stopReason.test.ts.
 
 import { CHAINS } from "./chains";
 import type { Key } from "./i18n";
-import type { SearchState } from "./searchState";
-import { ownId } from "./stops";
-
-/** Chains whose stores the radius search can place by their own id: all but those without a store list (REWE, EDEKA); Aldi Süd is placed through OpenStreetMap by radius. */
-const PLACED_BY_SEARCH: ReadonlySet<string> = new Set(CHAINS.filter((c) => !c.noRadius).map((c) => c.id as string));
+import { searchFill } from "./radiusOwn";
+import { ownId, type Stop } from "./stops";
 
 export type StopReason = Extract<
   Key,
-  "nearReasonNoPosition" | "nearReasonSearchFills" | "nearReasonNoSource" | "nearReasonNotFound"
+  | "nearReasonWholeChain"
+  | "nearReasonNoPosition"
+  | "nearReasonPickAgain"
+  | "nearReasonOsmChain"
+  | "nearReasonNotFound"
+  | "nearReasonSearchFills"
+  | "nearReasonSearchFillsInside"
 >;
 
 /**
- * The line for a row without a position, or undefined when it has one or is switched off (`no`: the user chose it, and the search skips it, #625).
- * - no id of the chain (none, or one that is no market id): nothing places it; search again, enter the store anew or remove the row;
- * - an id of a chain the search can place: "search" fills the position in, unless the last search of this place and radius read the chain completely and
- *   found no store in it (`none`): then the id was not found;
- * - an id of a chain the search cannot place (REWE, EDEKA): the chain gives no position, the route goes without the store.
- * A search that found stores of the chain keeps no answer for it, so the "not found" line is only given after a `none`.
+ * The line for a row without a position, or undefined when it has one, is switched off (`no`: the user chose it and the search skips it, #625) or nothing
+ * true and useful can be said.
+ * - no id: a row for the whole chain (on purpose: "add chain anyway", a migrated name); the trip is not counted;
+ * - an id that is no own market id (`hand:`, `osm:`): enter the store again or remove the row;
+ * - an id of a chain without a store list (REWE, EDEKA): the block of the chain picks a market again, after the row is removed;
+ * - an id of Aldi Süd: the search lists its stores through OpenStreetMap as rows of their own and never fills this one;
+ * - the last search looked for the id and the chain's list does not hold it: not found;
+ * - else the search fills it (always, or only for a store inside the radius).
  */
 export function stopReason(
-  stop: { chainId?: string; id?: string; lat?: number; use?: string },
-  searches: Readonly<Record<string, SearchState>> = {},
+  stop: Pick<Stop, "chainId" | "id" | "use" | "lat">,
+  kept: { notFound?: Readonly<Record<string, readonly string[]>> } = {},
 ): StopReason | undefined {
-  if (stop.lat !== undefined || stop.use === "no") return undefined;
-  if (!stop.chainId || !ownId(stop.id, stop.chainId)) return "nearReasonNoPosition";
-  if (!PLACED_BY_SEARCH.has(stop.chainId)) return "nearReasonNoSource";
-  return searches[stop.chainId] === "none" ? "nearReasonNotFound" : "nearReasonSearchFills";
+  if (stop.lat !== undefined || stop.use === "no" || !stop.chainId) return undefined;
+  if (!stop.id) return "nearReasonWholeChain";
+  if (!ownId(stop.id, stop.chainId)) return "nearReasonNoPosition";
+  const chain = CHAINS.find((c) => c.id === stop.chainId);
+  if (chain?.noRadius) return "nearReasonPickAgain";
+  if (kept.notFound?.[stop.chainId]?.includes(stop.id)) return "nearReasonNotFound";
+  const fill = searchFill(stop);
+  if (fill === "always") return "nearReasonSearchFills";
+  if (fill === "inside") return "nearReasonSearchFillsInside";
+  return chain?.id === "aldi-sued" ? "nearReasonOsmChain" : undefined;
 }

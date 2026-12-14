@@ -131,11 +131,17 @@ export class RadiusSearcher {
    * Keeps what each chain's search answered, for rule (3) of the planner, and the regions of the stores it found (a search creates no prices note, so the plan
    * and the first fetch read them here, #402); a store that cannot be written changes nothing.
    */
-  private remember(home: LatLng, radius: number, reports: ChainReport[], found: readonly FoundStop[]): void {
+  private remember(
+    home: LatLng,
+    radius: number,
+    reports: ChainReport[],
+    found: readonly FoundStop[],
+    absent: Readonly<Record<string, readonly string[]>>,
+  ): void {
     const store = this.host.searchState;
     if (!store) return;
     try {
-      store.save(recordSearch(store.load(), home, radius, reports, todayIso()));
+      store.save(recordSearch(store.load(), home, radius, reports, todayIso(), absent));
       const regions = Object.fromEntries(foundRegionsOf(found, undefined).map((f) => [f.chain.id, f.entries]));
       if (Object.keys(regions).length) store.save(recordRegions(store.load(), home, radius, regions, todayIso()));
     } catch {
@@ -204,7 +210,7 @@ export class RadiusSearcher {
       const { requests, bytes } = stats();
       if (this.stopped || [...reads.values()].some((r) => r.error === "cancelled"))
         return { status: "cancelled", reports: outcome.reports, requests, bytes };
-      this.remember(home, req.radius, outcome.reports, [...outcome.found, ...outcome.fill]);
+      this.remember(home, req.radius, outcome.reports, [...outcome.found, ...outcome.fill], outcome.absent);
       if (!outcome.found.length && !outcome.fill.length && !outcome.searched.length)
         return { status: "done", reports: outcome.reports, requests, bytes };
       const merged = await this.host.stores.mergeSearch({

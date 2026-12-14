@@ -95,10 +95,16 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearLidlRegion:
     "The region of the Lidl store is unknown, so the national flyer is used. If the store is in your radius, run “{search}” again with Lidl ticked: the flyer of this store’s region is read from then on.",
   nearNotOnRoute: "not on the route",
-  nearReasonNoPosition: "No position. Tap “{search}”, enter the store again or remove the row in the note.",
-  nearReasonSearchFills: "No position yet. “{search}” gets it.",
-  nearReasonNoSource: "This chain gives no position. The route is worked out without this store.",
-  nearReasonNotFound: "Not found in the last search (closed, or outside the radius?).",
+  nearReasonWholeChain: "Applies to the whole chain. The trip there is not counted.",
+  nearReasonNoPosition: "No position. Enter the store again or remove the row in the note.",
+  nearReasonPickAgain:
+    "No position. Remove the row in the note and pick the market again in the “{block}” block. The trip there is not counted.",
+  nearReasonOsmChain:
+    "No position. The search finds stores of this chain through OpenStreetMap and adds them as rows of their own; it does not fill this row. The trip there is not counted.",
+  nearReasonNotFound: "Not found in the last search. The store may be closed.",
+  nearReasonSearchFills: "No position. “{search}” gets it if the chain is ticked.",
+  nearReasonSearchFillsInside:
+    "No position. “{search}” gets it if the chain is ticked and the store is inside your radius.",
   nearOutside: "outside the radius",
   nearUse: "use",
   nearUseYes: "yes",

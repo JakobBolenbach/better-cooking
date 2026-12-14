@@ -98,6 +98,8 @@ export interface PricesApi {
   auto(): Promise<void>;
   /** The device's answers of the store searches for the place of this Stores note (candidate rule (3), src/chainCandidates.ts): a chain without a market that is a candidate by it is fetched too. Unset: none. */
   searches?(storesText: string): Record<string, SearchState>;
+  /** The ids the device's latest store search did not find in the chain's list, per chain (#633): the Stores list says "not found" for such a row. Unset: none. */
+  notFound?(storesText: string): Record<string, string[]>;
   /** How often the record of the store searches was written, and a call back after each write: a bar that was drawn works its model out again. Unset: never changes. */
   searchVersion?(): number;
   watchSearches?(fn: () => void): () => void;
