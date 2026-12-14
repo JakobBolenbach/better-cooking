@@ -327,9 +327,14 @@ export function haveReadings(text: string): string[] {
  * Items that are negated, needed, gone or wanted and sentence words are left out; a piece of one letter is no item.
  */
 export function haveItems(text: string): string[] {
+  return uniqueReadings(haveReadings(text));
+}
+
+/** The readings of `haveReadings` each once, in order, as typed (the first one), at most MAX_ITEMS. */
+export function uniqueReadings(readings: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const name of haveReadings(text)) {
+  for (const name of readings) {
     const key = fold(name);
     if (seen.has(key)) continue;
     seen.add(key);

@@ -57,11 +57,14 @@ export function takeOutOfText(text: string, name: string): string | null {
 }
 
 /** How often the plugin's reading of the text names each ingredient (by `readingKey`), not de-duplicated (#609). */
-export function readingCounts(text: string): ReadonlyMap<string, number> {
+export function countReadings(readings: readonly string[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
-  for (const name of haveReadings(text)) counts.set(readingKey(name), (counts.get(readingKey(name)) ?? 0) + 1);
+  for (const name of readings) counts.set(readingKey(name), (counts.get(readingKey(name)) ?? 0) + 1);
   return counts;
 }
+
+/** `countReadings` of the plugin's reading of the text. */
+export const readingCounts = (text: string): ReadonlyMap<string, number> => countReadings(haveReadings(text));
 
 /** A name taken away with its cross: as the user saw it, how often the text read it right after the cross, and the entry the cross took out of the text. */
 export interface RemovedName {
@@ -95,11 +98,39 @@ export function takeAway(text: string, removed: RemovedMap, name: string): { tex
   return { text: out, removed: new Map(removed).set(readingKey(name), { name, base, entry }) };
 }
 
-/** The text with an entry put back: after the list on the same line, or on a new line when the text is a list of lines. */
+/**
+ * The text with an entry put back on a line of its own (a new line ends a sentence, so no "aber keine" or "brauche" before
+ * it reaches the entry): in the marker style of the last line of a marked list, the next number for a numbered one.
+ */
 export function withEntry(text: string, entry: string): string {
-  const rest = text.replace(/[\s,;.!?]+$/u, "");
+  const rest = text.replace(/\s+$/u, "");
   if (!rest) return entry;
-  return rest.includes("\n") ? `${rest}\n${entry}` : `${rest}, ${entry}`;
+  const last = rest.slice(rest.lastIndexOf("\n") + 1);
+  const numbered = /^(\s*)(\d+)([.)])\s+/u.exec(last);
+  if (numbered) return `${rest}\n${numbered[1]}${Number(numbered[2]) + 1}${numbered[3]} ${entry}`;
+  const bullet = /^(\s*[-*•])\s+/u.exec(last);
+  return `${rest}\n${bullet ? `${bullet[1]} ` : ""}${entry}`;
+}
+
+/** The text with the entry of a name put back when the plugin's reading then names it; null when it would not (the text cap, anything else). */
+export function putBack(text: string, name: string, entry: string): string | null {
+  const next = withEntry(text, entry);
+  return (readingCounts(next).get(readingKey(name)) ?? 0) > 0 ? next : null;
+}
+
+/**
+ * A change of the field that starts over: pasted, dropped or replaced input (dictation, autocorrect), or a change that
+ * puts new text in place of more than half of the old text. Typing key by key never is.
+ */
+export function isFreshText(before: string, after: string, inputType = ""): boolean {
+  if (["insertFromPaste", "insertFromDrop", "insertReplacementText"].includes(inputType)) return true;
+  let head = 0;
+  const max = Math.min(before.length, after.length);
+  while (head < max && before[head] === after[head]) head++;
+  let tail = 0;
+  while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+  const kept = head + tail;
+  return after.length > kept && (before.length - kept) * 2 > before.length;
 }
 
 /**

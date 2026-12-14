@@ -12,8 +12,8 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { readingKey } from "../haveCompare";
-import { takeAway, withEntry } from "../cookReading";
-import { haveItems, isLoose } from "../haveText";
+import { isFreshText, putBack, takeAway } from "../cookReading";
+import { isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
 import { Icon } from "./icons";
@@ -43,12 +43,11 @@ export function CookPage(p: {
   const [input, setInput] = useState("");
   const [shopped, setShopped] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
-  const { removed, setRemoved, counts, away } = useRemoved(input);
+  const { removed, setRemoved, local, counts, away } = useRemoved(input);
   // One choice, one picker (one kind of action): it stands beside "Suggest recipes".
   const choice = useAiPick(p.aiChoice);
-  const local = useMemo(() => haveItems(input), [input]);
-  // The chips the user took away go to the AI with the text, so they stay away from the ingredients and the ideas.
-  // What stays away now: derived from the text each time, so a half typed or typed and deleted name changes nothing for good.
+  // The names that stay away go to the AI with the text, so they stay out of the ingredients and the ideas. What stays away
+  // is derived from the plugin's reading of the text each time (src/cookReading.ts), so a changed text never releases a name.
   const ai = useCookAi({
     suggest: p.ideas?.suggest,
     input,
@@ -104,13 +103,14 @@ export function CookPage(p: {
     const crosses = chipList.current?.querySelectorAll<HTMLButtonElement>("button");
     (crosses?.[at] ?? field.current)?.focus();
   }, [items, away]);
-  const change = (text: string) => {
+  const change = (text: string, inputType = "") => {
     // An input event without a change (the same text pasted over itself) keeps the AI's reading.
     if (text === input) return;
     setInput(text);
     ai.textChanged(text);
-    // The chips taken away are forgotten when the field is emptied.
-    if (!text.trim()) setRemoved((r) => (r.size ? new Map() : r));
+    // The chips taken away are forgotten when the field is emptied, and when a new text comes in (paste, drop, dictation
+    // replacing, or most of the old text replaced): their baselines belong to the old text.
+    if (!text.trim() || isFreshText(input, text, inputType)) setRemoved((r) => (r.size ? new Map() : r));
   };
   // A cross changes the text, which would close an open question or lose a paid answer: not while an action runs.
   const locked = () => ai.busy || ai.saving !== null || ai.lock.current;
@@ -127,11 +127,12 @@ export function CookPage(p: {
     setSaid(tr("cookRemoved", { name: item }));
   };
   // A name taken away comes back with its button. When the cross took its entry out and the text reads it no more, the
-  // entry is put back into the text (a change of the text like any other); a text that still reads it stays as it is.
+  // entry is put back on a line of its own (a change of the text like any other), if the reading then names it; a text that
+  // still reads the name stays as it is.
   const bringBack = (key: string, name: string) => {
     if (locked()) return;
     const entry = removed.get(key)?.entry;
-    const put = entry && !counts.get(key) ? withEntry(input, entry) : null;
+    const put = entry && !counts.get(key) ? putBack(input, name, entry) : null;
     focusBack.current = key;
     setRemoved((r) => {
       const next = new Map(r);
@@ -142,7 +143,8 @@ export function CookPage(p: {
       setInput(put);
       ai.textChanged(put);
     }
-    setSaid(tr("cookBroughtBack", { name }));
+    const shows = put !== null || read.some((i) => readingKey(i) === key);
+    setSaid(tr(shows ? "cookBroughtBack" : "cookNoLongerRemoved", { name }));
   };
   // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
   const jumpToIdeas = () => {
@@ -163,7 +165,7 @@ export function CookPage(p: {
           aria-describedby="rz-da-hinweis"
           autocomplete="off"
           ref={field}
-          onInput={(e) => change((e.target as HTMLTextAreaElement).value)}
+          onInput={(e) => change((e.target as HTMLTextAreaElement).value, (e as InputEvent).inputType)}
         />
       </label>
       <p id="rz-da-hinweis" class="rz-leise rz-da-hinweis">

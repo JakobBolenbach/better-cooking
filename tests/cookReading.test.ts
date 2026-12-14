@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   carryReading,
   activeRemoved,
+  isFreshText,
+  putBack,
   readingCounts,
   withEntry,
   takeAway,
@@ -166,12 +168,49 @@ describe("activeRemoved (#609)", () => {
   });
 });
 
-describe("withEntry (#609)", () => {
-  it("puts an entry back after the list, or on a new line for a list of lines", () => {
-    expect(withEntry("Tomaten", "Pilze")).toBe("Tomaten, Pilze");
-    expect(withEntry("Tomaten, Eier,  ", "Pilze")).toBe("Tomaten, Eier, Pilze");
-    expect(withEntry("Tomaten\nEier\n", "Pilze")).toBe("Tomaten\nEier\nPilze");
+describe("withEntry and putBack (#609)", () => {
+  it("puts an entry on a line of its own, in the style of a marked list", () => {
+    expect(withEntry("Tomaten", "Pilze")).toBe("Tomaten\nPilze");
+    expect(withEntry("Tomaten, Eier,  ", "Pilze")).toBe("Tomaten, Eier,\nPilze");
+    expect(withEntry("Tomaten\nEier\n\n", "Pilze")).toBe("Tomaten\nEier\nPilze");
+    expect(withEntry("- Tomaten\n- Eier", "Pilze")).toBe("- Tomaten\n- Eier\n- Pilze");
+    expect(withEntry("* Tomaten", "Pilze")).toBe("* Tomaten\n* Pilze");
+    expect(withEntry("1. Tomaten\n2. Eier\n", "Pilze")).toBe("1. Tomaten\n2. Eier\n3. Pilze");
+    expect(withEntry("1) Tomaten", "Pilze")).toBe("1) Tomaten\n2) Pilze");
     expect(withEntry("", "Pilze")).toBe("Pilze");
+  });
+  it("is read after a negation, a need or a gone clause at the end", () => {
+    for (const t of [
+      "Tomaten, aber keine Eier",
+      "Tomaten. Eier brauche ich noch.",
+      "Tomaten, Eier sind alle",
+      "Eier kaufen",
+    ]) {
+      const next = putBack(t, "Pilz", "Pilze");
+      expect(next, t).toBe(`${t}\nPilze`);
+      expect(readingCounts(next ?? "").get(readingKey("Pilz")), t).toBe(1);
+    }
+    expect(putBack("- Tomaten\n- Eier", "Pilz", "Pilze")).toBe("- Tomaten\n- Eier\n- Pilze");
+    expect(putBack("1. Tomaten\n", "Pilz", "Pilze")).toBe("1. Tomaten\n2. Pilze");
+  });
+  it("is null when the reading would not name the name (the text cap)", () => {
+    expect(putBack(`${"Tomaten, ".repeat(500)}`, "Pilz", "Pilze")).toBeNull();
+  });
+});
+
+describe("isFreshText (#609)", () => {
+  it("is true for paste, drop and replacement input", () => {
+    for (const t of ["insertFromPaste", "insertFromDrop", "insertReplacementText"])
+      expect(isFreshText("a b", "a b c", t)).toBe(true);
+  });
+  it("is true when more than half of the old text is replaced, false for typing and small edits", () => {
+    const old = "Ich habe Pilze und Tomaten";
+    expect(isFreshText(old, "Ich habe Pilze, Tomaten und Eier")).toBe(false);
+    expect(isFreshText(old, "Ich habe Pilze und Tomaten x", "insertText")).toBe(false);
+    expect(isFreshText(old, "Eier, Milch, Butter, Reis")).toBe(true);
+    expect(isFreshText(old, "x")).toBe(true);
+    expect(isFreshText(old, "Ich")).toBe(false);
+    expect(isFreshText("", "Pilze")).toBe(false);
   });
 });
 

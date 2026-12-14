@@ -29,11 +29,11 @@ const mount = async (suggest?: Suggest) => {
   await act(() => render(h(CookPage, p), g.root));
   return p;
 };
-const type = (text: string) =>
+const type = (text: string, inputType = "insertText") =>
   act(() => {
     const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
     box.value = text;
-    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.dispatchEvent(new InputEvent("input", { bubbles: true, inputType }));
   });
 const chips = () => [...g.root.querySelectorAll(".rz-da-chip > span:not(.rz-da-chip-marke)")].map((e) => e.textContent);
 /** The visible result line under the button (never the clipped screen-reader region). */
@@ -230,7 +230,7 @@ describe("a cross after an answer of the AI (#600)", () => {
       "I have fmushrooms and tomatoes",
       "I have and tomatoes",
       "I have mushrooms and tomatoes",
-      "tomatoes. No mushrooms left",
+      "I have mushrooms and tomatoes. No mushrooms left",
     ]) {
       await type(t);
       expect(chips(), t).toContain("tomatoes");
@@ -253,7 +253,7 @@ describe("a cross after an answer of the AI (#600)", () => {
     await cross("mushrooms");
     expect(field()).toBe("tomatoes");
     await back("mushrooms");
-    expect(field()).toBe("tomatoes, mushrooms");
+    expect(field()).toBe("tomatoes\nmushrooms");
     expect(chips()).toEqual(["tomatoes", "mushrooms"]);
     expect(removedLine()).toBeUndefined();
     expect(g.root.querySelector(".rz-sr")?.textContent).toBe("mushrooms brought back.");
@@ -268,6 +268,51 @@ describe("a cross after an answer of the AI (#600)", () => {
     expect(field()).toBe("I have mushrooms and tomatoes");
     expect(chips()).toEqual(["mushrooms", "tomatoes"]);
     expect(document.activeElement).toBe(g.root.querySelector('button[aria-label="Remove mushrooms"]'));
+  });
+  it("puts the entry back where it is read: not behind a negation, a need or a marked list", async () => {
+    await mount();
+    for (const [text, want] of [
+      ["mushrooms, tomatoes, but no eggs", "tomatoes, but no eggs\nmushrooms"],
+      ["- mushrooms\n- tomatoes\n", "- tomatoes\n- mushrooms"],
+      ["1. mushrooms\n2. tomatoes", "2. tomatoes\n3. mushrooms"],
+    ]) {
+      await type("");
+      await type(text);
+      await cross("mushrooms");
+      await back("mushrooms");
+      expect(field()).toBe(want);
+      expect(chips()).toContain("mushrooms");
+    }
+  });
+  it("says truthfully when bring-back leaves the text as it is and no chip shows", async () => {
+    await mount();
+    await type(`mushrooms, ${"tomatoes, ".repeat(500)}`);
+    await cross("mushrooms");
+    const before = field();
+    await back("mushrooms");
+    expect(field()).toBe(before);
+    expect(chips()).not.toContain("mushrooms");
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("mushrooms is no longer marked as removed.");
+  });
+  it("starts the removed names over for pasted, replaced or mostly new text, but not for typing", async () => {
+    await mount();
+    await type("I have mushrooms and tomatoes");
+    await cross("mushrooms");
+    await type("I have mushrooms, tomatoes and eggs");
+    expect(chips()).not.toContain("mushrooms");
+    await type("I have mushrooms, tomatoes and eggs", "insertFromPaste");
+    expect(chips()).not.toContain("mushrooms");
+    await type("I have mushrooms, tomatoes and eggs again, mushrooms", "insertFromPaste");
+    expect(chips()).toContain("mushrooms");
+    expect(removedLine()).toBeUndefined();
+    await cross("mushrooms");
+    await type("I have mushrooms, tomatoes and eggs");
+    await type("rice, milk, butter, peas", "insertReplacementText");
+    expect(removedLine()).toBeUndefined();
+    await type("mushrooms and tomatoes");
+    await cross("mushrooms");
+    await type("mushrooms and tomatoes today");
+    expect(chips()).not.toContain("mushrooms");
   });
   it("with an AI answer: a name typed again shows its chip, and bring-back changes the text", async () => {
     const suggest = vi
@@ -292,7 +337,7 @@ describe("a cross after an answer of the AI (#600)", () => {
     await cross("mushrooms");
     expect(field()).toBe("tomatoes");
     await back("mushrooms");
-    expect(field()).toBe("tomatoes, mushrooms");
+    expect(field()).toBe("tomatoes\nmushrooms");
     expect(chips()).toEqual(["tomatoes", "mushrooms"]);
     expect(note()).toContain("You changed the text");
   });

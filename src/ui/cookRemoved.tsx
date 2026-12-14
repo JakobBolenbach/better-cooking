@@ -1,15 +1,18 @@
 // "What can I cook?" (#609): the names the user took away with a cross. `useRemoved` keeps them and works out which stay
 // away from the text; `RemovedLine` shows them under the chips, each name a small button that brings it back.
 import { useMemo, useState } from "preact/hooks";
-import { activeRemoved, readingCounts, type RemovedMap } from "../cookReading";
+import { activeRemoved, countReadings, type RemovedMap } from "../cookReading";
+import { haveReadings, uniqueReadings } from "../haveText";
 import { tr } from "../i18n";
 
-/** The names taken away, the counts of the plugin's reading of `input` (also for the chips), and the names that stay away now. */
+/** The names taken away, the plugin's reading of `input` (once: its items for the chips and its counts), and the names that stay away now. */
 export function useRemoved(input: string) {
   const [removed, setRemoved] = useState<RemovedMap>(new Map());
-  const counts = useMemo(() => readingCounts(input), [input]);
+  const readings = useMemo(() => haveReadings(input), [input]);
+  const local = useMemo(() => uniqueReadings(readings), [readings]);
+  const counts = useMemo(() => countReadings(readings), [readings]);
   const away = useMemo(() => activeRemoved(removed, counts), [removed, counts]);
-  return { removed, setRemoved, counts, away };
+  return { removed, setRemoved, local, counts, away };
 }
 
 /** "Removed: Pilz, Paprika": a quiet line, each name brings itself back. `locked`: an AI action runs. */

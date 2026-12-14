@@ -26,6 +26,7 @@ export const cookDe = {
   cookRemovedList: "Entfernt:",
   cookBringBack: "{name} zurückholen",
   cookBroughtBack: "{name} zurückgeholt.",
+  cookNoLongerRemoved: "{name} ist nicht mehr als entfernt markiert.",
   cookAiNote:
     "Schickt deinen Text auf deinen Klick an die KI, die du eingerichtet hast. Sie liest die Zutaten heraus und schlägt Rezepte vor, die vor allem nutzen, was da ist.",
   cookAiNoteChosen:

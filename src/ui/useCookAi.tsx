@@ -54,6 +54,17 @@ export interface CookAiState {
   ask: () => Promise<void>;
 }
 
+/** The plugin's reading without the names away (`away`: their keys) that the AI's list does not hold. */
+const withoutAway = (list: readonly string[], away: readonly string[]) => {
+  const gone = new Set(away);
+  return list.filter((i) => !gone.has(readingKey(i)));
+};
+const withoutUndelivered = (reading: string[], away: readonly string[], ai: readonly string[]) => {
+  const gone = new Set(away);
+  for (const i of ai) gone.delete(readingKey(i));
+  return reading.filter((i) => !gone.has(readingKey(i)));
+};
+
 /**
  * The state of the AI's answer for the text `input`. `removed`: the names of the chips the user took away, read at the
  * click and sent with the text, so they reach neither the ingredients nor the ideas. `aiId`: the AI chosen right now, read
@@ -108,16 +119,11 @@ export function useCookAi(p: {
       if (text.trim()) textChanged(text);
       return;
     }
-    // The AI's list stays as it read it; the names away are left out of what the line compares, and of `before`, so a name
-    // that comes back later is new against it and shows again.
-    const away = new Set([key, ...p.removed().map(readingKey)]);
-    const before = haveItems(text).filter((i) => !away.has(readingKey(i)));
-    const line = readingLine(
-      compareReadings(
-        before,
-        answer.items.filter((i) => !away.has(readingKey(i))),
-      ),
-    );
+    // The AI's list stays as it read it. `before` leaves out the names away that the AI did not deliver, so a name that comes
+    // back later is new against it; one the AI delivered anyway stays in it and goes when it leaves the text.
+    const gone = [key, ...p.removed().map(readingKey)];
+    const before = withoutUndelivered(haveItems(text), gone, answer.items);
+    const line = readingLine(compareReadings(withoutAway(haveItems(text), gone), withoutAway(answer.items, gone)));
     setAnswer({ ...answer, asked: text, before, line });
     setNote(line);
   };
@@ -153,11 +159,10 @@ export function useCookAi(p: {
       setError(r.message);
       return;
     }
-    const diffBase = haveItems(asked).filter((i) => !away.has(readingKey(i)));
-    const diff = compareReadings(
-      diffBase,
-      r.items.filter((i) => !away.has(readingKey(i))),
-    );
+    const local = haveItems(asked);
+    const diffBase = withoutUndelivered(local, [...away], r.items);
+    // What the line compares leaves the names away out on both sides: the user removed them, the AI did not leave them out.
+    const diff = compareReadings(withoutAway(local, [...away]), withoutAway(r.items, [...away]));
     const line = readingLine(diff);
     setAnswer({ asked, before: diffBase, items: r.items, line });
     setAiAdded(new Set(diff.added.map(readingKey)));

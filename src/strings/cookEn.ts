@@ -27,6 +27,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookRemovedList: "Removed:",
   cookBringBack: "Bring back {name}",
   cookBroughtBack: "{name} brought back.",
+  cookNoLongerRemoved: "{name} is no longer marked as removed.",
   cookAiNote:
     "Sends your text to the AI you set up, when you click. It reads the ingredients and suggests recipes that mostly use what is there.",
   cookAiNoteChosen:
