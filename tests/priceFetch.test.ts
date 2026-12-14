@@ -210,12 +210,12 @@ describe("createPriceGet", () => {
     await expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "blocked" });
   });
 
-  it("calls a server error or a transport error offline", async () => {
+  it("calls a server error a server failure and a transport error offline", async () => {
     const s = setup((url) => {
       if (url.endsWith("/a")) return page("", 500);
       throw new Error("net::ERR_INTERNET_DISCONNECTED");
     });
-    await expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "offline" });
+    await expect(s.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "server" });
     await expect(s.get("https://www.aldi-nord.de/b")).rejects.toMatchObject({ kind: "offline" });
   });
 
@@ -258,7 +258,7 @@ describe("createPriceGet", () => {
     await expect(spent.get("https://www.aldi-nord.de/b")).rejects.toMatchObject({ kind: "limit" });
     expect(spent.ended()).toBe(false);
     const down = setup(() => page("", 500));
-    await expect(down.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "offline" });
+    await expect(down.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "server" });
     expect(down.ended()).toBe(false);
     const hang = setup(() => new Promise<FetchResponse>(() => undefined), { timeoutMs: 5000 });
     const done = expect(hang.get("https://www.aldi-nord.de/a")).rejects.toMatchObject({ kind: "timeout" });

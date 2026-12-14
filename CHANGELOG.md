@@ -21,6 +21,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **A busy service no longer reads as "no connection" in the store search (#612).** When a service answers with a server error, the result now says "Der Dienst ist gestört oder überlastet." For Aldi Süd, which comes from OpenStreetMap that is often busy, it adds to try again later or to use "Kette trotzdem hinzufügen". "Keine Verbindung." stays for a request that got no answer at all. The same wording is used when the place lookup (Photon) fails this way. The price fetch reads a server error as before.
+
 - **The buttons of the default AI line up with the other rows (#592).** In "My AIs" the default had no star, so its other buttons sat one place further over. Now it shows a filled star in that place (not a button).
 
 - **A request to your own AI that never answers ends after a time limit (#589).** Obsidian's request has no time limit, so a provider that hung kept the page waiting (since #551 Back and Esc wait while the AI reads a receipt). Now the action stops after 3 minutes (15 minutes for an AI on your own computer or network, such as Ollama or LM Studio; 30 seconds for the connection test) with a message that the request may still run at the provider; a late answer is ignored. Import, translation, What can I cook?, feedback and receipt pictures alike.

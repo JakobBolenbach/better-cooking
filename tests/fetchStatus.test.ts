@@ -43,9 +43,14 @@ describe("classifyResponse", () => {
     expect(classifyResponse(res(200, `captcha ${"x".repeat(200_000)}`))).toBeNull();
   });
 
-  it("calls server errors and unexpected statuses offline", () => {
-    for (const status of [500, 502, 504, 301, 302, 304])
-      expect(classifyResponse(res(status)), String(status)).toBe("offline");
+  it("calls a server error a server failure, not a missing connection (issue #612)", () => {
+    for (const status of [500, 502, 504, 599]) expect(classifyResponse(res(status)), String(status)).toBe("server");
+  });
+  it("calls an unexpected status that is no server error offline", () => {
+    for (const status of [301, 302, 304]) expect(classifyResponse(res(status)), String(status)).toBe("offline");
+  });
+  it("a server failure ends a run as offline, like before (the price fetch keeps its wording)", () => {
+    expect(failedOutcome(new FetchFailure("server", "answer 502"), []).status).toBe("offline");
   });
 });
 

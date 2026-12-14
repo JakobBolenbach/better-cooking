@@ -183,7 +183,7 @@ describe("fetchReweRegular", () => {
     expect(page.calls).toHaveLength(1);
   });
   it("keeps what it read when the limit is reached or one answer times out", async () => {
-    for (const kind of ["limit", "cancelled", "timeout", "offline", "tooLarge"] as const) {
+    for (const kind of ["limit", "cancelled", "timeout", "offline", "server", "tooLarge"] as const) {
       const { get } = fakeGet(
         { [path("Butter")]: searchAnswer(BUTTER), [path("Zwiebeln")]: new FetchFailure(kind, "x") },
         ORIGIN,
