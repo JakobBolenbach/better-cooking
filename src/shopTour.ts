@@ -6,7 +6,7 @@
 import { cents } from "./money";
 import type { LatLng } from "./geo";
 import { ROAD_FACTOR, routeOrder } from "./geoRoute";
-import { chooseStops } from "./shopStopChoice";
+import { chooseStops, MAX_EVALUATIONS, MIN_EVALUATIONS } from "./shopStopChoice";
 import type { ShopSettings } from "./shopPrices";
 import type { ShopStore, StopChoice } from "./shopPlanTypes";
 
@@ -26,6 +26,8 @@ export interface TourContext {
   home: LatLng;
   stores: readonly ShopStore[];
   cache: Map<string, Tour>;
+  /** Evaluations left for the whole plan run (src/shopStopChoice.ts): every set takes what it uses; a set that finds it spent still gets `MIN_EVALUATIONS`. */
+  budget?: { left: number };
 }
 
 const EMPTY: Tour = { order: [], legs: [], km: 0 };
@@ -48,10 +50,13 @@ const choicesOf = (st: ShopStore): StopChoice[] =>
 
 /** The stops of a set chosen together (src/shopStopChoice.ts), as the tour with the picks per store. */
 function bestCombination(ctx: TourContext, points: Point[]): Tour {
+  const cap = ctx.budget ? Math.max(MIN_EVALUATIONS, Math.min(MAX_EVALUATIONS, ctx.budget.left)) : MAX_EVALUATIONS;
   const chosen = chooseStops(
     ctx.home,
     points.map((p) => choicesOf(ctx.stores[p.i])),
+    cap,
   );
+  if (ctx.budget) ctx.budget.left -= chosen.evaluated;
   const { route } = chosen;
   const tour: Tour = { order: route.order.map((p) => points[p.i].i), legs: route.legs, km: route.km };
   return { ...nearFirst(tour), picks: new Map(points.map((p, j) => [p.i, chosen.picks[j]])) };

@@ -132,12 +132,13 @@ describe("the stop a chain chooses", () => {
     expect(placedStops([stop("a", 50.95, 6.96), stop("b", 50.96, 6.96)], undefined)).toEqual([]);
     expect(placedStops([stop("a", 50.95, 6.96), stop("no")], home)).toEqual([]);
   });
-  it("measures the tie to the nearest stop, so the choice does not drift with the table order", () => {
-    // 0 m, 8 m and 16 m away: the 16 m one is not a tie of the nearest one, though it is of its neighbour
+  it("measures the tie to the nearest stop (round trip within 10 m, 5 m one way), so the choice does not drift with the table order", () => {
+    // 0 m, 3 m and 8 m away: the 8 m one is not a tie of the nearest one, though it is of its neighbour
     const lat = (m: number) => 50.95 + m / 111195;
-    const list = [stop("b", lat(8), 6.96), stop("c", lat(16), 6.96), stop("a", lat(0), 6.96)];
+    const list = [stop("b", lat(3), 6.96), stop("c", lat(8), 6.96), stop("a", lat(0), 6.96)];
     expect(chooseStop(list, { lat: 50.9, lng: 6.96 })?.id).toBe("b");
     expect(chooseStop([...list].reverse(), { lat: 50.9, lng: 6.96 })?.id).toBe("a");
+    expect(chooseStop([stop("x", lat(8), 6.96), stop("y", lat(0), 6.96)], { lat: 50.9, lng: 6.96 })?.id).toBe("y");
   });
 });
 

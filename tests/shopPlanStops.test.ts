@@ -107,6 +107,27 @@ describe("the stops of a plan are chosen together", () => {
       expect(two?.travelCost).toBeCloseTo((two?.route?.km ?? 0) * 1.3 * perKm, 2);
     },
   );
+  it("puts both chains in one town when each is nearer in a different town, deterministically at an exact tie", () => {
+    // Kaufland is nearer in A (12 km, B 14 km), REWE nearer in B (12 km, A 14 km): both in A and both in B are 26 km, an exact tie of the tours
+    const near = 12 / 111.2;
+    const far = 14 / 111.2;
+    const cross = (kauflandFirst: boolean) => {
+      const rows = [
+        row("Kaufland", "Kaufland A", 50.94 + near, 6.96, "DE1001"),
+        row("Kaufland", "Kaufland B", 50.94 - far, 6.96, "DE1002"),
+        row("REWE", "REWE A", 50.94 + far, 6.96, "1000001"),
+        row("REWE", "REWE B", 50.94 - near, 6.96, "1000002"),
+      ];
+      return kauflandFirst ? rows : [rows[2], rows[3], rows[0], rows[1]];
+    };
+    for (const first of [true, false]) {
+      const { result } = run(cross(first));
+      const names = stopsOf(result.byStoreCount[1]) ?? [];
+      const towns = names.map((n) => n.slice(-1));
+      expect(towns[0], names.join()).toBe(towns[1]);
+      expect(stopsOf(run(cross(first)).result.byStoreCount[1])).toEqual(names);
+    }
+  });
   it("keeps the nearest stop for a plan of one chain", () => {
     const { result } = run(TOWNS, {}, "# List\n\n- [ ] 1 l Milch\n");
     expect(result.byStoreCount[0]?.stores[0].stop?.name).toBe("Kaufland A");

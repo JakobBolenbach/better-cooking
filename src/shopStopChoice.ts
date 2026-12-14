@@ -11,8 +11,17 @@ import type { StopChoice } from "./shopPlanTypes";
 
 /** Two tours within 10 m are a tie (the tolerance of the stop choice, src/chainCandidates.ts). */
 export const TIE_KM = 0.01;
-/** Most tours evaluated for one set (at 2 to 5 microseconds each, about 40 ms); a realistic worst case of 6 chains with 15 stops each needs a small part of it (measured 1 to 3 ms). At the cap the best found so far is taken. */
+/**
+ * Most evaluations for one set: a tour of a choice or a bound check (the tour over a partial choice plus one option) each count one, at 2 to 5 microseconds each, about 40 ms.
+ * Random instances of 6 chains with 15 stops each needed 1 to 3 ms; the cap is reachable, for example by many chains whose stops lie on a ring around home.
+ */
 export const MAX_EVALUATIONS = 8000;
+
+/** Least evaluations a set gets when the budget of the whole plan is spent (src/shopTour.ts): enough for the start solution, so the stops are still chosen sensibly. */
+export const MIN_EVALUATIONS = 300;
+
+/** Evaluations for the sets of one plan run together (up to 162 sets in the mode "atMost", plus the detour hints): about 120 ms; the sets after it get `MIN_EVALUATIONS` each. */
+export const PLAN_EVALUATIONS = 40000;
 
 export interface StopsChosen {
   /** The chosen stop per list, in the order of the lists. */
@@ -21,6 +30,8 @@ export interface StopsChosen {
   route: Route<Placed>;
   /** The cap was reached: the combination is the best of those evaluated, not proven shortest. */
   capped: boolean;
+  /** The evaluations made (tours and bound checks), at most the cap plus one round of bound checks. */
+  evaluated: number;
 }
 
 interface Option {
@@ -111,12 +122,12 @@ class Search {
       home,
       byList.flat().sort((a, b) => a.id - b.id),
     ).tour;
-    // The chain whose nearest stop is farthest goes first: its stops make the partial tours long early, so more is cut. The result does not depend on the search order.
+    // The chain whose nearest stop is farthest goes first: its stops make the partial tours long early, so more is cut. Unless the cap is reached the result does not depend on the search order; under the cap it can, as the best found so far depends on it.
     this.ord = byList.map((_, i) => i).sort((a, b) => byList[b][0].d - byList[a][0].d || a - b);
     this.options = this.ord.map((i) => byList[i]);
   }
 
-  /** Up to five stops the tour is the exact shortest; beyond that it is the nearest-first one of src/geoRoute.ts, which no partial tour of five can exceed. */
+  /** Up to five stops the tour is the exact shortest; beyond that it is the nearest-first one of src/geoRoute.ts, which is a real tour and so no shorter than the exact tour over any five of its stops (the bound of the pruning stays valid). */
   private km(): number {
     return this.cur.length <= MAX_ROUTE_STOPS ? this.tour(this.cur.map((o) => o.id)) : tourOf(this.home, this.cur).km;
   }
@@ -209,5 +220,6 @@ export function chooseStops(
       picks.map((p) => ({ choice: p })),
     ),
     capped: search.capped,
+    evaluated: search.evaluated,
   };
 }

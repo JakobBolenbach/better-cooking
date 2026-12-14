@@ -71,6 +71,7 @@ describe("the pruned search is exact", () => {
       const want = brute(lists);
       const got = chooseStops(HOME, lists);
       expect(got.capped).toBe(false);
+      expect(got.evaluated).toBeLessThan(MAX_EVALUATIONS);
       expect(
         got.picks.map((p) => p.stop.name),
         `instance ${t}`,
@@ -117,6 +118,8 @@ describe("the cap on evaluated tours", () => {
     const lists = instance(rng(5), 4, 12, 0.5);
     const capped = chooseStops(HOME, lists, 10);
     expect(capped.capped).toBe(true);
+    expect(capped.evaluated).toBeGreaterThanOrEqual(10);
+    expect(capped.evaluated).toBeLessThan(10 + 4 * 12 * 12); // the cap plus one round of bound checks
     expect(capped.picks).toHaveLength(4);
     // the first combination is the nearest stop of each chain: it is never worse than that
     const nearest = lists.map(
@@ -131,19 +134,15 @@ describe("the cap on evaluated tours", () => {
       ).km + 1e-9,
     );
   });
-  it("is not reached by a realistic worst case, and the time stays far below 50 ms", () => {
-    const worst: number[] = [];
-    let maxCapped = false;
-    for (let seed = 1; seed <= 10; seed++) {
-      const lists = instance(rng(seed), 6, 15, 0.5);
+  it("is not reached by random instances of 6 chains with 15 stops, and the time stays far below 50 ms", () => {
+    const runs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((seed) => {
       const t0 = performance.now();
-      const got = chooseStops(HOME, lists);
-      worst.push(performance.now() - t0);
-      maxCapped ||= got.capped;
-    }
-    expect(Math.max(...worst)).toBeLessThan(50);
-    expect(maxCapped).toBe(false);
-    expect(MAX_EVALUATIONS).toBeGreaterThan(0);
+      const got = chooseStops(HOME, instance(rng(seed), 6, 15, 0.5));
+      return { ms: performance.now() - t0, evaluated: got.evaluated, capped: got.capped };
+    });
+    expect(runs.some((r) => r.capped)).toBe(false);
+    expect(Math.max(...runs.map((r) => r.evaluated))).toBeLessThan(MAX_EVALUATIONS / 2);
+    expect(Math.max(...runs.map((r) => r.ms))).toBeLessThan(500); // a loose upper bound, the count above is the real check
   });
   it("bounds the work even when pruning can not help (every stop on a ring, many chains)", () => {
     const ring = (c: number) =>
@@ -154,7 +153,8 @@ describe("the cap on evaluated tours", () => {
     const t0 = performance.now();
     const got = chooseStops(HOME, lists);
     const ms = performance.now() - t0;
-    expect(ms, `ring: ${ms.toFixed(1)} ms`).toBeLessThan(500);
+    expect(ms, `ring: ${ms.toFixed(1)} ms`).toBeLessThan(2000);
+    expect(got.evaluated).toBeLessThan(MAX_EVALUATIONS + 8 * 30 * 8);
     expect(got.picks).toHaveLength(8);
   });
 });

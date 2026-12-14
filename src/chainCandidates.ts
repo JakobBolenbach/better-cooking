@@ -14,6 +14,7 @@
 import type { LatLng } from "./geo";
 import { aldiRegion } from "./chains/aldiRegion";
 import { distanceKm } from "./stopGeo";
+import { TIE_KM } from "./shopStopChoice";
 import type { Stop } from "./stops";
 import type { ChainSource } from "./chains/types";
 import type { SearchState } from "./searchState";
@@ -51,7 +52,7 @@ export function chainWide(
 const hasPosition = (s: Stop): s is Stop & { lat: number; lng: number } => s.lat !== undefined && s.lng !== undefined;
 
 /**
- * The stop a chain drives to among its used stops: the nearest to home with a position (a tie within 10 m goes to the price market `market`, then the
+ * The stop a chain drives to among its used stops: the nearest to home with a position (a tie, a round trip within 10 m of the nearest one's (5 m one way, the tolerance of src/shopStopChoice.ts), goes to the price market `market`, then the
  * table order); without a position anywhere the first one, which is then not on the route. Without a home the table order decides.
  */
 export function chooseStop(used: readonly Stop[], home: LatLng | undefined, market?: string): Stop | undefined {
@@ -61,7 +62,7 @@ export function chooseStop(used: readonly Stop[], home: LatLng | undefined, mark
   const far = (s: Stop & { lat: number; lng: number }): number => distanceKm(home, { lat: s.lat, lng: s.lng });
   // The tie is measured to the nearest stop, not stop to stop, so the choice does not drift with the table order.
   const nearest = Math.min(...placed.map(far));
-  const tied = placed.filter((s) => far(s) <= nearest + 0.01);
+  const tied = placed.filter((s) => far(s) <= nearest + TIE_KM / 2);
   return tied.find((s) => !!market && s.id === market) ?? tied[0];
 }
 
