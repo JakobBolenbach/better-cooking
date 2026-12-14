@@ -28,7 +28,7 @@ export function CookIdeas(p: {
   choice: AiPickState;
   /** The text the ideas belong to. */
   text: string;
-  /** The plugin's reading of the text now: what an idea uses and what is missing is worked out against it when it is drawn. */
+  /** The ingredients an idea is checked against when it is drawn: the AI's own list of its answer, else the plugin's reading of the text. */
   items: string[];
   onOpen: (path: string) => void;
   /** Announces a result for screen readers. */

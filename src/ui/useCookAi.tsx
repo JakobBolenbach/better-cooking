@@ -16,6 +16,8 @@ export type CookAsk = (
 export interface CookAiState {
   /** The text changed since the AI read it: the next click on the button asks again and replaces the ideas. */
   changed: boolean;
+  /** The ingredients the AI read in its last answer, never shown as a list: only the idea cards are checked against them. Empty without an answer or when it named none. */
+  aiItems: string[];
   /** The ideas given so far ("More suggestions" adds to them; after a change of the text the next answer replaces them). */
   ideas: Idea[];
   /** The visible line under the button: why nothing happened or that the text changed (also for screen readers). */
@@ -47,6 +49,7 @@ export function useCookAi(p: {
   // The text the ideas belong to; null without an answer.
   const [asked, setAsked] = useState<string | null>(null);
   const [ideas, setIdeas] = useState<Idea[]>([]);
+  const [aiItems, setAiItems] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,6 +65,7 @@ export function useCookAi(p: {
       // An empty field resets everything.
       setAsked(null);
       setIdeas([]);
+      setAiItems([]);
       setNote("");
     } else if (asked !== null) {
       // The note stays until something new happens (a click, an empty field), so it can be read while typing goes on.
@@ -100,8 +104,9 @@ export function useCookAi(p: {
     }
     setAsked(text);
     setIdeas((old) => (replace ? r.ideas : [...old, ...r.ideas]));
+    setAiItems(r.items);
     if (r.ideas.length === 0) setError(tr(ideas.length && !replace ? "cookIdeasNone" : "cookIdeasEmpty"));
     else p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
   };
-  return { changed, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };
+  return { changed, aiItems, ideas, note, error, busy, saving, setSaving, lock, textChanged, ask };
 }

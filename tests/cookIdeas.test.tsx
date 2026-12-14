@@ -87,6 +87,22 @@ describe("ideas from your AI", () => {
     expect(card).toContain("Missing: basil");
     expect(g.root.querySelector(".rz-sr")?.textContent).toBe("Your AI suggested 3 ideas.");
   });
+  it("checks the cards against the AI's own ingredient list: a name only the AI read is used, not missing", async () => {
+    await mount({ suggest: async () => ({ ok: true, items: ["tomatoes", "cream"], ideas: [idea("One")] }) });
+    await type("I have some tomatoes and something creamy");
+    await g.click("Suggest recipes");
+    const card = g.root.querySelector(".rz-da-idee")!.textContent;
+    expect(card).toContain("Uses: cream");
+    expect(card).toContain("Missing: basil");
+    expect(card).not.toContain("Missing: cream");
+    expect(g.root.querySelector(".rz-da-chips")).toBeNull();
+  });
+  it("falls back to the reading of the text when the answer holds no ingredient list", async () => {
+    await mount({ suggest: async () => ({ ok: true, items: [], ideas: [idea("One")] }) });
+    await type("I have some cream");
+    await g.click("Suggest recipes");
+    expect(g.root.querySelector(".rz-da-idee")!.textContent).toContain("Uses: cream");
+  });
   it("asks for more with the titles given and adds them below", async () => {
     const suggest = vi
       .fn<CookIdeasApi["suggest"]>()

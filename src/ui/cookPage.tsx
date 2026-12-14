@@ -168,7 +168,15 @@ export function CookPage(p: {
         })}
       </ul>
       {p.ideas && ai.ideas.length > 0 && (
-        <CookIdeas api={p.ideas} ai={ai} choice={choice} text={input} items={items} onOpen={p.onRecipe} say={setSaid} />
+        <CookIdeas
+          api={p.ideas}
+          ai={ai}
+          choice={choice}
+          text={input}
+          items={ai.aiItems.length ? ai.aiItems : items}
+          onOpen={p.onRecipe}
+          say={setSaid}
+        />
       )}
     </div>
   );
