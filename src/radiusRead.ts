@@ -13,6 +13,7 @@ import { listAldiNordStores } from "./chains/aldiNordStores";
 import { listFristoMarkets } from "./chains/fristoMarkets";
 import { listGlobusMarkets } from "./chains/globusMarkets";
 import { listKauflandStores, readKauflandStores } from "./chains/kauflandMarkets";
+import { mergeStore } from "./chains/lidlPayload";
 import { listLidlTowns, MAX_TOWN_PAGES, readLidlTown, type LidlTown } from "./chains/lidlMarkets";
 import type { StoreSlug } from "./chains/kauflandMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
@@ -248,7 +249,7 @@ export class RadiusReader {
   }
 
   /**
-   * Lidl (ADR D5): the pages of the three nearest towns of the index that are in the sitemap (two requests per page: the town page, or one street page per store of a street-only town), the stores of their
+   * Lidl (ADR D5): the pages of the three nearest towns of the index that are in the sitemap (two requests per page: the town page, or for a town without one each of its street pages), the stores of their
    * payloads that have a place. The stores of nearby towns that a payload lists carry no coordinates and are not placed; their towns are read when
    * they are in the index. So only towns with known coordinates are searched, and at most three.
    */
@@ -271,6 +272,7 @@ export class RadiusReader {
     );
     const markets = new Map<string, Market>();
     let cut = false;
+    // A town taken from the cache still counts against the page budget (picked before reading): on purpose, to stay conservative.
     for (const { slug, pages } of picked) {
       const t = bySlug.get(slug)!;
       let town = ctx.cache.lidlTown(slug);
@@ -287,7 +289,7 @@ export class RadiusReader {
           throw e;
         }
       }
-      for (const m of town) if (!markets.has(m.id)) markets.set(m.id, m);
+      for (const m of town) mergeStore(markets, m);
     }
     const hints: Hint[] = ["townsOnly"];
     if (more) hints.push("capped");

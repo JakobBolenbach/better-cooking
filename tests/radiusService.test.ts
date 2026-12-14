@@ -15,7 +15,7 @@ import type { Transport } from "../src/priceFetch";
 import type { MergeInput } from "../src/stopsMerge";
 import { foundRegionsFor } from "../src/searchState";
 import { notices } from "./stubs/obsidianFake";
-import { townPage, townPayload } from "./chains/lidlPayloadFixtures";
+import { townPage, townPayload, type FxStore } from "./chains/lidlPayloadFixtures";
 import {
   HOME,
   OVERPASS,
@@ -577,6 +577,55 @@ describe("search", () => {
       const pages = chains.calls.filter((u) => u.includes("lidl.de") && u.endsWith("/") && !u.endsWith("filialen/"));
       expect(pages).toHaveLength(3);
       expect(r.reports.find((x) => x.id === "lidl")).toMatchObject({ kept: 3, hints: ["townsOnly", "capped"] });
+    });
+
+    const base618 = "https://www.lidl.de/s/de-DE/filialen";
+    const loc618 = (u: string): string => `<url><loc>${base618}/${u}</loc></url>`;
+    const one = (id: string, lat?: number): FxStore => ({
+      id,
+      zip: "50667",
+      city: "Koeln",
+      ...(lat !== undefined ? { lat, lon: 6.96 } : {}),
+    });
+
+    it("keeps the coordinates of a store that a town read first lists without them and a street page brings with them (#618)", async () => {
+      const calls: string[] = [];
+      const { s, chains } = setup({
+        table: {
+          [`${base618}/sitemap.xml`]: `<urlset>${["koeln/", "bergisch-gladbach/c-3/"].map(loc618).join("")}</urlset>`,
+          [`${base618}/koeln/`]: townPage("k1"),
+          [`${base618}/koeln/_payload.json?_b=k1`]: townPayload([one("DE90051", 50.94)], [one("DE90052")]),
+          [`${base618}/bergisch-gladbach/c-3/`]: townPage("k3"),
+          [`${base618}/bergisch-gladbach/c-3/_payload.json?_b=k3`]: townPayload([one("DE90052", 50.95)], []),
+        },
+      });
+      const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      calls.push(...chains.calls.filter((u) => u.includes("filialen/")));
+      expect(calls.findIndex((u) => u.endsWith("koeln/"))).toBeLessThan(calls.findIndex((u) => u.endsWith("c-3/")));
+      expect(r.merge?.result.rows.map((x) => x.stop.id).sort()).toEqual(["DE90051", "DE90052"]);
+    });
+
+    it("reads the street page a first search had to leave out when the town is searched again (a cut town is not cached as read) (#618)", async () => {
+      const { s, chains } = setup({
+        table: {
+          [`${base618}/sitemap.xml`]: `<urlset>${["koeln/a-1/", "koeln/b-2/", "bergisch-gladbach/c-3/", "bergisch-gladbach/d-4/"].map(loc618).join("")}</urlset>`,
+          [`${base618}/koeln/a-1/`]: townPage("k1"),
+          [`${base618}/koeln/a-1/_payload.json?_b=k1`]: townPayload([one("DE90061", 50.94)]),
+          [`${base618}/koeln/b-2/`]: townPage("k2"),
+          [`${base618}/koeln/b-2/_payload.json?_b=k2`]: townPayload([one("DE90062", 50.94)]),
+          [`${base618}/bergisch-gladbach/c-3/`]: townPage("k3"),
+          [`${base618}/bergisch-gladbach/c-3/_payload.json?_b=k3`]: townPayload([one("DE90063", 50.94)]),
+          [`${base618}/bergisch-gladbach/d-4/`]: townPage("k4"),
+          [`${base618}/bergisch-gladbach/d-4/_payload.json?_b=k4`]: townPayload([one("DE90064", 50.94)]),
+        },
+      });
+      await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      expect(chains.calls.some((u) => u.includes("/d-4/"))).toBe(false);
+      // A second search has the same budget: the cached koeln costs its two pages again, so bergisch-gladbach is cut again, but its
+      // first page is read again too (a cut town is not remembered), never taken as a whole from the cache.
+      const before = chains.calls.filter((u) => u.includes("/c-3/")).length;
+      await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      expect(chains.calls.filter((u) => u.includes("/c-3/")).length).toBeGreaterThan(before);
     });
 
     it("never guesses a town page by a prefix: Hamm has no page of its own, so none is read for it", async () => {

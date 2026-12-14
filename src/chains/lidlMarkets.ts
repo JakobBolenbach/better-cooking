@@ -1,12 +1,14 @@
-// Lidl, find stores (issue #238, ADR 0012 "Markets"): the store sitemap lists the towns (`/s/de-DE/filialen/<town>/`, only for a town with two or
-// more stores) and the street pages (`.../<town>/<street>/`, the only page of a town with one store; issue #618). A page names the build id of its payload, and the payload holds the town's stores and the nearby ones with their offer region (lidlPayload.ts). The sitemap
-// carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing). A search reads the sitemap (855 KB) and
-// two files per page of a candidate town (one page, or one per street for a street-only town), at most three towns. What is sent is the town's slug in an address; the postcode never leaves the device.
+// Lidl, find stores (issue #238, ADR 0012 "Markets"): the store sitemap lists the town pages (`/s/de-DE/filialen/<town>/`, only for a town with two
+// or more stores) and the street pages (`.../<town>/<street>/`, the only page of a town without a town page of its own, nearly always a town with
+// one store; issue #618). A page names the build id of its payload, and the payload holds the stores of its page and the nearby ones with their
+// offer region (lidlPayload.ts). The sitemap carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing).
+// A search reads the sitemap (855 KB) and two files per page, at most three pages (a town page or a street page, ADR 0012 D5). What is sent is the
+// town's slug, or for a town with only street pages its street slug, in an address; the postcode never leaves the device.
 // Pure parsers, the fetch is the injected `get`. Tests: tests/chains/lidlMarkets.test.ts.
 
 import { searchMarkets, type MarketQuery } from "../marketSearch";
 import { foldName } from "../shopPrices";
-import { decodePayload, storesOfPayload } from "./lidlPayload";
+import { decodePayload, mergeStore, storesOfPayload } from "./lidlPayload";
 import { candidatesFor, NeedsTown } from "./kauflandMarkets";
 import { FetchFailure, PageChanged, type Get, type Market, type MarketSearch } from "./types";
 
@@ -33,8 +35,8 @@ export const townPath = (slug: string): string => `/s/de-DE/filialen/${slug}/`;
 export const payloadPath = (pagePath: string, build: string): string => `${pagePath}_payload.json?_b=${build}`;
 
 /**
- * The towns of the sitemap with their pages. A town page `/filialen/<town>/` exists only for a town with two or more stores; a town with one store has
- * only a street page `/filialen/<town>/<street>/`. A town with a page reads only that page; one without reads its street pages (the first KEEP_STREETS).
+ * The towns of the sitemap with their pages. A town page `/filialen/<town>/` exists only for a town with two or more stores; a town without one (nearly always a town with
+ * one store) has only a street page `/filialen/<town>/<street>/`. A town with a page reads only that page; one without reads its street pages (the first KEEP_STREETS).
  */
 export function parseSitemap(xml: string): LidlTown[] {
   const re = /<loc>https:\/\/www\.lidl\.de\/s\/de-DE\/filialen\/([a-z0-9-]{1,80})\/(?:([a-z0-9-]{1,80})\/)?<\/loc>/g;
@@ -94,20 +96,17 @@ async function readPage(path: string, get: Get): Promise<Market[] | null> {
 }
 
 /**
- * One town: each of its pages, then its payload (two requests per page; a town with a page of its own costs two, a street-only town two per street).
- * The stores are merged by id, the one with coordinates wins. Null when no page of the town exists (404).
+ * One town: each of its pages, then its payload (two requests per page; a town with a page of its own costs two, a town with only street pages two per street).
+ * The stores are merged by id, the one with coordinates wins. Null when no page of the town exists (404). `maxPages` is the part of the page budget left for this town.
  */
-export async function readLidlTown(town: LidlTown, get: Get, maxPages = town.pages.length): Promise<Market[] | null> {
+export async function readLidlTown(town: LidlTown, get: Get, maxPages: number): Promise<Market[] | null> {
   const found = new Map<string, Market>();
   let any = false;
   for (const path of town.pages.slice(0, maxPages)) {
     const stores = await readPage(path, get);
     if (!stores) continue;
     any = true;
-    for (const m of stores) {
-      const had = found.get(m.id);
-      if (!had || (had.lat === undefined && m.lat !== undefined)) found.set(m.id, m);
-    }
+    for (const m of stores) mergeStore(found, m);
   }
   return any ? [...found.values()] : null;
 }
@@ -141,7 +140,7 @@ export async function findLidlMarkets(query: MarketQuery, get: Get): Promise<Mar
     const budget = left;
     left -= Math.min(left, t.pages.length);
     try {
-      for (const m of (await readLidlTown(t, get, budget)) ?? []) if (!found.has(m.id)) found.set(m.id, m);
+      for (const m of (await readLidlTown(t, get, budget)) ?? []) mergeStore(found, m);
     } catch (e) {
       if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled")) break;
       throw e;

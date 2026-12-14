@@ -101,7 +101,7 @@ export const LIDL_REACH_KM = 22;
 
 /**
  * The Lidl towns to read: for each town of the index (nearest first) the sitemap slug that is exactly its name ("Köln" is `koeln`), each slug once.
- * The budget `cap` counts pages (three, ADR D5, two requests each): `pagesOf(slug)` is what a town costs (a town page one, a street-only town one per
+ * The budget `cap` counts pages (three, ADR D5, two requests each): `pagesOf(slug)` is what a town costs (a town page one, a town with only street pages one per
  * street). A town is taken while pages are left, so the last one may be read only in part (`pages` says how many of it). A town without a page of its
  * own of that name is skipped, never guessed by a prefix. `more` says that pages of the index's towns were left out.
  */

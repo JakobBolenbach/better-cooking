@@ -92,7 +92,7 @@ describe("stores of a payload", () => {
 });
 
 describe("sitemap, town page, candidates", () => {
-  it("lists only the towns, not the street pages, and refuses odd slugs", () => {
+  it("lists the town pages (a town with one keeps no street pages) and refuses odd slugs", () => {
     expect(parseSitemap(SITEMAP)).toEqual([
       { slug: "musterstadt", pages: ["/s/de-DE/filialen/musterstadt/"] },
       { slug: "musterstadt-nord", pages: ["/s/de-DE/filialen/musterstadt-nord/"] },
@@ -236,6 +236,25 @@ describe("findLidlMarkets", () => {
       expect(found.markets.every((m) => m.lat !== undefined)).toBe(true);
       expect(fake.calls).toHaveLength(5);
     });
+    it("keeps the coordinates of a store that the town page lists without them and a street page brings with them", async () => {
+      const x = `<urlset>${["musterstadt/", "musterstadt-nord/hauptweg-1/"]
+        .map((p) => `<url><loc>https://www.lidl.de/s/de-DE/filialen/${p}</loc></url>`)
+        .join("")}</urlset>`;
+      const nord = street("musterstadt-nord", "hauptweg-1");
+      const own = { ...NEARBY[0], lat: 50.5, lon: 7.5 };
+      const fake = fakeGet(
+        {
+          "/s/de-DE/filialen/sitemap.xml": x,
+          [townPath("musterstadt")]: townPage("bid_a"),
+          [payloadPath(townPath("musterstadt"), "bid_a")]: townPayload(MUSTERSTADT, [NEARBY[0]]),
+          [nord]: townPage("n1"),
+          [payloadPath(nord, "n1")]: townPayload([own]),
+        },
+        ORIGIN,
+      );
+      const found = await findLidlMarkets({ zip: "12346", town: "Musterstadt" }, fake.get);
+      expect(found.markets.find((m) => m.id === "DE90003")).toMatchObject({ lat: 50.5, lon: 7.5 });
+    });
     it("reads only the town page when there is one, not the street pages below it", async () => {
       const fake = fakeGet(
         {
@@ -279,9 +298,11 @@ describe("findLidlMarkets", () => {
     });
     it("skips a street page that is gone (404) and gives null when all are", async () => {
       const t = { slug: "zweiort", pages: [street("zweiort", "gone-1"), street("zweiort", "erste-str-2")] };
-      const some = await readLidlTown(t, fakeGet(streets(), ORIGIN).get);
+      const some = await readLidlTown(t, fakeGet(streets(), ORIGIN).get, 5);
       expect(some?.map((m) => m.id)).toEqual(["DE90012", "DE90013"]);
-      expect(await readLidlTown({ slug: "x", pages: [street("x", "a")] }, fakeGet(streets(), ORIGIN).get)).toBeNull();
+      expect(
+        await readLidlTown({ slug: "x", pages: [street("x", "a")] }, fakeGet(streets(), ORIGIN).get, 5),
+      ).toBeNull();
     });
   });
   it("parsePayload gives null for no valid store", () => {
