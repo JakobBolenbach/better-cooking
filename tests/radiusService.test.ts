@@ -15,7 +15,7 @@ import type { Transport } from "../src/priceFetch";
 import type { MergeInput } from "../src/stopsMerge";
 import { foundRegionsFor } from "../src/searchState";
 import { notices } from "./stubs/obsidianFake";
-import { townPage, townPayload } from "./chains/lidlPayloadFixtures";
+import { townPage, townPayload, type FxStore } from "./chains/lidlPayloadFixtures";
 import {
   HOME,
   OVERPASS,
@@ -537,6 +537,95 @@ describe("search", () => {
         kept: 3,
         hints: ["townsOnly", "capped"],
       });
+    });
+
+    it("finds the store of a town that has only a street page in the sitemap (#618)", async () => {
+      const street = "https://www.lidl.de/s/de-DE/filialen/beispielhausen/hauptweg-1/";
+      const loc = (u: string): string => `<url><loc>${u}</loc></url>`;
+      const { s } = setup({
+        table: {
+          "https://www.lidl.de/s/de-DE/filialen/sitemap.xml": `<urlset>${loc("https://www.lidl.de/s/de-DE/filialen/koeln/")}${loc(street)}</urlset>`,
+          [street]: townPage("b4"),
+          [`${street}_payload.json?_b=b4`]: townPayload(
+            [{ id: "DE90031", zip: "50667", city: "Beispielhausen", lat: 50.94, lon: 6.96 }],
+            [],
+          ),
+        },
+      });
+      const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      expect(r.reports.find((x) => x.id === "lidl")?.kept).toBeGreaterThanOrEqual(1);
+      expect(r.merge?.result.rows.some((x) => x.stop.id === "DE90031")).toBe(true);
+    });
+
+    it("counts the budget in pages: a street-only town with two streets takes two of the three, the next town one, and the search says it is capped (#618)", async () => {
+      const base = "https://www.lidl.de/s/de-DE/filialen";
+      const loc = (u: string): string => `<url><loc>${base}/${u}</loc></url>`;
+      const payload = (id: string): string =>
+        townPayload([{ id, zip: "50667", city: "Koeln", lat: 50.94, lon: 6.96 }], []);
+      const { s, chains } = setup({
+        table: {
+          [`${base}/sitemap.xml`]: `<urlset>${["koeln/a-1/", "koeln/b-2/", "bergisch-gladbach/c-3/", "bergisch-gladbach/d-4/"].map(loc).join("")}</urlset>`,
+          [`${base}/koeln/a-1/`]: townPage("k1"),
+          [`${base}/koeln/a-1/_payload.json?_b=k1`]: payload("DE90041"),
+          [`${base}/koeln/b-2/`]: townPage("k2"),
+          [`${base}/koeln/b-2/_payload.json?_b=k2`]: payload("DE90042"),
+          [`${base}/bergisch-gladbach/c-3/`]: townPage("k3"),
+          [`${base}/bergisch-gladbach/c-3/_payload.json?_b=k3`]: payload("DE90043"),
+        },
+      });
+      const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      const pages = chains.calls.filter((u) => u.includes("lidl.de") && u.endsWith("/") && !u.endsWith("filialen/"));
+      expect(pages).toHaveLength(3);
+      expect(r.reports.find((x) => x.id === "lidl")).toMatchObject({ kept: 3, hints: ["townsOnly", "capped"] });
+    });
+
+    const base618 = "https://www.lidl.de/s/de-DE/filialen";
+    const loc618 = (u: string): string => `<url><loc>${base618}/${u}</loc></url>`;
+    const one = (id: string, lat?: number): FxStore => ({
+      id,
+      zip: "50667",
+      city: "Koeln",
+      ...(lat !== undefined ? { lat, lon: 6.96 } : {}),
+    });
+
+    it("keeps the coordinates of a store that a town read first lists without them and a street page brings with them (#618)", async () => {
+      const calls: string[] = [];
+      const { s, chains } = setup({
+        table: {
+          [`${base618}/sitemap.xml`]: `<urlset>${["koeln/", "bergisch-gladbach/c-3/"].map(loc618).join("")}</urlset>`,
+          [`${base618}/koeln/`]: townPage("k1"),
+          [`${base618}/koeln/_payload.json?_b=k1`]: townPayload([one("DE90051", 50.94)], [one("DE90052")]),
+          [`${base618}/bergisch-gladbach/c-3/`]: townPage("k3"),
+          [`${base618}/bergisch-gladbach/c-3/_payload.json?_b=k3`]: townPayload([one("DE90052", 50.95)], []),
+        },
+      });
+      const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      calls.push(...chains.calls.filter((u) => u.includes("filialen/")));
+      expect(calls.findIndex((u) => u.endsWith("koeln/"))).toBeLessThan(calls.findIndex((u) => u.endsWith("c-3/")));
+      expect(r.merge?.result.rows.map((x) => x.stop.id).sort()).toEqual(["DE90051", "DE90052"]);
+    });
+
+    it("reads the street page a first search had to leave out when the town is searched again (a cut town is not cached as read) (#618)", async () => {
+      const { s, chains } = setup({
+        table: {
+          [`${base618}/sitemap.xml`]: `<urlset>${["koeln/a-1/", "koeln/b-2/", "bergisch-gladbach/c-3/", "bergisch-gladbach/d-4/"].map(loc618).join("")}</urlset>`,
+          [`${base618}/koeln/a-1/`]: townPage("k1"),
+          [`${base618}/koeln/a-1/_payload.json?_b=k1`]: townPayload([one("DE90061", 50.94)]),
+          [`${base618}/koeln/b-2/`]: townPage("k2"),
+          [`${base618}/koeln/b-2/_payload.json?_b=k2`]: townPayload([one("DE90062", 50.94)]),
+          [`${base618}/bergisch-gladbach/c-3/`]: townPage("k3"),
+          [`${base618}/bergisch-gladbach/c-3/_payload.json?_b=k3`]: townPayload([one("DE90063", 50.94)]),
+          [`${base618}/bergisch-gladbach/d-4/`]: townPage("k4"),
+          [`${base618}/bergisch-gladbach/d-4/_payload.json?_b=k4`]: townPayload([one("DE90064", 50.94)]),
+        },
+      });
+      await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      expect(chains.calls.some((u) => u.includes("/d-4/"))).toBe(false);
+      // A second search has the same budget: the cached koeln costs its two pages again, so bergisch-gladbach is cut again, but its
+      // first page is read again too (a cut town is not remembered), never taken as a whole from the cache.
+      const before = chains.calls.filter((u) => u.includes("/c-3/")).length;
+      await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      expect(chains.calls.filter((u) => u.includes("/c-3/")).length).toBeGreaterThan(before);
     });
 
     it("never guesses a town page by a prefix: Hamm has no page of its own, so none is read for it", async () => {
