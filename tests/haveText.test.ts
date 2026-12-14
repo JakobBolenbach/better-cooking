@@ -2,7 +2,7 @@
 // packaging and sentence words fall away, negations are never "there", typos are corrected only to words of the
 // user's own recipes and only where that is safe. Self-written sentences.
 import { describe, expect, it } from "vitest";
-import { correctTypos, haveItems, makeVocabulary } from "../src/haveText";
+import { correctTypos, haveItems, isLoose, makeVocabulary } from "../src/haveText";
 import { cookFromHome, haveFrom, prepareRecipes, type CookRecipe } from "../src/cookFromHome";
 
 const lower = (xs: string[]) => xs.map((x) => x.toLowerCase());
@@ -491,5 +491,140 @@ describe("what follows a gone marker is no name (#279)", () => {
     ["Ich habe alle Zutaten", ["Zutaten"]],
   ])("%s", (text, items) => {
     expect(haveItems(text)).toEqual(items);
+  });
+});
+
+describe("words that start a further statement and place phrases cut only between plain pieces (#619)", () => {
+  it.each([
+    [
+      "Ich habe noch Tomaten und Paprika im Kühlschrank außerdem noch Hähnchenbrustfilet",
+      ["Tomaten", "Paprika", "Hähnchenbrustfilet"],
+    ],
+    [
+      "Ich habe noch Tomaten und Paprika im Kühlschrank, außerdem noch Hähnchenbrustfilet",
+      ["Tomaten", "Paprika", "Hähnchenbrustfilet"],
+    ],
+    ["Eier ausserdem Mehl", ["Eier", "Mehl"]],
+    ["Milch zudem Butter", ["Milch", "Butter"]],
+    ["Ich habe Reis zusätzlich Linsen", ["Reis", "Linsen"]],
+    ["Ich habe Reis zusaetzlich Linsen", ["Reis", "Linsen"]],
+    ["Reis weiterhin Linsen", ["Reis", "Linsen"]],
+    ["Reis, zudem Linsen", ["Reis", "Linsen"]],
+    ["Eier und Milch zudem.", ["Eier", "Milch"]],
+    ["also ich habe Eier", ["Eier"]],
+  ])("%s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+
+  it.each([
+    ["I have eggs besides milk", ["eggs", "milk"]],
+    ["I have eggs, besides milk", ["eggs", "milk"]],
+    ["I have eggs as well as milk", ["eggs", "milk"]],
+    ["I also have eggs", ["eggs"]],
+    ["no eggs besides milk", []],
+  ])("%s", (text, items) => {
+    expect(lower(haveItems(text))).toEqual(items);
+  });
+
+  it.each([
+    ["Ich brauche außerdem Milch", []],
+    ["Ich brauche dann Milch", []],
+    ["Mir fehlt zudem Mehl", []],
+    ["Mir fehlt außerdem noch Mehl und Zucker", []],
+    ["Ich habe Nudeln, aber ich brauche zusätzlich noch Eier", ["Nudeln"]],
+    ["Milch habe ich außerdem keine mehr", []],
+    ["Die Milch ist weiterhin nicht da", []],
+    ["Eier sind zudem keine mehr da", []],
+    ["keine Eier außerdem Milch", []],
+    ["Eier im Kühlschrank waren keine mehr", []],
+    ["Milch im Kühlschrank finde ich nicht", []],
+    ["Tomaten im Kühlschrank sehe ich keine", []],
+    ["Milch im Kühlschrank ist alle", []],
+    ["Eier sind alle außerdem Milch", ["Milch"]],
+    ["Eier sind alle dann Milch", ["Milch"]],
+    ["Die Eier sind alle im Kühlschrank ist noch Milch", ["Milch"]],
+    ["Die Milch ist leer im Kühlschrank sind noch Eier", ["Eier"]],
+    ["Eier sind aus im Kühlschrank habe ich noch Butter", ["Butter"]],
+    ["Eier dann Milch", ["Eier", "Milch"]],
+  ])("a marker is never separated from what it covers: %s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
+  });
+
+  it.each([
+    ["Ich muss heute nicht einkaufen, Reis und Nudeln sind noch übrig", ["Reis", "Nudeln"]],
+    ["Mir fehlt nichts, Eier liegen noch im Kühlschrank", ["Eier"]],
+    ["Nothing to buy, eggs are still there", ["eggs"]],
+    ["No, eggs are still left", ["eggs"]],
+    ["I have eggs then milk", ["eggs", "milk"]],
+    ["I need then milk", []],
+  ])("a marker without a name does not take what follows: %s", (text, items) => {
+    expect(lower(haveItems(text))).toEqual(lower(items));
+  });
+
+  it("does not read ebenso as a cut or an item", () => {
+    expect(haveItems("Eier habe ich ebenso wenig wie Milch")).toEqual([]);
+    expect(haveItems("Reis ebenso Linsen")).toEqual(["Reis Linsen"]);
+  });
+
+  it("cuts at a place phrase between two plain pieces only", () => {
+    expect(haveItems("Paprika im Kühlschrank Hähnchen")).toEqual(["Paprika", "Hähnchen"]);
+    expect(haveItems("Ich habe im Kühlschrank Tomaten")).toEqual(["Tomaten"]);
+    expect(haveItems("Ich habe Eier im Kühlschrank noch Milch")).toEqual(["Eier", "Milch"]);
+    expect(haveItems("Ich habe Paprika im Kühlschrank auch noch Hähnchen")).toEqual(["Paprika", "Hähnchen"]);
+    expect(haveItems("Eier im Kühlschrank und im Gefrierfach Erbsen")).toEqual(["Eier", "Erbsen"]);
+    expect(lower(haveItems("eggs in the fridge and in the freezer peas"))).toEqual(["eggs", "peas"]);
+  });
+
+  it("is no loose run when a gone item, a place phrase or a further word may hide a negation", () => {
+    for (const t of [
+      "Eier sind alle außerdem Milch",
+      "Die Eier sind alle im Kühlschrank ist noch Milch",
+      "Die Milch ist leer im Kühlschrank sind noch Eier",
+      "Eier habe ich ebenso wenig wie Milch",
+    ])
+      expect(isLoose(t, haveItems(t))).toBe(false);
+    expect(isLoose("tomaten eier", ["tomaten eier"])).toBe(true);
+  });
+
+  const R = (title: string, line: string) => recipe(title, [line]);
+  const eats = prepareRecipes([
+    R("Eierspeise", "4 Eier"),
+    R("Milchbrei", "1 l Milch"),
+    R("Butterbrot", "100 g Butter"),
+  ]);
+  const cooks = (text: string) => cookFromHome(eats, text).map((m) => m.title);
+  it.each([
+    ["Die Eier sind alle im Kühlschrank ist noch Milch", ["Milchbrei"]],
+    ["Die Milch ist leer im Kühlschrank sind noch Eier", ["Eierspeise"]],
+    ["Eier sind aus im Kühlschrank habe ich noch Butter", ["Butterbrot"]],
+    ["Eier sind alle außerdem Milch", ["Milchbrei"]],
+    ["Eier habe ich ebenso wenig wie Milch", []],
+  ])("what is gone or negated is not there for a recipe: %s", (text, found) => {
+    expect(cooks(text)).toEqual(found);
+  });
+
+  const german = ["2 Tomaten", "1 Zwiebel", "4 Eier"];
+  const english = ["2 tomatoes", "1 onion", "4 eggs"];
+  it.each([
+    ["Im Kühlschrank habe ich Tomaten Zwiebeln Eier", german],
+    ["eggs onions tomatoes in the fridge", english],
+    ["What can I make with tomatoes onions eggs", english],
+    ["Was kann ich mit Tomaten Zwiebeln Eiern kochen", german],
+  ])("a dictated run without separators keeps all its words: %s", (text, lines) => {
+    const m = cookFromHome(prepareRecipes([recipe("Pfanne", lines)]), text);
+    expect(m.map((x) => x.have)).toEqual([3]);
+    expect(m[0].missing).toEqual([]);
+  });
+
+  it("reads genauso/ebenso wenig as a negation only in front of wie or at the end", () => {
+    expect(haveItems("Eier habe ich genauso wenig wie Milch")).toEqual([]);
+    expect(haveItems("Eier habe ich ebenfalls wenig")).toEqual([]);
+    expect(haveItems("Ich habe genauso wenig Zucker wie Salz").join(" ")).toContain("Zucker");
+    expect(haveItems("Ich habe genauso wenig Zucker")).toEqual(["Zucker"]);
+  });
+
+  it("known limit: a need after a statement of having covers the whole sentence", () => {
+    // A miss is the safe side: a false "you have it" is worse.
+    expect(haveItems("Ich habe noch Eier dann brauche ich Mehl")).toEqual([]);
   });
 });
