@@ -1,9 +1,10 @@
 // "What can I cook?" (#600): the text is the one source of the chips. Pure functions for the places where the text and
 // the chips meet: taking a chip away (the name is marked as not at home and its entry leaves the text), carrying the
 // AI's reading over a change of the text, and working out which chips that were taken away stay away (#609: by counting
-// the mentions of the name in the text). Tested in
+// how often the plugin's reading names it). Tested in
 // tests/cookReading.test.ts.
 import { compareReadings, readingKey } from "./haveCompare";
+import { haveReadings } from "./haveText";
 
 /** The separators of a list the plugin reads: comma, semicolon and a new line. */
 const SEPARATOR = /([,;\n])/;
@@ -55,50 +56,50 @@ export function takeOutOfText(text: string, name: string): string | null {
   return took ? out : null;
 }
 
-/** The words of a text: runs of letters and digits. */
-const WORDS = /[\p{L}\p{N}]+/gu;
-
-/**
- * How often the text mentions `name`, at word level and anywhere, also inside a sentence: a run of words as long as the
- * name, compared by `readingKey`, so "Pilze" and "Pilzen" mention "Pilz" and "saure Sahne" is two words; "Buttermilch"
- * does not mention "Butter" and "Pil" does not mention "Pilz".
- */
-export function mentions(text: string, name: string): number {
-  const key = readingKey(name);
-  const n = name.match(WORDS)?.length ?? 0;
-  const words = text.match(WORDS) ?? [];
-  if (n === 0 || key === "") return 0;
-  let count = 0;
-  for (let i = 0; i + n <= words.length; i++) if (readingKey(words.slice(i, i + n).join(" ")) === key) count++;
-  return count;
+/** How often the plugin's reading of the text names each ingredient (by `readingKey`), not de-duplicated (#609). */
+export function readingCounts(text: string): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const name of haveReadings(text)) counts.set(readingKey(name), (counts.get(readingKey(name)) ?? 0) + 1);
+  return counts;
 }
 
-/** A name taken away with its cross: as the user saw it, and how often the text mentioned it right after the cross. */
+/** A name taken away with its cross: as the user saw it, how often the text read it right after the cross, and the entry the cross took out of the text. */
 export interface RemovedName {
   name: string;
   base: number;
+  entry?: string;
 }
 /** The names taken away, by `readingKey`. */
 export type RemovedMap = ReadonlyMap<string, RemovedName>;
 
+/** The first entry of the text that reads as `name`, as typed without list marker and closing sentence mark. */
+function entryOf(text: string, name: string): string | undefined {
+  const key = readingKey(name);
+  const at = text.split(SEPARATOR).find(isEntry(key));
+  return at
+    ?.replace(MARKER, "")
+    .trim()
+    .replace(/[.!?]+$/u, "");
+}
+
 /**
  * A chip taken away with its cross: the name is always marked as not at home (it also goes to the AI so), and its entries
- * leave the text where there are any. The mentions left in the text then are the baseline: the name stays away until the
- * text mentions it more often (a word inside a sentence cannot be taken out, so typing it once more brings it back).
+ * leave the text where there are any (the entry is kept to put it back). The count of the name in the text right after the
+ * cross is the baseline and never changes: the name stays away while the text reads it no more often, and comes back while
+ * it reads it more often (a word inside a sentence cannot be taken out, so it must be typed once more).
  */
 export function takeAway(text: string, removed: RemovedMap, name: string): { text: string; removed: RemovedMap } {
   const out = takeOutOfText(text, name) ?? text;
-  return { text: out, removed: new Map(removed).set(readingKey(name), { name, base: mentions(out, name) }) };
+  const entry = out === text ? undefined : entryOf(text, name);
+  const base = readingCounts(out).get(readingKey(name)) ?? 0;
+  return { text: out, removed: new Map(removed).set(readingKey(name), { name, base, entry }) };
 }
 
-/** The baselines for a changed text: lowered to the count where the text mentions the name less than before, never raised. */
-export function lowerBases(removed: RemovedMap, text: string): RemovedMap {
-  let next: Map<string, RemovedName> | null = null;
-  for (const [key, r] of removed) {
-    const now = mentions(text, r.name);
-    if (now < r.base) (next ??= new Map(removed)).set(key, { ...r, base: now });
-  }
-  return next ?? removed;
+/** The text with an entry put back: after the list on the same line, or on a new line when the text is a list of lines. */
+export function withEntry(text: string, entry: string): string {
+  const rest = text.replace(/[\s,;.!?]+$/u, "");
+  if (!rest) return entry;
+  return rest.includes("\n") ? `${rest}\n${entry}` : `${rest}, ${entry}`;
 }
 
 /**
@@ -115,13 +116,15 @@ export function carryReading(ai: readonly string[], before: readonly string[], n
   return out;
 }
 
+const NONE: ReadonlyMap<string, string> = new Map();
+
 /**
- * The names that stay away now: those the text mentions no more often than right after the cross. It is worked out from
- * the text each time, so a half typed name ("Buttermilch" while "Butter" was taken away) stays away and a name typed again
- * anywhere comes back.
+ * The names that stay away now: those the plugin's reading of the text (`counts`) names no more often than right after the
+ * cross. It is worked out from the text each time, so a half-typed name ("Buttermilch" while "Butter" was taken away) or a
+ * word that makes a longer name ("peanut butter") stays away, and a name typed again as an item comes back.
  */
-export function activeRemoved(removed: RemovedMap, text: string): ReadonlyMap<string, string> {
+export function activeRemoved(removed: RemovedMap, counts: ReadonlyMap<string, number>): ReadonlyMap<string, string> {
   const kept = new Map<string, string>();
-  for (const [key, r] of removed) if (mentions(text, r.name) <= r.base) kept.set(key, r.name);
-  return kept;
+  for (const [key, r] of removed) if ((counts.get(key) ?? 0) <= r.base) kept.set(key, r.name);
+  return kept.size === 0 ? NONE : kept;
 }

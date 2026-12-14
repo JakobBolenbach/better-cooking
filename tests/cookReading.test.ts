@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   carryReading,
   activeRemoved,
-  lowerBases,
-  mentions,
+  readingCounts,
+  withEntry,
   takeAway,
   takeOutOfText,
   type RemovedMap,
@@ -58,7 +58,7 @@ describe("takeAway", () => {
   it("marks the name as taken away and takes the entry out", () => {
     const r = takeAway("Paprika, Tomaten", new Map(), "Tomate");
     expect(r.text).toBe("Paprika");
-    expect([...r.removed]).toEqual([[readingKey("Tomate"), { name: "Tomate", base: 0 }]]);
+    expect([...r.removed]).toEqual([[readingKey("Tomate"), { name: "Tomate", base: 0, entry: "Tomaten" }]]);
   });
   it("marks the name also when the text has no such entry", () => {
     const r = takeAway("I have cream", new Map(), "cream");
@@ -68,9 +68,9 @@ describe("takeAway", () => {
   it("keeps working when the name is also in a sentence of the text", () => {
     const r = takeAway("Tomaten, Nudeln, ich habe noch Tomaten", new Map(), "Tomaten");
     expect(r.text).toBe("Nudeln, ich habe noch Tomaten");
-    expect(mentions(r.text, "Tomaten")).toBe(1);
-    expect(activeRemoved(r.removed, r.text).size).toBe(1);
-    expect(activeRemoved(r.removed, `${r.text}, Tomaten`).size).toBe(0);
+    expect(r.removed.get(readingKey("Tomaten"))?.base).toBe(1);
+    expect(away(r.removed, r.text)).toBe(true);
+    expect(away(r.removed, `${r.text}, Tomaten`)).toBe(false);
   });
 });
 
@@ -98,32 +98,32 @@ describe("carryReading", () => {
   });
 });
 
-describe("mentions (#609)", () => {
-  it("finds a name at word level anywhere, singular and plural alike", () => {
-    expect(mentions("Tomaten und Pilze", "Pilz")).toBe(1);
-    expect(mentions("mit Pilzen, Pilz", "Pilz")).toBe(2);
-    expect(mentions("Pilze", "Pilzen")).toBe(1);
+const away = (r: RemovedMap, text: string) => activeRemoved(r, readingCounts(text)).size === 1;
+
+describe("readingCounts (#609)", () => {
+  const n = (text: string, name: string) => readingCounts(text).get(readingKey(name)) ?? 0;
+  it("counts what the plugin reads, not de-duplicated, singular and plural alike", () => {
+    expect(n("Tomaten und Pilze", "Pilz")).toBe(1);
+    expect(n("Pilze, Pilz und Pilzen", "Pilz")).toBe(3);
   });
-  it("does not find a name inside another word or a half typed one", () => {
-    expect(mentions("Eier, Buttermilch", "Butter")).toBe(0);
-    expect(mentions("Eier, Pil", "Pilz")).toBe(0);
-    expect(mentions("Eier", " ")).toBe(0);
-  });
-  it("finds a name of two words as a run of two words", () => {
-    expect(mentions("ich habe saure Sahne und Sahne", "saure Sahne")).toBe(1);
-    expect(mentions("saure und Sahne", "saure Sahne")).toBe(0);
+  it("does not count a negated, needed or gone name, a longer name or a half typed one", () => {
+    expect(n("Eier. Keine Pilze mehr", "Pilz")).toBe(0);
+    expect(n("Ich brauche Pilze", "Pilz")).toBe(0);
+    expect(n("Eier, Buttermilch", "Butter")).toBe(0);
+    expect(n("Eier, Pil", "Pilz")).toBe(0);
+    expect(n("peanut butter, coconut milk", "butter")).toBe(0);
+    expect(n("peanut butter, coconut milk", "milk")).toBe(0);
+    expect(n("saure Sahne", "Sahne")).toBe(0);
   });
 });
 
 describe("activeRemoved (#609)", () => {
-  const at = (name: string, base: number): RemovedMap => new Map([[readingKey(name), { name, base }]]);
-  const away = (r: RemovedMap, text: string) => activeRemoved(r, text).size === 1;
   it("brings a name back when it is typed again, also inside a sentence", () => {
     const r = takeAway("Pilze", new Map(), "Pilz");
     expect(r.text).toBe("");
     expect(away(r.removed, "")).toBe(true);
     expect(away(r.removed, "Tomaten und Pilze")).toBe(false);
-    expect(away(r.removed, "Eier, sahnes Pilzen")).toBe(false);
+    expect(away(r.removed, "Eier, Pilzen")).toBe(false);
   });
   it("keeps a name away that stands in a sentence which stays, until it is typed once more", () => {
     const r = takeAway("Ich habe Pilze und Tomaten", new Map(), "Pilz");
@@ -132,27 +132,46 @@ describe("activeRemoved (#609)", () => {
     expect(away(r.removed, r.text)).toBe(true);
     expect(away(r.removed, `${r.text}, Pilze`)).toBe(false);
   });
+  it("is not released by a text that is changed on the way (the baseline never falls)", () => {
+    const r = takeAway("Ich habe Pilze und Tomaten", new Map(), "Pilz").removed;
+    for (const t of [
+      "Ich habe P und Tomaten",
+      "Ich habe Pilz und Tomaten",
+      "Ich habe fPilze und Tomaten",
+      "Ich habe und Tomaten",
+    ])
+      expect(away(r, t)).toBe(true);
+    // Deleted and typed again: the same sentence again does not bring it back.
+    expect(away(r, "Ich habe Pilze und Tomaten")).toBe(true);
+  });
   it("keeps a name away for a compound typed character by character", () => {
-    const butter = at("Butter", 0);
+    const butter = takeAway("Eier", new Map(), "Butter").removed;
     for (const t of ["Eier, B", "Eier, Butterm", "Eier, Buttermilch", "Eier, "]) expect(away(butter, t)).toBe(true);
     expect(away(butter, "Eier, Butter")).toBe(false);
   });
-  it("brings a name back when its word is deleted and typed again", () => {
-    let r = takeAway("Ich habe Pilze und Tomaten", new Map(), "Pilz").removed;
-    r = lowerBases(r, "Ich habe und Tomaten");
-    expect(r.get(readingKey("Pilz"))?.base).toBe(0);
-    expect(away(r, "Ich habe und Tomaten")).toBe(true);
-    expect(away(r, "Ich habe Pilz und Tomaten")).toBe(false);
-  });
-  it("never raises a baseline", () => {
-    const r = at("Pilz", 0);
-    expect(lowerBases(r, "Pilz, Pilze")).toBe(r);
+  it("keeps a name away in a negation or a longer name", () => {
+    const r = takeAway("Pilze", new Map(), "Pilz").removed;
+    expect(away(r, "Eier. Keine Pilze mehr")).toBe(true);
+    const butter = takeAway("Butter", new Map(), "butter").removed;
+    expect(away(butter, "peanut butter")).toBe(true);
+    const sahne = takeAway("Sahne", new Map(), "Sahne").removed;
+    expect(away(sahne, "saure Sahne")).toBe(true);
   });
   it("works for a name of two words", () => {
     const r = takeAway("saure Sahne, Eier", new Map(), "saure Sahne");
     expect(r.text).toBe("Eier");
     expect(away(r.removed, "Eier")).toBe(true);
-    expect(away(r.removed, "Eier mit saurer Sahne")).toBe(false);
+    expect(away(r.removed, "Eier mit saurer Sahne")).toBe(true);
+    expect(away(r.removed, "Eier, saure Sahne")).toBe(false);
+  });
+});
+
+describe("withEntry (#609)", () => {
+  it("puts an entry back after the list, or on a new line for a list of lines", () => {
+    expect(withEntry("Tomaten", "Pilze")).toBe("Tomaten, Pilze");
+    expect(withEntry("Tomaten, Eier,  ", "Pilze")).toBe("Tomaten, Eier, Pilze");
+    expect(withEntry("Tomaten\nEier\n", "Pilze")).toBe("Tomaten\nEier\nPilze");
+    expect(withEntry("", "Pilze")).toBe("Pilze");
   });
 });
 
@@ -162,6 +181,6 @@ describe("an entry with an amount (#600)", () => {
     const r = takeAway("Eier, 2 Becher Sahne", new Map(), "Sahne");
     expect(r.text).toBe("Eier, 2 Becher Sahne");
     expect(r.removed.size).toBe(1);
-    expect(activeRemoved(r.removed, `${r.text}, Sahne`).size).toBe(0);
+    expect(activeRemoved(r.removed, readingCounts(`${r.text}, Sahne`)).size).toBe(0);
   });
 });

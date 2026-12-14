@@ -207,34 +207,102 @@ describe("a cross after an answer of the AI (#600)", () => {
     await type("eggs, butterm");
     expect(chips()).not.toContain("butter");
   });
-  it("lists the names taken away, and a name comes back typed again inside a sentence (#609)", async () => {
+  const removedLine = () => g.root.querySelector(".rz-da-entfernt")?.textContent;
+  const back = (name: string) =>
+    act(() => g.root.querySelector<HTMLButtonElement>(`button[aria-label="Bring back ${name}"]`)!.click());
+  it("lists the names taken away; a name typed again in a sentence shows its chip again, without AI", async () => {
     await mount();
     await type("mushrooms, tomatoes");
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove mushrooms"]')!.click());
-    const removed = () => g.root.querySelector(".rz-da-entfernt")?.textContent;
-    expect(removed()).toBe("Removed:mushrooms");
+    await cross("mushrooms");
+    expect(removedLine()).toBe("Removed:mushrooms");
+    expect(chips()).toEqual(["tomatoes"]);
     await type("tomatoes and mushrooms");
-    expect(g.root.querySelector(".rz-da-entfernt")).toBeNull();
+    expect(removedLine()).toBeUndefined();
     expect(chips()).toEqual(["tomatoes", "mushrooms"]);
   });
-  it("brings a name back with its button, the text stays", async () => {
+  it("keeps a name away while the text is changed on the way, in a negation or in a longer name", async () => {
+    await mount();
+    await type("I have mushrooms and tomatoes");
+    await cross("mushrooms");
+    for (const t of [
+      "I have mush and tomatoes",
+      "I have mushroom and tomatoes",
+      "I have fmushrooms and tomatoes",
+      "I have and tomatoes",
+      "I have mushrooms and tomatoes",
+      "tomatoes. No mushrooms left",
+    ]) {
+      await type(t);
+      expect(chips(), t).toContain("tomatoes");
+      expect(chips(), t).not.toContain("mushrooms");
+      expect(chips(), t).not.toContain("mushroom");
+      expect(removedLine(), t).toBe("Removed:mushrooms");
+    }
+    await type("I have mushrooms and tomatoes, mushrooms");
+    expect(chips()).toEqual(["mushrooms", "tomatoes"]);
+    await type("");
+    await type("eggs, butter");
+    await cross("butter");
+    await type("eggs, peanut butter");
+    expect(chips()).toEqual(["eggs", "peanut butter"]);
+    expect(removedLine()).toBe("Removed:butter");
+  });
+  it("brings a name back with its button: the entry the cross took out returns, the chip and the focus follow", async () => {
     await mount();
     await type("mushrooms, tomatoes");
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove mushrooms"]')!.click());
+    await cross("mushrooms");
     expect(field()).toBe("tomatoes");
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Bring back mushrooms"]')!.click());
-    expect(field()).toBe("tomatoes");
-    expect(g.root.querySelector(".rz-da-entfernt")).toBeNull();
+    await back("mushrooms");
+    expect(field()).toBe("tomatoes, mushrooms");
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+    expect(removedLine()).toBeUndefined();
     expect(g.root.querySelector(".rz-sr")?.textContent).toBe("mushrooms brought back.");
+    expect(document.activeElement).toBe(g.root.querySelector('button[aria-label="Remove mushrooms"]'));
+  });
+  it("brings a name back that the text still reads in a sentence: the text stays, the chip shows", async () => {
+    await mount();
+    await type("I have mushrooms and tomatoes");
+    await cross("mushrooms");
+    expect(chips()).toEqual(["tomatoes"]);
+    await back("mushrooms");
+    expect(field()).toBe("I have mushrooms and tomatoes");
+    expect(chips()).toEqual(["mushrooms", "tomatoes"]);
+    expect(document.activeElement).toBe(g.root.querySelector('button[aria-label="Remove mushrooms"]'));
+  });
+  it("with an AI answer: a name typed again shows its chip, and bring-back changes the text", async () => {
+    const suggest = vi
+      .fn<Suggest>()
+      .mockResolvedValueOnce({ ok: true, items: ["mushrooms", "tomatoes"], ideas: [one] })
+      .mockResolvedValueOnce({ ok: true, items: ["tomatoes"], ideas: [one] });
+    await mount(suggest);
+    await type("mushrooms, tomatoes");
+    await g.click("Suggest recipes");
+    await cross("mushrooms");
+    expect(chips()).toEqual(["tomatoes"]);
+    expect(note()).toBe("");
+    await g.click("More suggestions");
+    expect(suggest).toHaveBeenLastCalledWith("tomatoes", ["Ham salad"], ["mushrooms"], undefined);
+    expect(note()).toBe("");
+    await type("tomatoes and mushrooms");
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+    expect(removedLine()).toBeUndefined();
+    await type("tomatoes");
+    await cross("tomatoes");
+    await type("mushrooms, tomatoes");
+    await cross("mushrooms");
+    expect(field()).toBe("tomatoes");
+    await back("mushrooms");
+    expect(field()).toBe("tomatoes, mushrooms");
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+    expect(note()).toContain("You changed the text");
   });
   it("does not report a name the user removed as left out by the AI", async () => {
     await mount(ok(["spaghetti"]));
     await type("spaghetti, ham");
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove ham"]')!.click());
-    await type("spaghetti and ham");
-    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove ham"]')!.click());
+    await cross("ham");
     await g.click("Suggest recipes");
     expect(note()).toBe("");
+    expect(chips()).toEqual(["spaghetti"]);
   });
   it("does nothing while the AI works", async () => {
     let answer: (r: Awaited<ReturnType<Suggest>>) => void = () => undefined;

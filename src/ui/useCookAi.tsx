@@ -108,10 +108,17 @@ export function useCookAi(p: {
       if (text.trim()) textChanged(text);
       return;
     }
-    const items = answer.items.filter((i) => readingKey(i) !== key);
-    const before = haveItems(text);
-    const line = readingLine(compareReadings(before, items), new Set([key, ...p.removed().map(readingKey)]));
-    setAnswer({ ...answer, asked: text, before, items, line });
+    // The AI's list stays as it read it; the names away are left out of what the line compares, and of `before`, so a name
+    // that comes back later is new against it and shows again.
+    const away = new Set([key, ...p.removed().map(readingKey)]);
+    const before = haveItems(text).filter((i) => !away.has(readingKey(i)));
+    const line = readingLine(
+      compareReadings(
+        before,
+        answer.items.filter((i) => !away.has(readingKey(i))),
+      ),
+    );
+    setAnswer({ ...answer, asked: text, before, line });
     setNote(line);
   };
   const ask = async () => {
@@ -123,8 +130,9 @@ export function useCookAi(p: {
     const aiNow = p.aiId();
     if (aiNow === null) return;
     const asked = p.input;
-    // The names the user took away are not "left out" by the AI.
-    const except = new Set(p.removed().map(readingKey));
+    // The names the user took away are sent as "not at home": they are no part of what the AI is compared with.
+    const removed = p.removed();
+    const away = new Set(removed.map(readingKey));
     // After a change of the text the answer replaces the ideas, so the titles given so far are not sent.
     const replace = changed;
     lock.current = true;
@@ -132,7 +140,7 @@ export function useCookAi(p: {
     setNote("");
     setError("");
     const r = await p
-      .suggest(asked, replace ? [] : ideas.map((i) => i.title), p.removed(), aiNow)
+      .suggest(asked, replace ? [] : ideas.map((i) => i.title), removed, aiNow)
       .catch(() => ({ ok: false as const, message: tr("cookAiFailed") }));
     lock.current = false;
     setBusy(false);
@@ -145,9 +153,12 @@ export function useCookAi(p: {
       setError(r.message);
       return;
     }
-    const diffBase = haveItems(asked);
-    const diff = compareReadings(diffBase, r.items);
-    const line = readingLine(diff, except);
+    const diffBase = haveItems(asked).filter((i) => !away.has(readingKey(i)));
+    const diff = compareReadings(
+      diffBase,
+      r.items.filter((i) => !away.has(readingKey(i))),
+    );
+    const line = readingLine(diff);
     setAnswer({ asked, before: diffBase, items: r.items, line });
     setAiAdded(new Set(diff.added.map(readingKey)));
     setIdeas((old) => (replace ? r.ideas : [...old, ...r.ideas]));

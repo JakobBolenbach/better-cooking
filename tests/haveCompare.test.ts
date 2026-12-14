@@ -33,8 +33,6 @@ describe("readingLine", () => {
     );
     setLanguage("en");
     expect(readingLine({ added: [], dropped: ["cream"] })).toBe("Your AI left out: cream.");
-    // A name the user took away is not "left out" by the AI.
-    expect(readingLine({ added: [], dropped: ["Creams"] }, new Set([readingKey("cream")]))).toBe("");
   });
   it("cuts a long list", () => {
     const added = Array.from({ length: 12 }, (_, n) => `Zutat${n}`);

@@ -5,14 +5,14 @@
 // set up, one button, "Suggest recipes" (#593), sends the text to it on a click; the answer carries the ingredients it
 // read (they replace the chips, src/ui/useCookAi.tsx) and the recipe ideas (src/ui/cookIdeas.tsx), in one request.
 // The text stays the one source (#600): a chip taken away with its cross is marked as not at home (also for the AI) until
-// the text mentions its name more often than after the cross (#609) or its button under the chips brings it back; its entry also
-// leaves the text (src/cookReading.ts); a change of the text keeps
+// the plugin's reading of the text names it more often than right after the cross, or its button under the chips (src/ui/cookRemoved.tsx)
+// brings it back (#609); its entry also leaves the text (src/cookReading.ts); a change of the text keeps
 // the ideas and carries the AI's reading over. Nothing is stored; the text leaves the device only on that click. Part of the
 // UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { readingKey } from "../haveCompare";
-import { activeRemoved, lowerBases, takeAway, type RemovedMap } from "../cookReading";
+import { takeAway, withEntry } from "../cookReading";
 import { haveItems, isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
@@ -21,6 +21,7 @@ import { PageTitle } from "./pageTitle";
 import { CookIdeas, type CookIdeasApi } from "./cookIdeas";
 import { AiPicker, COOK_PICK_ID, describedBy, pickedName, pickReason, useAiPick, type AiChoiceApi } from "./aiPicker";
 import { useCookAi } from "./useCookAi";
+import { RemovedLine, useRemoved } from "./cookRemoved";
 
 /** How many results the page shows; the count above them says when there are more. */
 const SHOWN = 30;
@@ -42,14 +43,12 @@ export function CookPage(p: {
   const [input, setInput] = useState("");
   const [shopped, setShopped] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
-  // The chips the user took away; what the AI read is in `ai`.
-  const [removed, setRemoved] = useState<RemovedMap>(new Map());
+  const { removed, setRemoved, counts, away } = useRemoved(input);
   // One choice, one picker (one kind of action): it stands beside "Suggest recipes".
   const choice = useAiPick(p.aiChoice);
   const local = useMemo(() => haveItems(input), [input]);
   // The chips the user took away go to the AI with the text, so they stay away from the ingredients and the ideas.
   // What stays away now: derived from the text each time, so a half typed or typed and deleted name changes nothing for good.
-  const away = useMemo(() => activeRemoved(removed, input), [removed, input]);
   const ai = useCookAi({
     suggest: p.ideas?.suggest,
     input,
@@ -64,6 +63,7 @@ export function CookPage(p: {
   const page = useRef<HTMLDivElement>(null);
   const chipList = useRef<HTMLUListElement>(null);
   const focusChip = useRef<number | null>(null);
+  const focusBack = useRef<string | null>(null);
   const prepared = useMemo(() => prepareRecipes(p.recipes), [p.recipes]);
   const read = aiItems ?? local;
   const items = useMemo(() => read.filter((i) => !away.has(readingKey(i))), [read, away]);
@@ -95,14 +95,22 @@ export function CookPage(p: {
     const crosses = chipList.current?.querySelectorAll<HTMLButtonElement>("button");
     (crosses?.[at] ?? field.current)?.focus();
   }, [items]);
+  // After a name was brought back: the focus is on the cross of its chip, or on the field when no chip shows (its button is gone).
+  useEffect(() => {
+    const key = focusBack.current;
+    if (key === null) return;
+    focusBack.current = null;
+    const at = items.findIndex((i) => readingKey(i) === key);
+    const crosses = chipList.current?.querySelectorAll<HTMLButtonElement>("button");
+    (crosses?.[at] ?? field.current)?.focus();
+  }, [items, away]);
   const change = (text: string) => {
     // An input event without a change (the same text pasted over itself) keeps the AI's reading.
     if (text === input) return;
     setInput(text);
     ai.textChanged(text);
-    // The chips taken away are forgotten when the field is emptied; else a name the text mentions less often than at the
-    // cross has a lower baseline, so typing it again brings it back (#609).
-    setRemoved((r) => (!text.trim() ? (r.size ? new Map() : r) : lowerBases(r, text)));
+    // The chips taken away are forgotten when the field is emptied.
+    if (!text.trim()) setRemoved((r) => (r.size ? new Map() : r));
   };
   // A cross changes the text, which would close an open question or lose a paid answer: not while an action runs.
   const locked = () => ai.busy || ai.saving !== null || ai.lock.current;
@@ -118,14 +126,22 @@ export function CookPage(p: {
     }
     setSaid(tr("cookRemoved", { name: item }));
   };
-  // A name taken away comes back with its button; the text is not changed.
+  // A name taken away comes back with its button. When the cross took its entry out and the text reads it no more, the
+  // entry is put back into the text (a change of the text like any other); a text that still reads it stays as it is.
   const bringBack = (key: string, name: string) => {
     if (locked()) return;
+    const entry = removed.get(key)?.entry;
+    const put = entry && !counts.get(key) ? withEntry(input, entry) : null;
+    focusBack.current = key;
     setRemoved((r) => {
       const next = new Map(r);
       next.delete(key);
       return next;
     });
+    if (put !== null) {
+      setInput(put);
+      ai.textChanged(put);
+    }
     setSaid(tr("cookBroughtBack", { name }));
   };
   // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
@@ -184,26 +200,7 @@ export function CookPage(p: {
           )}
         </div>
       )}
-      {typed && away.size > 0 && (
-        <div class="rz-da-entfernt rz-leise">
-          <span id="rz-da-entfernt">{tr("cookRemovedList")}</span>
-          <ul class="rz-da-entfernt-liste" aria-labelledby="rz-da-entfernt">
-            {[...away].map(([key, name]) => (
-              <li key={key}>
-                <button
-                  type="button"
-                  class="rz-link"
-                  aria-label={tr("cookBringBack", { name })}
-                  aria-disabled={ai.busy || ai.saving !== null}
-                  onClick={() => bringBack(key, name)}
-                >
-                  {name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {typed && <RemovedLine away={away} locked={ai.busy || ai.saving !== null} onBack={bringBack} />}
       {p.ideas && (
         <div class="rz-da-ki">
           <AiPicker pick={choice.pick} choose={choice.choose} id={COOK_PICK_ID} name={tr("aiPickCook")} />
