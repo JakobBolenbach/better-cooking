@@ -41,3 +41,4 @@ Template:
 | [0019](0019-own-stores-and-imported-flyers.md)        | Own stores and imported flyers                     | Proposed                                                             |
 | [0020](0020-price-comparison-is-experimental.md)      | The price comparison is experimental               | Accepted                                                             |
 | [0022](0022-several-own-ais.md)                       | Several own AIs, chosen at each AI action          | Accepted                                                             |
+| [0025](0025-sync-across-devices-and-sharing.md)       | Sync across devices and sharing recipes            | Proposed                                                             |
