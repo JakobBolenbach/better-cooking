@@ -20,7 +20,7 @@ import { foldName } from "./shopPrices";
 import { roundTo, type LatLng } from "./stopGeo";
 import type { FoundStop } from "./stopsMerge";
 
-/** Stores kept per chain, nearest first: the same ten as "Find stores"; the planner takes the nearest one per chain, the map offers the rest. */
+/** Stores kept per chain, nearest first: the same ten as "Find stores"; the planner chooses among them for the shortest tour, the map offers them all. */
 export const MAX_PER_CHAIN = MAX_MARKETS_PER_CHAIN;
 /** Kaufland: towns of the index count up to this far beyond the radius (a store just outside a town of the index). */
 export const KAUFLAND_REACH_KM = 5;

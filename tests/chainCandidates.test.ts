@@ -1,6 +1,6 @@
 // The one candidate rule and the stop every chain chooses (#337, ADR 0012 D8): the four tests of the ADR, Aldi Süd best effort, rows without coordinates.
 import { describe, expect, it } from "vitest";
-import { chooseStop, postcodeOf, regionExcludes } from "../src/chainCandidates";
+import { chooseStop, placedStops, postcodeOf, regionExcludes } from "../src/chainCandidates";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import type { Stop } from "../src/stops";
 
@@ -116,6 +116,29 @@ describe("the stop a chain chooses", () => {
   });
   it("is undefined without stops", () => {
     expect(chooseStop([], home)).toBeUndefined();
+  });
+  it("offers every stop with a position, in table order, and none cut", () => {
+    const list = [
+      stop("e", 51.5, 6.96),
+      stop("no"),
+      stop("c", 50.99, 6.96),
+      stop("a", 50.95, 6.96),
+      stop("d", 51.1, 6.96),
+      stop("b", 50.96, 6.96),
+    ];
+    expect(placedStops(list, home).map((s) => s.id)).toEqual(["e", "c", "a", "d", "b"]);
+  });
+  it("offers no choice without a home or with fewer than two stops with a position", () => {
+    expect(placedStops([stop("a", 50.95, 6.96), stop("b", 50.96, 6.96)], undefined)).toEqual([]);
+    expect(placedStops([stop("a", 50.95, 6.96), stop("no")], home)).toEqual([]);
+  });
+  it("measures the tie to the nearest stop (round trip within 10 m, 5 m one way), so the choice does not drift with the table order", () => {
+    // 0 m, 3 m and 8 m away: the 8 m one is not a tie of the nearest one, though it is of its neighbour
+    const lat = (m: number) => 50.95 + m / 111195;
+    const list = [stop("b", lat(3), 6.96), stop("c", lat(8), 6.96), stop("a", lat(0), 6.96)];
+    expect(chooseStop(list, { lat: 50.9, lng: 6.96 })?.id).toBe("b");
+    expect(chooseStop([...list].reverse(), { lat: 50.9, lng: 6.96 })?.id).toBe("a");
+    expect(chooseStop([stop("x", lat(8), 6.96), stop("y", lat(0), 6.96)], { lat: 50.9, lng: 6.96 })?.id).toBe("y");
   });
 });
 

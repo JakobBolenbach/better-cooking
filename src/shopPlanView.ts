@@ -291,9 +291,9 @@ function known(id: string, input: PlanInput, prices: Prices): { known?: StoreVie
   return { known: { known: n, of: input.items.length } };
 }
 
-/** The market the chain's prices are from, when the route goes to a different stop of it. */
-const marketOf = (id: string, input: PlanInput): { priceMarket?: string } => {
-  const m = input.stores.find((s) => s.id === id)?.priceMarket;
+/** The market the chain's prices are from, when the route goes to a different stop of it: the one chosen for this plan (a plan without a tour takes the chain's own). */
+const marketOf = (st: PlanStore, input: PlanInput, tour: boolean): { priceMarket?: string } => {
+  const m = tour ? st.priceMarket : input.stores.find((s) => s.id === st.id)?.priceMarket;
   return m ? { priceMarket: m } : {};
 };
 
@@ -350,7 +350,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
       name: st.name,
       ...storeStop(st, route),
       ...known(st.id, input, prices),
-      ...marketOf(st.id, input),
+      ...marketOf(st, input, result.tour),
       lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
