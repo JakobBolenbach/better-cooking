@@ -16,10 +16,22 @@ import {
   type StopItem,
 } from "../nearView";
 import type { StopUse } from "../stops";
+import { stopReason } from "../stopReason";
 import { StoreMap } from "./storeMap";
 import type { NearEdit } from "./useNearEdit";
 
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
+/** The title of the block that picks a market of a chain without a store list. */
+const BLOCK_TITLE = new Map<string, Key>([
+  ["rewe", "reweTitle"],
+  ["edeka", "edekaTitle"],
+]);
+/** The title of the block that picks a market, only for the lines that name it; "" else. */
+const blockTitle = (reason: string, chainId: string | undefined): string => {
+  const key =
+    reason === "nearReasonPickAgain" || reason === "nearReasonNoIdPick" ? BLOCK_TITLE.get(chainId ?? "") : undefined;
+  return key ? tr(key) : "";
+};
 /** The map here shows the stores only; the route belongs to the shopping plan. */
 const NO_ROUTE: readonly string[] = [];
 const USES: StopUse[] = ["yes", "auto", "no"];
@@ -54,8 +66,17 @@ function UseToggle(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use
 const km = (n: number): string =>
   n.toLocaleString(language() === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 1 });
 
-function StopRow(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: StopUse) => void }) {
+function StopRow(p: {
+  item: StopItem;
+  busy: boolean;
+  notFound: Readonly<Record<string, readonly string[]>>;
+  placeKnown: boolean;
+  onUse: (it: StopItem, use: StopUse) => void;
+}) {
   const { item } = p;
+  // Only a row of the table: a store section of the beta is not edited here, so "enter it again" does not fit it.
+  const reason =
+    item.row && item.notOnRoute ? stopReason(item, { notFound: p.notFound, placeKnown: p.placeKnown }) : undefined;
   return (
     <li class="rz-near-stop" data-stop-use={item.use}>
       <div class="rz-near-stop-text">
@@ -66,6 +87,14 @@ function StopRow(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: 
           {item.notOnRoute && <span class="rz-near-marke">{tr("nearNotOnRoute")}</span>}
           {item.outside && <span class="rz-near-marke rz-near-marke-warn">{tr("nearOutside")}</span>}
         </span>
+        {reason && (
+          <span class="rz-leise" data-stop-reason={reason}>
+            {tr(reason, {
+              search: tr("nearSearch"),
+              block: blockTitle(reason, item.chainId),
+            })}
+          </span>
+        )}
       </div>
       {item.row ? (
         <UseToggle item={item} busy={p.busy} onUse={p.onUse} />
@@ -121,6 +150,8 @@ export function NearStops(p: {
   groups: readonly StopGroup[];
   home?: LatLng;
   radius: number;
+  /** The ids the last store search of this place and radius looked for and did not find, per chain (src/searchState.ts). Unset: none. */
+  notFound?: Readonly<Record<string, readonly string[]>>;
   /** The edits of the page: one at a time, what did not write is said. */
   edit: NearEdit;
   /** A Lidl stop in use has no known offer region: one line under the Lidl stops says the national flyer is used (#402). */
@@ -162,7 +193,14 @@ export function NearStops(p: {
           )}
           <ul class="rz-near-liste">
             {g.items.map((it) => (
-              <StopRow key={it.key} item={it} busy={edit.busy} onUse={write} />
+              <StopRow
+                key={it.key}
+                item={it}
+                busy={edit.busy}
+                notFound={p.notFound ?? {}}
+                placeKnown={!!p.home}
+                onUse={write}
+              />
             ))}
           </ul>
         </section>

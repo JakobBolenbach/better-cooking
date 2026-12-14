@@ -16,7 +16,7 @@ import { needsInput } from "./nearHint";
 import { hasOfferRegion } from "./chains/lidlPayload";
 import { regionOfStop, type RegionEntry } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
-import { foundRegionsFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
+import { foundRegionsFor, notFoundFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
 import type { ChainSource, Market } from "./chains/types";
 import { offersFresh } from "./fetchPlan";
 import { addDays } from "./dates";
@@ -229,4 +229,10 @@ export function chainTargets(
     });
   }
   return targets;
+}
+
+/** The ids per chain that the device's latest store search of this Stores note's place and radius did not find in the chain's list (#633). */
+export function notFoundOfText(raw: unknown, storesText: string): Record<string, string[]> {
+  const place = placeOfText(storesText);
+  return notFoundFor(raw, place.coords, place.radius);
 }

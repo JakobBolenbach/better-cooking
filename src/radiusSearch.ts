@@ -186,6 +186,8 @@ export interface ChainRead {
   hints?: Hint[];
   pinsMissing?: number;
   unplaced?: number;
+  /** Ids of rows of the note without coordinates that this reading looked for and that the chain's complete list or sitemap does not hold (closed, #633). Unset: not known. */
+  absent?: string[];
 }
 
 export interface Outcome {
@@ -193,6 +195,8 @@ export interface Outcome {
   found: FoundStop[];
   /** Stores with coordinates whose id is that of a row of the note without coordinates, inside the radius or not, top ten or not: they only fill that row (#625). */
   fill: FoundStop[];
+  /** Per chain read without error: the ids of rows it looked for and the chain's list does not hold (`ChainRead.absent`; an empty list clears an earlier one). */
+  absent: Record<string, string[]>;
   /** Chains whose search failed (input of the merge: rows stay). */
   failed: string[];
   /** Chains whose search was complete enough to remove rows the search wrote (input of the merge). */
@@ -267,6 +271,7 @@ export function buildOutcome(
   const fill: FoundStop[] = [];
   const failed: string[] = [];
   const searched: string[] = [];
+  const absent: Record<string, string[]> = {};
   for (const id of RADIUS_CHAINS.map((c) => c.id).filter((c) => ticked.includes(c))) {
     const read = reads.get(id);
     if (!read) continue;
@@ -277,6 +282,7 @@ export function buildOutcome(
       const wanted = new Set(unplacedRows(known, id).map((r) => r.id));
       for (const m of read.markets) if (placed(m) && wanted.has(m.id)) fill.push(foundStop(m, NAME.get(id) ?? id));
     }
+    if (!read.error) absent[id] = read.cut ? [] : (read.absent ?? []);
     if (report.status === "failed") failed.push(id);
     else if (removes) searched.push(id);
   }
@@ -295,7 +301,7 @@ export function buildOutcome(
       noCoordinates: 0,
       incomplete: false,
     });
-  return { reports, found, fill, failed, searched };
+  return { reports, found, fill, absent, failed, searched };
 }
 
 /** The rounded place, as the search reads and sends it (2 decimals, ADR D2). */

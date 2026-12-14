@@ -27,6 +27,8 @@ export interface StopItem {
   mapId?: string;
   chain: string;
   chainId?: string;
+  /** The id of the row, as written (valid or not shown elsewhere): `stopReason` needs it. */
+  id?: string;
   name: string;
   address: string;
   use: StopUse;
@@ -61,6 +63,7 @@ const itemOf = (s: Stop, home: LatLng | undefined, radius: number, key: string, 
     ...(point && s.id ? { mapId: idKey(s.chainId, s.id) } : {}),
     chain: s.chain,
     ...(s.chainId ? { chainId: s.chainId } : {}),
+    ...(s.id ? { id: s.id } : {}),
     name: s.name,
     address: s.address,
     use: s.use,

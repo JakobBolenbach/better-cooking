@@ -95,6 +95,22 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearLidlRegion:
     "The region of the Lidl store is unknown, so the national flyer is used. If the store is in your radius, run “{search}” again with Lidl ticked: the flyer of this store’s region is read from then on.",
   nearNotOnRoute: "not on the route",
+  nearReasonWholeChain: "Applies to the whole chain. The trip there is not counted.",
+  nearReasonNoIdMarket: "Without a market number the fetch gets no prices. “{search}” adds stores with a number.",
+  nearReasonNoIdPick: "Without a market number the fetch gets no prices. Pick the market in the “{block}” block.",
+  nearReasonNoIdAuto: "Counts only once you set the row to “yes”.",
+  nearReasonNeedPlace: "Set your place first. Then “{search}” can get it if the chain is ticked.",
+  nearReasonNeedPlaceInside:
+    "Set your place first. Then “{search}” can only get it if the chain is ticked and the store is inside your radius.",
+  nearReasonNoPosition: "No position. Enter the store again or remove the row in the note.",
+  nearReasonPickAgain:
+    "No position. Remove the row in the note and pick the market again in the “{block}” block. The trip there is not counted.",
+  nearReasonOsmChain:
+    "No position. The search does not fill this row; the Aldi Süd stores it finds are added as rows of their own.",
+  nearReasonNotFound: "Not found in the last search. Check the id or remove the row if the store is closed.",
+  nearReasonSearchFills: "No position. “{search}” gets it if the chain is ticked.",
+  nearReasonSearchFillsInside:
+    "No position. “{search}” can only get it if the chain is ticked and the store is inside your radius.",
   nearOutside: "outside the radius",
   nearUse: "use",
   nearUseYes: "yes",
