@@ -294,25 +294,31 @@ describe("a cross after an answer of the AI (#600)", () => {
     expect(chips()).not.toContain("mushrooms");
     expect(g.root.querySelector(".rz-sr")?.textContent).toBe("mushrooms is no longer marked as removed.");
   });
-  it("starts the removed names over for pasted, replaced or mostly new text, but not for typing", async () => {
+  it("keeps a name away for a pasted or replaced text that still holds it, and until the field is emptied", async () => {
     await mount();
     await type("I have mushrooms and tomatoes");
     await cross("mushrooms");
-    await type("I have mushrooms, tomatoes and eggs");
-    expect(chips()).not.toContain("mushrooms");
     await type("I have mushrooms, tomatoes and eggs", "insertFromPaste");
     expect(chips()).not.toContain("mushrooms");
-    await type("I have mushrooms, tomatoes and eggs again, mushrooms", "insertFromPaste");
-    expect(chips()).toContain("mushrooms");
-    expect(removedLine()).toBeUndefined();
-    await cross("mushrooms");
-    await type("I have mushrooms, tomatoes and eggs");
-    await type("rice, milk, butter, peas", "insertReplacementText");
-    expect(removedLine()).toBeUndefined();
-    await type("mushrooms and tomatoes");
-    await cross("mushrooms");
-    await type("mushrooms and tomatoes today");
+    await type("I have mushrooms, tomatoes, eggs, rice", "insertReplacementText");
     expect(chips()).not.toContain("mushrooms");
+    expect(removedLine()).toBe("Removed:mushrooms");
+    await type("");
+    await type("I have mushrooms and tomatoes");
+    expect(chips()).toContain("mushrooms");
+  });
+  it("brings back an AI chip that has no entry in the text: the chip shows and it is announced", async () => {
+    await mount(ok(["spaghetti", "ham"]));
+    await type("I have spaghetti and something");
+    await g.click("Suggest recipes");
+    expect(chips()).toEqual(["spaghetti", "ham"]);
+    await cross("ham");
+    expect(chips()).toEqual(["spaghetti"]);
+    const text = field();
+    await back("ham");
+    expect(field()).toBe(text);
+    expect(chips()).toEqual(["spaghetti", "ham"]);
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("ham brought back.");
   });
   it("with an AI answer: a name typed again shows its chip, and bring-back changes the text", async () => {
     const suggest = vi

@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { readingKey } from "../haveCompare";
-import { isFreshText, putBack, takeAway } from "../cookReading";
+import { putBack, takeAway } from "../cookReading";
 import { isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
@@ -103,14 +103,13 @@ export function CookPage(p: {
     const crosses = chipList.current?.querySelectorAll<HTMLButtonElement>("button");
     (crosses?.[at] ?? field.current)?.focus();
   }, [items, away]);
-  const change = (text: string, inputType = "") => {
+  const change = (text: string) => {
     // An input event without a change (the same text pasted over itself) keeps the AI's reading.
     if (text === input) return;
     setInput(text);
     ai.textChanged(text);
-    // The chips taken away are forgotten when the field is emptied, and when a new text comes in (paste, drop, dictation
-    // replacing, or most of the old text replaced): their baselines belong to the old text.
-    if (!text.trim() || isFreshText(input, text, inputType)) setRemoved((r) => (r.size ? new Map() : r));
+    // The chips taken away are forgotten when the field is emptied.
+    if (!text.trim()) setRemoved((r) => (r.size ? new Map() : r));
   };
   // A cross changes the text, which would close an open question or lose a paid answer: not while an action runs.
   const locked = () => ai.busy || ai.saving !== null || ai.lock.current;
@@ -165,7 +164,7 @@ export function CookPage(p: {
           aria-describedby="rz-da-hinweis"
           autocomplete="off"
           ref={field}
-          onInput={(e) => change((e.target as HTMLTextAreaElement).value, (e as InputEvent).inputType)}
+          onInput={(e) => change((e.target as HTMLTextAreaElement).value)}
         />
       </label>
       <p id="rz-da-hinweis" class="rz-leise rz-da-hinweis">

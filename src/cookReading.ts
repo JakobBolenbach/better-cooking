@@ -119,21 +119,6 @@ export function putBack(text: string, name: string, entry: string): string | nul
 }
 
 /**
- * A change of the field that starts over: pasted, dropped or replaced input (dictation, autocorrect), or a change that
- * puts new text in place of more than half of the old text. Typing key by key never is.
- */
-export function isFreshText(before: string, after: string, inputType = ""): boolean {
-  if (["insertFromPaste", "insertFromDrop", "insertReplacementText"].includes(inputType)) return true;
-  let head = 0;
-  const max = Math.min(before.length, after.length);
-  while (head < max && before[head] === after[head]) head++;
-  let tail = 0;
-  while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-  const kept = head + tail;
-  return after.length > kept && (before.length - kept) * 2 > before.length;
-}
-
-/**
  * The AI's reading carried over to the text as it is now: entries that are new in the plugin's reading `now` against the
  * reading `before` of the text the AI was asked about come on top, entries of `before` that are gone leave the AI's list
  * (by `readingKey`). The same reading gives the AI's list as it is.

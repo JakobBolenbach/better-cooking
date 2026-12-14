@@ -122,8 +122,9 @@ export function useCookAi(p: {
     // The AI's list stays as it read it. `before` leaves out the names away that the AI did not deliver, so a name that comes
     // back later is new against it; one the AI delivered anyway stays in it and goes when it leaves the text.
     const gone = [key, ...p.removed().map(readingKey)];
-    const before = withoutUndelivered(haveItems(text), gone, answer.items);
-    const line = readingLine(compareReadings(withoutAway(haveItems(text), gone), withoutAway(answer.items, gone)));
+    const reading = haveItems(text);
+    const before = withoutUndelivered(reading, gone, answer.items);
+    const line = readingLine(compareReadings(withoutAway(reading, gone), withoutAway(answer.items, gone)));
     setAnswer({ ...answer, asked: text, before, line });
     setNote(line);
   };

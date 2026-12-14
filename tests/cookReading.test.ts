@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   carryReading,
   activeRemoved,
-  isFreshText,
   putBack,
   readingCounts,
   withEntry,
@@ -195,22 +194,6 @@ describe("withEntry and putBack (#609)", () => {
   });
   it("is null when the reading would not name the name (the text cap)", () => {
     expect(putBack(`${"Tomaten, ".repeat(500)}`, "Pilz", "Pilze")).toBeNull();
-  });
-});
-
-describe("isFreshText (#609)", () => {
-  it("is true for paste, drop and replacement input", () => {
-    for (const t of ["insertFromPaste", "insertFromDrop", "insertReplacementText"])
-      expect(isFreshText("a b", "a b c", t)).toBe(true);
-  });
-  it("is true when more than half of the old text is replaced, false for typing and small edits", () => {
-    const old = "Ich habe Pilze und Tomaten";
-    expect(isFreshText(old, "Ich habe Pilze, Tomaten und Eier")).toBe(false);
-    expect(isFreshText(old, "Ich habe Pilze und Tomaten x", "insertText")).toBe(false);
-    expect(isFreshText(old, "Eier, Milch, Butter, Reis")).toBe(true);
-    expect(isFreshText(old, "x")).toBe(true);
-    expect(isFreshText(old, "Ich")).toBe(false);
-    expect(isFreshText("", "Pilze")).toBe(false);
   });
 });
 
