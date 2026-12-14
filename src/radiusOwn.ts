@@ -6,7 +6,8 @@
 import { parseQuery } from "./findStores";
 import type { ChainId } from "./chains/types";
 import type { StoreSlug } from "./chains/kauflandMarkets";
-import type { IndexTown } from "./radiusSearch";
+import type { IndexTown } from "./radiusTowns";
+import { STORE_ID } from "./chains/kauflandData";
 import { ownId, type Stop } from "./stops";
 
 /** The rows of the chain without coordinates that have the chain's own id and are not switched off; each id once, in table order. */
@@ -21,18 +22,27 @@ export function unplacedRows(known: readonly Stop[], chain: ChainId): Stop[] {
   return out;
 }
 
+/** Most Lidl pages (of the 3) that the towns of rows of the note may take. */
+export const MAX_OWN_LIDL_PAGES = 1;
+
+/** Most store files of the Kaufland search that rows of the note may take (of the 40): the rest stays for the places near the user. */
+export const MAX_OWN_KAUFLAND = 10;
+
 /**
- * The Kaufland store files to read: the ids of the unplaced rows first, then the candidates of the index towns (each once), at most `cap` in all.
- * `capped` says that candidates were left out by the cap.
+ * The Kaufland store files to read: the ids of the unplaced rows first (at most MAX_OWN_KAUFLAND; an id that is not in the sitemap is a closed
+ * store and is skipped, no request; an id that does not fit the pattern is never put into an address), then the candidates of the index towns
+ * (each once), at most `cap` in all. `capped` says that rows or candidates were left out by a cap.
  */
 export function kauflandFiles(
   own: readonly string[],
   candidates: readonly StoreSlug[],
   cap: number,
+  inSitemap: ReadonlySet<string>,
 ): { ids: string[]; capped: boolean } {
-  const ids = own.slice(0, cap);
+  const usable = own.filter((id) => STORE_ID.test(id) && inSitemap.has(id));
+  const ids = usable.slice(0, Math.min(MAX_OWN_KAUFLAND, cap));
   const have = new Set(ids);
-  let capped = own.length > cap;
+  let capped = usable.length > ids.length;
   for (const c of candidates) {
     if (have.has(c.id)) continue;
     if (ids.length >= cap) {
@@ -45,7 +55,10 @@ export function kauflandFiles(
   return { ids, capped };
 }
 
-/** The towns the unplaced rows' addresses name ("Street 1, 12345 Town"), as index towns at distance 0, so they come first. */
+/**
+ * The towns the unplaced rows' addresses name, as index towns at distance 0, so they come first. Only the form the plugin writes is read
+ * ("Street 1, 12345 Town": the last part after a comma, with a postcode); any other form (no postcode, no comma) names no town and does nothing.
+ */
 export function ownTowns(rows: readonly Stop[]): IndexTown[] {
   const out: IndexTown[] = [];
   for (const s of rows) {

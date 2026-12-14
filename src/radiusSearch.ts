@@ -16,6 +16,8 @@ export { centroids, type Centroids };
 import { MAX_MARKETS_PER_CHAIN } from "./marketSearch";
 import { placed } from "./radiusTowns";
 import { roundTo, type LatLng } from "./stopGeo";
+import { unplacedRows } from "./radiusOwn";
+import type { Stop } from "./stops";
 import type { FoundStop } from "./stopsMerge";
 
 /** Stores kept per chain, nearest first: the same ten as "Find stores"; the planner takes the nearest one per chain, the map offers the rest. */
@@ -189,6 +191,8 @@ export interface ChainRead {
 export interface Outcome {
   reports: ChainReport[];
   found: FoundStop[];
+  /** Stores with coordinates whose id is that of a row of the note without coordinates, inside the radius or not, top ten or not: they only fill that row (#625). */
+  fill: FoundStop[];
   /** Chains whose search failed (input of the merge: rows stay). */
   failed: string[];
   /** Chains whose search was complete enough to remove rows the search wrote (input of the merge). */
@@ -255,9 +259,12 @@ export function buildOutcome(
   radiusKm: number,
   ticked: readonly ChainId[],
   reads: ReadonlyMap<string, ChainRead>,
+  /** The stops of the note: a store read with the id of a row without coordinates fills that row, whatever its distance (#625). */
+  known: readonly Stop[] = [],
 ): Outcome {
   const reports: ChainReport[] = [];
   const found: FoundStop[] = [];
+  const fill: FoundStop[] = [];
   const failed: string[] = [];
   const searched: string[] = [];
   for (const id of RADIUS_CHAINS.map((c) => c.id).filter((c) => ticked.includes(c))) {
@@ -266,6 +273,10 @@ export function buildOutcome(
     const { report, stops, removes } = chainReport(id, NAME.get(id) ?? id, read, home, radiusKm);
     reports.push(report);
     found.push(...stops);
+    if (!read.error) {
+      const wanted = new Set(unplacedRows(known, id).map((r) => r.id));
+      for (const m of read.markets) if (placed(m) && wanted.has(m.id)) fill.push(foundStop(m, NAME.get(id) ?? id));
+    }
     if (report.status === "failed") failed.push(id);
     else if (removes) searched.push(id);
   }
@@ -284,7 +295,7 @@ export function buildOutcome(
       noCoordinates: 0,
       incomplete: false,
     });
-  return { reports, found, failed, searched };
+  return { reports, found, fill, failed, searched };
 }
 
 /** The rounded place, as the search reads and sends it (2 decimals, ADR D2). */

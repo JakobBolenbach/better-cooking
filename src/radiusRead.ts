@@ -12,10 +12,9 @@ import { findAldiSuedStores } from "./chains/aldiSuedStores";
 import { listAldiNordStores } from "./chains/aldiNordStores";
 import { listFristoMarkets } from "./chains/fristoMarkets";
 import { listGlobusMarkets } from "./chains/globusMarkets";
-import { listKauflandStores, readKauflandStores } from "./chains/kauflandMarkets";
+import { listKauflandStores, readKauflandStores, type StoreSlug } from "./chains/kauflandMarkets";
 import { mergeStore } from "./chains/lidlPayload";
 import { listLidlTowns, MAX_TOWN_PAGES, readLidlTown, type LidlTown } from "./chains/lidlMarkets";
-import type { StoreSlug } from "./chains/kauflandMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
 import { RADIUS_CHAINS } from "./chains";
 import { FetchFailure, type ChainId, type Get, type Market } from "./chains/types";
@@ -41,7 +40,7 @@ import {
   MAX_KAUFLAND_FILES,
   townIndex,
 } from "./radiusTowns";
-import { kauflandFiles, ownTowns, unplacedRows } from "./radiusOwn";
+import { kauflandFiles, MAX_OWN_LIDL_PAGES, ownTowns, unplacedRows } from "./radiusOwn";
 import type { LatLng } from "./stopGeo";
 import type { Stop } from "./stops";
 
@@ -228,10 +227,10 @@ export class RadiusReader {
       cache.setSitemap(slugs);
     }
     const towns = townIndex(lists, ctx.home, ctx.radius + KAUFLAND_REACH_KM);
-    // Rows of the note with an id but no coordinates come first (#625): their store file is read by id, whatever town they are in, inside the same cap.
+    // Rows of the note with an id but no coordinates come first (#625), at most MAX_OWN_KAUFLAND of the files: read by id, whatever town they are in.
     const own = unplacedRows(ctx.known, "kaufland").map((r) => r.id!);
     const all = kauflandCandidates(slugs, towns, Infinity);
-    const { ids: wanted, capped } = kauflandFiles(own, all, MAX_KAUFLAND_FILES);
+    const { ids: wanted, capped } = kauflandFiles(own, all, MAX_KAUFLAND_FILES, new Set(slugs.map((x) => x.id)));
     const fresh = wanted.filter((id) => cache.store(id) === undefined);
     let cut = false;
     if (fresh.length) {
@@ -270,13 +269,23 @@ export class RadiusReader {
       ctx.cache.setLidlTowns(towns);
     }
     const bySlug = new Map(towns.map((t) => [t.slug, t]));
-    const { picked, more } = lidlTownSlugs(
+    const pagesOf = (slug: string): number => bySlug.get(slug)?.pages.length ?? 1;
+    // The town of a row without coordinates (#625) takes at most one of the pages; the towns near the user get the rest (a town both ways counts twice: conservative).
+    const own = lidlTownSlugs(
       [...bySlug.keys()],
-      // The towns of rows without coordinates (#625) first, then the index towns; a town twice is read once.
-      [...ownTowns(unplacedRows(ctx.known, "lidl")), ...townIndex(lists, ctx.home, ctx.radius)],
-      MAX_TOWN_PAGES,
-      (slug) => bySlug.get(slug)?.pages.length ?? 1,
+      ownTowns(unplacedRows(ctx.known, "lidl")),
+      MAX_OWN_LIDL_PAGES,
+      pagesOf,
     );
+    const spent = own.picked.reduce((n, p) => n + p.pages, 0);
+    const near = lidlTownSlugs(
+      [...bySlug.keys()],
+      townIndex(lists, ctx.home, ctx.radius),
+      MAX_TOWN_PAGES - spent,
+      pagesOf,
+    );
+    const picked = [...own.picked, ...near.picked.filter((n) => !own.picked.some((o) => o.slug === n.slug))];
+    const more = own.more || near.more;
     const markets = new Map<string, Market>();
     let cut = false;
     // A town taken from the cache still counts against the page budget (picked before reading): on purpose, to stay conservative.

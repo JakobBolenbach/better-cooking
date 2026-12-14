@@ -197,15 +197,16 @@ export class RadiusSearcher {
         stopped: () => this.stopped,
       });
       const reads = await reader.run();
-      const outcome = buildOutcome(home, req.radius, req.chains, reads);
+      const outcome = buildOutcome(home, req.radius, req.chains, reads, known);
       const { requests, bytes } = stats();
       if (this.stopped || [...reads.values()].some((r) => r.error === "cancelled"))
         return { status: "cancelled", reports: outcome.reports, requests, bytes };
       this.remember(home, req.radius, outcome.reports, outcome.found);
-      if (!outcome.found.length && !outcome.searched.length)
+      if (!outcome.found.length && !outcome.fill.length && !outcome.searched.length)
         return { status: "done", reports: outcome.reports, requests, bytes };
       const merged = await this.host.stores.mergeSearch({
         found: outcome.found,
+        fill: outcome.fill,
         home,
         radius: req.radius,
         failed: outcome.failed,
