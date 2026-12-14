@@ -16,7 +16,7 @@ import { Icon } from "./icons";
 import { Field } from "./storesFields";
 import type { Message, Near } from "./useNear";
 
-const say = (m: Message): string => (m.reason ? placeFailedSays(tr, m.reason) : tr(m.key));
+const say = (m: Message): string => (m.reason ? placeFailedSays(tr, m.key, m.reason) : tr(m.key));
 
 function Candidates(p: { near: Near; locked: boolean }) {
   const { near } = p;

@@ -135,13 +135,13 @@ describe("placeFailedSays", () => {
   it("makes a sentence of the place lookup line and the reason, in German and English", () => {
     const de = (k: Key, v?: Record<string, string | number>) => trIn("de", k, v);
     const en = (k: Key, v?: Record<string, string | number>) => trIn("en", k, v);
-    expect(placeFailedSays(de, "server")).toBe(
+    expect(placeFailedSays(de, "nearPlaceFailed", "server")).toBe(
       "Die Ortssuche (Photon) ist gerade nicht erreichbar: Der Dienst ist gestört oder überlastet.",
     );
-    expect(placeFailedSays(en, "server")).toBe(
+    expect(placeFailedSays(en, "nearPlaceFailed", "server")).toBe(
       "The place lookup (Photon) cannot be reached right now: The service is down or overloaded.",
     );
-    expect(placeFailedSays(de, "offline")).toBe(
+    expect(placeFailedSays(de, "nearPlaceFailed", "offline")).toBe(
       "Die Ortssuche (Photon) ist gerade nicht erreichbar: Keine Verbindung.",
     );
   });
@@ -179,6 +179,9 @@ describe("reportSays", () => {
     expect(trIn("en", "nearFailServer")).toBe("The service is down or overloaded.");
     const sued = reportSays(report({ ...failed, id: "aldi-sued", name: "Aldi Süd" }));
     expect(sued.notes.map((n) => n.key)).toEqual(["nearFailServer", "nearFailServerOsm"]);
+    expect(trIn("en", "nearFailServerOsm")).toBe(
+      'OpenStreetMap is often busy. Try again later, or enter the chain with "Add chain anyway".',
+    );
     expect(trIn("de", "nearFailServerOsm")).toMatch(/OpenStreetMap.*später.*„Kette trotzdem hinzufügen“/);
     // no connection stays no connection, without the hint
     const off = reportSays(report({ ...failed, reason: "offline", id: "aldi-sued", name: "Aldi Süd" }));
