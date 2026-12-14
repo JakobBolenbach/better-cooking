@@ -62,6 +62,8 @@ function formsFor(p: { note: StoresNote; ui: StoresUi; edits: ReturnType<typeof 
 export function StoresPage(p: {
   /** Text of the Stores note ("" without a note). */
   text: string;
+  /** Text of the shopping list note: the default plan's visited markets, for the fetch bar (src/visitedMarkets.ts). */
+  shopping?: string;
   /** The text of the prices notes per chain id and "Fetch prices" (#238); unset: no button. */
   catalogs?: Record<string, string>;
   prices?: PricesApi;
@@ -98,6 +100,10 @@ export function StoresPage(p: {
     const values = startValues(s);
     ui.open(s ? `store:${s.id}` : "store:new", { kind: "store", target: s, initial: values, values });
   };
+  const visited = useMemo(
+    () => p.prices?.visited?.(p.shopping ?? "", p.text, p.catalogs),
+    [p.prices, p.shopping, p.text, p.catalogs],
+  );
   const openPrice = (e: PriceEntry | null) => {
     const values = e?.fields ?? blankPrice("", today);
     ui.open(e ? `price:${entryId(e)}` : "price:new", { kind: "price", target: e, initial: values, values });
@@ -131,6 +137,7 @@ export function StoresPage(p: {
           api={p.prices}
           stores={p.text}
           catalogs={p.catalogs}
+          visited={visited}
           hint={!p.near}
           onPlace={p.near ? () => ui.setNearFocus(true) : undefined}
         />

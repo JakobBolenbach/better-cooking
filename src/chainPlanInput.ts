@@ -124,6 +124,7 @@ function chainStore(
   return {
     id: candidateId(chain),
     name: chain.name,
+    chain: chain.id,
     ...(own !== undefined ? { km: own } : {}),
     ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
     ...(named ? { stop: named } : {}),

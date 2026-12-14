@@ -85,6 +85,12 @@ export function barModel(
   visited: Readonly<Record<string, string>> = {},
 ): BarModel {
   const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches, found, visited);
+  // What is due never depends on the stops the plan visits (a change of market keeps the rows, and the market only changes when the offers are due anyway; ADR 0012 D1, #628):
+  // the bar reads the due state of a chain without a big download from the nearest-first market, so the banner still names the week of the offers it holds. A chain of one
+  // big flyer per region reads the market a run asks, as its flyer is per region.
+  const plain = visited
+    ? new Map(chainTargets(storesText, headersOf(catalogs), today, false, searches, found).map((t) => [t.id, t]))
+    : undefined;
   const idle = idleChains(storesText, new Set(targets.map((t) => t.id)));
   const model: BarModel = {
     fetchable: 0,
@@ -134,7 +140,7 @@ export function barModel(
       continue;
     }
     // The state of the current market only (a note of another market is not this chain's state), as `planStore` reads it.
-    const here = currentCatalog(text ?? "", t.chain, t.market)?.header;
+    const here = currentCatalog(text ?? "", t.chain, (plain?.get(t.id) ?? t).market)?.header;
     const until = pausedUntil(here, today);
     if (until) model.paused.push({ name: t.name, until });
     // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"

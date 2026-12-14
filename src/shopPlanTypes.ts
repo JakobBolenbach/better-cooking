@@ -46,6 +46,8 @@ export interface ShopStore {
   stop?: { name: string; address?: string };
   /** The market id of `stop` when it has the chain's own one (#628). */
   stopId?: string;
+  /** The id of the chain the store stands for (`chain.id`), absent for a hand-only store: what the stop id belongs to. */
+  chain?: string;
   /** The user switched a stop of the chain to "yes": a candidate that the bound of eight keeps first (ADR 0012 D8). */
   ja?: boolean;
   /** Every used stop of the chain that has a position, in table order (at least two, else none): the tour of a set of stores chooses among them, pruned exactly (src/shopStopChoice.ts). `at`, `stop` and `priceMarket` are the nearest one, for a set that has no choice. */
@@ -153,6 +155,8 @@ export interface PlanStore {
   priceMarket?: string;
   /** The market id of the stop the route goes to, when it has the chain's own one (ADR 0012 D1, #628): what the next fetch asks. */
   stopId?: string;
+  /** The id of the chain the store stands for (a hand-only store has none). */
+  chain?: string;
   items: PlanLine[];
   sum: number;
   /** Mode "chosen" only: nothing to buy here; the store costs nothing. */

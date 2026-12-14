@@ -6,7 +6,7 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { visitedMarkets } from "./visitedMarkets";
+import { visitedOf } from "./fetchVisited";
 import { chainTargets, foundRegionsOfText, searchesOfText, type ChainTarget } from "./chainUse";
 import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { markTriedIn } from "./fetchAuto";
@@ -99,7 +99,7 @@ export class PriceFetcher implements PricesApi {
    * The size the question before the Lidl flyer names, for exactly one chain (the one the button is about): the small documents are read (the shared
    * queue is held for that), nothing big. Not while a run or the store search is on (`busy`: a second tap while the host is held starts nothing).
    */
-  async largeSize(chainId: string): Promise<LargeSize> {
+  async largeSize(chainId: string, visited?: Record<string, string>): Promise<LargeSize> {
     if (!this.host.enabled()) return { kind: "none" };
     if (this.starting || this.current.running) return { kind: "busy" };
     const release = this.gate.acquire("fetch");
@@ -125,12 +125,7 @@ export class PriceFetcher implements PricesApi {
         false,
         this.searches(storesText),
         this.foundRegions(storesText),
-        visitedMarkets(shopping, storesText, {
-          catalogs: texts,
-          today: day,
-          searchRecord: this.host.searchRecord?.(),
-          settings: this.host.shopSettings?.(),
-        }),
+        visitedOf(this.host, visited, shopping, storesText, texts, day),
       );
       const tries = ledgerOver(this.host.largeTries, day).read();
       const states = largeStatesOf(texts, tries, day);
@@ -221,6 +216,18 @@ export class PriceFetcher implements PricesApi {
   /** How often the record of the store searches was written (0 without `searchWatch`), and a call back after each write; for the bar's memo (src/ui/useSearchVersion.ts). */
   searchVersion = (): number => this.host.searchWatch?.version() ?? 0;
   watchSearches = (fn: () => void): (() => void) => this.host.searchWatch?.subscribe(fn) ?? (() => undefined);
+
+  /** The markets the default plan visits (src/fetchVisited.ts): what a run without the page's own plan asks. */
+  visited(shoppingText: string, storesText: string, catalogs: Record<string, string | undefined> = {}) {
+    return visitedOf(
+      this.host,
+      undefined,
+      shoppingText,
+      storesText,
+      catalogs,
+      todayIso((this.host.now ?? (() => new Date()))()),
+    );
+  }
 
   /** The device's answers of the store searches for the place of this Stores note (src/searchState.ts). */
   searches(storesText: string) {

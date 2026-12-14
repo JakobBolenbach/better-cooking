@@ -8,8 +8,8 @@
 // `hand:` or `osm:` id never counts, such stops serve only the route), skipping markets the chain's note lists as `unlisted` for 7 days (D14);
 // without place coordinates, or for stops without coordinates, the table order decides. A chain without markets (Aldi Nord, Aldi Süd) needs
 // none. All the markets that qualify are given in that order, so a market that turns out to be gone is followed by the next one in the same
-// run. When the plan's route visits a stop of the chain that has the chain's own market id, that market goes first (`visited`, ADR 0012 D1 as amended
-// 14.12.2026, #628); the others follow in the nearest-first order, so a visited market that is gone falls back to the old rule. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
+// run. When the plan's route visits a stop of the chain that has the chain's own market id and the chain's offers are due anyway, that market goes first (`visited`,
+// `followRoute`, ADR 0012 D1 as amended 14.12.2026, #628), then the note's market, then nearest first; a visited market that is gone falls back to the old rule. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
 
 import { chainWide } from "./chainCandidates";
 import { needsInput } from "./nearHint";
@@ -17,6 +17,7 @@ import { regionOfStop, type RegionEntry } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
 import { foundRegionsFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
 import type { ChainSource, Market } from "./chains/types";
+import { offersFresh } from "./fetchPlan";
 import { addDays } from "./dates";
 import { linesOf } from "./noteSections";
 import type { CatalogHeader } from "./priceCatalog";
@@ -127,6 +128,32 @@ export function foundRegionsOfText(raw: unknown, storesText: string): RegionsByC
   return foundRegionsFor(raw, place.coords, place.radius);
 }
 
+/**
+ * The markets of a chain in the order the run tries them when the plan visits a stop of it (#628). The visited stop goes first only when the chain's offers are due anyway (no note,
+ * a new offer week, not fresh, or "fetch again"): the market changes at the natural refresh, at most once per offer week, never by a fetch of its own, so two stops of
+ * a chain cannot take turns within a week. Then the note's market follows, then nearest first. While the offers are fresh the note's market stays first (so a run
+ * right after a fetch finds nothing due). A Lidl-like chain (one flyer per offer region) ignores a visited stop whose region is unknown. Without a visited stop of the
+ * chain's own id the nearest-first order stays untouched.
+ */
+function followRoute(
+  nearest: Stop[],
+  chain: ChainSource,
+  at: {
+    visited: string | undefined;
+    header: CatalogHeader | undefined;
+    today: string;
+    force: boolean;
+    found: readonly RegionEntry[];
+  },
+): Stop[] {
+  const seen = at.visited ? nearest.find((s) => s.id === at.visited) : undefined;
+  if (!seen || (chain.large && !regionOfStop(seen, at.header, at.found))) return nearest;
+  const kept = at.header?.market ? nearest.find((s) => s.id === at.header?.market) : undefined;
+  const lead = at.force || !offersFresh(at.header, at.today) ? [seen, kept] : [kept];
+  const first = lead.filter((s): s is Stop => !!s);
+  return [...first, ...nearest.filter((s) => !first.includes(s))];
+}
+
 /** The chain in use as a target for a run: see the head. `header` is the chain note's header (undefined: no note yet). */
 export function targetOf(
   id: string,
@@ -142,10 +169,7 @@ export function targetOf(
   const base = { id, name: chain?.name ?? group.name, ...(chain ? { chain } : {}), stops: group.stops };
   if (!chain) return { ...base, status: "unknown", candidates: [], market: null };
   if (!chain.needsMarket) return { ...base, status: "ready", candidates: [], market: null };
-  const nearest = marketStops(group.stops, chain.id, home);
-  // The stop the plan visits goes first, when it has the chain's own id (it is among `nearest` then); else the nearest-first order stays.
-  const seen = visited ? nearest.find((s) => s.id === visited) : undefined;
-  const own = seen ? [seen, ...nearest.filter((s) => s !== seen)] : nearest;
+  const own = followRoute(marketStops(group.stops, chain.id, home), chain, { visited, header, today, force, found });
   if (!own.length) return { ...base, status: "noMarket", candidates: [], market: null };
   const skip = force ? new Set<string>() : unlistedNow(header, today);
   const candidates = own.filter((s) => !skip.has(s.id ?? "")).map((s) => marketOf(s, chain, header, found));

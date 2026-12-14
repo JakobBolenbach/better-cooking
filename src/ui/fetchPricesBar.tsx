@@ -5,7 +5,7 @@
 // src/ui/fetchNotice.tsx, the lines and the menu in src/ui/fetchBarParts.tsx.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { barModel, needsFetch } from "../fetchBar";
-import type { PricesApi } from "../fetchProgress";
+import type { PricesApi, RunRequest } from "../fetchProgress";
 import { tr } from "../i18n";
 import { todayIso } from "../parse";
 import {
@@ -23,6 +23,22 @@ import { Notice, useNotice } from "./fetchNotice";
 import { useGate } from "./useGate";
 import { useSearchVersion } from "./useSearchVersion";
 
+/**
+ * The api whose runs and big-download questions carry the stops the page's plan visits (ADR 0012 D1, #628), so a tap here asks the market of the plan the user sees. Every other
+ * member is the service's own, called on the service itself.
+ */
+function withVisited(api: PricesApi, visited: Record<string, string> | undefined): PricesApi {
+  if (!visited) return api;
+  return new Proxy(api, {
+    get(target, key) {
+      if (key === "run") return (r: RunRequest = {}) => target.run({ visited, ...r });
+      if (key === "largeSize" && target.largeSize) return (store: string) => target.largeSize?.(store, visited);
+      const v: unknown = Reflect.get(target, key, target);
+      return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  });
+}
+
 export function FetchPricesBar(p: {
   api: PricesApi;
   /** Text of the Stores note and the prices notes per store id. */
@@ -39,7 +55,7 @@ export function FetchPricesBar(p: {
   /** The user answered a notice (the device's answer about reference prices may have changed): the page reads it again. */
   onAnswer?: () => void;
 }) {
-  const { api } = p;
+  const api = useMemo(() => withVisited(p.api, p.visited), [p.api, p.visited]);
   const state = useFetchState(api);
   // Whoever holds the gate (a store search, also of a panel that is gone, or a fetch in its pre-phase) switches the buttons off and the bar says why (#300).
   const holder = useGate(api.requests);

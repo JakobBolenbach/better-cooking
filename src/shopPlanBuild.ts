@@ -218,6 +218,7 @@ function storesOf(ctx: Context, subset: number[], lines: PlanLine[][], tour: Tou
       ...(ctx.tour && at && stop ? { stop: { ...stop, at } } : {}),
       ...(ctx.tour && at && market ? { priceMarket: market } : {}),
       ...(ctx.tour && at && stopId ? { stopId } : {}),
+      ...(st.chain ? { chain: st.chain } : {}),
       items: lines[pos],
       sum: cents(smooth(lines[pos].reduce((t, l) => t + l.price, 0))),
       nothingToBuy: lines[pos].length === 0,
