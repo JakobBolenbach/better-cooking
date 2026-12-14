@@ -7,6 +7,7 @@ import type { Settings } from "./settings";
 import type { ListRecipes, RecipeRecord } from "./listRecipes";
 import { AI_PICTURES, type AiPictures } from "./aiImage";
 import { MAIN_ID, NO_FLAT_AI, cleanAiProfiles, flatSetUp, profileFromFlat, type FlatAi } from "./aiProfiles";
+import { DEFAULT_SHOP_SETTINGS } from "./shopPrices";
 import { isSafeKey, hasOwn } from "./ownKeys";
 import { LANGUAGE_SETTINGS, NOTE_LANG_SETTINGS, type LanguageSetting, type NoteLangSetting } from "./i18n";
 
@@ -126,7 +127,7 @@ export function cleanListRecipes(x: unknown): ListRecipes {
   return Object.fromEntries(lists);
 }
 
-/** The hidden costs of earlier versions: 2 EUR per extra store, 0.30 EUR per km (they were the defaults; since ADR 0016 the defaults are 0). */
+/** The hidden costs of earlier versions: 2 EUR per extra store, 0.30 EUR per km (they were the defaults; ADR 0016 set both to 0, the amendment of 14.12.2026 set the km default back to 0.30). */
 const OLD_COSTS = { shopStoreCost: 2, shopKmCost: 0.3 } as const;
 
 /**
@@ -137,6 +138,17 @@ function resetOldCosts(s: Record<string, unknown>): Record<string, unknown> {
   if (s.shopCostsReset === true) return s;
   const out: Record<string, unknown> = { ...s, shopCostsReset: true };
   for (const [key, old] of Object.entries(OLD_COSTS)) if (out[key] === old) out[key] = 0;
+  return out;
+}
+
+/**
+ * Once per vault (ADR 0016, amendment of 14.12.2026): a saved cost per km of exactly 0 came from the reset above, not from the user, so it becomes the default 0.30 again. Any other saved value stays.
+ * Runs after `resetOldCosts`, so an old saved 0.3 ends at 0.30 either way. The flag `shopKmCostBack` keeps a 0 the user sets later.
+ */
+function restoreKmCost(s: Record<string, unknown>): Record<string, unknown> {
+  if (s.shopKmCostBack === true) return s;
+  const out: Record<string, unknown> = { ...s, shopKmCostBack: true };
+  if (out.shopKmCost === 0) out.shopKmCost = DEFAULT_SHOP_SETTINGS.perKm;
   return out;
 }
 
@@ -190,5 +202,5 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
   if (typeof s.aiPicturesFor !== "string") delete s.aiPicturesFor;
   if (!LANGUAGE_SETTINGS.includes(s.language as LanguageSetting)) delete s.language;
   aiProfilesOf(s);
-  return resetOldCosts(s);
+  return restoreKmCost(resetOldCosts(s));
 }

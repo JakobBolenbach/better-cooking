@@ -28,7 +28,7 @@ Each point carries the number of the question it answers.
 
 ## Decision (owner, 06.12.2026): no hidden cost, variants side by side (F8)
 
-There is **no hidden default cost.** The cost per extra store and the cost per km are **0 by default** (today `DEFAULT_SHOP_SETTINGS` in `src/shopPrices.ts` has `perStoreCost` 2 and `perKm` 0.3). The user may still set both in the settings, under "More".
+There is **no hidden default cost.** The cost per extra store and the cost per km are **0 by default** _(the km default is 0.30 EUR again, see "Amendment (owner, 14.12.2026)")_ (today `DEFAULT_SHOP_SETTINGS` in `src/shopPrices.ts` has `perStoreCost` 2 and `perKm` 0.3). The user may still set both in the settings, under "More".
 
 Instead, the plan shows **variants side by side**, so the user sees whether an extra store pays off, also when stores are next to each other:
 
@@ -122,3 +122,11 @@ Confirmed on 06.12.2026 ("Ja passt" to the list, as recommended) and not asked a
 - **4:** _(Confirmed by the owner on 08.12.2026, as built.)_ an offer without a comparison price joins after the stores are chosen.
 - **5, 7, 9 to 12:** _(Choices 5, 9 and 10 and, for "km mehr" and "spart", choice 7 confirmed by the owner on 08.12.2026, as built; the label of choice 10 on 07.12.2026, P2. Choices 11 and 12 were never put to the owner and stay Engineer choices.)_ as written; choice 10 apart from the label under "davon geschätzt", which is asked under 6, rule 2.
 - **8:** _(The budget confirmed by the owner on 08.12.2026; the raise of `NOTICE_VERSION` follows the rule confirmed on 06.12.2026, B13. The wording of the notice stays an Engineer choice, not yet put to the owner.)_ the budget (one reference budget of 4 MB and 12 MB for both hosts), `NOTICE_VERSION` raised so that every device is asked again, and the wording of the notice.
+
+## Amendment (owner, 14.12.2026): the cost per km is 0.30 EUR again
+
+Decided in the test of 1.4.0-beta.7 (#626). With 0 EUR per km the planner chose stores by price alone and would send the user 50 km for a saving of a few cents.
+
+- The **cost per km defaults to 0.30 EUR** (`DEFAULT_SHOP_SETTINGS.perKm`, setting `shopKmCost`). The **cost per extra store stays 0.** This supersedes "the cost per km is 0 by default" in "Decision (owner, 06.12.2026)" and the km half of the reset in "Decision 2".
+- **One-time migration** in `migrateSettings`, after the reset of choice 2: a saved cost per km of exactly 0 (it came from that reset, not from the user) becomes 0.30. The flag `shopKmCostBack` (synced `data.json`, done on any device counts as done, true for a new installation) keeps it from running twice, so a 0 the user types later stays. Any other saved value stays. A user who did set 0 on purpose after the reset loses it once and can set it again.
+- The setting stays under "More" and is shown whenever the price comparison is on (ADR 0020).

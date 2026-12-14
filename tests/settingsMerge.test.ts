@@ -28,6 +28,10 @@ describe("merge3: settings", () => {
     expect(merge3(s(), s({ shopCostsReset: true }), s({ shopCostsReset: false })).shopCostsReset).toBe(true);
     expect(merge3(s(), s({ shopCostsReset: false }), s({ shopCostsReset: true })).shopCostsReset).toBe(true);
   });
+  it("the restore of the cost per km counts as done from any side", () => {
+    expect(merge3(s(), s({ shopKmCostBack: true }), s({ shopKmCostBack: false })).shopKmCostBack).toBe(true);
+    expect(merge3(s(), s({ shopKmCostBack: false }), s({ shopKmCostBack: true })).shopKmCostBack).toBe(true);
+  });
   it("seen hint counts as seen from any side", () => {
     expect(merge3(s(), s({ cookingTapHintSeen: true }), s()).cookingTapHintSeen).toBe(true);
     expect(merge3(s(), s(), s({ cookingTapHintSeen: true })).cookingTapHintSeen).toBe(true);
