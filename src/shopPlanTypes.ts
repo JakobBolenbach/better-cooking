@@ -44,7 +44,7 @@ export interface ShopStore {
   stop?: { name: string; address?: string };
   /** The user switched a stop of the chain to "yes": a candidate that the bound of eight keeps first (ADR 0012 D8). */
   ja?: boolean;
-  /** The nearest few used stops of the chain that have a position, in table order (at least two, else none): the tour of a set of stores chooses among them (src/shopTour.ts). `at`, `stop` and `priceMarket` are the nearest one, for a set that has no choice. */
+  /** Every used stop of the chain that has a position, in table order (at least two, else none): the tour of a set of stores chooses among them, pruned exactly (src/shopStopChoice.ts). `at`, `stop` and `priceMarket` are the nearest one, for a set that has no choice. */
   stops?: StopChoice[];
   /** The prices of the chain are those of this other market (its name), not of the stop the route goes to (ADR 0012 D8): the plan says so. */
   priceMarket?: string;

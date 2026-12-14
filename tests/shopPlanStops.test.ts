@@ -97,6 +97,16 @@ describe("the stops of a plan are chosen together", () => {
     expect(stopsOf(two)).toEqual(["Kaufland:Kaufland B", "REWE:REWE B1"]);
     expect(two?.route?.km).toBeLessThan(2 * 13 * 1.05 + 1);
   });
+  it.each([0, 0.3])(
+    "puts both chains in the same town at a cost per km of %s (the shortest tour breaks the tie of the prices)",
+    (perKm) => {
+      const input = planInput(LIST, note(TOWNS), { catalogs: catalogs(), today: TODAY });
+      const result = runPlan(input, { ...REQ, settings: { maxStores: 3, perKm } });
+      const two = result.byStoreCount[1];
+      expect(stopsOf(two)).toEqual(["Kaufland:Kaufland B", "REWE:REWE B1"]);
+      expect(two?.travelCost).toBeCloseTo((two?.route?.km ?? 0) * 1.3 * perKm, 2);
+    },
+  );
   it("keeps the nearest stop for a plan of one chain", () => {
     const { result } = run(TOWNS, {}, "# List\n\n- [ ] 1 l Milch\n");
     expect(result.byStoreCount[0]?.stores[0].stop?.name).toBe("Kaufland A");
@@ -156,6 +166,20 @@ describe("the stops of a plan are chosen together", () => {
     const none = run(rows);
     expect(stopsOf(none.result.byStoreCount[1])).toEqual(["Kaufland:Kaufland B", "REWE:REWE B1"]);
   });
+  it("keeps the price market line of a chain with a single stop in a set with a chain that has a choice", () => {
+    const rows = [
+      row("Kaufland", "Kaufland A", A, 6.96, "DE1001"),
+      row("Kaufland", "Kaufland B", B, 6.96, "DE1002"),
+      row("REWE", "REWE B1", B - 0.003, 6.96, "1000001"),
+    ];
+    const { result } = run(rows, { rewe: "1000099", kaufland: "DE1001" });
+    const two = result.byStoreCount[1];
+    const by = Object.fromEntries((two?.stores ?? []).map((s) => [s.name, s]));
+    expect(by.REWE.stop?.name).toBe("REWE B1");
+    expect(by.REWE.priceMarket).toBe("1000099");
+    expect(by.Kaufland.stop?.name).toBe("Kaufland B");
+    expect(by.Kaufland.priceMarket).toBe("Kaufland A");
+  });
   it("leaves a chain whose stops have no position off the route and takes its first stop", () => {
     const rows = [
       row("Kaufland", "Kaufland A", A, 6.96, "DE1001"),
@@ -190,6 +214,36 @@ describe("the planner with 3 chains of 4 stops", () => {
 });
 
 describe("tourOf with stops to choose", () => {
+  it("bounds the work for many chosen stores with many stops (mode chosen, and the detour hints that drop one store each)", () => {
+    const rnd = (i: number) => (((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1;
+    const many = (c: number): ShopStore => {
+      const stops = Array.from({ length: 25 }, (_, n) => ({
+        at: { lat: 51 + (rnd(c * 100 + n) - 0.5) * 0.5, lng: 7 + (rnd(c * 100 + n + 50) - 0.5) * 0.5 },
+        stop: { name: `s${c}-${n}` },
+      }));
+      return { id: `c${c}`, name: `c${c}`, at: stops[0].at, stop: stops[0].stop, stops };
+    };
+    const stores = Array.from({ length: 12 }, (_, c) => many(c));
+    const c = { home: { lat: 51, lng: 7 }, stores, cache: new Map<string, Tour>() };
+    const all = stores.map((_, i) => i);
+    const t0 = performance.now();
+    tourOf(c, all);
+    for (const drop of all)
+      tourOf(
+        c,
+        all.filter((i) => i !== drop),
+      );
+    expect(performance.now() - t0).toBeLessThan(1500);
+    expect(tourOf(c, all).picks?.size).toBe(12);
+  });
+  it("gives a store with one stop its price market in a set that chooses", () => {
+    const stores: ShopStore[] = [
+      { id: "a", name: "a", at: at(5), stop: { name: "a1" }, stops: [choice("a1", at(5)), choice("a2", at(6, 0.1))] },
+      { id: "b", name: "b", at: at(5), stop: { name: "b1" }, priceMarket: "Market X" },
+    ];
+    const t = tourOf({ home, stores, cache: new Map<string, Tour>() }, [0, 1]);
+    expect(t.picks?.get(1)?.priceMarket).toBe("Market X");
+  });
   const home = { lat: 51, lng: 7 };
   const at = (km: number, east = 0) => ({ lat: 51 + km / 111.195, lng: 7 + east });
   const choice = (name: string, p: { lat: number; lng: number }, market = false) => ({

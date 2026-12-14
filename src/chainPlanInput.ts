@@ -6,7 +6,7 @@
 // chain are read as that chain's rows; nothing in the note is rewritten. Pure, no Obsidian. Tested in tests/chainPlanInput.test.ts.
 
 import type { ChainKeyer, ChainRef } from "./chainKeys";
-import { chainWide, chooseStop, nearestStops, regionExcludes, type SearchState } from "./chainCandidates";
+import { chainWide, chooseStop, placedStops, regionExcludes, type SearchState } from "./chainCandidates";
 import { CHAINS, chainOf } from "./chains";
 import { addDays } from "./dates";
 import { ROAD_FACTOR } from "./geoRoute";
@@ -111,8 +111,8 @@ function chainStore(
   const mine = at.used.get(chain.id) ?? [];
   const market = at.ctx.headers?.[chain.id]?.market;
   const stop = chooseStop(mine, at.place.coords, market);
-  const choices = nearestStops(mine, at.place.coords, market).map((c): StopChoice => ({
-    at: { lat: c.lat as number, lng: c.lng as number },
+  const choices = placedStops(mine, at.place.coords).map((c): StopChoice => ({
+    at: { lat: c.lat, lng: c.lng },
     stop: { name: c.name || chain.name, ...(c.address ? { address: c.address } : {}) },
     ...(market && c.id === market ? { market: true as const } : {}),
     ...differingMarket(c, market, at.names),

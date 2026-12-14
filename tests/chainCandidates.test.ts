@@ -1,6 +1,6 @@
 // The one candidate rule and the stop every chain chooses (#337, ADR 0012 D8): the four tests of the ADR, Aldi Süd best effort, rows without coordinates.
 import { describe, expect, it } from "vitest";
-import { chooseStop, nearestStops, postcodeOf, regionExcludes } from "../src/chainCandidates";
+import { chooseStop, placedStops, postcodeOf, regionExcludes } from "../src/chainCandidates";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import type { Stop } from "../src/stops";
 
@@ -117,7 +117,7 @@ describe("the stop a chain chooses", () => {
   it("is undefined without stops", () => {
     expect(chooseStop([], home)).toBeUndefined();
   });
-  it("keeps the nearest four with a position for the common choice, in table order", () => {
+  it("offers every stop with a position, in table order, and none cut", () => {
     const list = [
       stop("e", 51.5, 6.96),
       stop("no"),
@@ -126,15 +126,18 @@ describe("the stop a chain chooses", () => {
       stop("d", 51.1, 6.96),
       stop("b", 50.96, 6.96),
     ];
-    expect(nearestStops(list, home).map((s) => s.id)).toEqual(["c", "a", "d", "b"]);
+    expect(placedStops(list, home).map((s) => s.id)).toEqual(["e", "c", "a", "d", "b"]);
   });
   it("offers no choice without a home or with fewer than two stops with a position", () => {
-    expect(nearestStops([stop("a", 50.95, 6.96), stop("b", 50.96, 6.96)], undefined)).toEqual([]);
-    expect(nearestStops([stop("a", 50.95, 6.96), stop("no")], home)).toEqual([]);
+    expect(placedStops([stop("a", 50.95, 6.96), stop("b", 50.96, 6.96)], undefined)).toEqual([]);
+    expect(placedStops([stop("a", 50.95, 6.96), stop("no")], home)).toEqual([]);
   });
-  it("keeps the price market among stops of the same distance", () => {
-    const same = ["a", "b", "c", "d", "m"].map((id) => stop(id, 50.95, 6.96));
-    expect(nearestStops(same, home, "m").map((s) => s.id)).toContain("m");
+  it("measures the tie to the nearest stop, so the choice does not drift with the table order", () => {
+    // 0 m, 8 m and 16 m away: the 16 m one is not a tie of the nearest one, though it is of its neighbour
+    const lat = (m: number) => 50.95 + m / 111195;
+    const list = [stop("b", lat(8), 6.96), stop("c", lat(16), 6.96), stop("a", lat(0), 6.96)];
+    expect(chooseStop(list, { lat: 50.9, lng: 6.96 })?.id).toBe("b");
+    expect(chooseStop([...list].reverse(), { lat: 50.9, lng: 6.96 })?.id).toBe("a");
   });
 });
 
