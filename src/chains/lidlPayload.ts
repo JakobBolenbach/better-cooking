@@ -102,6 +102,12 @@ export function marketOfStore(value: unknown): Market | null {
   };
 }
 
+/** Adds a store to a map by id; where the id is already there, an entry with coordinates replaces one without (a payload lists a neighbour's stores without). */
+export function mergeStore(into: Map<string, Market>, m: Market): void {
+  const old = into.get(m.id);
+  if (!old || (old.lat === undefined && m.lat !== undefined)) into.set(m.id, m);
+}
+
 /**
  * Every store of a decoded payload: the town's own stores (with coordinates) and the nearby ones (without), each once; where a store is
  * listed twice the entry with coordinates wins. Walks at most MAX_NODES values.
@@ -118,10 +124,7 @@ export function storesOfPayload(payload: unknown): Market[] {
     const rec = asRecord(v);
     if (!rec) return;
     const m = typeof rec.objectNumber === "string" ? marketOfStore(rec) : null;
-    if (m) {
-      const old = found.get(m.id);
-      if (!old || (old.lat === undefined && m.lat !== undefined)) found.set(m.id, m);
-    }
+    if (m) mergeStore(found, m);
     for (const x of Object.values(rec)) if (typeof x === "object" && x !== null) walk(x, depth + 1);
   };
   walk(payload, 0);
