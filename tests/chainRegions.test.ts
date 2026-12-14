@@ -77,10 +77,11 @@ describe("the representative market reads its region from the note", () => {
   it("a stop that is not the market the note was fetched for has its region too (no national flyer by silence)", () => {
     const h = head({ market: "DE90001", region: "901", regions: [{ id: "DE90002", region: "902" }] });
     const [t] = chainTargets(stores(NEAR, FAR), { lidl: h }, "2026-12-02");
-    expect(t.market).toMatchObject({ id: "DE90002", region: "902" });
+    // the market of the note goes first (#628), the nearest stop follows; both carry their region
+    expect(t.market).toMatchObject({ id: "DE90001", region: "901" });
     expect(t.candidates.map((m) => [m.id, m.region])).toEqual([
-      ["DE90002", "902"],
       ["DE90001", "901"],
+      ["DE90002", "902"],
     ]);
   });
   it("Penny: the region of a market found by 'Find stores' is the one the run asks with", () => {

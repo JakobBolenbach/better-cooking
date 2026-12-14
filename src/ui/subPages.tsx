@@ -209,6 +209,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
     return (
       <StoresPage
         text={p.stores}
+        shopping={p.shopping}
         catalogs={p.catalogs}
         prices={p.prices}
         near={p.near}

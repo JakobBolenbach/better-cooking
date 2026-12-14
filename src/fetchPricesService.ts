@@ -6,11 +6,11 @@
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
+import { visitedOf } from "./fetchVisited";
 import { chainTargets, foundRegionsOfText, notFoundOfText, searchesOfText, type ChainTarget } from "./chainUse";
 import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
 import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
-import type { RegionConfirmations } from "./regionConfirmed";
 import { RequestGate, type GateView } from "./requestGate";
 import type { RegionDeps } from "./fetchRegionStep";
 import { headersOf } from "./fetchMerge";
@@ -29,62 +29,17 @@ import { skipped, type RunContext } from "./fetchRunContext";
 import { closedToday, ledgerOver } from "./largeBudget";
 import { largeSizeOf } from "./fetchLargeSize";
 import { commitChain, fetchChain, getOf, type StepDeps } from "./fetchChainStep";
-import type { PdfReader } from "./chains/types";
 import { readPdfText } from "./pdfText";
-import type { LocalStore } from "./localStore";
 import { todayIso } from "./parse";
-import type { PriceCatalogs } from "./priceCatalogService";
-import { OFFER_BUDGET_BYTES, type BinaryTransport, type PriceGet, type Transport } from "./priceFetch";
+import { OFFER_BUDGET_BYTES, type PriceGet } from "./priceFetch";
 import { withRequest, withStep } from "./fetchCounts";
 import { Tell } from "./fetchTell";
 import { referenceTarget } from "./fetchReference";
 import { runSideBySide } from "./fetchSideBySide";
 import { freshNote, loadRun, referenceAfter } from "./fetchRunLoad";
-import type { ShopSettings } from "./shopPrices";
+import type { FetchHost } from "./fetchHost";
 
-/** What the service needs from the plugin. */
-export interface FetchHost {
-  shoppingText: () => Promise<string>;
-  storesText: () => Promise<string>;
-  catalogs: Pick<PriceCatalogs, "readTexts" | "readOld" | "update">;
-  /** Where "the first-run notice was confirmed" is kept: this device and vault, not synchronised. */
-  confirmation: LocalStore;
-  /** The switch "fetch automatically when I open the plan" of this device (a stored `true` is on), and the day of the last automatic try per chain id. Unset: no automatic fetch. */
-  autoSwitch?: LocalStore;
-  /** Where "the box for reference prices was ticked" is kept: this device and vault, not synchronised (ADR 0012 D9). Unset: never asked, no reference request. */
-  referenceConfirmation?: LocalStore;
-  /** Where the version of the confirmed notice is kept (src/fetchDevice.ts, NOTICE_VERSION). Unset: the confirmation alone counts. */
-  hostsConfirmation?: LocalStore;
-  autoTries?: LocalStore;
-  /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
-  largeTries?: LocalStore;
-  now?: () => Date;
-  /** Markets whose region a search read from the chain's list in this session: no second download before the first fetch. */
-  confirmedRegions?: RegionConfirmations;
-  /** The transport of the requests; the real one (`requestUrl`) when absent. */
-  transport?: Transport;
-  /** The transport of the one big binary download (Lidl's flyer); `requestUrl` when absent. */
-  binaryTransport?: BinaryTransport;
-  /** Reads the text of a PDF (Lidl's flyer); Obsidian's pdf.js (src/pdfText.ts) when absent. */
-  pdf?: PdfReader;
-  /** The price comparison is on (ADR 0020, `priceComparisonOn`): while it is not, nothing is fetched and nothing is asked, whoever calls. */
-  enabled: () => boolean;
-  /** Shared with the store search: only one of the two sends requests at a time. */
-  gate?: RequestGate;
-  /** The setting "Fetch reference prices" (ADR 0012 D9): also read Aldi Nord's regular prices for the items no chain of the plan prices, without an Aldi Nord store. Unset: off. */
-  reference?: () => boolean;
-  /** The plan's settings (maximum of stores, cost, app prices): the set of items without a price is the one the plan page shows. Unset: the defaults. */
-  shopSettings?: () => ShopSettings;
-  /** The record of the last store searches kept on this device (src/searchState.ts): the items asked for as reference are those the plan page lacks with the same candidates. Unset: none. */
-  searchRecord?: () => unknown;
-  /** Follows the writes of that record (src/localStore.ts `watched`), so a bar drawn earlier is worked out again when a search changes the answers. Unset: no following. */
-  searchWatch?: { version(): number; subscribe(fn: () => void): () => void };
-  /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
-  mobile?: boolean;
-  /** A move of the notes is unfinished (ADR 0015, the Stores note and the prices folder are split): no fetch starts. `say` tells the user once, on their own tap. */
-  moveOpen?: () => boolean;
-  say?: () => void;
-}
+export type { FetchHost };
 
 export class PriceFetcher implements PricesApi {
   private current: FetchState = IDLE;
@@ -144,7 +99,7 @@ export class PriceFetcher implements PricesApi {
    * The size the question before the Lidl flyer names, for exactly one chain (the one the button is about): the small documents are read (the shared
    * queue is held for that), nothing big. Not while a run or the store search is on (`busy`: a second tap while the host is held starts nothing).
    */
-  async largeSize(chainId: string): Promise<LargeSize> {
+  async largeSize(chainId: string, visited?: Record<string, string>): Promise<LargeSize> {
     if (!this.host.enabled()) return { kind: "none" };
     if (this.starting || this.current.running) return { kind: "busy" };
     const release = this.gate.acquire("fetch");
@@ -155,10 +110,11 @@ export class PriceFetcher implements PricesApi {
     this.active = gets;
     try {
       const day = todayIso((this.host.now ?? (() => new Date()))());
-      const [storesText, texts, old] = await Promise.all([
+      const [storesText, texts, old, shopping] = await Promise.all([
         this.host.storesText(),
         this.host.catalogs.readTexts(),
         this.host.catalogs.readOld(),
+        this.host.shoppingText(),
       ]);
       // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
       if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
@@ -169,6 +125,7 @@ export class PriceFetcher implements PricesApi {
         false,
         this.searches(storesText),
         this.foundRegions(storesText),
+        visitedOf(this.host, visited, shopping, storesText, texts, day),
       );
       const tries = ledgerOver(this.host.largeTries, day).read();
       const states = largeStatesOf(texts, tries, day);
@@ -259,6 +216,18 @@ export class PriceFetcher implements PricesApi {
   /** How often the record of the store searches was written (0 without `searchWatch`), and a call back after each write; for the bar's memo (src/ui/useSearchVersion.ts). */
   searchVersion = (): number => this.host.searchWatch?.version() ?? 0;
   watchSearches = (fn: () => void): (() => void) => this.host.searchWatch?.subscribe(fn) ?? (() => undefined);
+
+  /** The markets the default plan visits (src/fetchVisited.ts): what a run without the page's own plan asks. */
+  visited(shoppingText: string, storesText: string, catalogs: Record<string, string | undefined> = {}) {
+    return visitedOf(
+      this.host,
+      undefined,
+      shoppingText,
+      storesText,
+      catalogs,
+      todayIso((this.host.now ?? (() => new Date()))()),
+    );
+  }
 
   /** The device's answers of the store searches for the place of this Stores note (src/searchState.ts). */
   searches(storesText: string) {

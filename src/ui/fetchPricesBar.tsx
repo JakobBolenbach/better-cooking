@@ -28,6 +28,8 @@ export function FetchPricesBar(p: {
   /** Text of the Stores note and the prices notes per store id. */
   stores: string;
   catalogs?: Record<string, string>;
+  /** The stop ids the plan visits by chain id (src/visitedMarkets.ts); only the plan page knows them. */
+  visited?: Record<string, string>;
   /** Say so when no store has a chain yet (the page "Stores & prices"). */
   hint?: boolean;
   /** Takes the user to the place block of the page: the button of the hint "Enter your place" (not shown without it). */
@@ -37,7 +39,7 @@ export function FetchPricesBar(p: {
   /** The user answered a notice (the device's answer about reference prices may have changed): the page reads it again. */
   onAnswer?: () => void;
 }) {
-  const { api } = p;
+  const { api, visited } = p;
   const state = useFetchState(api);
   // Whoever holds the gate (a store search, also of a panel that is gone, or a fetch in its pre-phase) switches the buttons off and the bar says why (#300).
   const holder = useGate(api.requests);
@@ -48,11 +50,20 @@ export function FetchPricesBar(p: {
   const searched = useSearchVersion(api);
   const day = todayIso();
   const model = useMemo(
-    () => barModel(p.stores, p.catalogs ?? {}, day, closed, api.searches?.(p.stores), api.foundRegions?.(p.stores)),
-    [p.stores, p.catalogs, closed, api, searched, day],
+    () =>
+      barModel(
+        p.stores,
+        p.catalogs ?? {},
+        day,
+        closed,
+        api.searches?.(p.stores),
+        api.foundRegions?.(p.stores),
+        p.visited,
+      ),
+    [p.stores, p.catalogs, closed, api, searched, day, p.visited],
   );
-  const notice = useNotice(api, p.stores, p.catalogs);
-  const large = useAskLarge(api, model);
+  const notice = useNotice(api, p.stores, p.catalogs, visited);
+  const large = useAskLarge(api, model, visited);
   useEffect(() => {
     if (!p.openBack) return;
     notice.back();

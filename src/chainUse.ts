@@ -8,14 +8,17 @@
 // `hand:` or `osm:` id never counts, such stops serve only the route), skipping markets the chain's note lists as `unlisted` for 7 days (D14);
 // without place coordinates, or for stops without coordinates, the table order decides. A chain without markets (Aldi Nord, Aldi Süd) needs
 // none. All the markets that qualify are given in that order, so a market that turns out to be gone is followed by the next one in the same
-// run. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
+// run. When the plan's route visits a stop of the chain that has the chain's own market id and the chain's offers are due anyway, that market goes first (`visited`,
+// `followRoute`, ADR 0012 D1 as amended 14.12.2026, #628), then the note's market, then nearest first; a visited market that is gone falls back to the old rule. Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/chainUse.test.ts.
 
 import { chainWide } from "./chainCandidates";
 import { needsInput } from "./nearHint";
+import { hasOfferRegion } from "./chains/lidlPayload";
 import { regionOfStop, type RegionEntry } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
 import { foundRegionsFor, notFoundFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
 import type { ChainSource, Market } from "./chains/types";
+import { offersFresh } from "./fetchPlan";
 import { addDays } from "./dates";
 import { linesOf } from "./noteSections";
 import type { CatalogHeader } from "./priceCatalog";
@@ -126,6 +129,31 @@ export function foundRegionsOfText(raw: unknown, storesText: string): RegionsByC
   return foundRegionsFor(raw, place.coords, place.radius);
 }
 
+/**
+ * The markets of a chain in the order the run tries them (#628). While the chain's offers are fresh the note's market (when it qualifies) comes first, whatever the plan visits:
+ * nothing is due, nothing is fetched, and a stop that drops out of the plan cannot send the run back to the nearest market within the week. When the offers are due anyway (no note,
+ * a new offer week, not fresh, or "fetch again") the visited stop goes first, then the note's market, then nearest first; so the market changes at most once per offer week, at that
+ * refresh. A chain of one flyer per offer region (Lidl) ignores a visited stop whose region is unknown. Without a usable visited stop the note's market still goes first (fresh, due or "fetch again"); nearest first applies only when the note holds no market that qualifies (none yet, or its stop is no longer in use).
+ */
+function followRoute(
+  nearest: Stop[],
+  chain: ChainSource,
+  at: {
+    visited: string | undefined;
+    header: CatalogHeader | undefined;
+    today: string;
+    force: boolean;
+    found: readonly RegionEntry[];
+  },
+): Stop[] {
+  const kept = at.header?.market ? nearest.find((s) => s.id === at.header?.market) : undefined;
+  const due = at.force || !offersFresh(at.header, at.today);
+  const seen = at.visited ? nearest.find((s) => s.id === at.visited) : undefined;
+  const usable = seen && !(chain.large && !hasOfferRegion(regionOfStop(seen, at.header, at.found)?.region));
+  const first = (due && usable ? [seen, kept] : [kept]).filter((s): s is Stop => !!s);
+  return first.length ? [...first, ...nearest.filter((s) => !first.includes(s))] : nearest;
+}
+
 /** The chain in use as a target for a run: see the head. `header` is the chain note's header (undefined: no note yet). */
 export function targetOf(
   id: string,
@@ -135,12 +163,13 @@ export function targetOf(
   today: string,
   force: boolean,
   found: readonly RegionEntry[] = [],
+  visited?: string,
 ): ChainTarget {
   const chain = chainOf(id);
   const base = { id, name: chain?.name ?? group.name, ...(chain ? { chain } : {}), stops: group.stops };
   if (!chain) return { ...base, status: "unknown", candidates: [], market: null };
   if (!chain.needsMarket) return { ...base, status: "ready", candidates: [], market: null };
-  const own = marketStops(group.stops, chain.id, home);
+  const own = followRoute(marketStops(group.stops, chain.id, home), chain, { visited, header, today, force, found });
   if (!own.length) return { ...base, status: "noMarket", candidates: [], market: null };
   const skip = force ? new Set<string>() : unlistedNow(header, today);
   const candidates = own.filter((s) => !skip.has(s.id ?? "")).map((s) => marketOf(s, chain, header, found));
@@ -160,6 +189,7 @@ export function targetOf(
  * answers of the store searches: a chain that needs no market and is a plan candidate by rule (3) (src/chainCandidates.ts `chainWide`) is a target too, so
  * a device that never fetched it fetches its offers on the next run (they are chain-wide, nothing personal is sent). Such a target is marked `wide`: its regular
  * prices are not asked for (the product paths would show the shopping list to a chain the user may not shop at). A chain whose stops are all `no` never is.
+ * `visited` is the market id of the stop the plan's route goes to, by chain id (src/visitedMarkets.ts): that market is the one fetched (#628).
  */
 export function chainTargets(
   storesText: string,
@@ -168,13 +198,14 @@ export function chainTargets(
   force = false,
   searches: Readonly<Record<string, SearchState | undefined>> = {},
   found: RegionsByChain = {},
+  visited: Readonly<Record<string, string>> = {},
 ): ChainTarget[] {
   const place = placeOfText(storesText);
   const stops = planStops(storesText).stops;
   const used = groupUsed(stops, place);
   const input = !needsInput(storesText);
   const targets = [...used].map(([id, group]) =>
-    targetOf(id, group, place.coords, headers[id], today, force, found[id]),
+    targetOf(id, group, place.coords, headers[id], today, force, found[id], visited[id]),
   );
   for (const chain of CHAINS) {
     if (used.has(chain.id)) continue;
@@ -190,6 +221,7 @@ export function chainTargets(
         today,
         force,
         found[chain.id],
+        visited[chain.id],
       ),
       wide: true as const,
     });
