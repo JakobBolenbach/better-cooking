@@ -21,7 +21,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- **REWE no longer turns the bar red with "Angebote sind nicht mehr aktuell" (#610).** REWE has no offers page, so a tap never fetches offers for it; the day offers of an earlier day in its note counted as old offers all the same. The bar now only calls offers old where a fetch would get them.
+- **The bar no longer keeps saying "Angebote sind nicht mehr aktuell" after a store search (#610).** The answers of the store searches are kept on the device, and the bar of "Preise holen" read them only when the Stores note changed. A search that changed an answer (a chain that was "not searched" before and is now read completely) left a red bar although a fetch had nothing to ask of that chain; the bar now follows the searches, and a page left open over midnight draws again at the new day. REWE, which has no offers page, no longer turns the bar red either: the day offers of an earlier day in its note counted as old offers although a tap never fetches offers for REWE.
 
 - **The buttons of the default AI line up with the other rows (#592).** In "My AIs" the default had no star, so its other buttons sat one place further over. Now it shows a filled star in that place (not a button).
 

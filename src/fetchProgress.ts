@@ -98,6 +98,9 @@ export interface PricesApi {
   auto(): Promise<void>;
   /** The device's answers of the store searches for the place of this Stores note (candidate rule (3), src/chainCandidates.ts): a chain without a market that is a candidate by it is fetched too. Unset: none. */
   searches?(storesText: string): Record<string, SearchState>;
+  /** How often the record of the store searches was written, and a call back after each write: a bar that was drawn works its model out again. Unset: never changes. */
+  searchVersion?(): number;
+  watchSearches?(fn: () => void): () => void;
   /** The regions the device's store searches found for the place of this Stores note (#402): a market's region while no prices note holds it. Unset: none. */
   foundRegions?(storesText: string): RegionsByChain;
   /** The chains of the stores of this Stores note that a run would ask. */

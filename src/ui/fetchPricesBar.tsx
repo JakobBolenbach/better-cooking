@@ -21,6 +21,7 @@ import {
 import { LargeLine } from "./fetchLarge";
 import { Notice, useNotice } from "./fetchNotice";
 import { useGate } from "./useGate";
+import { useSearchVersion } from "./useSearchVersion";
 
 export function FetchPricesBar(p: {
   api: PricesApi;
@@ -43,10 +44,12 @@ export function FetchPricesBar(p: {
   const locked = holder !== null;
   // While a run is on the bar shows only the progress: the day ledger is not read at every drawing of the counts.
   const closed = state.running ? true : (api.largeClosed?.() ?? true);
+  // The answers of the store searches are read from the device, not from the props: a search that changes one (the note stays) and the day (a page left open over midnight) draw the model again.
+  const searched = useSearchVersion(api);
+  const day = todayIso();
   const model = useMemo(
-    () =>
-      barModel(p.stores, p.catalogs ?? {}, todayIso(), closed, api.searches?.(p.stores), api.foundRegions?.(p.stores)),
-    [p.stores, p.catalogs, closed, api],
+    () => barModel(p.stores, p.catalogs ?? {}, day, closed, api.searches?.(p.stores), api.foundRegions?.(p.stores)),
+    [p.stores, p.catalogs, closed, api, searched, day],
   );
   const notice = useNotice(api, p.stores, p.catalogs);
   const large = useAskLarge(api, model);
