@@ -13,6 +13,7 @@ import { readCatalog } from "./fetchedRows";
 import type { CatalogHeader } from "./priceCatalogHeader";
 import type { PriceCatalog } from "./priceCatalog";
 import { FETCHED_REFERENCE_ID, REFERENCE_CHAINS } from "./shopReference";
+import { ownValue } from "./ownKeys";
 
 /**
  * One chain of the plan. `fetch` says whether "Fetch prices" can ask the chain: `ready`, `blocked` (a chain in use that is skipped: no market, its markets gone,
@@ -87,11 +88,11 @@ function fetchOf(target: ChainTarget | undefined, text: string | undefined): Cha
 }
 
 function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
-  const text = input.catalogs[ref.id];
+  const text = ownValue(input.catalogs, ref.id);
   const { catalog, state } = readCatalog(text);
   const damaged = state?.state === "damaged";
   const target = input.targets.find((t) => t.id === ref.id);
-  const header = input.headers[ref.id];
+  const header = ownValue(input.headers, ref.id);
   const paused = input.today === undefined || damaged ? undefined : pausedUntil(header, input.today);
   const held = !!ref.chain && input.today !== undefined && regularHeld(ref.chain, header, input.today);
   const asked = askedOf(catalog);
@@ -138,7 +139,7 @@ export function planSources(input: SourcesInput): PlanSources {
   const refs = new Map<string, ChainRef>();
   for (const ref of input.chains.values()) if (!refs.has(ref.id)) refs.set(ref.id, ref);
   const inUse = (id: string): boolean => input.targets.some((t) => t.id === id && !t.wide);
-  const asked = (id: string): boolean => askedOf(readCatalog(input.catalogs[id]).catalog);
+  const asked = (id: string): boolean => askedOf(readCatalog(ownValue(input.catalogs, id)).catalog);
   const own = input.catalogs[FETCHED_REFERENCE_ID];
   const referenceInUse = inUse(FETCHED_REFERENCE_ID);
   const note = readCatalog(own).catalog;

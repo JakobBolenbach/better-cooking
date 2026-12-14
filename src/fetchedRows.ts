@@ -38,6 +38,7 @@ import { parseAmount } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
 import { isOffer, isoDay, needTag, priceNeed, priceNeedAny, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
 import { baseUnit } from "./units";
+import { ownValue, setOwn } from "./ownKeys";
 
 /** What the plan knows of a store's prices note: readable, or damaged (it is ignored until the next fetch rewrites it). */
 export interface StoreFetch {
@@ -287,8 +288,8 @@ export function fetchedRows(input: FetchedInput): FetchedResult {
   const out: FetchedResult = { rows: [], superseded: new Set(), retagged: new Map(), stores: {} };
   const gone: Gone = new Map();
   for (const store of input.stores) {
-    const { catalog, state } = readCatalog(input.catalogs[store.id]);
-    if (state) out.stores[store.id] = state;
+    const { catalog, state } = readCatalog(ownValue(input.catalogs, store.id));
+    if (state) setOwn(out.stores, store.id, state);
     if (!catalog) continue;
     const entries = usableEntries(catalog, store.id, input.today, input.includeAppOnly !== false);
     const ready = prepareCatalog(entries);

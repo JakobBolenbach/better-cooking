@@ -10,6 +10,7 @@ import { linesOf } from "./noteSections";
 import { isCatalogText } from "./priceCatalog";
 import { frontMatter, readHeader } from "./priceCatalogHeader";
 import { catalogBaseName } from "./priceCatalogNames";
+import { ownValue } from "./ownKeys";
 
 export type NoteKind = "none" | "foreign" | "chain" | "old";
 
@@ -67,7 +68,7 @@ export function chainsWithOldNotes(
   for (const note of old) {
     const id = chainOfOldNote(note.text, baseOf(note.path));
     if (!id || out.has(id)) continue;
-    const left = leftPaths(texts[id]).map((p) => p.toLowerCase());
+    const left = leftPaths(ownValue(texts, id)).map((p) => p.toLowerCase());
     if (!left.includes(note.path.toLowerCase())) out.add(id);
   }
   return out;

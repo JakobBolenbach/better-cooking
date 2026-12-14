@@ -41,6 +41,7 @@ import { referenceTarget } from "./fetchReference";
 import { runSideBySide } from "./fetchSideBySide";
 import { freshNote, loadRun, referenceAfter } from "./fetchRunLoad";
 import type { ShopSettings } from "./shopPrices";
+import { ownValue } from "./ownKeys";
 
 /** What the service needs from the plugin. */
 export interface FetchHost {
@@ -323,7 +324,7 @@ export class PriceFetcher implements PricesApi {
         entry = await fetchChain(
           this.deps,
           t,
-          t.reference ? await freshNote(this.host, t.id) : (texts[t.id] ?? ""),
+          t.reference ? await freshNote(this.host, t.id) : (ownValue(texts, t.id) ?? ""),
           ctx,
         );
       }

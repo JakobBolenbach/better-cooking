@@ -9,6 +9,7 @@
 import { mergeRegions, type RegionEntry } from "./chainRegions";
 import type { LatLng } from "./geo";
 import type { ChainReport } from "./radiusSearch";
+import { ownValue, setOwn } from "./ownKeys";
 
 export type SearchState = "none" | "failed";
 
@@ -50,8 +51,8 @@ export function recordSearch(
     if (r.status === "notSearchable") continue;
     const s = stateOf(r);
     // A search that failed does not undo what an earlier one of the same place and radius read completely: the list showed no store in the radius (D5, D8).
-    if (s === "failed" && chains[r.id] === "none") continue;
-    if (s) chains[r.id] = s;
+    if (s === "failed" && ownValue(chains, r.id) === "none") continue;
+    if (s) setOwn(chains, r.id, s);
     else delete chains[r.id];
   }
   return { at, day, chains, ...(old && old.at === at && old.regions ? { regions: old.regions } : {}) };
