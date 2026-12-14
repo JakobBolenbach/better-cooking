@@ -162,3 +162,27 @@ describe("SettingsSync", () => {
     expect(d.saves).toBe(0);
   });
 });
+
+describe("SettingsSync: the cost per km migration", () => {
+  it("a file without the marker and with 0 does not undo a 0 chosen here after the marker", async () => {
+    const { d, sync } = device(s({ shopCostsReset: true, shopKmCostBack: true, shopKmCost: 0 }));
+    d.file = JSON.stringify({
+      ...s({ shopKmCost: 0, folder: "Kitchen" }),
+      shopCostsReset: undefined,
+      shopKmCostBack: undefined,
+    });
+    await sync.onExternal();
+    expect(d.mem.shopKmCost).toBe(0);
+    expect(d.mem.folder).toBe("Kitchen");
+  });
+  it("a file without the marker is migrated when this device has not done it", async () => {
+    const { d, sync } = device(s({ shopCostsReset: true, shopKmCostBack: false, shopKmCost: 0 }));
+    d.file = JSON.stringify({
+      ...s({ shopKmCost: 0, folder: "Kitchen" }),
+      shopCostsReset: true,
+      shopKmCostBack: undefined,
+    });
+    await sync.onExternal();
+    expect(d.mem.shopKmCost).toBe(0.3);
+  });
+});

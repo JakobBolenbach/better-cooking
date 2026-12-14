@@ -143,13 +143,28 @@ function resetOldCosts(s: Record<string, unknown>): Record<string, unknown> {
 
 /**
  * Once per vault (ADR 0016, amendment of 14.12.2026): a saved cost per km of exactly 0 came from the reset above, not from the user, so it becomes the default 0.30 again. Any other saved value stays.
- * Runs after `resetOldCosts`, so an old saved 0.3 ends at 0.30 either way. The flag `shopKmCostBack` keeps a 0 the user sets later.
+ * Runs after `resetOldCosts`, so an old saved 0.3 ends at 0.30 either way; a 0 counts only if the reset gave it (see `fromReset`). The flag `shopKmCostBack` keeps a 0 the user sets later.
  */
-function restoreKmCost(s: Record<string, unknown>): Record<string, unknown> {
+function restoreKmCost(s: Record<string, unknown>, before: Record<string, unknown>): Record<string, unknown> {
   if (s.shopKmCostBack === true) return s;
   const out: Record<string, unknown> = { ...s, shopKmCostBack: true };
-  if (out.shopKmCost === 0) out.shopKmCost = DEFAULT_SHOP_SETTINGS.perKm;
+  // Only when the reset provably gave the 0: it was done before (flag), or it just turned 0.3 into 0. A 0 without the flag was chosen while 0.30 was the default.
+  const fromReset = before.shopCostsReset === true || before.shopKmCost === OLD_COSTS.shopKmCost;
+  if (out.shopKmCost === 0 && fromReset) out.shopKmCost = DEFAULT_SHOP_SETTINGS.perKm;
   return out;
+}
+
+/**
+ * A data.json read while the plugin runs (another device wrote it). When this device has done the cost migrations, the file counts as migrated too: a 0 that a device without the marker saved
+ * is that user's choice, and must not be turned into 0.30 again.
+ */
+export function migrateExternal(raw: unknown, localDone: boolean): Partial<Settings> {
+  return migrateSettings(localDone && isObject(raw) ? { ...raw, shopCostsReset: true, shopKmCostBack: true } : raw);
+}
+
+/** A saved data.json that lacks the marker of the km migration: the plugin writes the migrated settings once at load, so the marker is in the file and another device's later 0 is not turned back. */
+export function needsMigrationWrite(raw: unknown): boolean {
+  return isObject(raw) && raw.shopKmCostBack !== true;
 }
 
 /** The flat AI keys as saved, each one only if it has the right type (the defaults otherwise). */
@@ -202,5 +217,5 @@ export function migrateSettings(raw: unknown): Partial<Settings> {
   if (typeof s.aiPicturesFor !== "string") delete s.aiPicturesFor;
   if (!LANGUAGE_SETTINGS.includes(s.language as LanguageSetting)) delete s.language;
   aiProfilesOf(s);
-  return restoreKmCost(resetOldCosts(s));
+  return restoreKmCost(resetOldCosts(s), s);
 }

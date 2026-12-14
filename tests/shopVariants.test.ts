@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopPlan, ShopStore } from "../src/shopPlan";
-import { planInput, runPlan } from "../src/shopPlanItems";
+import { planInput, runPlan, shopSettingsOf } from "../src/shopPlanItems";
+import { DEFAULTS } from "../src/settings";
 import { planView } from "../src/shopPlanView";
 import {
   estimatedIn,
@@ -272,6 +273,23 @@ describe("the planner with a chosen number of stores", () => {
     const dear = planShopping(items, stores, prices, req({ settings: { ...settings, perKm: 0.2 } }));
     expect(dear.byStoreCount[1]!.total).toBeGreaterThan(free.byStoreCount[1]!.total);
     expect(dear.byStoreCount[1]!.travelCost).toBeGreaterThan(0);
+  });
+});
+
+describe("the default cost per km (ADR 0016, amendment of 14.12.2026)", () => {
+  // The near store a sells both at 1.00; the far store f (50 km) is 0.10 cheaper for y.
+  const two = [item("x"), item("y")];
+  const rows = [price("x", "a", 1), price("y", "a", 1), price("y", "f", 0.9)];
+  const shops = [store("a", 2), store("f", 50)];
+  const defaults = { ...shopSettingsOf(DEFAULTS), minSaving: 0 };
+  it("a far store that saves a few cents does not win, and the variant with more stores is not shown", () => {
+    const r = planShopping(two, shops, rows, req({ settings: defaults }));
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a"]);
+    expect(variantList(r.byStoreCount).map((x) => x.stores)).toEqual([1]);
+  });
+  it("with 0 EUR per km the same far store wins by price alone", () => {
+    const r = planShopping(two, shops, rows, req({ settings: { ...defaults, perKm: 0 } }));
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a", "f"]);
   });
 });
 

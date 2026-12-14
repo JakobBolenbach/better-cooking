@@ -3,7 +3,7 @@
 // last read or wrote. Without Obsidian: load, save and the settings in memory are passed in (tests/settingsSync.test.ts).
 import type { Settings } from "./settings";
 import { applyExternal, changedKeys } from "./settingsMerge";
-import { migrateSettings } from "./migrate";
+import { migrateExternal } from "./migrate";
 import { DEFAULTS } from "./settings";
 
 export interface SettingsIo {
@@ -45,7 +45,8 @@ export class SettingsSync {
     }
     const local = this.io.get();
     const base = this.base ?? local;
-    if (onlyIfDiffers && !changedKeys(base, { ...DEFAULTS, ...migrateSettings(raw) }).length) return null;
+    if (onlyIfDiffers && !changedKeys(base, { ...DEFAULTS, ...migrateExternal(raw, local.shopKmCostBack) }).length)
+      return null;
     const r = applyExternal(base, local, raw);
     if (!r) return null;
     this.io.set(r.settings);

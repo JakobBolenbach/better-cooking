@@ -2,7 +2,7 @@
 // Three-way merge with the last state of the file this device read or wrote as the base. Pure functions without
 // Obsidian, tested in tests/settingsMerge.test.ts.
 import { DEFAULTS, type Settings } from "./settings";
-import { migrateSettings } from "./migrate";
+import { migrateExternal } from "./migrate";
 import { isSafeKey } from "./ownKeys";
 import { buildListRecipes } from "./listRecipes";
 import { seenVersion } from "./setup";
@@ -126,7 +126,7 @@ export function changedKeys(a: Settings, b: Settings): (keyof Settings)[] {
  */
 export function applyExternal(base: Settings, local: Settings, raw: unknown) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Object.keys(raw).length) return null;
-  const file: Settings = { ...DEFAULTS, ...migrateSettings(raw) };
+  const file: Settings = { ...DEFAULTS, ...migrateExternal(raw, local.shopKmCostBack) };
   const settings = merge3(base, local, file);
   return { settings, changed: changedKeys(local, settings), behind: changedKeys(file, settings).length > 0 };
 }
