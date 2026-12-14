@@ -44,7 +44,7 @@ export const cookDe = {
   cookIdeaIncomplete: "Das Rezept deiner KI war unvollständig, es wurde nichts gespeichert.",
   cookIdeaBusy: "Ein Rezept wird gerade gespeichert. Einen Moment.",
   cookIdeaUses: "Davon genutzt: {list}",
-  cookIdeaUsesNone: "Nutzt nichts von deiner Liste",
+  cookIdeaUsesNone: "Nutzt nichts von dem, was du geschrieben hast",
   cookIdeaSave: "Als Rezept speichern",
   cookIdeaSaving: "KI schreibt das Rezept …",
   cookIdeaSaved: "„{title}“ ist als Rezept gespeichert.",

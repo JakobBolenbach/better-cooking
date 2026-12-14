@@ -173,7 +173,7 @@ export function CookPage(p: {
           ai={ai}
           choice={choice}
           text={input}
-          items={ai.aiItems.length ? ai.aiItems : items}
+          items={ai.changed || ai.aiItems.length === 0 ? items : ai.aiItems}
           onOpen={p.onRecipe}
           say={setSaid}
         />

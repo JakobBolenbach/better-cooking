@@ -16,7 +16,7 @@ export type CookAsk = (
 export interface CookAiState {
   /** The text changed since the AI read it: the next click on the button asks again and replaces the ideas. */
   changed: boolean;
-  /** The ingredients the AI read in its last answer, never shown as a list: only the idea cards are checked against them. Empty without an answer or when it named none. */
+  /** The ingredients the AI read in its last answer, never shown as a list: only the idea cards are checked against them. Empty without an answer; "More suggestions" adds to it, a new answer after a change of the text replaces it. */
   aiItems: string[];
   /** The ideas given so far ("More suggestions" adds to them; after a change of the text the next answer replaces them). */
   ideas: Idea[];
@@ -104,7 +104,10 @@ export function useCookAi(p: {
     }
     setAsked(text);
     setIdeas((old) => (replace ? r.ideas : [...old, ...r.ideas]));
-    setAiItems(r.items);
+    // "More suggestions" adds its list to the one before, so the cards of the first answer do not change.
+    setAiItems((old) =>
+      replace ? r.items : [...old, ...r.items.filter((i) => !old.some((o) => o.toLowerCase() === i.toLowerCase()))],
+    );
     if (r.ideas.length === 0) setError(tr(ideas.length && !replace ? "cookIdeasNone" : "cookIdeasEmpty"));
     else p.say(tr(r.ideas.length === 1 ? "cookIdeasDoneOne" : "cookIdeasDone", { n: r.ideas.length }));
   };

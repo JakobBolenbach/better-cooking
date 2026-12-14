@@ -34,15 +34,15 @@ const PRIVACY = [
 ];
 
 /**
- * What the idea uses and what it lacks, checked against the reading of the text: a name in "uses" that it does not cover (by the rule of
- * the results) is missing, a name in "missing" that it covers is used, and basics (salt, pepper, water, oil) are in
+ * What the idea uses and what it lacks, checked against `items` (the AI's own ingredient list while the text is the one it read, else the reading of the text): a name
+ * in "uses" that they do not cover (by the rule of the results) is missing, a name in "missing" that they cover is used, and basics (salt, pepper, water, oil) are in
  * neither: they are taken as there.
  */
 function split(o: Record<string, unknown>, items: readonly string[]): Pick<Idea, "uses" | "missing"> {
   return splitNames([...uniqueNames(o.uses, MAX_LIST), ...uniqueNames(o.missing, MAX_LIST)], items);
 }
 
-/** The names of an idea (`uses` then `missing`) split again against the reading of the text as it is now. */
+/** The names of an idea (`uses` then `missing`) split again against `items` as they are now. */
 export const splitIdea = (idea: Idea, items: readonly string[]): Pick<Idea, "uses" | "missing"> =>
   splitNames([...idea.uses, ...idea.missing], items);
 

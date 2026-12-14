@@ -97,11 +97,27 @@ describe("ideas from your AI", () => {
     expect(card).not.toContain("Missing: cream");
     expect(g.root.querySelector(".rz-da-chips")).toBeNull();
   });
-  it("falls back to the reading of the text when the answer holds no ingredient list", async () => {
-    await mount({ suggest: async () => ({ ok: true, items: [], ideas: [idea("One")] }) });
-    await type("I have some cream");
+  it("checks the cards against the reading of the text once the text has changed since the answer", async () => {
+    await mount({ suggest: async () => ({ ok: true, items: ["tomatoes", "cream"], ideas: [idea("One")] }) });
+    await type("I have some tomatoes and something creamy");
     await g.click("Suggest recipes");
     expect(g.root.querySelector(".rz-da-idee")!.textContent).toContain("Uses: cream");
+    await type("I have some tomatoes");
+    expect(g.root.querySelector(".rz-da-idee")!.textContent).toMatch(/Missing: (cream, basil|basil, cream)/);
+    expect(g.root.querySelector(".rz-da-idee")!.textContent).toContain("Uses nothing of what you wrote");
+  });
+  it("More suggestions adds its ingredients to the first: the cards of the first answer do not change", async () => {
+    const suggest = vi
+      .fn<CookIdeasApi["suggest"]>()
+      .mockResolvedValueOnce({ ok: true, items: ["tomatoes", "cream"], ideas: [idea("One")] })
+      .mockResolvedValueOnce({ ok: true, items: ["tomatoes", "basil"], ideas: [idea("Two")] });
+    await mount({ suggest });
+    await type("I have some tomatoes and something creamy");
+    await g.click("Suggest recipes");
+    await g.click("More suggestions");
+    const cards = [...g.root.querySelectorAll(".rz-da-idee")].map((e) => e.textContent);
+    expect(cards[0]).toContain("Uses: cream, basil");
+    expect(cards[1]).toContain("Uses: cream, basil");
   });
   it("asks for more with the titles given and adds them below", async () => {
     const suggest = vi

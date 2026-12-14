@@ -44,7 +44,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookIdeaIncomplete: "Your AI's recipe was incomplete, nothing was saved.",
   cookIdeaBusy: "A recipe is being saved. Wait a moment.",
   cookIdeaUses: "Uses: {list}",
-  cookIdeaUsesNone: "Uses nothing from your list",
+  cookIdeaUsesNone: "Uses nothing of what you wrote",
   cookIdeaSave: "Save as recipe",
   cookIdeaSaving: "AI is writing the recipe …",
   cookIdeaSaved: "“{title}” is saved as a recipe.",
