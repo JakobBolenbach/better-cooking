@@ -61,6 +61,43 @@ describe("a piece without a name carries to the next piece", () => {
     },
   );
 
+  it("a bare noch/still does not end a run", () => {
+    expect(haveItems("Was mir fehlt, sind Eier und noch Milch")).toEqual([]);
+    expect(haveItems("Ich muss einkaufen, Eier, Milch und noch Brot")).toEqual([]);
+    expect(haveItems("Ich muss einkaufen, Reis ist noch übrig")).toEqual(["Reis"]);
+    expect(haveItems("Nothing to buy, eggs are still there")).toEqual(["eggs"]);
+  });
+
+  it("reads a list of bare names before the end piece as its subject", () => {
+    expect(haveItems("Ich muss einkaufen, Reis, Nudeln und Linsen sind noch da")).toEqual(["Reis", "Nudeln", "Linsen"]);
+    expect(haveItems("Ich muss einkaufen, Reis und Nudeln sind aber noch da")).toEqual(["Reis", "Nudeln"]);
+    expect(haveItems("Ich muss einkaufen, Reis ist aber noch da")).toEqual(["Reis"]);
+  });
+
+  it("does not read go shopping or go to the store as something that must go", () => {
+    expect(haveItems("I need to go shopping, eggs and milk")).toEqual([]);
+    expect(haveItems("I have to go to the store, eggs and milk")).toEqual([]);
+    expect(haveItems("The milk has to go, I have eggs")).toEqual(["milk", "eggs"]);
+  });
+
+  it.each([
+    "Ich brauche nur Eier",
+    "Was fehlt, ist nur Milch",
+    "Was fehlt, sind aber Eier",
+    "What I need is only milk",
+  ])("nur/only/aber after a marker is no cut: %s", (text) => {
+    expect(haveItems(text)).toEqual([]);
+  });
+
+  it("keeps nur and aber as cuts elsewhere", () => {
+    expect(haveItems("Ich habe nur Eier")).toEqual(["Eier"]);
+    expect(haveItems("Ich habe Eier, aber keine Milch")).toEqual(["Eier"]);
+  });
+
+  it("a relative opener that took nothing still takes back what stands before it", () => {
+    expect(haveItems("Ich habe Reis und Brot, was alle ist")).toEqual(["Reis"]);
+  });
+
   it("does not take a last piece that ends at aber", () => {
     expect(haveItems("Ich muss einkaufen, Reis ist aber noch da")).toEqual(["Reis"]);
   });
@@ -88,6 +125,8 @@ describe("a piece without a name carries to the next piece", () => {
 
   it.each([
     ["Was fehlt, sind Eier", []],
+    ["Ich brauche nur Eier", []],
+    ["I need to go shopping, eggs and milk", []],
     ["Was alle ist, Milch und Eier", []],
     ["What's missing is eggs", []],
     ["What I need is milk", []],

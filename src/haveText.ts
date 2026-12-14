@@ -26,13 +26,13 @@ import {
   WITH_WORD,
   NO_ITEM,
   MUST_GO,
+  NEED_GO,
   RAN_OUT,
   GET_MORE,
   AS_LITTLE,
   ABBREVIATION,
   LATIN,
   HAS_JOIN,
-  RESET,
   GONE_LEAD,
 } from "./haveWords";
 import {
@@ -44,6 +44,7 @@ import {
   opensCarry,
   runOut,
   slotsOf,
+  clausesOf,
   tokensOf,
   wordOf,
 } from "./haveName";
@@ -151,10 +152,11 @@ function clausePieces(clause: string, out: Piece[], resetAfter: boolean): void {
     const { text, joined, named, k } = s;
     const { kind, at, possession, stated } = k;
     const opens = opensCarry(s);
-    if (opens) runOut(slots, n, resetAfter).forEach((t, m) => (taken[m] ||= t));
-    // "Ich habe Reis, was alle ist, sind Eier": a relative opener takes nothing back.
+    const run = opens ? runOut(slots, n, resetAfter) : [];
+    run.forEach((t, m) => (taken[m] ||= t));
+    // "Ich habe Reis, was alle ist, sind Eier": a relative opener that took the run takes nothing back.
     if (kind === "after" && !named && !k.summary) {
-      if (!(opens && isRelative(text))) dropLastNamed(out);
+      if (!(isRelative(text) && run.some(Boolean))) dropLastNamed(out);
     } else if (kind === "after" || kind === "missing") dropGone(out, start, text, k, joined);
     const withAt = asking && WITH_WORD.test(` ${text} `) && (kind === "want" || kind === "plain");
     if (withAt) withOpen = true;
@@ -185,7 +187,7 @@ function clausePieces(clause: string, out: Piece[], resetAfter: boolean): void {
 /** The pieces of a sentence in order, each marked as out or not. */
 function piecesOf(sentence: string): Piece[] {
   const all: Piece[] = [];
-  const clauses = sentence.split(RESET);
+  const clauses = clausesOf(sentence);
   clauses.forEach((clause, i) => clausePieces(clause, all, i < clauses.length - 1));
   return all;
 }
@@ -204,6 +206,7 @@ function haveReadings(text: string): string[] {
   const prepared = markPlace(
     text.slice(0, MAX_TEXT).replace(LATIN, " ").replace(ABBREVIATION, "$1 ").replace(NO_ITEM, " "),
   )
+    .replace(NEED_GO, " buy ")
     .replace(MUST_GO, " ")
     .replace(RAN_OUT, " nonemore ")
     .replace(AS_LITTLE, " nicht ")

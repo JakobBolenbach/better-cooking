@@ -209,6 +209,8 @@ export const NO_ITEM =
 /** "Milch muss weg", "has to go", "need to use up": something that is there and must be used. */
 export const MUST_GO =
   /\b(?:muss|müssen|must|(?:has|have|needs?)\s+to)\s+(?:weg|(?:verbraucht|aufgebraucht|gegessen)\s+werden|(?:be\s+)?(?:used|eaten)(?:\s+up)?|use\s+(?:it\s+|them\s+)?up|go)\b/giu;
+/** "I need to go shopping", "I have to go to the store": something to buy, not something that must go; read as "buy". */
+export const NEED_GO = /\b(?:must|(?:has|have|needs?)\s+to)\s+go(?=\s+(?:shopping|to|out)\b)/giu;
 export const RAN_OUT = /\b(?:ran|run|running|are|is|am|i['’]?m|we['’]?re|have|has|had)\s+out\s+of\b/giu;
 /** "Eier habe ich ebenso wenig wie Milch", "Eier habe ich genauso wenig": a negation, "not"; not "genauso wenig Zucker wie Salz". */
 export const AS_LITTLE = /\b(?:(?:ebenso|genauso|ebenfalls)\s+wenig|ebensowenig)(?=\s+wie\b|\s*(?:[,;.!?]|$))/giu;

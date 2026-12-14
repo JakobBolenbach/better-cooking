@@ -30,6 +30,7 @@ import {
   NUMBER,
   DETERMINERS,
   GONE_LEAD,
+  RESET,
   JOIN,
   ADDS,
   ADDS_LEAD,
@@ -159,7 +160,34 @@ export function slotsOf(clause: string): Slot[] {
   return slots;
 }
 
-const hasStating = (text: string) => tokensOf(text).some((t) => STATING.has(wordOf(t)));
+/** A statement that something is there: "übrig", "liegen", "left", "there"; a bare "noch"/"still" is none ("und noch Milch"). */
+const hasStating = (text: string) =>
+  tokensOf(text).some((t) => STATING.has(wordOf(t)) && !["noch", "still"].includes(wordOf(t)));
+
+/** The piece has a verb of its own ("sind Eier", "Milch ist"): a bare list of names has none. */
+const hasVerb = (text: string) =>
+  tokensOf(text).some((t) => BEING_PLURAL.has(wordOf(t)) || BEING_SINGULAR.has(wordOf(t)));
+
+/**
+ * The clauses of a sentence, cut at "aber"/"but"/"nur"/"only" and the like (`RESET`). Not a cut: "nur"/"only" directly after
+ * a need or missing word or an open "ist"/"sind"/"is"/"are" ("Ich brauche nur Eier", "Was fehlt, ist nur Milch"), and
+ * "aber"/"but" after an open "ist"/"sind"/"is"/"are" ("Was fehlt, sind aber Eier").
+ */
+export function clausesOf(sentence: string): string[] {
+  const parts = sentence.split(new RegExp(`(${RESET.source})`, "iu"));
+  const clauses = [parts[0]];
+  for (let i = 1; i < parts.length; i += 2) {
+    const last = wordOf(tokensOf(clauses[clauses.length - 1]).pop() ?? "");
+    const cut = wordOf(parts[i]);
+    const being = BEING_SINGULAR.has(last) || BEING_PLURAL.has(last);
+    const joins =
+      (["nur", "only"].includes(cut) && (being || NEED.has(last) || MISSING.has(last))) ||
+      (["aber", "but"].includes(cut) && being);
+    if (joins) clauses[clauses.length - 1] += " " + parts[i + 1];
+    else clauses.push(parts[i + 1]);
+  }
+  return clauses;
+}
 
 /**
  * Is the slot only a name with "auch"/"ebenfalls"/"too"/"also"/"as well" in front or at its end ("die Milch auch",
@@ -175,7 +203,7 @@ export function isAlsoPiece(s: Slot): boolean {
   }
   const last = words[words.length - 1] ?? "";
   const alsoEnd = ALSO.has(last) && (last !== "well" || words[words.length - 2] === "as");
-  return alsoEnd || ALSO.has(words[0]);
+  return alsoEnd || (ALSO.has(words[0]) && words[0] !== "well");
 }
 
 /**
@@ -226,8 +254,9 @@ export function runOut(slots: Slot[], i: number, resetAfter: boolean): boolean[]
       break;
     }
   }
-  let from = run.length;
-  if (ends) for (from = run.length - 1; from > 0 && slots[run[from]].joined; from--);
+  // The pieces before the end piece are its subject too, unless one has a verb of its own ("sind Eier"): that one separates.
+  let from = ends ? 0 : run.length;
+  for (let r = run.length - 2; ends && r >= 0 && from === 0; r--) if (hasVerb(slots[run[r]].text)) from = r + 1;
   for (const m of run.slice(0, from)) flags[m] = true;
   return flags;
 }
