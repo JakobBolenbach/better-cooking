@@ -25,7 +25,11 @@ describe("language setting (#77)", () => {
   it("migration keeps a stored note format and defaults the language", () => {
     expect(migrateSettings({ noteFormat: "en" }).noteFormat).toBe("en");
     expect(migrateSettings({ folder: "R" }).noteFormat).toBe("de");
-    expect(migrateSettings({ noteFormat: "xx", language: "fr" })).toEqual({ folderAuto: false, shopCostsReset: true });
+    expect(migrateSettings({ noteFormat: "xx", language: "fr" })).toEqual({
+      folderAuto: false,
+      shopCostsReset: true,
+      shopKmCostBack: true,
+    });
     expect(migrateSettings({ language: "de" }).language).toBe("de");
   });
 });

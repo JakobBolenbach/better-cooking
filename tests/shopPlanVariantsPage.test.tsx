@@ -47,7 +47,7 @@ const fake = (start?: string): LocalStore & { saved: unknown[] } => {
 };
 
 const mount = (stores: string, store?: LocalStore, over: Partial<typeof DEFAULTS> = {}, list = LIST) => {
-  const settings = { ...DEFAULTS, shopMaxStores: 3, shopMinSaving: 0, ...over };
+  const settings = { ...DEFAULTS, shopMaxStores: 3, shopMinSaving: 0, shopKmCost: 0, ...over };
   const Page = () =>
     h(ShopPlanPage, {
       shopping: list,

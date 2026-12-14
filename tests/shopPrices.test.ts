@@ -21,7 +21,7 @@ describe("settings", () => {
       maxStores: 3,
       perStoreCost: 0,
       minSaving: 3,
-      perKm: 0,
+      perKm: 0.3,
       brand: "any",
       includeAppOnly: true,
       oldAfterDays: 90,
@@ -31,7 +31,7 @@ describe("settings", () => {
   it("falls back for invalid values and clamps the store count", () => {
     expect(resolveSettings({ maxStores: 99, perKm: Number.NaN, perStoreCost: -1 })).toMatchObject({
       maxStores: 3,
-      perKm: 0,
+      perKm: 0.3,
       perStoreCost: 0,
     });
     expect(resolveSettings({ maxStores: 3.7, brand: "same", includeAppOnly: false })).toMatchObject({

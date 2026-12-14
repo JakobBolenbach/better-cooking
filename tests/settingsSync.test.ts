@@ -162,3 +162,15 @@ describe("SettingsSync", () => {
     expect(d.saves).toBe(0);
   });
 });
+
+describe("SettingsSync: the cost per km migration", () => {
+  it("a file without the marker is migrated on the normal path: 0.30 and the marker in memory, nothing written at load", async () => {
+    const raw = { ...s({ folder: "Kitchen" }), shopCostsReset: true, shopKmCost: 0 } as Record<string, unknown>;
+    delete raw.shopKmCostBack;
+    const { d, sync } = device(s({ shopKmCost: 0, shopKmCostBack: false }));
+    d.file = JSON.stringify(raw);
+    await sync.onExternal();
+    expect(d.mem).toMatchObject({ shopKmCost: 0.3, shopKmCostBack: true, folder: "Kitchen" });
+    expect(d.saves).toBe(0);
+  });
+});

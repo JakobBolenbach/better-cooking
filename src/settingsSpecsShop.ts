@@ -87,10 +87,7 @@ const PLAN_SPECS: SettingSpec[] = [
   numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, max: MAX_STORES, example: "3" }),
   numberSpec("shopMinSaving", "setShopMinSaving", "briefShopMinSaving", { example: "3" }),
   numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "0", more: true }),
-  numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", {
-    example: "0",
-    more: true,
-  }),
+  numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", { example: "0.30", more: true }),
   toggle("shopAppPrices", "shopping", "setShopApp", "briefShopApp"),
   toggle("shopReference", "shopping", "setShopReference", "briefShopReference"),
   numberSpec("shopOldDays", "setShopOld", "briefShopOld", { whole: true, example: "90" }),
