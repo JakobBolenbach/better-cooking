@@ -3,8 +3,8 @@
 // cream"). Pure, no AI, nothing leaves the device. Result: the items as short names, one per ingredient.
 //
 // The text is cut into sentences, clauses ("aber"/"but" and the like) and pieces (comma, semicolon, "und"/"and", "&", "+", ...,
-// also "dann"/"then"). A word that starts a further statement ("außerdem", "zudem", "besides") or a place phrase ("im
-// Kühlschrank") is a cut too, but only between two plain pieces with a name each (`cutFurther`); elsewhere it falls away.
+// "oder"/"or"). A word that starts a further statement ("außerdem", "zudem", "dann", "besides") or a place phrase ("im
+// Kühlschrank") is a cut too, but only after a plain piece with a name (or a closed "gone" statement) and before one (`cutFurther`); elsewhere it falls away.
 // A piece is cut at its first preposition like an ingredient name of the shopping list ("Tortellini mit Spinat" is
 // "Tortellini"), and the words that are no part of an ingredient fall away: pronouns and verbs ("ich habe noch"), amounts
 // and number words ("ein paar", "halbe", "2"), packaging and units ("Packung", "pack of", "g"), where it is ("im
@@ -17,6 +17,7 @@
 import {
   fold,
   CLOSERS,
+  MARKERS,
   TRAILING,
   QUESTION,
   WITH_WORD,
@@ -24,10 +25,12 @@ import {
   MUST_GO,
   RAN_OUT,
   GET_MORE,
+  AS_LITTLE,
   ABBREVIATION,
   LATIN,
   JOIN,
   HAS_JOIN,
+  LOOSE_BLOCK,
   ADDS,
   ADDS_LEAD,
   RESET,
@@ -161,7 +164,7 @@ function clausePieces(clause: string, out: Piece[]): void {
     } else {
       withOpen = false;
       out.push({ text, out: true, ...piece });
-      if (kind !== "after") carry = named || !k.much;
+      if (kind !== "after") carry = named || (possession && !k.much);
     }
   }
 }
@@ -189,6 +192,7 @@ export function haveReadings(text: string): string[] {
   )
     .replace(MUST_GO, " ")
     .replace(RAN_OUT, " nonemore ")
+    .replace(AS_LITTLE, " nicht ")
     .replace(GET_MORE, " buy ");
   for (const sentence of prepared.split(/[.!?\n]+(?=\s|$)|\n+/u)) {
     for (const piece of piecesOf(sentence)) {
@@ -223,10 +227,13 @@ export function uniqueReadings(readings: readonly string[]): string[] {
 
 /**
  * Is the text one run of words without any separator ("tomaten zwiebeln eier")? Only then its words may be taken one by
- * one; a name of several words that stands between separators ("cream cheese, olive oil") is never split.
+ * one; a name of several words that stands between separators ("cream cheese, olive oil") is never split. Not loose
+ * either: a text with a deciding word ("alle", "nicht"), a place phrase or a further-statement word.
  */
 export function isLoose(text: string, items: readonly string[]): boolean {
-  return items.length === 1 && !HAS_JOIN.test(text);
+  // A deciding word, a place phrase or a further-statement word may hide a "gone" or a negation: no loose reading then.
+  const decided = tokensOf(text).some((t) => MARKERS.has(wordOf(t)));
+  return items.length === 1 && !HAS_JOIN.test(text) && !LOOSE_BLOCK.test(text) && !decided;
 }
 
 /** Damerau-Levenshtein distance is exactly one: one letter more, less, different, or two neighbours swapped. */

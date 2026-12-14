@@ -1,5 +1,6 @@
 // Reading one piece of the free text of "What can I cook?" (#249), pure: what the piece says (a negation, a need, a
-// wish, "gone") and the ingredient name in it. Used by src/haveText.ts, which cuts the text into pieces and decides over
+// wish, "gone") and the ingredient name in it, plus `markPlace` and `cutFurther`, the cuts at a further-statement word or
+// a place phrase. Used by src/haveText.ts, which cuts the text into pieces and decides over
 // them.
 import {
   fold,
@@ -136,13 +137,26 @@ export function nameIn(text: string, stopAtMarker = false): string {
 /** A piece that says nothing but "there" and has a name of its own: no negation, need, wish or "gone". */
 const plainNamed = (text: string) => kindOf(text).kind === "plain" && nameIn(text) !== "";
 
+/** A closed statement that something is gone ("Die Eier sind alle"): "gone" reaches only backwards, so nothing after it is covered. */
+function closedGone(text: string): boolean {
+  const k = kindOf(text);
+  return (
+    k.kind === "after" &&
+    nameIn(
+      tokensOf(text)
+        .slice(k.at + 1)
+        .join(" "),
+    ) === ""
+  );
+}
+
 /** Marks the place phrases of a text ("im Kühlschrank") for `cutFurther`; they are no part of a name. */
 export const markPlace = (text: string) => text.replace(/\u00a0/g, " ").replace(PLACE, `$1 ${PLACE_MARK} `);
 
 /**
  * Words that start a further statement ("außerdem", "besides", "as well as") and place phrases between words ("Paprika
- * im Kühlschrank Hähnchen") are a cut only when a plain piece with a name stands on both sides, up to the next
- * separator: "Paprika außerdem Hähnchen" is two items. Anywhere else they are fillers and fall away, so they never
+ * im Kühlschrank Hähnchen") are a cut only when a plain piece with a name (or a closed "gone" statement) stands in front and a plain piece with
+ * a name after, up to the next separator: "Paprika außerdem Hähnchen" is two items. Anywhere else they are fillers and fall away, so they never
  * separate a verb or a negation from what it covers ("Ich brauche außerdem Milch", "Eier im Kühlschrank habe ich
  * keine"): a false "you have it" is worse than a miss.
  */
@@ -152,7 +166,10 @@ export function cutFurther(clause: string): string {
     .map((part, i) => {
       if (i % 2) return part;
       const segs = part.split(FURTHER_CUT);
-      return segs.reduce((out, seg, k) => out + (k && plainNamed(segs[k - 1]) && plainNamed(seg) ? ", " : " ") + seg);
+      return segs.reduce((out, seg, k) => {
+        const cut = k > 0 && (plainNamed(segs[k - 1]) || closedGone(segs[k - 1])) && plainNamed(seg);
+        return out + (cut ? ", " : " ") + seg;
+      });
     })
     .join("");
 }

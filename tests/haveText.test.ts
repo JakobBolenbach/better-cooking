@@ -527,30 +527,42 @@ describe("words that start a further statement and place phrases cut only betwee
   });
 
   it.each([
-    "Ich brauche außerdem Milch",
-    "Ich brauche dann Milch",
-    "Mir fehlt zudem Mehl",
-    "Mir fehlt außerdem noch Mehl und Zucker",
-    "Ich habe Nudeln, aber ich brauche zusätzlich noch Eier",
-    "Milch habe ich außerdem keine mehr",
-    "Die Milch ist weiterhin nicht da",
-    "Eier sind zudem keine mehr da",
-    "keine Eier außerdem Milch",
-    "Eier im Kühlschrank waren keine mehr",
-    "Milch im Kühlschrank finde ich nicht",
-    "Tomaten im Kühlschrank sehe ich keine",
-    "Milch im Kühlschrank ist alle",
-  ])("a marker is never separated from what it covers: %s", (text) => {
-    const items = haveItems(text);
-    expect(items.filter((i) => !/^nudeln$/i.test(i))).toEqual([]);
+    ["Ich brauche außerdem Milch", []],
+    ["Ich brauche dann Milch", []],
+    ["Mir fehlt zudem Mehl", []],
+    ["Mir fehlt außerdem noch Mehl und Zucker", []],
+    ["Ich habe Nudeln, aber ich brauche zusätzlich noch Eier", ["Nudeln"]],
+    ["Milch habe ich außerdem keine mehr", []],
+    ["Die Milch ist weiterhin nicht da", []],
+    ["Eier sind zudem keine mehr da", []],
+    ["keine Eier außerdem Milch", []],
+    ["Eier im Kühlschrank waren keine mehr", []],
+    ["Milch im Kühlschrank finde ich nicht", []],
+    ["Tomaten im Kühlschrank sehe ich keine", []],
+    ["Milch im Kühlschrank ist alle", []],
+    ["Eier sind alle außerdem Milch", ["Milch"]],
+    ["Eier sind alle dann Milch", ["Milch"]],
+    ["Die Eier sind alle im Kühlschrank ist noch Milch", ["Milch"]],
+    ["Die Milch ist leer im Kühlschrank sind noch Eier", ["Eier"]],
+    ["Eier sind aus im Kühlschrank habe ich noch Butter", ["Butter"]],
+    ["Eier dann Milch", ["Eier", "Milch"]],
+  ])("a marker is never separated from what it covers: %s", (text, items) => {
+    expect(haveItems(text)).toEqual(items);
   });
 
-  it("keeps what stays there next to a need", () => {
-    expect(haveItems("Ich habe Nudeln, aber ich brauche zusätzlich noch Eier")).toEqual(["Nudeln"]);
+  it.each([
+    ["Ich muss heute nicht einkaufen, Reis und Nudeln sind noch übrig", ["Reis", "Nudeln"]],
+    ["Mir fehlt nichts, Eier liegen noch im Kühlschrank", ["Eier"]],
+    ["Nothing to buy, eggs are still there", ["eggs"]],
+    ["No, eggs are still left", ["eggs"]],
+    ["I have eggs then milk", ["eggs", "milk"]],
+    ["I need then milk", []],
+  ])("a marker without a name does not take what follows: %s", (text, items) => {
+    expect(lower(haveItems(text))).toEqual(lower(items));
   });
 
   it("does not read ebenso as a cut or an item", () => {
-    expect(haveItems("Eier habe ich ebenso wenig wie Milch")).not.toContain("Eier");
+    expect(haveItems("Eier habe ich ebenso wenig wie Milch")).toEqual([]);
     expect(haveItems("Reis ebenso Linsen")).toEqual(["Reis Linsen"]);
   });
 
@@ -563,8 +575,31 @@ describe("words that start a further statement and place phrases cut only betwee
     expect(lower(haveItems("eggs in the fridge and in the freezer peas"))).toEqual(["eggs", "peas"]);
   });
 
-  it("separates the loose run check as well", () => {
-    expect(isLoose("eier außerdem butter", ["eier butter"])).toBe(false);
+  it("is no loose run when a gone item, a place phrase or a further word may hide a negation", () => {
+    for (const t of [
+      "Eier sind alle außerdem Milch",
+      "Die Eier sind alle im Kühlschrank ist noch Milch",
+      "Die Milch ist leer im Kühlschrank sind noch Eier",
+      "Eier habe ich ebenso wenig wie Milch",
+    ])
+      expect(isLoose(t, haveItems(t))).toBe(false);
     expect(isLoose("tomaten eier", ["tomaten eier"])).toBe(true);
+  });
+
+  const R = (title: string, line: string) => recipe(title, [line]);
+  const eats = prepareRecipes([
+    R("Eierspeise", "4 Eier"),
+    R("Milchbrei", "1 l Milch"),
+    R("Butterbrot", "100 g Butter"),
+  ]);
+  const cooks = (text: string) => cookFromHome(eats, text).map((m) => m.title);
+  it.each([
+    ["Die Eier sind alle im Kühlschrank ist noch Milch", ["Milchbrei"]],
+    ["Die Milch ist leer im Kühlschrank sind noch Eier", ["Eierspeise"]],
+    ["Eier sind aus im Kühlschrank habe ich noch Butter", ["Butterbrot"]],
+    ["Eier sind alle außerdem Milch", ["Milchbrei"]],
+    ["Eier habe ich ebenso wenig wie Milch", []],
+  ])("what is gone or negated is not there for a recipe: %s", (text, found) => {
+    expect(cooks(text)).toEqual(found);
   });
 });

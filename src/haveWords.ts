@@ -32,8 +32,8 @@ export const TRAILING = folded([
   "again",
 ]);
 
-/** Words that may start a further statement ("außerdem", "besides"); `cutFurther` cuts at them only between two plain pieces. */
-export const FURTHER = "außerdem|ausserdem|zudem|zusätzlich|zusaetzlich|weiterhin|besides|as\\s+well\\s+as";
+/** Words that may start a further statement ("außerdem", "besides", "dann"); `cutFurther` cuts at them only between two plain pieces. */
+export const FURTHER = "außerdem|ausserdem|zudem|zusätzlich|zusaetzlich|weiterhin|dann|then|besides|as\\s+well\\s+as";
 
 /** Words of a sentence about the speaker, not about food: pronouns, verbs, small words. */
 export const SENTENCE = folded(
@@ -190,6 +190,8 @@ export const NO_ITEM =
 export const MUST_GO =
   /\b(?:muss|müssen|must|(?:has|have|needs?)\s+to)\s+(?:weg|(?:verbraucht|aufgebraucht|gegessen)\s+werden|(?:be\s+)?(?:used|eaten)(?:\s+up)?|use\s+(?:it\s+|them\s+)?up|go)\b/giu;
 export const RAN_OUT = /\b(?:ran|run|running|are|is|am|i['’]?m|we['’]?re|have|has|had)\s+out\s+of\b/giu;
+/** "Eier habe ich ebenso wenig wie Milch": a negation, "not". */
+export const AS_LITTLE = /\b(?:(?:ebenso|genauso|ebenfalls)\s+wenig|ebensowenig)\b/giu;
 export const GET_MORE = /\b(?:get|pick\s+up|grab)\s+more\b/giu;
 /** Abbreviations with a period: it ends no sentence ("2 EL. Mehl", "3 Stk. Eier", "ca. 500 g", "gestr. TL"). */
 export const ABBREVIATION = new RegExp(
@@ -201,11 +203,13 @@ export const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
 /** The words that join with "und"-like meaning: they add to a list ("Eier und Butter"), unlike a comma. */
 const ADD_WORDS = "und|and|sowie|plus";
 /** The base join words; `JOIN`, `HAS_JOIN` and `ADDS_LEAD` are made from them. */
-const JOIN_WORDS = `${ADD_WORDS}|oder|or|dann|then`;
-/** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or", "dann"/"then". */
+const JOIN_WORDS = `${ADD_WORDS}|oder|or`;
+/** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or". */
 export const JOIN = new RegExp(`(\\s*[,;&+/]\\s*|\\s+(?:${JOIN_WORDS})\\s+)`, "iu");
 /** The same words for a quick test: does a text have a separator of its own (`isLoose`)? */
 export const HAS_JOIN = new RegExp(`[,;&+/\\n]|\\s(?:${JOIN_WORDS}|${FURTHER})\\s`, "iu");
+/** Text that may hold a statement the loose reading must not split: a further-statement word, "ebenso" or a place phrase. */
+export const LOOSE_BLOCK = new RegExp(`(?:^|\\s)(?:${FURTHER}|ebenso)(?=\\s|$)|${PLACE.source}`, "iu");
 /** The joins that add to a list ("Eier und Butter"), unlike a comma, which may start a new subject. */
 export const ADDS = new Set(["&", "+", ...ADD_WORDS.split("|")]);
 /** A piece that starts with such a join: the join stood after a comma ("Eier, Milch, und Butter"). */
@@ -213,7 +217,7 @@ export const ADDS_LEAD = new RegExp(`^(?:${ADD_WORDS})\\s+`, "iu");
 /** Marks a place phrase that stood between two words; a no-break space, so word patterns see it as a space. */
 export const PLACE_MARK = "\u00a0";
 /** Words and the place mark that may start a further statement; see `cutFurther` in src/haveName.ts. */
-export const FURTHER_CUT = new RegExp(`(?:(?:^|\\s)\\s*(?:${FURTHER}|${PLACE_MARK}))+(?=\\s|$)`, "giu");
+export const FURTHER_CUT = new RegExp(`(?:(?:^|\\s)\\s*(?:${FURTHER}|${PLACE_MARK}))+(?=\\s|$)`, "iu");
 /** What ends a clause, and with it a negation. */
 export const RESET =
   /\s+(?:aber|but|jedoch|however|sondern|dafür|nur|only|instead|stattdessen|though|although|obwohl)\s+/iu;
