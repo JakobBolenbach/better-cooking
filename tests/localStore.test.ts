@@ -18,4 +18,18 @@ describe("a watched store", () => {
     expect(s.version()).toBe(2);
     expect(fn).toHaveBeenCalledTimes(1);
   });
+
+  it("a listener that throws stops neither the other listeners nor the save", () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const s = watched({ load: () => undefined, save: () => {} });
+    const after = vi.fn();
+    s.subscribe(() => {
+      throw new Error("boom");
+    });
+    s.subscribe(after);
+    expect(() => s.save(1)).not.toThrow();
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(s.version()).toBe(1);
+    err.mockRestore();
+  });
 });

@@ -20,7 +20,14 @@ export function watched(store: LocalStore): WatchedStore {
     save: (value) => {
       store.save(value);
       version++;
-      for (const fn of [...listeners]) fn();
+      // A listener that throws must not stop the others or the caller's save.
+      for (const fn of [...listeners]) {
+        try {
+          fn();
+        } catch (e) {
+          console.error("Better Cooking: a listener of a local store", e);
+        }
+      }
     },
     version: () => version,
     subscribe: (fn) => {
