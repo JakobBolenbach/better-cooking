@@ -175,6 +175,7 @@ export function mergeStops(
       counts.removed++;
       continue;
     }
+    // A row with `no` is not searched for (src/radiusOwn.ts `unplacedRows`), but a store that was read anyway fills its coordinates (D4).
     // A hand-made row with `auto` is filled only by a store inside the radius (a store outside it is no match for this search); the fill never adds its id to `wrote`.
     const hit =
       first && key && (r.stop.use !== "auto" || inside.has(key) || fillable.has(key)) ? found.get(key) : undefined;

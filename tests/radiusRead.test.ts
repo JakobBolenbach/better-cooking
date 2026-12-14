@@ -1,6 +1,7 @@
 // The reading side of the radius search (#325): the session cache, the byte budget of a search, a cut Kaufland reading.
 import { describe, expect, it } from "vitest";
 import { FetchFailure, type Market } from "../src/chains/types";
+import type { Stop } from "../src/stops";
 import { CACHE_MS, RadiusCache, RadiusReader, type ReadContext } from "../src/radiusRead";
 import { TOTAL_BYTES } from "../src/radiusSearch";
 import { chainGet } from "../src/fetchChainRun";
@@ -92,6 +93,19 @@ describe("RadiusReader", () => {
     r.set("https://www.penny.de/*", new Error("offline"));
     await new RadiusReader(context).run();
     expect(r.calls.filter((u) => u.includes("penny.de"))).toHaveLength(1);
+  });
+  it("a list chain says which unplaced rows its whole list does not hold (#633)", async () => {
+    const row = (id: string): Stop => ({
+      chain: "Penny",
+      chainId: "penny",
+      name: "Penny",
+      address: "",
+      id,
+      use: "yes",
+    });
+    const { context } = ctx({ rows: [row("100001"), row("999999"), { ...row("100002"), lat: 50.9, lng: 6.9 }] });
+    const read = (await new RadiusReader(context).run()).get("penny")!;
+    expect(read.absent).toEqual(["999999"]);
   });
   it("a Kaufland reading cut by the request limit keeps what it has, asks only the rest next time and is not 'searched'", async () => {
     const { context, r } = ctx({ ticked: ["kaufland"] });

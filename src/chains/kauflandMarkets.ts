@@ -134,27 +134,32 @@ export async function listKauflandStores(get: Get): Promise<StoreSlug[]> {
 
 /**
  * The stores of these store files, one request each (a missing file is skipped). A refusal, no connection or a timeout throws; a limit or a
- * cancel ends the reading with what was read so far, and `cut` says so; `asked` are the files that were answered (found or missing).
+ * cancel ends the reading with what was read so far, and `cut` says so; `asked` are the files that were answered (found, missing or unreadable). `missing` are the files
+ * the site says are gone (404, 410: a closed store); `unreadable` are the others that gave no store (another status, or a page that does not parse).
  */
 export async function readKauflandStores(
   ids: readonly string[],
   get: Get,
-): Promise<{ markets: Market[]; cut: boolean; asked: string[] }> {
+): Promise<{ markets: Market[]; cut: boolean; asked: string[]; missing: string[]; unreadable: string[] }> {
   const markets: Market[] = [];
   const asked: string[] = [];
+  const missing: string[] = [];
+  const unreadable: string[] = [];
   for (const id of ids) {
     try {
       const res = await get(`${ORIGIN}${storePath(id)}`);
       asked.push(id);
       const market = res.status === 200 ? parseStore(res.text, id) : null;
       if (market) markets.push(market);
+      else if (res.status === 404 || res.status === 410) missing.push(id);
+      else unreadable.push(id);
     } catch (e) {
       if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled"))
-        return { markets, cut: true, asked };
+        return { markets, cut: true, asked, missing, unreadable };
       throw e;
     }
   }
-  return { markets, cut: false, asked };
+  return { markets, cut: false, asked, missing, unreadable };
 }
 
 /**

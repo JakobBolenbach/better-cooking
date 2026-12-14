@@ -17,7 +17,7 @@ import { mergeStore } from "./chains/lidlPayload";
 import { listLidlTowns, MAX_TOWN_PAGES, readLidlTown, type LidlTown } from "./chains/lidlMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
 import { RADIUS_CHAINS } from "./chains";
-import { FetchFailure, type ChainId, type Get, type Market } from "./chains/types";
+import { FetchFailure, PageChanged, type ChainId, type Get, type Market } from "./chains/types";
 import { pinOf } from "./geocode";
 import type { PriceGet } from "./priceFetch";
 import {
@@ -46,6 +46,10 @@ import type { Stop } from "./stops";
 
 /** What the session remembers of the lists, and for how long. */
 export const CACHE_MS = 30 * 60_000;
+
+/** The reading of the Kaufland store files is `changed` when at least this many, and this share of the asked ones, are unreadable. */
+const MIN_UNREADABLE = 3;
+const UNREADABLE_SHARE = 0.8;
 
 /**
  * The lists read in this session. In memory only; also the source of the offline fallback of the geocoding (src/geocode.ts `postcodeCentroid`).
@@ -207,7 +211,10 @@ export class RadiusReader {
     if (id === "kaufland") return this.kaufland();
     if (id === "globus") return this.globus();
     if (id === "lidl") return this.lidl();
-    return { markets: await this.list(id) };
+    const markets = await this.list(id);
+    // The list is the chain's whole list: a row of the note with an id that it does not hold is a store that is gone (#633).
+    const have = new Set(markets.map((m) => m.id));
+    return { markets, absent: unplacedRows(this.ctx.rows, id).flatMap((r) => (have.has(r.id!) ? [] : [r.id!])) };
   }
 
   private async aldiSued(): Promise<ChainRead> {
@@ -238,17 +245,26 @@ export class RadiusReader {
     if (fresh.length) {
       const got = await readKauflandStores(fresh, ctx.getFor("kaufland").get);
       cut = got.cut;
+      // Almost all files unreadable (a status or a page that is not a store) is a site that changed, not a list of closed stores.
+      if (got.unreadable.length >= MIN_UNREADABLE && got.unreadable.length >= got.asked.length * UNREADABLE_SHARE)
+        throw new PageChanged("the Kaufland store files cannot be read");
       const byId = new Map(got.markets.map((m) => [m.id, m]));
-      // After a cut the files not asked for yet stay unknown (asked for next time); the others are known, found or missing.
-      for (const id of got.asked) cache.setStore(id, byId.get(id) ?? null);
+      // After a cut the files not asked for yet stay unknown (asked for next time); the others are known: found, or missing (404, 410). An unreadable one stays unknown.
+      for (const id of got.asked) if (byId.has(id)) cache.setStore(id, byId.get(id)!);
+      for (const id of got.missing) cache.setStore(id, null);
     }
     const markets = wanted.map((id) => cache.store(id)).filter((m): m is Market => !!m);
+    // The sitemap lists every store file: an id of a row that is not in it is a store that is gone (#633).
+    const inMap = new Set(slugs.map((x) => x.id));
+    // A store file that was asked for and is missing or unusable (cache `null`) counts too; one not asked for yet (`undefined`) does not.
+    const absent = own.filter((id) => !inMap.has(id) || cache.store(id) === null);
     const hints: Hint[] = ["townsOnly"];
     if (capped) hints.push("capped");
     // A list of the index that failed leaves towns out: the result is cut (rows of earlier searches stay) and says why.
     if (first) hints.push("indexGaps");
     return {
       markets,
+      absent,
       ...(cut || first ? { cut: true } : {}),
       ...(first ? { cutReason: failReason(first) } : {}),
       hints,

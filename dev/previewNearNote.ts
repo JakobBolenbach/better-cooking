@@ -1,5 +1,5 @@
 // The Stores note of the preview for ?nahe=...: the example note plus a place, and for ?nahe=liste a stops table with made-up stores (?nahe=lidl: the same with the Lidl store switched on), one of them
-// outside the radius, one without a position and one switched off. Also the note language the preview writes in.
+// outside the radius, rows without a position for each reason line (no id, an id the search fills always or only inside the radius, REWE, Aldi Süd, a hand id; not the line "not found", the preview keeps no search state) and one switched off. Also the note language the preview writes in.
 import fixture from "bc-fixture";
 import type { NoteLang } from "../src/noteFormat";
 import { detectNoteLang, linesOf } from "../src/storesNote";
@@ -13,6 +13,13 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["Lidl", "Lidl Köln", "Beispielweg 1, 50667 Köln", "50.97010, 6.91330", "DE90100", "nein"],
   ["Kaufland", "Kaufland Köln Beispielweg", "Beispielweg 9, 51149 Köln", "50.80100, 7.19900", "DE5100", "ja"],
   ["Aldi Nord", "Aldi Nord", "", "", "", "ja"],
+  ["Kaufland", "Kaufland Hürth", "Beispielallee 3, 50354 Hürth", "", "DE5200", "ja"],
+  ["REWE", "REWE Köln Beispielplatz", "Beispielplatz 2, 50667 Köln", "", "4040001", "ja"],
+  ["Aldi Süd", "Aldi Süd Altbestand", "Beispielweg 7, 50667 Köln", "", "abc-12", "ja"],
+  ["Penny", "Penny Musterdorf", "Dorfstraße 4, 50999 Köln", "", "555200", "auto"],
+  ["Penny", "Penny ohne Nummer", "", "", "", "ja"],
+  ["EDEKA", "EDEKA ohne Nummer", "", "", "", "ja"],
+  ["Lidl", "Lidl Handeintrag", "Beispielweg 3, 50667 Köln", "", "hand:0123abcd", "ja"],
 ];
 const HEAD_DE = "| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |\n| --- | --- | --- | --- | --- | --- |";
 const HEAD_EN = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |";
