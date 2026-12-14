@@ -54,6 +54,8 @@ export interface Settings {
   shopExperimental: boolean;
   /** The one-time reset of the old hidden costs (2 EUR per store, 0.30 EUR per km) to 0 was done (ADR 0016, `migrateSettings`). A new installation starts with true; a data.json without the key is an older one. Seen on any device counts as done. */
   shopCostsReset: boolean;
+  /** The one-time set of a saved cost per km of 0 to the new default 0.30 EUR was done (ADR 0016, amendment of 14.12.2026, `migrateSettings`). A new installation starts with true. Seen on any device counts as done. */
+  shopKmCostBack: boolean;
   /** Path of the cards note (loyalty cards, ADR 0012); "" = "Kundenkarten.md" / "Loyalty cards.md" next to the shopping list. Synced like every note. */
   cardsNote: string;
   /** Folder of the receipt notes (ADR 0014, ADR 0015); "" = automatic (the layout's place, never written down). Only the move command or the user sets a path. */
@@ -130,6 +132,7 @@ export const DEFAULTS: Settings = {
   shopOldDays: DEFAULT_SHOP_SETTINGS.oldAfterDays,
   shopExperimental: false,
   shopCostsReset: true,
+  shopKmCostBack: true,
   storesNote: "",
   cardsNote: "",
   receiptsFolder: "",

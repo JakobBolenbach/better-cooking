@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopPlan, ShopStore } from "../src/shopPlan";
-import { planInput, runPlan } from "../src/shopPlanItems";
+import { planInput, runPlan, shopSettingsOf } from "../src/shopPlanItems";
+import { DEFAULTS } from "../src/settings";
 import { planView } from "../src/shopPlanView";
 import {
   estimatedIn,
@@ -241,7 +242,7 @@ describe("pickVariant", () => {
 });
 
 describe("the planner with a chosen number of stores", () => {
-  const settings = { maxStores: 3, minSaving: 0 };
+  const settings = { maxStores: 3, minSaving: 0, perKm: 0 };
   it("has the variants per store count and picks the cheapest one first", () => {
     const r = planShopping(items, stores, prices, req({ settings }));
     expect(r.byStoreCount.map((p) => p?.stores.length)).toEqual([1, 2, 3]);
@@ -275,10 +276,27 @@ describe("the planner with a chosen number of stores", () => {
   });
 });
 
+describe("the default cost per km (ADR 0016, amendment of 14.12.2026)", () => {
+  // The near store a sells both at 1.00; the far store f (50 km) is 0.10 cheaper for y.
+  const two = [item("x"), item("y")];
+  const rows = [price("x", "a", 1), price("y", "a", 1), price("y", "f", 0.9)];
+  const shops = [store("a", 2), store("f", 50)];
+  const defaults = { ...shopSettingsOf(DEFAULTS), minSaving: 0 };
+  it("a far store that saves a few cents does not win, and the variant with more stores is not shown", () => {
+    const r = planShopping(two, shops, rows, req({ settings: defaults }));
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a"]);
+    expect(variantList(r.byStoreCount).map((x) => x.stores)).toEqual([1]);
+  });
+  it("with 0 EUR per km the same far store wins by price alone", () => {
+    const r = planShopping(two, shops, rows, req({ settings: { ...defaults, perKm: 0 } }));
+    expect(r.best?.stores.map((s) => s.id)).toEqual(["a", "f"]);
+  });
+});
+
 describe("an estimate never makes a store or a variant look cheaper than a real price (ADR 0016, choice 6)", () => {
   const two = [item("butter"), item("milk")];
   const shops = [store("x", 2), store("y", 3)];
-  const settings = { maxStores: 2, minSaving: 0 };
+  const settings = { maxStores: 2, minSaving: 0, perKm: 0 };
   const estimate = (i: number) => [1.79, 1.5][i];
   it("counts what a variant cannot buy at the cheapest real price of any store, not at the estimate: X has the butter for 3,00, Y only the milk for 1,00", () => {
     const rows = [price("butter", "x", 3), price("milk", "y", 1)];
@@ -367,7 +385,7 @@ describe("an estimate never makes a store or a variant look cheaper than a real 
       { ...price("milk", "y", 1.5), substitute: true } as PriceRow,
       price("milk", "z", 1),
     ];
-    const r = planShopping(two, [...shops, store("z", 4)], rows, req({ settings: { maxStores: 3 } }));
+    const r = planShopping(two, [...shops, store("z", 4)], rows, req({ settings: { maxStores: 3, perKm: 0 } }));
     const list = variantList(r.byStoreCount);
     expect(list.at(-1)?.plan.stores.map((s) => s.id)).toContain("z");
     expect(list.at(-1)?.covers).toBe(1);
@@ -424,7 +442,7 @@ describe("the variants in the view of the plan", () => {
     const r = {
       today: TODAY,
       mode: "atMost" as const,
-      settings: { maxStores: 3, minSaving: 0 },
+      settings: { maxStores: 3, minSaving: 0, perKm: 0 },
       ...(storeCount ? { storeCount } : {}),
     };
     return planView(runPlan(input, r), input, r)!;
