@@ -96,6 +96,11 @@ export const nearDe = {
   nearLidlRegion:
     "Die Region der Lidl-Filiale ist unbekannt, deshalb gilt der nationale Prospekt. Liegt die Filiale in deinem Umkreis, führe „{search}“ mit Lidl noch einmal aus: Danach gilt der Prospekt der Region dieser Filiale.",
   nearNotOnRoute: "nicht auf der Route",
+  nearReasonNoPosition:
+    "Keine Position. Tippe auf „{search}“, trage die Filiale neu ein oder entferne die Zeile in der Notiz.",
+  nearReasonSearchFills: "Noch keine Position. „{search}“ holt sie.",
+  nearReasonNoSource: "Diese Kette liefert keine Position. Die Route rechnet ohne diesen Laden.",
+  nearReasonNotFound: "Bei der letzten Suche nicht gefunden (geschlossen oder außerhalb des Umkreises?).",
   nearOutside: "außerhalb des Umkreises",
   nearUse: "nutzen",
   nearUseYes: "ja",

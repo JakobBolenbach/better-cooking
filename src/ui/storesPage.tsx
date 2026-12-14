@@ -141,6 +141,7 @@ export function StoresPage(p: {
           text={p.text}
           catalogs={p.catalogs}
           foundRegions={(text) => p.prices?.foundRegions?.(text) ?? {}}
+          searches={(text) => p.prices?.searches?.(text) ?? {}}
           onEdit={p.onEdit}
           focus={ui.nearFocus}
           onFocused={() => ui.setNearFocus(false)}

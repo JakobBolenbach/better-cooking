@@ -95,6 +95,10 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearLidlRegion:
     "The region of the Lidl store is unknown, so the national flyer is used. If the store is in your radius, run “{search}” again with Lidl ticked: the flyer of this store’s region is read from then on.",
   nearNotOnRoute: "not on the route",
+  nearReasonNoPosition: "No position. Tap “{search}”, enter the store again or remove the row in the note.",
+  nearReasonSearchFills: "No position yet. “{search}” gets it.",
+  nearReasonNoSource: "This chain gives no position. The route is worked out without this store.",
+  nearReasonNotFound: "Not found in the last search (closed, or outside the radius?).",
   nearOutside: "outside the radius",
   nearUse: "use",
   nearUseYes: "yes",

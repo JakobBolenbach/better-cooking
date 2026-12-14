@@ -15,7 +15,9 @@ import {
   type StopGroup,
   type StopItem,
 } from "../nearView";
+import type { SearchState } from "../searchState";
 import type { StopUse } from "../stops";
+import { stopReason } from "../stopReason";
 import { StoreMap } from "./storeMap";
 import type { NearEdit } from "./useNearEdit";
 
@@ -54,8 +56,15 @@ function UseToggle(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use
 const km = (n: number): string =>
   n.toLocaleString(language() === "de" ? "de-DE" : "en-GB", { maximumFractionDigits: 1 });
 
-function StopRow(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: StopUse) => void }) {
+function StopRow(p: {
+  item: StopItem;
+  busy: boolean;
+  searches: Readonly<Record<string, SearchState>>;
+  onUse: (it: StopItem, use: StopUse) => void;
+}) {
   const { item } = p;
+  // Only a row of the table: a store section of the beta is not edited here, so "enter it again" does not fit it.
+  const reason = item.row && item.notOnRoute ? stopReason(item, p.searches) : undefined;
   return (
     <li class="rz-near-stop" data-stop-use={item.use}>
       <div class="rz-near-stop-text">
@@ -66,6 +75,11 @@ function StopRow(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: 
           {item.notOnRoute && <span class="rz-near-marke">{tr("nearNotOnRoute")}</span>}
           {item.outside && <span class="rz-near-marke rz-near-marke-warn">{tr("nearOutside")}</span>}
         </span>
+        {reason && (
+          <span class="rz-leise" data-stop-reason={reason}>
+            {tr(reason, { search: tr("nearSearch") })}
+          </span>
+        )}
       </div>
       {item.row ? (
         <UseToggle item={item} busy={p.busy} onUse={p.onUse} />
@@ -121,6 +135,8 @@ export function NearStops(p: {
   groups: readonly StopGroup[];
   home?: LatLng;
   radius: number;
+  /** The answers of the last store search for this place and radius (src/searchState.ts): "not found" needs one. Unset: none. */
+  searches?: Readonly<Record<string, SearchState>>;
   /** The edits of the page: one at a time, what did not write is said. */
   edit: NearEdit;
   /** A Lidl stop in use has no known offer region: one line under the Lidl stops says the national flyer is used (#402). */
@@ -162,7 +178,7 @@ export function NearStops(p: {
           )}
           <ul class="rz-near-liste">
             {g.items.map((it) => (
-              <StopRow key={it.key} item={it} busy={edit.busy} onUse={write} />
+              <StopRow key={it.key} item={it} busy={edit.busy} searches={p.searches ?? {}} onUse={write} />
             ))}
           </ul>
         </section>
