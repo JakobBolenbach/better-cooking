@@ -100,15 +100,17 @@ export function kauflandCandidates(
 export const LIDL_REACH_KM = 22;
 
 /**
- * The Lidl town pages to read: for each town of the index (nearest first) the sitemap slug that is exactly its name ("Köln" is `koeln`), each slug once,
- * at most `cap` (three towns, two requests each, ADR D5). A town without a page of its own of that name is skipped, never guessed by a prefix.
- * `more` says that further towns of the index had a page and were left out.
+ * The Lidl towns to read: for each town of the index (nearest first) the sitemap slug that is exactly its name ("Köln" is `koeln`), each slug once.
+ * The budget `cap` counts pages (three, ADR D5, two requests each): `pagesOf(slug)` is what a town costs (a town page one, a town with only street pages one per
+ * street). A town is taken while pages are left, so the last one may be read only in part (`pages` says how many of it). A town without a page of its
+ * own of that name is skipped, never guessed by a prefix. `more` says that pages of the index's towns were left out.
  */
 export function lidlTownSlugs(
   slugs: readonly string[],
   towns: readonly IndexTown[],
   cap = MAX_TOWN_PAGES,
-): { picked: string[]; more: boolean } {
+  pagesOf: (slug: string) => number = () => 1,
+): { picked: { slug: string; pages: number }[]; more: boolean } {
   // Compared folded on both sides ("Köln" and `koeln`, "Mülheim" and `muelheim` are the same town: `foldName` writes umlauts one way).
   const folded = (text: string): string =>
     foldName(text.replace(/-/g, " "))
@@ -118,17 +120,21 @@ export function lidlTownSlugs(
       .join("-");
   const bySlug = new Map<string, string>();
   for (const slug of slugs) if (!bySlug.has(folded(slug))) bySlug.set(folded(slug), slug);
-  const picked: string[] = [];
+  const picked: { slug: string; pages: number }[] = [];
+  let left = cap;
   let more = false;
   for (const t of towns) {
     // The town as the list wrote it ("Köln-Ostheim" is `koeln-ostheim`, rarely a page), then its head without district ("Köln" is `koeln`): exact both, never a prefix.
     const slug = bySlug.get(folded(t.town)) ?? bySlug.get(folded(townKey(t.town)));
-    if (!slug || picked.includes(slug)) continue;
-    if (picked.length >= cap) {
+    if (!slug || picked.some((p) => p.slug === slug)) continue;
+    if (left <= 0) {
       more = true;
       break;
     }
-    picked.push(slug);
+    const pages = Math.max(1, pagesOf(slug));
+    picked.push({ slug, pages: Math.min(pages, left) });
+    if (pages > left) more = true;
+    left -= Math.min(pages, left);
   }
   return { picked, more };
 }
@@ -199,7 +205,7 @@ export function foundStop(m: Market & { lat: number; lon: number }, chainName: s
 }
 
 /** Why a chain's search failed. */
-export type FailReason = "blocked" | "changed" | "offline" | "timeout" | "limit" | "cancelled" | "error";
+export type FailReason = "blocked" | "changed" | "offline" | "server" | "timeout" | "limit" | "cancelled" | "error";
 
 export function failReason(e: unknown): FailReason {
   if (e instanceof PageChanged) return "changed";

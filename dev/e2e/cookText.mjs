@@ -1,6 +1,6 @@
 // "What can I cook?" (#600): a chip taken away with its cross also leaves the text where an entry of its own reads as the
 // name (a typed plural and a singular are the same ingredient), the line structure stays, and typing the name again gives
-// the chip again. Runs on the shot of the page "what-to-cook". (The e2e vault has no AI, so only the plugin's own chips.)
+// the chip again, also inside a sentence (#609). Runs on the shot of the page "what-to-cook". (The e2e vault has no AI, so only the plugin's own chips.)
 
 /** Waits until the text of the field is `want`; a clear message if it never is. */
 async function fieldIs(page, view, want, what) {
@@ -38,5 +38,20 @@ export async function checkCookChipText({ page, shot, view }) {
   await chipsAre(page, view, 4, "of two lines");
   await chip("Tomaten").locator("button").click();
   await fieldIs(page, view, "Paprika\nEier", "after the cross in the middle of a line");
+  // A name typed again inside a sentence comes back (#609); the names taken away are listed with a button each.
+  const removed = page.locator(`${view} .rz-da-entfernt`);
+  await field.fill("Pilze, Tomaten");
+  await chip("Pilze").locator("button").click();
+  await fieldIs(page, view, "Tomaten", "after the cross on Pilze");
+  await removed.waitFor({ timeout: 5000 });
+  await shot("what-to-cook-removed-line");
+  await field.fill("Tomaten und Pilze");
+  await removed.waitFor({ state: "detached", timeout: 5000 });
+  await chipsAre(page, view, 2, "after typing the name in a sentence");
+  await chip("Pilze").locator("button").click();
+  await removed.waitFor({ timeout: 5000 });
+  await removed.locator("button").click();
+  await removed.waitFor({ state: "detached", timeout: 5000 });
+  await chipsAre(page, view, 2, "after the button brought the name back");
   await field.fill("");
 }

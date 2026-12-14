@@ -13,7 +13,8 @@ import { listAldiNordStores } from "./chains/aldiNordStores";
 import { listFristoMarkets } from "./chains/fristoMarkets";
 import { listGlobusMarkets } from "./chains/globusMarkets";
 import { listKauflandStores, readKauflandStores } from "./chains/kauflandMarkets";
-import { listLidlTowns, readLidlTown } from "./chains/lidlMarkets";
+import { mergeStore } from "./chains/lidlPayload";
+import { listLidlTowns, MAX_TOWN_PAGES, readLidlTown, type LidlTown } from "./chains/lidlMarkets";
 import type { StoreSlug } from "./chains/kauflandMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
 import { RADIUS_CHAINS } from "./chains";
@@ -53,7 +54,7 @@ export class RadiusCache {
   private lists = new Map<string, { at: number; markets: Market[] }>();
   private slugs: { at: number; stores: StoreSlug[] } | undefined;
   private stores = new Map<string, { at: number; market: Market | null }>();
-  private towns: { at: number; slugs: string[] } | undefined;
+  private towns: { at: number; towns: LidlTown[] } | undefined;
   private townStores = new Map<string, { at: number; markets: Market[] }>();
   private pins = new Map<string, { at: number; pin: LatLng | null }>();
 
@@ -82,11 +83,11 @@ export class RadiusCache {
   setStore(id: string, market: Market | null): void {
     this.stores.set(id, { at: this.now(), market });
   }
-  lidlTowns(): string[] | undefined {
-    return this.towns && this.fresh(this.towns.at) ? this.towns.slugs : undefined;
+  lidlTowns(): LidlTown[] | undefined {
+    return this.towns && this.fresh(this.towns.at) ? this.towns.towns : undefined;
   }
-  setLidlTowns(slugs: string[]): void {
-    this.towns = { at: this.now(), slugs };
+  setLidlTowns(towns: LidlTown[]): void {
+    this.towns = { at: this.now(), towns };
   }
   /** The stores of a Lidl town's payload (those with a place and those without). */
   lidlTown(slug: string): Market[] | undefined {
@@ -248,7 +249,7 @@ export class RadiusReader {
   }
 
   /**
-   * Lidl (ADR D5): the town pages of the three nearest towns of the index that have a page of their own (two requests each), the stores of their
+   * Lidl (ADR D5): the pages of the three nearest towns of the index that are in the sitemap (two requests per page: the town page, or for a town without one each of its street pages), the stores of their
    * payloads that have a place. The stores of nearby towns that a payload lists carry no coordinates and are not placed; their towns are read when
    * they are in the index. So only towns with known coordinates are searched, and at most three.
    */
@@ -256,21 +257,30 @@ export class RadiusReader {
     const { lists, first } = await this.indexLists();
     if (!lists.length) throw first;
     const ctx = this.ctx;
-    let slugs = ctx.cache.lidlTowns();
-    if (!slugs) {
+    let towns = ctx.cache.lidlTowns();
+    if (!towns) {
       if (ctx.bytes() >= TOTAL_BYTES) throw new FetchFailure("limit", "the search's byte budget is spent");
-      slugs = await listLidlTowns(ctx.getFor("lidl").get);
-      ctx.cache.setLidlTowns(slugs);
+      towns = await listLidlTowns(ctx.getFor("lidl").get);
+      ctx.cache.setLidlTowns(towns);
     }
-    const { picked, more } = lidlTownSlugs(slugs, townIndex(lists, ctx.home, ctx.radius));
+    const bySlug = new Map(towns.map((t) => [t.slug, t]));
+    const { picked, more } = lidlTownSlugs(
+      [...bySlug.keys()],
+      townIndex(lists, ctx.home, ctx.radius),
+      MAX_TOWN_PAGES,
+      (slug) => bySlug.get(slug)?.pages.length ?? 1,
+    );
     const markets = new Map<string, Market>();
     let cut = false;
-    for (const slug of picked) {
+    // A town taken from the cache still counts against the page budget (picked before reading): on purpose, to stay conservative.
+    for (const { slug, pages } of picked) {
+      const t = bySlug.get(slug)!;
       let town = ctx.cache.lidlTown(slug);
       if (!town) {
         try {
-          town = (await readLidlTown(slug, ctx.getFor("lidl").get)) ?? [];
-          ctx.cache.setLidlTown(slug, town);
+          town = (await readLidlTown(t, ctx.getFor("lidl").get, pages)) ?? [];
+          // A town read only in part (the page budget ended inside it) is not remembered as the town.
+          if (pages >= t.pages.length) ctx.cache.setLidlTown(slug, town);
         } catch (e) {
           if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled")) {
             cut = true;
@@ -279,7 +289,7 @@ export class RadiusReader {
           throw e;
         }
       }
-      for (const m of town) if (!markets.has(m.id)) markets.set(m.id, m);
+      for (const m of town) mergeStore(markets, m);
     }
     const hints: Hint[] = ["townsOnly"];
     if (more) hints.push("capped");

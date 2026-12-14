@@ -27,6 +27,7 @@ export function pickSays(spec: PickSpec, status: SearchStatus, skipped = 0): Key
     blocked: "nearFailBlocked",
     changed: "nearFailChanged",
     offline: "nearFailOffline",
+    server: "nearFailServer",
     error: "nearFailError",
     cancelled: "nearStatusBusy",
     ambiguous: k.needZip,

@@ -279,7 +279,7 @@ function failureOutcome(run: Run, e: unknown): ChainOutcome {
   // A timeout, no connection or an oversized answer on one product page keeps what was read (the sitemap and refusals do not).
   const onProductPage =
     e instanceof FetchFailure && urls[urls.length - 1] !== `${run.site.origin}${run.site.sitemapPath}`;
-  const soft = e instanceof FetchFailure && ["timeout", "offline", "tooLarge"].includes(e.kind);
+  const soft = e instanceof FetchFailure && ["timeout", "offline", "server", "tooLarge"].includes(e.kind);
   if (soft && onProductPage && (products.length || misses.length))
     return {
       status: "partial",

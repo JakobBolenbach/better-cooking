@@ -54,7 +54,7 @@ import { SetupService } from "./setupService";
 import { isNewInstall, newInstallMemory } from "./installState";
 import { LOCAL_KEYS } from "./localKeys";
 import { RELEASES } from "./strings/whatsNew";
-import { localStore, type LocalStore } from "./localStore";
+import { localStore, watched, type LocalStore } from "./localStore";
 import { ReceiptHistoryService } from "./receiptHistoryService";
 import { ReceiptsService } from "./receiptsService";
 import { receiptVision } from "./receiptVision";
@@ -67,6 +67,8 @@ export default class BetterCookingPlugin extends Plugin {
   lists = new ListNotes(this);
   /** The fetched-prices notes of the stores (ADR 0012, src/priceCatalogService.ts). */
   priceCatalogs = new PriceCatalogs({ app: this.app, noteLang: () => this.noteLang(), lists: this.lists });
+  /** The answer of the last radius search per chain, kept on this device for the plan (src/searchState.ts). */
+  readonly searchState = watched(localStore(this.app, LOCAL_KEYS.searchState));
   /** Markets whose region a search or a fetch read from a chain's list (on this device, local storage). */
   private regions = new RegionConfirmations(localStore(this.app, LOCAL_KEYS.regionConfirmed));
   /** Only one of the price fetch and the store search sends requests at a time. */
@@ -88,12 +90,11 @@ export default class BetterCookingPlugin extends Plugin {
     reference: () => this.settings.shopReference,
     shopSettings: () => shopSettingsOf(this.settings),
     searchRecord: () => this.searchState.load(),
+    searchWatch: this.searchState,
     mobile: Platform.isMobile,
     moveOpen: () => !!this.settings.moveUnfinished,
     say: () => void new Notice(tr("moveUnfinished")),
   });
-  /** The answer of the last radius search per chain, kept on this device for the plan (src/searchState.ts). */
-  readonly searchState = localStore(this.app, LOCAL_KEYS.searchState);
   /** The one-time switch to prices per chain (ADR 0012 D15, src/migrateService.ts): the plan for the banner, and the run on the user's tap. */
   migration = new Migration({
     app: this.app,

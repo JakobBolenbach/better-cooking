@@ -132,13 +132,15 @@ export function barModel(
       (text && read && isCatalogText(text) ? model.damaged : model.missing).push(t.name);
       continue;
     }
-    const header = read.catalog.header;
-    // The pause of the current market only (a note of another market is not this chain's state).
-    const until = pausedUntil(currentCatalog(text ?? "", t.chain, t.market)?.header, today);
+    // The state of the current market only (a note of another market is not this chain's state), as `planStore` reads it.
+    const here = currentCatalog(text ?? "", t.chain, t.market)?.header;
+    const until = pausedUntil(here, today);
     if (until) model.paused.push({ name: t.name, until });
-    if (offersFresh(header, today)) continue;
-    const since = newWeekSince(header, today);
-    if (header.week && since) model.stale ??= { week: header.week, since };
+    // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
+    // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
+    if (t.chain.noOffers === true || offersFresh(here, today)) continue;
+    const since = newWeekSince(here, today);
+    if (here?.week && since) model.stale ??= { week: here.week, since };
     else if (!model.stale) model.staleNoWeek = true;
   }
   // One button at most: "read again" and the line wait for a flyer that is due.

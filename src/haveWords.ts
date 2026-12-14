@@ -32,6 +32,9 @@ export const TRAILING = folded([
   "again",
 ]);
 
+/** Words that may start a further statement ("außerdem", "besides", "dann"); `cutFurther` cuts at them only between two plain pieces. */
+export const FURTHER = "außerdem|ausserdem|zudem|zusätzlich|zusaetzlich|weiterhin|dann|then|besides|as\\s+well\\s+as";
+
 /** Words of a sentence about the speaker, not about food: pronouns, verbs, small words. */
 export const SENTENCE = folded(
   ["ich", "wir", "du", "hab", "habe", "haben", "hatte", "hätte", "hatten", "noch", "da", "hier", "dazu", "daheim"],
@@ -53,7 +56,30 @@ export const SENTENCE = folded(
     "grad",
     "jetzt",
   ],
-  ["aktuell", "momentan", "auch", "außerdem", "dann", "also", "ähm", "äh", "halt", "eben", "mal", "bitte", "kann"],
+  [
+    "aktuell",
+    "momentan",
+    "auch",
+    "außerdem",
+    "ausserdem",
+    "zudem",
+    "zusätzlich",
+    "zusaetzlich",
+    "ebenso",
+    "genauso",
+    "ebenfalls",
+    "weiterhin",
+    "besides",
+    "dann",
+    "also",
+    "ähm",
+    "äh",
+    "halt",
+    "eben",
+    "mal",
+    "bitte",
+    "kann",
+  ],
   ["rezept", "rezepte", "idee", "ideen", "vorschlag", "heute", "abend", "mittag", "nur", "sonst", "soll", "up"],
   ["vielleicht", "eigentlich", "ja", "genau", "ok", "okay", "so", "was", "irgendwas", "zuhause", "kühlschrank"],
   ["i", "ive", "im", "we", "you", "have", "has", "had", "got", "still", "left", "leftover", "leftovers", "remaining"],
@@ -131,6 +157,8 @@ export const MUCH = folded(["viel", "viele", "much", "many", "mehr", "lot", "lot
 export const QUESTION = /\b(?:was\s+(?:kann|könnte|soll)\s+ich|what\s+(?:can|could|should)\s+i)\b/iu;
 export const WITH_WORD = /\s(?:mit|with)\s/iu;
 
+/** The markers that say something is not there or not wanted: a text with one is never read as a loose run. */
+export const NEGATING = new Set([...NEGATORS, ...AFTER, ...AFTER_END, ...MISSING, ...NEED, ...WITHOUT]);
 /** Everything that decides a piece and is no part of a name. */
 export const MARKERS = new Set([...WANT, ...NEED, ...NEGATORS, ...AFTER, ...AFTER_END, ...MISSING, ...WITHOUT]);
 
@@ -166,6 +194,8 @@ export const NO_ITEM =
 export const MUST_GO =
   /\b(?:muss|müssen|must|(?:has|have|needs?)\s+to)\s+(?:weg|(?:verbraucht|aufgebraucht|gegessen)\s+werden|(?:be\s+)?(?:used|eaten)(?:\s+up)?|use\s+(?:it\s+|them\s+)?up|go)\b/giu;
 export const RAN_OUT = /\b(?:ran|run|running|are|is|am|i['’]?m|we['’]?re|have|has|had)\s+out\s+of\b/giu;
+/** "Eier habe ich ebenso wenig wie Milch", "Eier habe ich genauso wenig": a negation, "not"; not "genauso wenig Zucker wie Salz". */
+export const AS_LITTLE = /\b(?:(?:ebenso|genauso|ebenfalls)\s+wenig|ebensowenig)(?=\s+wie\b|\s*(?:[,;.!?]|$))/giu;
 export const GET_MORE = /\b(?:get|pick\s+up|grab)\s+more\b/giu;
 /** Abbreviations with a period: it ends no sentence ("2 EL. Mehl", "3 Stk. Eier", "ca. 500 g", "gestr. TL"). */
 export const ABBREVIATION = new RegExp(
@@ -174,12 +204,22 @@ export const ABBREVIATION = new RegExp(
 );
 export const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
 
+/** The words that join with "und"-like meaning: they add to a list ("Eier und Butter"), unlike a comma. */
+const ADD_WORDS = "und|and|sowie|plus";
+/** The base join words; `JOIN`, `HAS_JOIN` and `ADDS_LEAD` are made from them. */
+const JOIN_WORDS = `${ADD_WORDS}|oder|or`;
 /** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or". */
-export const JOIN = /(\s*[,;&+/]\s*|\s+(?:und|and|sowie|plus|oder|or|dann|then)\s+)/iu;
+export const JOIN = new RegExp(`(\\s*[,;&+/]\\s*|\\s+(?:${JOIN_WORDS})\\s+)`, "iu");
+/** The same words for a quick test: does a text have a separator of its own (`isLoose`)? */
+export const HAS_JOIN = new RegExp(`[,;&+/\\n]|\\s(?:${JOIN_WORDS}|${FURTHER})\\s`, "iu");
 /** The joins that add to a list ("Eier und Butter"), unlike a comma, which may start a new subject. */
-export const ADDS = new Set(["&", "+", "und", "and", "sowie", "plus"]);
+export const ADDS = new Set(["&", "+", ...ADD_WORDS.split("|")]);
 /** A piece that starts with such a join: the join stood after a comma ("Eier, Milch, und Butter"). */
-export const ADDS_LEAD = /^(?:und|and|sowie|plus)\s+/iu;
+export const ADDS_LEAD = new RegExp(`^(?:${ADD_WORDS})\\s+`, "iu");
+/** Marks a place phrase that stood between two words; a no-break space, so word patterns see it as a space. */
+export const PLACE_MARK = "\u00a0";
+/** Words and the place mark that may start a further statement; see `cutFurther` in src/haveName.ts. */
+export const FURTHER_CUT = new RegExp(`(?:(?:^|\\s)\\s*(?:${FURTHER}|${PLACE_MARK}))+(?=\\s|$)`, "iu");
 /** What ends a clause, and with it a negation. */
 export const RESET =
   /\s+(?:aber|but|jedoch|however|sondern|dafür|nur|only|instead|stattdessen|though|although|obwohl)\s+/iu;

@@ -164,6 +164,8 @@ describe("failReason", () => {
     expect(failReason(new FetchFailure("tooLarge", "x"))).toBe("changed");
     expect(failReason(new FetchFailure("refused", "x"))).toBe("error");
     expect(failReason(new FetchFailure("blocked", "x"))).toBe("blocked");
+    expect(failReason(new FetchFailure("server", "x"))).toBe("server");
+    expect(failReason(new FetchFailure("offline", "x"))).toBe("offline");
     expect(failReason(new FetchFailure("timeout", "x"))).toBe("timeout");
     expect(failReason(new FetchFailure("cancelled", "x"))).toBe("cancelled");
     expect(failReason(new Error("bug"))).toBe("error");
@@ -359,16 +361,33 @@ describe("buildOutcome", () => {
 describe("lidlTownSlugs", () => {
   const slugs = ["koeln", "koeln-ostheim", "bergisch-gladbach", "muelheim-an-der-ruhr", "hamburg"];
   const t = (town: string, km = 1) => ({ town, km });
-  it("takes the town page of the exact name, folded (umlauts, hyphens), each once, at most the cap, and says when more were left out", () => {
-    expect(lidlTownSlugs(slugs, [t("Köln"), t("Bergisch Gladbach"), t("Hamburg")], 2)).toEqual({
-      picked: ["koeln", "bergisch-gladbach"],
+  const slugsOf = (r: ReturnType<typeof lidlTownSlugs>): string[] => r.picked.map((p) => p.slug);
+  it("counts pages, not towns: a town with two street pages takes two of the three, the next town the third, and more is true (#618)", () => {
+    const pagesOf = (slug: string): number => (slug === "koeln" ? 2 : 1);
+    const r = lidlTownSlugs(slugs, [t("Köln"), t("Bergisch Gladbach"), t("Hamburg")], 3, pagesOf);
+    expect(r).toEqual({
+      picked: [
+        { slug: "koeln", pages: 2 },
+        { slug: "bergisch-gladbach", pages: 1 },
+      ],
       more: true,
     });
-    expect(lidlTownSlugs(slugs, [t("Mülheim an der Ruhr")], 3).picked).toEqual(["muelheim-an-der-ruhr"]);
+    const cut = lidlTownSlugs(slugs, [t("Köln"), t("Hamburg")], 3, () => 5);
+    expect(cut).toEqual({ picked: [{ slug: "koeln", pages: 3 }], more: true });
+  });
+  it("takes the town page of the exact name, folded (umlauts, hyphens), each once, at most the cap, and says when more were left out", () => {
+    expect(lidlTownSlugs(slugs, [t("Köln"), t("Bergisch Gladbach"), t("Hamburg")], 2)).toEqual({
+      picked: [
+        { slug: "koeln", pages: 1 },
+        { slug: "bergisch-gladbach", pages: 1 },
+      ],
+      more: true,
+    });
+    expect(slugsOf(lidlTownSlugs(slugs, [t("Mülheim an der Ruhr")], 3))).toEqual(["muelheim-an-der-ruhr"]);
   });
   it("a town the list wrote with its district falls back to its head ('Köln-Ostheim' has a page, 'Köln-Porz' gives 'koeln'), never a prefix guess", () => {
-    expect(lidlTownSlugs(slugs, [t("Köln-Ostheim")]).picked).toEqual(["koeln-ostheim"]);
-    expect(lidlTownSlugs(slugs, [t("Köln-Porz"), t("Köln")]).picked).toEqual(["koeln"]);
-    expect(lidlTownSlugs(slugs, [t("Berg")]).picked).toEqual([]);
+    expect(slugsOf(lidlTownSlugs(slugs, [t("Köln-Ostheim")]))).toEqual(["koeln-ostheim"]);
+    expect(slugsOf(lidlTownSlugs(slugs, [t("Köln-Porz"), t("Köln")]))).toEqual(["koeln"]);
+    expect(slugsOf(lidlTownSlugs(slugs, [t("Berg")]))).toEqual([]);
   });
 });

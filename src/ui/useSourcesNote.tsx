@@ -10,6 +10,7 @@ import type { PlanInput } from "../shopPlanItems";
 import { pageSources, refStep, type ReferenceFlags } from "../shopPlanMissing";
 import type { SourcesView } from "../shopPlanView";
 import { SourcesNote } from "./shopPlanSources";
+import { useSearchVersion } from "./useSearchVersion";
 
 /** What the hook needs of the page. */
 export interface SourcesKit {
@@ -53,6 +54,8 @@ export function useSourcesNote(
     (hint === "notFetched" ||
       hint === "paused" ||
       !!sources?.chains.some((c) => (c.noNote || c.damaged) && (c.fetch === "ready" || c.fetch === "large")));
+  // The answers of the store searches live on the device: a search that changes one (the Stores note stays) works the model out again.
+  const searched = useSearchVersion(prices);
   const bar = useMemo(
     () =>
       needsBar
@@ -65,7 +68,7 @@ export function useSourcesNote(
             prices?.foundRegions?.(k.stores),
           )
         : undefined,
-    [needsBar, prices, k.stores, k.catalogs, k.today],
+    [needsBar, prices, k.stores, k.catalogs, k.today, searched],
   );
   const step = useMemo(
     () =>

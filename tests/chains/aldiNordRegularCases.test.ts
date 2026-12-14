@@ -116,7 +116,7 @@ describe("fetchAldiRegular, pages that do not fit or cannot be read", () => {
   });
 
   it("keeps the rows read so far when a product page times out, is offline or is too large, or on limit and cancel", async () => {
-    for (const kind of ["timeout", "offline", "tooLarge", "limit", "cancelled"] as const) {
+    for (const kind of ["timeout", "offline", "server", "tooLarge", "limit", "cancelled"] as const) {
       const { get } = fakeGet({
         [SITEMAP_PATH]: SITE,
         "/produkt/butter-21.html": productPage({ id: "21", name: "Butter", price: 2.19 }),

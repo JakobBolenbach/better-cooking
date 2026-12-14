@@ -241,8 +241,8 @@ describe("fetchGlobusRegular", () => {
     expect(out).toMatchObject({ status: "blocked", products: [] });
   });
 
-  it("keeps the rows read so far when one search times out, loses the connection or is too large (partial)", async () => {
-    for (const kind of ["timeout", "offline", "tooLarge"] as const) {
+  it("keeps the rows read so far when one search times out, loses the connection, gets a server error or is too large (partial)", async () => {
+    for (const kind of ["timeout", "offline", "server", "tooLarge"] as const) {
       const { get } = fakeGet({ [url("Butter")]: BUTTER, [url("Mehl")]: new FetchFailure(kind, "x") }, BASE);
       const out = await fetchGlobusRegular(MARKET, [want("a", "Butter"), want("b", "Mehl")], get, TODAY, COVER);
       expect(out.status).toBe("partial");
