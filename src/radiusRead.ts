@@ -118,6 +118,8 @@ export interface ReadContext {
   ticked: readonly ChainId[];
   /** The stops of the note, for the pins of Globus stores that are in the table already. */
   known: readonly Stop[];
+  /** The rows of the stops table (not those of an earlier beta's sections): the rows without coordinates are read through the chain's own source (#625). */
+  rows: readonly Stop[];
   /** The guarded fetch of a chain's hosts, made once per run. */
   getFor(id: ChainId): PriceGet;
   /**
@@ -228,7 +230,7 @@ export class RadiusReader {
     }
     const towns = townIndex(lists, ctx.home, ctx.radius + KAUFLAND_REACH_KM);
     // Rows of the note with an id but no coordinates come first (#625), at most MAX_OWN_KAUFLAND of the files: read by id, whatever town they are in.
-    const own = unplacedRows(ctx.known, "kaufland").map((r) => r.id!);
+    const own = unplacedRows(ctx.rows, "kaufland").map((r) => r.id!);
     const all = kauflandCandidates(slugs, towns, Infinity);
     const { ids: wanted, capped } = kauflandFiles(own, all, MAX_KAUFLAND_FILES, new Set(slugs.map((x) => x.id)));
     const fresh = wanted.filter((id) => cache.store(id) === undefined);
@@ -270,10 +272,10 @@ export class RadiusReader {
     }
     const bySlug = new Map(towns.map((t) => [t.slug, t]));
     const pagesOf = (slug: string): number => bySlug.get(slug)?.pages.length ?? 1;
-    // The town of a row without coordinates (#625) takes at most one of the pages; the towns near the user get the rest (a town both ways counts twice: conservative).
+    // The town of a row without coordinates (#625) takes at most one of the pages; the towns near the user get the rest (a town that is both is read once, at the cost of the own page).
     const own = lidlTownSlugs(
       [...bySlug.keys()],
-      ownTowns(unplacedRows(ctx.known, "lidl")),
+      ownTowns(unplacedRows(ctx.rows, "lidl")),
       MAX_OWN_LIDL_PAGES,
       pagesOf,
     );
@@ -283,9 +285,11 @@ export class RadiusReader {
       townIndex(lists, ctx.home, ctx.radius),
       MAX_TOWN_PAGES - spent,
       pagesOf,
+      own.picked.map((p) => p.slug),
     );
-    const picked = [...own.picked, ...near.picked.filter((n) => !own.picked.some((o) => o.slug === n.slug))];
-    const more = own.more || near.more;
+    const picked = [...own.picked, ...near.picked];
+    // Only the part near the user decides whether pages were left out: the towns of rows of the note do not make the search incomplete.
+    const more = near.more;
     const markets = new Map<string, Market>();
     let cut = false;
     // A town taken from the cache still counts against the page budget (picked before reading): on purpose, to stay conservative.

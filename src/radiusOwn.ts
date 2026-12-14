@@ -31,7 +31,7 @@ export const MAX_OWN_KAUFLAND = 10;
 /**
  * The Kaufland store files to read: the ids of the unplaced rows first (at most MAX_OWN_KAUFLAND; an id that is not in the sitemap is a closed
  * store and is skipped, no request; an id that does not fit the pattern is never put into an address), then the candidates of the index towns
- * (each once), at most `cap` in all. `capped` says that rows or candidates were left out by a cap.
+ * (each once), at most `cap` in all. `capped` says that candidates of the index towns were left out by the cap (not own ids left out by theirs).
  */
 export function kauflandFiles(
   own: readonly string[],
@@ -42,7 +42,8 @@ export function kauflandFiles(
   const usable = own.filter((id) => STORE_ID.test(id) && inSitemap.has(id));
   const ids = usable.slice(0, Math.min(MAX_OWN_KAUFLAND, cap));
   const have = new Set(ids);
-  let capped = usable.length > ids.length;
+  // Own ids left out by their cap of 10 do not make the search incomplete: only candidates of the places near the user that were left out do.
+  let capped = false;
   for (const c of candidates) {
     if (have.has(c.id)) continue;
     if (ids.length >= cap) {

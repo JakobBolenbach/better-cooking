@@ -1,7 +1,7 @@
 // Rows without coordinates that the radius search places through the chain's own source (#625); self-written data, invented ids.
 import { describe, expect, it } from "vitest";
 import { buildOutcome } from "../src/radiusSearch";
-import { MAX_KAUFLAND_FILES } from "../src/radiusTowns";
+import { lidlTownSlugs, MAX_KAUFLAND_FILES } from "../src/radiusTowns";
 import { kauflandFiles, MAX_OWN_KAUFLAND, ownTowns, unplacedRows } from "../src/radiusOwn";
 import { RadiusCache, RadiusReader, type ReadContext } from "../src/radiusRead";
 import { mergeStops } from "../src/stopsMerge";
@@ -51,7 +51,9 @@ describe("kauflandFiles", () => {
     expect(ids.slice(0, MAX_OWN_KAUFLAND)).toEqual(own.slice(0, MAX_OWN_KAUFLAND));
     expect(ids[MAX_OWN_KAUFLAND]).toBe("DE1000");
     expect(new Set(ids).size).toBe(ids.length);
+    // Only candidates left out by the cap count as capped, not own ids left out by theirs.
     expect(capped).toBe(true);
+    expect(kauflandFiles(own, slugs(5), MAX_KAUFLAND_FILES, inMap(own)).capped).toBe(false);
   });
   it("a candidate that is also an own id is read once", () => {
     const r = kauflandFiles(["DE1001"], slugs(3), 40, inMap(["DE1001"]));
@@ -65,6 +67,18 @@ describe("kauflandFiles", () => {
       inMap(["DE8802", "DE88/../x", "de8803"]),
     );
     expect(r).toEqual({ ids: ["DE8802", "DE1000"], capped: false });
+  });
+});
+
+describe("lidlTownSlugs with towns already taken", () => {
+  it("skips them at no cost to the budget", () => {
+    const towns = [
+      { town: "Köln", km: 1 },
+      { town: "Bergisch Gladbach", km: 5 },
+    ];
+    const r = lidlTownSlugs(["koeln", "bergisch-gladbach"], towns, 1, () => 1, ["koeln"]);
+    expect(r.picked).toEqual([{ slug: "bergisch-gladbach", pages: 1 }]);
+    expect(r.more).toBe(false);
   });
 });
 
@@ -85,6 +99,7 @@ function setup(known: Stop[], ticked: ReadContext["ticked"]) {
     radius: 15,
     ticked,
     known,
+    rows: known,
     getFor: (id) => {
       if (!gets.has(id))
         gets.set(
@@ -153,7 +168,8 @@ describe("the radius search places a stored row through the chain's own source (
     expect(files.length).toBeLessThanOrEqual(MAX_KAUFLAND_FILES);
     expect(files.filter((u) => /DE88\d\d\.json/.test(u))).toHaveLength(MAX_OWN_KAUFLAND);
     expect(files.some((u) => u.endsWith("DE9101.json"))).toBe(true);
-    expect(read.hints).toContain("capped");
+    // Own ids left out by their cap of 10 do not make the search incomplete.
+    expect(read.hints).not.toContain("capped");
   });
   it("Kaufland: an id that is not in the sitemap (a closed store) costs no request, and a missing file leaves the row as it is", async () => {
     const { context, r } = setup([row("Kaufland", "DE8801"), row("Kaufland", "DE8802")], ["kaufland"]);
@@ -208,6 +224,23 @@ describe("the radius search places a stored row through the chain's own source (
     await new RadiusReader(context).run();
     expect(r.calls.some((u) => u.includes("/gansdorf/"))).toBe(false);
     expect(r.calls.some((u) => u.includes("/koeln/"))).toBe(true);
+  });
+  it("Lidl: a town of a row that is also a town near the user does not shrink the budget of the near towns", async () => {
+    const known = [row("Lidl", "DE90001", { address: "Beispielstr. 20, 50667 Köln" })];
+    const { context, r } = lidlSetup(known, ["lidl"]);
+    const read = (await new RadiusReader(context).run()).get("lidl")!;
+    const pagesRead = r.calls.filter(
+      (u) => u.includes("/filialen/") && !u.includes("sitemap") && !u.includes("_payload"),
+    );
+    expect(pagesRead.filter((u) => u.includes("/koeln/"))).toHaveLength(1);
+    expect(pagesRead.some((u) => u.includes("/bergisch-gladbach/"))).toBe(true);
+    expect(read.hints).not.toContain("capped");
+  });
+  it("Lidl: the own town taking its page does not make the search incomplete", async () => {
+    const known = [row("Lidl", "DE90077"), row("Lidl", "DE90078", { address: "Weg 2, 50998 Gansdorf" })];
+    const { context } = lidlSetup(known, ["lidl"], ["koeln", "bergisch-gladbach", "entenhausen", "gansdorf"]);
+    const read = (await new RadiusReader(context).run()).get("lidl")!;
+    expect(read.hints).not.toContain("capped");
   });
   it("Lidl: a row of a chain that is not ticked causes no request to it", async () => {
     const { context, r } = lidlSetup([row("Lidl", "DE90077")], ["penny"]);
@@ -271,6 +304,19 @@ describe("a store read for a row without coordinates only fills that row (#625)"
     const m = merge([row("Kaufland", "DE8801", { use: "auto" })], [...near, far]);
     expect(m.rows[0].stop).toMatchObject({ id: "DE8801", lat: 50.99 });
     expect(m.rows[0].stop.use).toBe("auto");
+  });
+  it("a row the search wrote itself (in `written`) keeps the old rule: an auto row outside the top ten is not filled by a fill hit", () => {
+    const known = [row("Kaufland", "DE8801", { use: "auto" })];
+    const o = buildOutcome(HOME, 15, ["kaufland"], reads([market("DE8801", 50.99, 6.96)]), known);
+    const m = mergeStops([asRow(known[0])], {
+      found: [],
+      fill: o.fill,
+      home: HOME,
+      radius: 15,
+      searched: [],
+      written: ["kaufland|DE8801"],
+    });
+    expect(m.rows[0].stop.lat).toBeUndefined();
   });
   it("a row with auto outside the radius is not filled (the rule of the merge stays)", () => {
     const m = merge([row("Kaufland", "DE8801", { use: "auto" })], [market("DE8801", 51.2, 7.3)]);

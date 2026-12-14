@@ -147,14 +147,14 @@ export function mergeStops(
     }
   }
 
-  // `fillable`: the fill-only stores that lie inside the radius, which may fill a row with `auto` (the top ten cut is about adding rows, not about filling them).
+  // `fillable`: the fill-only stores that lie inside the radius, which may fill a row with `auto` (the top ten cut is about adding rows, not about filling them); a row the search wrote itself stays under the rule of D4 above.
   const fillable = new Set<string>();
   for (const f of input.fill ?? []) {
     const stop = stopFrom(f);
     if (stop && !(stop.chainId && failed.has(stop.chainId))) {
       const key = idKey(stop.chainId, stop.id);
       if (!found.has(key)) found.set(key, stop);
-      if (!input.home || distanceKm(input.home, stop) <= input.radius) fillable.add(key);
+      if (!wrote.has(key) && (!input.home || distanceKm(input.home, stop) <= input.radius)) fillable.add(key);
     }
   }
 

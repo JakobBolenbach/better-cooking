@@ -75,6 +75,8 @@ export function lidlTownSlugs(
   towns: readonly IndexTown[],
   cap = MAX_TOWN_PAGES,
   pagesOf: (slug: string) => number = () => 1,
+  /** Slugs that were chosen already (the towns of rows of the note): skipped here, at no cost to this budget. */
+  taken: readonly string[] = [],
 ): { picked: { slug: string; pages: number }[]; more: boolean } {
   // Compared folded on both sides ("Köln" and `koeln`, "Mülheim" and `muelheim` are the same town: `foldName` writes umlauts one way).
   const folded = (text: string): string =>
@@ -91,7 +93,7 @@ export function lidlTownSlugs(
   for (const t of towns) {
     // The town as the list wrote it ("Köln-Ostheim" is `koeln-ostheim`, rarely a page), then its head without district ("Köln" is `koeln`): exact both, never a prefix.
     const slug = bySlug.get(folded(t.town)) ?? bySlug.get(folded(townKey(t.town)));
-    if (!slug || picked.some((p) => p.slug === slug)) continue;
+    if (!slug || picked.some((p) => p.slug === slug) || taken.includes(slug)) continue;
     if (left <= 0) {
       more = true;
       break;

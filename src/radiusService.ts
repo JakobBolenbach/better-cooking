@@ -167,7 +167,9 @@ export class RadiusSearcher {
     const photon = this.geoGet();
     const overpass = this.geoGet();
     try {
-      const known = (await this.host.stores.stops()).stops.map((p) => p.stop);
+      const plan = (await this.host.stores.stops()).stops;
+      const known = plan.map((p) => p.stop);
+      const rows = plan.filter((p) => p.source === "table").map((p) => p.stop);
       const stats = (): { requests: number; bytes: number } => {
         const all = [...gets.values(), photon, overpass].map((g) => g.stats());
         return { requests: all.reduce((n, s) => n + s.requests, 0), bytes: all.reduce((n, s) => n + s.bytes, 0) };
@@ -177,6 +179,7 @@ export class RadiusSearcher {
         radius: req.radius,
         ticked: req.chains,
         known,
+        rows,
         getFor: (id) => {
           let g = gets.get(id);
           if (!g) {
@@ -197,11 +200,11 @@ export class RadiusSearcher {
         stopped: () => this.stopped,
       });
       const reads = await reader.run();
-      const outcome = buildOutcome(home, req.radius, req.chains, reads, known);
+      const outcome = buildOutcome(home, req.radius, req.chains, reads, rows);
       const { requests, bytes } = stats();
       if (this.stopped || [...reads.values()].some((r) => r.error === "cancelled"))
         return { status: "cancelled", reports: outcome.reports, requests, bytes };
-      this.remember(home, req.radius, outcome.reports, outcome.found);
+      this.remember(home, req.radius, outcome.reports, [...outcome.found, ...outcome.fill]);
       if (!outcome.found.length && !outcome.fill.length && !outcome.searched.length)
         return { status: "done", reports: outcome.reports, requests, bytes };
       const merged = await this.host.stores.mergeSearch({
@@ -212,7 +215,7 @@ export class RadiusSearcher {
         failed: outcome.failed,
         searched: outcome.searched,
       });
-      if (merged) await this.rememberRegions(outcome.found, merged.result);
+      if (merged) await this.rememberRegions([...outcome.found, ...outcome.fill], merged.result);
       return {
         status: merged ? "done" : "writeFailed",
         reports: outcome.reports,
