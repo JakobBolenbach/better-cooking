@@ -21,6 +21,8 @@ import {
   MARKERS,
   SENTENCE,
   CLOSERS,
+  TRAILING,
+  ALSO,
   AMOUNT,
   UNIT_WORDS,
   NOUN_UNITS,
@@ -28,7 +30,10 @@ import {
   NUMBER,
   DETERMINERS,
   GONE_LEAD,
+  RESET,
   JOIN,
+  ADDS,
+  ADDS_LEAD,
   FURTHER_CUT,
   PLACE_MARK,
   PLACE,
@@ -132,6 +137,128 @@ export function nameIn(text: string, stopAtMarker = false): string {
     }
   }
   return kept.join(" ");
+}
+
+/** A piece of a clause with what is read from it once: the text, its kind (`kindOf`), whether it has a name and whether an "und" joined it. */
+export interface Slot {
+  text: string;
+  k: ReturnType<typeof kindOf>;
+  named: boolean;
+  joined: boolean;
+}
+
+/** The pieces of a clause as slots; "Eier, Milch, und Butter" (comma before "und"): the "und" word is no part of the name. */
+export function slotsOf(clause: string): Slot[] {
+  const parts = cutFurther(clause).split(JOIN);
+  const slots: Slot[] = [];
+  for (let n = 0; n < parts.length; n += 2) {
+    const lead = ADDS_LEAD.exec(parts[n]);
+    const text = lead ? parts[n].slice(lead[0].length) : parts[n];
+    const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
+    slots.push({ text, k: kindOf(text), named: nameIn(text) !== "", joined });
+  }
+  return slots;
+}
+
+/** A statement that something is there: "übrig", "liegen", "left", "there"; a bare "noch"/"still" is none ("und noch Milch"). */
+const hasStating = (text: string) =>
+  tokensOf(text).some((t) => STATING.has(wordOf(t)) && !["noch", "still"].includes(wordOf(t)));
+
+/** The piece has a verb of its own ("sind Eier", "Milch ist"): a bare list of names has none. */
+const hasVerb = (text: string) =>
+  tokensOf(text).some((t) => BEING_PLURAL.has(wordOf(t)) || BEING_SINGULAR.has(wordOf(t)));
+
+/**
+ * The clauses of a sentence, cut at "aber"/"but"/"nur"/"only" and the like (`RESET`). Not a cut: "nur"/"only" directly after
+ * a need or missing word or an open "ist"/"sind"/"is"/"are" ("Ich brauche nur Eier", "Was fehlt, ist nur Milch"), and
+ * "aber"/"but" after an open "ist"/"sind"/"is"/"are" ("Was fehlt, sind aber Eier").
+ */
+export function clausesOf(sentence: string): string[] {
+  const parts = sentence.split(new RegExp(`(${RESET.source})`, "iu"));
+  const clauses = [parts[0]];
+  for (let i = 1; i < parts.length; i += 2) {
+    const last = wordOf(tokensOf(clauses[clauses.length - 1]).pop() ?? "");
+    const cut = wordOf(parts[i]);
+    const being = BEING_SINGULAR.has(last) || BEING_PLURAL.has(last);
+    const joins =
+      (["nur", "only"].includes(cut) && (being || NEED.has(last) || MISSING.has(last))) ||
+      (["aber", "but"].includes(cut) && being);
+    if (joins) clauses[clauses.length - 1] += " " + parts[i + 1];
+    else clauses.push(parts[i + 1]);
+  }
+  return clauses;
+}
+
+/**
+ * Is the slot only a name with "auch"/"ebenfalls"/"too"/"also"/"as well" in front or at its end ("die Milch auch",
+ * "auch die Milch", "die Milch auch schon")? Then it follows the statement before it. Known limit: "aber auch" is a cut
+ * and starts a clause of its own, so "Eier sind alle, aber Milch auch" is not read here.
+ */
+export function isAlsoPiece(s: Slot): boolean {
+  if (s.k.kind !== "plain" || s.k.possession || s.k.stated || !s.named) return false;
+  const words = tokensOf(s.text).map(wordOf).filter(Boolean);
+  while (words.length > 1 && (TRAILING.has(words[words.length - 1]) || CLOSERS.has(words[words.length - 1]))) {
+    if (ALSO.has(words[words.length - 1])) break;
+    words.pop();
+  }
+  const last = words[words.length - 1] ?? "";
+  const alsoEnd = ALSO.has(last) && (last !== "well" || words[words.length - 2] === "as");
+  return alsoEnd || (ALSO.has(words[0]) && words[0] !== "well");
+}
+
+/**
+ * A missing, needed or gone piece without a name and without a negation word ("Was fehlt", "Was ich brauche", "Was alle
+ * ist", "what's missing", "ich muss einkaufen") opens a carry (`runOut`). "Nonemore" (from "ran out of") is no negation word
+ * here: "What we ran out of, milk" opens it.
+ */
+export function opensCarry(s: Slot): boolean {
+  const { k } = s;
+  if (k.possession || k.summary || !["not", "missing", "after"].includes(k.kind) || s.named) return false;
+  return !tokensOf(s.text).some((t) => NEGATORS.has(wordOf(t)) && wordOf(t) !== "nonemore");
+}
+
+/** A relative opener ("Was alle ist", "What's gone") says nothing about the piece before it, so it takes nothing back. */
+export const isRelative = (text: string) => ["was", "what", "whats"].includes(wordOf(tokensOf(text)[0] ?? ""));
+
+/** A piece that ends in "ist"/"sind"/"is"/"are" has a verb left open ("Reis ist aber noch da"). */
+const dangling = (text: string) => {
+  const last = wordOf(tokensOf(text).pop() ?? "");
+  return BEING_SINGULAR.has(last) || BEING_PLURAL.has(last);
+};
+
+/**
+ * The run after an opener at slot `i` of a clause: the pure name pieces, comma pieces and "und" additions alike, up to a
+ * piece that is no plain name. If the run ends in a piece with a verb of having or a statement word ("noch", "still",
+ * "left") it says that this is there: that piece and the "und" list it belongs to are there, the pieces before that
+ * list are out, being on the safe side. Without such an end the whole run is out ("Was fehlt, Eier, Milch, Butter").
+ * A piece without a name that has a verb of having or such a word ends the run without being in it. `resetAfter`: a "aber"
+ * follows the clause, so a last piece that ends in "ist"/"sind" is not in the run ("Reis ist aber noch da").
+ * Returns the flags of the slots that are out.
+ */
+export function runOut(slots: Slot[], i: number, resetAfter: boolean): boolean[] {
+  const flags = slots.map(() => false);
+  const run: number[] = [];
+  let ends = false;
+  for (let m = i + 1; m < slots.length; m++) {
+    const s = slots[m];
+    const says = s.k.possession || hasStating(s.text);
+    if (s.k.kind !== "plain") break;
+    if (!s.named) {
+      if (says) break;
+      continue;
+    }
+    if (resetAfter && m === slots.length - 1 && dangling(s.text)) break;
+    run.push(m);
+    if (says) {
+      ends = true;
+      break;
+    }
+  }
+  // The pieces before the end piece are its subject too, unless one has a verb of its own ("sind Eier"): that one separates.
+  let from = ends ? 0 : run.length;
+  for (let r = run.length - 2; ends && r >= 0 && from === 0; r--) if (hasVerb(slots[run[r]].text)) from = r + 1;
+  for (const m of run.slice(0, from)) flags[m] = true;
+  return flags;
 }
 
 /** A piece that says nothing but "there" and has a name of its own: no negation, need, wish or "gone". */
