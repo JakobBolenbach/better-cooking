@@ -8,7 +8,9 @@
 
 import { mergeRegions, type RegionEntry } from "./chainRegions";
 import type { LatLng } from "./geo";
+import { CHAINS } from "./chains";
 import type { ChainReport } from "./radiusSearch";
+import { idValid } from "./stops";
 
 export type SearchState = "none" | "failed";
 
@@ -93,27 +95,36 @@ function readStored(raw: unknown): StoredSearch | undefined {
   const o = raw as Record<string, unknown>;
   if (typeof o.at !== "string" || typeof o.day !== "string" || !o.chains || typeof o.chains !== "object")
     return undefined;
-  const chains: Record<string, SearchState> = {};
+  const chains: Record<string, SearchState> = Object.create(null) as Record<string, SearchState>;
   for (const [id, v] of Object.entries(o.chains as Record<string, unknown>))
-    if (v === "none" || v === "failed") chains[id] = v;
+    if (CHAIN_IDS.has(id) && (v === "none" || v === "failed")) chains[id] = v;
   return { at: o.at, day: o.day, chains, ...readRegions(o.regions), ...readAbsent(o.absent) };
 }
 
+/** The chain ids a record may name: a key of a stored value that is no chain is dropped (the value is read from a file the user can edit; `constructor` must not become a key). */
+const CHAIN_IDS: ReadonlySet<string> = new Set(CHAINS.map((c) => c.id as string));
+const MAX_ABSENT_IDS = 50;
+
 function readAbsent(raw: unknown): { absent: Record<string, string[]> } | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const absent: Record<string, string[]> = {};
+  const absent: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
+  let any = false;
   for (const [id, list] of Object.entries(raw as Record<string, unknown>)) {
-    const ids = Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
-    if (ids.length) absent[id] = ids;
+    if (!CHAIN_IDS.has(id) || !Array.isArray(list)) continue;
+    const ids = list.filter((x): x is string => typeof x === "string" && idValid(x, id)).slice(0, MAX_ABSENT_IDS);
+    if (ids.length) {
+      absent[id] = ids;
+      any = true;
+    }
   }
-  return Object.keys(absent).length ? { absent } : undefined;
+  return any ? { absent } : undefined;
 }
 
 function readRegions(raw: unknown): { regions: Record<string, RegionEntry[]> } | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const regions: Record<string, RegionEntry[]> = {};
+  const regions: Record<string, RegionEntry[]> = Object.create(null) as Record<string, RegionEntry[]>;
   for (const [id, list] of Object.entries(raw as Record<string, unknown>)) {
-    if (!Array.isArray(list)) continue;
+    if (!CHAIN_IDS.has(id) || !Array.isArray(list)) continue;
     const ok = list.flatMap((e: unknown): RegionEntry[] => {
       const r = e && typeof e === "object" ? (e as Record<string, unknown>) : {};
       if (typeof r.id !== "string" || typeof r.region !== "string") return [];

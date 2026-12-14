@@ -248,7 +248,8 @@ export class RadiusReader {
     const markets = wanted.map((id) => cache.store(id)).filter((m): m is Market => !!m);
     // The sitemap lists every store file: an id of a row that is not in it is a store that is gone (#633).
     const inMap = new Set(slugs.map((x) => x.id));
-    const absent = own.filter((id) => !inMap.has(id));
+    // A store file that was asked for and is missing or unusable (cache `null`) counts too; one not asked for yet (`undefined`) does not.
+    const absent = own.filter((id) => !inMap.has(id) || cache.store(id) === null);
     const hints: Hint[] = ["townsOnly"];
     if (capped) hints.push("capped");
     // A list of the index that failed leaves towns out: the result is cut (rows of earlier searches stay) and says why.

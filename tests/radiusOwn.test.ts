@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { buildOutcome } from "../src/radiusSearch";
 import { lidlTownSlugs, MAX_KAUFLAND_FILES } from "../src/radiusTowns";
-import { kauflandFiles, MAX_OWN_KAUFLAND, ownTowns, unplacedRows } from "../src/radiusOwn";
+import { kauflandFiles, MAX_OWN_KAUFLAND, ownTowns, searchFill, unplacedRows } from "../src/radiusOwn";
 import { RadiusCache, RadiusReader, type ReadContext } from "../src/radiusRead";
 import { mergeStops } from "../src/stopsMerge";
 import { chainIdOf, type Stop } from "../src/stops";
@@ -179,8 +179,8 @@ describe("the radius search places a stored row through the chain's own source (
     expect(r.calls.some((u) => u.includes("DE8802"))).toBe(true);
     expect(read.error).toBeUndefined();
     expect(read.markets.map((m) => m.id)).not.toContain("DE8802");
-    // The id that the sitemap does not list is a store that is gone: the reading says so (#633).
-    expect(read.absent).toEqual(["DE8801"]);
+    // An id that the sitemap does not list is a store that is gone, and so is one whose file is missing (#633).
+    expect(read.absent).toEqual(["DE8801", "DE8802"]);
   });
   it("buildOutcome hands on the absent ids of a chain read without error, none after a cut or an error (#633)", () => {
     const reads = new Map<string, import("../src/radiusSearch").ChainRead>([
@@ -227,6 +227,29 @@ describe("the radius search places a stored row through the chain's own source (
       written: [],
     });
     expect(merged.rows[0].stop).toMatchObject({ id: "DE90077", lat: 50.97, lng: 6.9 });
+  });
+  it("Lidl: a row whose address names no postcode and town is not placed through its own town, as searchFill says (#633)", async () => {
+    const withTown = [row("Lidl", "DE90077")];
+    const noTown = [row("Lidl", "DE90077", { address: "Dorfstraße" })];
+    expect(searchFill(withTown[0])).toBe("always");
+    expect(searchFill(noTown[0])).toBe("inside");
+    for (const [known, placed] of [
+      [withTown, true],
+      [noTown, false],
+    ] as const) {
+      const { context } = lidlSetup([...known], ["lidl"]);
+      const reads = await new RadiusReader(context).run();
+      const o = buildOutcome(HOME, 15, ["lidl"], reads, [...known]);
+      const m = mergeStops([asRow(known[0])], {
+        found: o.found,
+        fill: o.fill,
+        home: HOME,
+        radius: 15,
+        searched: [],
+        written: [],
+      });
+      expect(m.rows[0].stop.lat !== undefined).toBe(placed);
+    }
   });
   it("Lidl: the towns of rows take one page in all, the others are not read before the near towns", async () => {
     const known = [row("Lidl", "DE90077"), row("Lidl", "DE90078", { address: "Weg 2, 50998 Gansdorf" })];

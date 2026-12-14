@@ -8,9 +8,17 @@ import type { Key } from "./i18n";
 import { searchFill } from "./radiusOwn";
 import { ownId, type Stop } from "./stops";
 
+/** The ids a record holds for a chain: an own property only (a chain text of the note may be `constructor`), and only a list. */
+function idsOf(rec: Readonly<Record<string, readonly string[]>> | undefined, chain: string): readonly string[] {
+  const list: unknown = rec && Object.prototype.hasOwnProperty.call(rec, chain) ? rec[chain] : undefined;
+  return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+}
+
 export type StopReason = Extract<
   Key,
   | "nearReasonWholeChain"
+  | "nearReasonNoIdAuto"
+  | "nearReasonNeedPlace"
   | "nearReasonNoPosition"
   | "nearReasonPickAgain"
   | "nearReasonOsmChain"
@@ -22,7 +30,7 @@ export type StopReason = Extract<
 /**
  * The line for a row without a position, or undefined when it has one, is switched off (`no`: the user chose it and the search skips it, #625) or nothing
  * true and useful can be said.
- * - no id: a row for the whole chain (on purpose: "add chain anyway", a migrated name); the trip is not counted;
+ * - no id: a row for the whole chain (on purpose: "add chain anyway", a migrated name); the trip is not counted, and an `auto` row counts only as `yes`;
  * - an id that is no own market id (`hand:`, `osm:`): enter the store again or remove the row;
  * - an id of a chain without a store list (REWE, EDEKA): the block of the chain picks a market again, after the row is removed;
  * - an id of Aldi Süd: the search lists its stores through OpenStreetMap as rows of their own and never fills this one;
@@ -30,16 +38,18 @@ export type StopReason = Extract<
  * - else the search fills it (always, or only for a store inside the radius).
  */
 export function stopReason(
-  stop: Pick<Stop, "chainId" | "id" | "use" | "lat">,
-  kept: { notFound?: Readonly<Record<string, readonly string[]>> } = {},
+  stop: Pick<Stop, "chainId" | "id" | "use" | "lat" | "address">,
+  kept: { notFound?: Readonly<Record<string, readonly string[]>>; placeKnown?: boolean } = {},
 ): StopReason | undefined {
   if (stop.lat !== undefined || stop.use === "no" || !stop.chainId) return undefined;
-  if (!stop.id) return "nearReasonWholeChain";
+  if (!stop.id) return stop.use === "auto" ? "nearReasonNoIdAuto" : "nearReasonWholeChain";
   if (!ownId(stop.id, stop.chainId)) return "nearReasonNoPosition";
   const chain = CHAINS.find((c) => c.id === stop.chainId);
   if (chain?.noRadius) return "nearReasonPickAgain";
-  if (kept.notFound?.[stop.chainId]?.includes(stop.id)) return "nearReasonNotFound";
+  if (idsOf(kept.notFound, stop.chainId).includes(stop.id)) return "nearReasonNotFound";
   const fill = searchFill(stop);
+  // Without a place the search cannot run: setting it comes first.
+  if (fill !== "never" && kept.placeKnown === false) return "nearReasonNeedPlace";
   if (fill === "always") return "nearReasonSearchFills";
   if (fill === "inside") return "nearReasonSearchFillsInside";
   return chain?.id === "aldi-sued" ? "nearReasonOsmChain" : undefined;

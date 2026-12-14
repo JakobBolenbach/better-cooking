@@ -4,16 +4,23 @@ import { stopReason } from "../src/stopReason";
 import { searchFill } from "../src/radiusOwn";
 import { buildOutcome } from "../src/radiusSearch";
 import { mergeStops } from "../src/stopsMerge";
-import { notFoundFor, recordRegions, recordSearch } from "../src/searchState";
+import { foundRegionsFor, notFoundFor, recordRegions, recordSearch, searchesFor, searchKey } from "../src/searchState";
 import { chainIdOf, type Stop, type StopUse } from "../src/stops";
 import { trIn } from "../src/i18n";
 import { stopGroups } from "../src/nearView";
 import type { ChainId, Market } from "../src/chains/types";
 import { HOME } from "./radiusFixtures";
 
-const s = (chainId: string | undefined, id?: string, use: StopUse = "yes", lat?: number) => ({
+const s = (
+  chainId: string | undefined,
+  id?: string,
+  use: StopUse = "yes",
+  lat?: number,
+  address = "Dorfstraße 1, 50999 Entenhausen",
+) => ({
   chainId,
   use,
+  address,
   ...(id ? { id } : {}),
   ...(lat !== undefined ? { lat } : {}),
 });
@@ -28,7 +35,8 @@ describe("stopReason (#633)", () => {
 
   it("a row without id is meant for the whole chain: neutral, no advice to remove it, no promise of the search", () => {
     expect(stopReason(s("aldi-nord"))).toBe("nearReasonWholeChain");
-    expect(stopReason(s("aldi-nord", undefined, "auto"))).toBe("nearReasonWholeChain");
+    // A row on auto counts only as yes: that is what helps.
+    expect(stopReason(s("aldi-nord", undefined, "auto"))).toBe("nearReasonNoIdAuto");
   });
 
   it("an id that is no market id of the chain (hand:, osm:) says to enter the store again or remove the row", () => {
@@ -61,9 +69,36 @@ describe("stopReason (#633)", () => {
     expect(stopReason(s("penny", "123456", "no"), kept)).toBeUndefined();
   });
 
+  it("a chain text that names an object property cannot crash it (the note is user text)", () => {
+    const kept = { notFound: { penny: ["123456"] } };
+    for (const chain of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      expect(() => stopReason(s(chain, "abc"), kept)).not.toThrow();
+      expect(stopReason(s(chain, "abc"), kept)).toBeUndefined();
+    }
+    const rows =
+      "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Constructor | X |  |  | abc | yes |\n";
+    for (const it of stopGroups(`## Branches\n\n${rows}`, undefined, 10).flatMap((g) => g.items))
+      expect(() => stopReason(it, kept)).not.toThrow();
+  });
+
+  it("without a place the lines that promise the search ask for the place first; the others stay", () => {
+    expect(stopReason(s("kaufland", "DE1234"), { placeKnown: false })).toBe("nearReasonNeedPlace");
+    expect(stopReason(s("penny", "123456", "auto"), { placeKnown: false })).toBe("nearReasonNeedPlace");
+    expect(stopReason(s("rewe", "123456"), { placeKnown: false })).toBe("nearReasonPickAgain");
+    expect(stopReason(s("aldi-nord"), { placeKnown: false })).toBe("nearReasonWholeChain");
+  });
+
+  it("a Lidl row whose address names no postcode and town is found only inside the radius", () => {
+    expect(stopReason(s("lidl", "DE90077"))).toBe("nearReasonSearchFills");
+    expect(stopReason(s("lidl", "DE90077", "yes", undefined, "Dorfstraße"))).toBe("nearReasonSearchFillsInside");
+    expect(stopReason(s("lidl", "DE90077", "yes", undefined, ""))).toBe("nearReasonSearchFillsInside");
+  });
+
   it("has texts in both languages without a dash as separator, with their variables filled", () => {
     for (const k of [
       "nearReasonWholeChain",
+      "nearReasonNoIdAuto",
+      "nearReasonNeedPlace",
       "nearReasonNoPosition",
       "nearReasonPickAgain",
       "nearReasonOsmChain",
@@ -123,7 +158,13 @@ describe("searchFill agrees with buildOutcome and mergeStops (#633)", () => {
   for (const [chain, name, id] of OWN)
     for (const use of ["yes", "auto", "no"] as const)
       it(`${name}, ${use}`, () => {
-        const fill = searchFill({ chainId: chain, id, use, lat: undefined });
+        const fill = searchFill({
+          chainId: chain,
+          id,
+          use,
+          lat: undefined,
+          address: "Dorfstraße 1, 50999 Entenhausen",
+        });
         // Aldi Süd's stores carry `osm:` ids: the market of a search never has the row's own id.
         const marketId = chain === "aldi-sued" ? "osm:node/5" : id;
         // A row switched off is not looked for; a store of the radius list that is near still fills it (the merge reads `found`), so only the far store is asserted.
@@ -132,9 +173,11 @@ describe("searchFill agrees with buildOutcome and mergeStops (#633)", () => {
         if (chain !== "globus") expect(filled(chain, name, id, use, OUTSIDE, marketId)).toBe(fill === "always");
       });
   it("a row without an own id, with coordinates, or a chain without a radius search is never filled", () => {
-    expect(searchFill({ chainId: "kaufland", id: "hand:0123abcd", use: "yes", lat: undefined })).toBe("never");
-    expect(searchFill({ chainId: "kaufland", id: "DE8801", use: "yes", lat: 50.9 })).toBe("never");
-    expect(searchFill({ chainId: "rewe", id: "123456", use: "yes", lat: undefined })).toBe("never");
+    expect(searchFill({ chainId: "kaufland", id: "hand:0123abcd", use: "yes", lat: undefined, address: "" })).toBe(
+      "never",
+    );
+    expect(searchFill({ chainId: "kaufland", id: "DE8801", use: "yes", lat: 50.9, address: "" })).toBe("never");
+    expect(searchFill({ chainId: "rewe", id: "123456", use: "yes", lat: undefined, address: "" })).toBe("never");
   });
 });
 
@@ -142,23 +185,48 @@ describe("the not found ids of the search state (#633)", () => {
   const rep = (id: string, status: "found" | "none" | "failed") => ({ id, status, incomplete: false });
   const P = { lat: 50.94, lng: 6.96 };
   it("keeps the ids of the latest search for the place and radius; a later search replaces them, a failed one drops them", () => {
-    const first = recordSearch(undefined, P, 15, [rep("penny", "found")], "2026-12-14", { penny: ["1"], lidl: [] });
-    expect(notFoundFor(first, P, 15)).toEqual({ penny: ["1"] });
-    const other = recordSearch(first, P, 15, [rep("kaufland", "found")], "2026-12-14", { kaufland: ["DE1"] });
-    expect(notFoundFor(other, P, 15)).toEqual({ penny: ["1"], kaufland: ["DE1"] });
-    const again = recordSearch(other, P, 15, [rep("penny", "found")], "2026-12-14", { penny: ["2"] });
-    expect(notFoundFor(again, P, 15).penny).toEqual(["2"]);
+    const first = recordSearch(undefined, P, 15, [rep("penny", "found")], "2026-12-14", {
+      penny: ["123456"],
+      lidl: [],
+    });
+    expect(notFoundFor(first, P, 15)).toEqual({ penny: ["123456"] });
+    const other = recordSearch(first, P, 15, [rep("kaufland", "found")], "2026-12-14", { kaufland: ["DE8801"] });
+    expect(notFoundFor(other, P, 15)).toEqual({ penny: ["123456"], kaufland: ["DE8801"] });
+    const again = recordSearch(other, P, 15, [rep("penny", "found")], "2026-12-14", { penny: ["123457"] });
+    expect(notFoundFor(again, P, 15).penny).toEqual(["123457"]);
     const cleared = recordSearch(again, P, 15, [rep("penny", "found")], "2026-12-14", { penny: [] });
     expect(notFoundFor(cleared, P, 15).penny).toBeUndefined();
     const failed = recordSearch(other, P, 15, [rep("penny", "failed")], "2026-12-14", {});
-    expect(notFoundFor(failed, P, 15)).toEqual({ kaufland: ["DE1"] });
+    expect(notFoundFor(failed, P, 15)).toEqual({ kaufland: ["DE8801"] });
   });
   it("holds only for the place and radius it was made for, and stays through a record of regions", () => {
-    const rec = recordSearch(undefined, P, 15, [rep("penny", "found")], "2026-12-14", { penny: ["1"] });
+    const rec = recordSearch(undefined, P, 15, [rep("penny", "found")], "2026-12-14", { penny: ["123456"] });
     expect(notFoundFor(rec, P, 10)).toEqual({});
     expect(notFoundFor(rec, { lat: 52, lng: 13 }, 15)).toEqual({});
-    expect(notFoundFor(recordRegions(rec, P, 15, {}, "2026-12-14"), P, 15)).toEqual({ penny: ["1"] });
+    expect(notFoundFor(recordRegions(rec, P, 15, {}, "2026-12-14"), P, 15)).toEqual({ penny: ["123456"] });
     expect(notFoundFor(recordSearch(rec, { lat: 52, lng: 13 }, 15, [], "2026-12-14"), P, 15)).toEqual({});
     expect(notFoundFor({ at: 1 }, P, 15)).toEqual({});
+  });
+  it("reads only chain ids, valid ids and lists from the stored value (the file can be edited)", () => {
+    const stored = {
+      at: searchKey(P, 15),
+      day: "2026-12-14",
+      chains: { constructor: "none", penny: "none" },
+      absent: {
+        constructor: ["abc"],
+        __proto__: ["abc"],
+        penny: ["123456", 7, "not valid!", "x".repeat(80), ...Array.from({ length: 80 }, (_, i) => `${100000 + i}`)],
+        kaufland: "DE8801",
+        lidl: [],
+      },
+      regions: { constructor: [{ id: "a", region: "1" }], lidl: [{ id: "DE90001", region: "901" }] },
+    };
+    const got = notFoundFor(stored, P, 15);
+    expect(Object.keys(got)).toEqual(["penny"]);
+    expect(got.penny.length).toBe(50);
+    expect(got.penny[0]).toBe("123456");
+    expect(got.penny).not.toContain("not valid!");
+    expect(Object.keys(searchesFor(stored, P, 15))).toEqual(["penny"]);
+    expect(Object.keys(foundRegionsFor(stored, P, 15))).toEqual(["lidl"]);
   });
 });

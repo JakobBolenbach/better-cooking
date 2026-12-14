@@ -4,7 +4,6 @@
 // edit. Names and addresses are untrusted text, shown as text only. Part of the UI from src/ui/storesPage.tsx (Preact).
 import { useMemo, useState } from "preact/hooks";
 import type { LatLng } from "../geo";
-import { CHAINS } from "../chains";
 import { language, tr, type Key } from "../i18n";
 import type { NearApi } from "../nearApi";
 import {
@@ -22,6 +21,11 @@ import { StoreMap } from "./storeMap";
 import type { NearEdit } from "./useNearEdit";
 
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
+/** The title of the block that picks a market of a chain without a store list. */
+const BLOCK_TITLE = new Map<string, Key>([
+  ["rewe", "reweTitle"],
+  ["edeka", "edekaTitle"],
+]);
 /** The map here shows the stores only; the route belongs to the shopping plan. */
 const NO_ROUTE: readonly string[] = [];
 const USES: StopUse[] = ["yes", "auto", "no"];
@@ -60,11 +64,13 @@ function StopRow(p: {
   item: StopItem;
   busy: boolean;
   notFound: Readonly<Record<string, readonly string[]>>;
+  placeKnown: boolean;
   onUse: (it: StopItem, use: StopUse) => void;
 }) {
   const { item } = p;
   // Only a row of the table: a store section of the beta is not edited here, so "enter it again" does not fit it.
-  const reason = item.row && item.notOnRoute ? stopReason(item, { notFound: p.notFound }) : undefined;
+  const reason =
+    item.row && item.notOnRoute ? stopReason(item, { notFound: p.notFound, placeKnown: p.placeKnown }) : undefined;
   return (
     <li class="rz-near-stop" data-stop-use={item.use}>
       <div class="rz-near-stop-text">
@@ -79,7 +85,7 @@ function StopRow(p: {
           <span class="rz-leise" data-stop-reason={reason}>
             {tr(reason, {
               search: tr("nearSearch"),
-              block: CHAINS.find((c) => c.id === item.chainId)?.name ?? item.chain,
+              block: tr(BLOCK_TITLE.get(item.chainId ?? "") ?? "nearNotOnRoute"),
             })}
           </span>
         )}
@@ -181,7 +187,14 @@ export function NearStops(p: {
           )}
           <ul class="rz-near-liste">
             {g.items.map((it) => (
-              <StopRow key={it.key} item={it} busy={edit.busy} notFound={p.notFound ?? {}} onUse={write} />
+              <StopRow
+                key={it.key}
+                item={it}
+                busy={edit.busy}
+                notFound={p.notFound ?? {}}
+                placeKnown={!!p.home}
+                onUse={write}
+              />
             ))}
           </ul>
         </section>
