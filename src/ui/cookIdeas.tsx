@@ -12,7 +12,7 @@ import { PictureQuestion, usePictureQuestion, type PictureApi } from "./cookPict
 
 /** What the host gives the page: the own AI's requests. */
 export interface CookIdeasApi {
-  /** "Suggest recipes": reads the ingredients out of the text and suggests ideas, in one request (#593). */
+  /** "Suggest recipes": suggests ideas for the text (#593). */
   suggest: CookAsk;
   /** Saves an idea as a recipe note; the path of the new note. Text and cover picture come from the AI `aiId` (ADR 0022 decision 2). */
   save: (idea: Idea, aiId: string | undefined) => Promise<{ ok: boolean; message?: string; path?: string }>;
@@ -28,7 +28,7 @@ export function CookIdeas(p: {
   choice: AiPickState;
   /** The text the ideas belong to. */
   text: string;
-  /** The chips now: what an idea uses and what is missing is worked out against them when it is drawn. */
+  /** The plugin's reading of the text now: what an idea uses and what is missing is worked out against it when it is drawn. */
   items: string[];
   onOpen: (path: string) => void;
   /** Announces a result for screen readers. */

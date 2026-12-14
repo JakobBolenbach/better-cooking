@@ -182,9 +182,9 @@ export const MAX_TEXT = 4000;
 
 /**
  * The readings of a free text, one per piece, in order and not de-duplicated: the same pieces, negation, need and gone rules
- * as `haveItems`, so a name typed twice is read twice. Used to count how often a name stands in the text (#609).
+ * as `haveItems`, so a name typed twice is read twice.
  */
-export function haveReadings(text: string): string[] {
+function haveReadings(text: string): string[] {
   const out: string[] = [];
   const prepared = markPlace(
     text.slice(0, MAX_TEXT).replace(LATIN, " ").replace(ABBREVIATION, "$1 ").replace(NO_ITEM, " "),
@@ -212,7 +212,7 @@ export function haveItems(text: string): string[] {
 }
 
 /** The readings of `haveReadings` each once, in order, as typed (the first one), at most MAX_ITEMS. */
-export function uniqueReadings(readings: readonly string[]): string[] {
+function uniqueReadings(readings: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const name of readings) {

@@ -75,11 +75,11 @@ describe("ideas from your AI", () => {
     expect(g.text()).not.toContain("Read with my AI");
     expect(g.root.querySelectorAll(".rz-da-ki button")).toHaveLength(1);
   });
-  it("sends the text itself, not the chips, and shows the ideas with what is used and missing", async () => {
+  it("sends the text itself, as it is, and shows the ideas with what is used and missing", async () => {
     const { full } = await mount({});
     await type("I have some cream and spaghetti");
     await g.click("Suggest recipes");
-    expect(full.suggest).toHaveBeenCalledWith("I have some cream and spaghetti", [], [], undefined);
+    expect(full.suggest).toHaveBeenCalledWith("I have some cream and spaghetti", [], undefined);
     expect(titles()).toEqual(["One", "Two", "Three"]);
     const card = g.root.querySelector(".rz-da-idee")!.textContent;
     expect(card).toContain("One, quick.");
@@ -96,7 +96,7 @@ describe("ideas from your AI", () => {
     await type("cream");
     await g.click("Suggest recipes");
     await g.click("More suggestions");
-    expect(suggest).toHaveBeenLastCalledWith("cream", ["One", "Two"], [], undefined);
+    expect(suggest).toHaveBeenLastCalledWith("cream", ["One", "Two"], undefined);
     expect(titles()).toEqual(["One", "Two", "Three"]);
   });
   it("shows an error and keeps the ideas", async () => {
@@ -166,23 +166,11 @@ describe("ideas from your AI", () => {
     expect(titles()).toEqual(["One"]);
     expect(g.button("Suggest recipes")).toBeDefined();
     await g.click("Suggest recipes");
-    expect(suggest).toHaveBeenLastCalledWith("cream, eggs", [], [], undefined);
+    expect(suggest).toHaveBeenLastCalledWith("cream, eggs", [], undefined);
     await type("cream, eggs, ham");
     await act(async () => done({ ok: true, items: ["cream"], ideas: [idea("Late")] }));
     expect(titles()).toEqual(["One"]);
     expect(g.root.querySelector(".rz-sr")?.textContent).not.toContain("3 ideas");
-  });
-  it("keeps the ideas when a chip is taken away by hand", async () => {
-    const suggest = vi.fn<CookIdeasApi["suggest"]>(async () => ({
-      ok: true,
-      items: ["Tomaten", "Eier"],
-      ideas: [idea("One")],
-    }));
-    await mount({ suggest });
-    await type("Tomaten, Eier");
-    await g.click("Suggest recipes");
-    await act(() => g.root.querySelector<HTMLButtonElement>(".rz-da-chips button")!.click());
-    expect(titles()).toEqual(["One"]);
   });
   it("says 1 idea in the singular", async () => {
     await mount({ suggest: async () => ({ ok: true, items: ["cream"], ideas: [idea("One")] }) });

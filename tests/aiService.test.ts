@@ -447,8 +447,8 @@ describe("the choice per action (ADR 0022 decision 2)", () => {
     const t = ai.target("ab12cd34");
     expect(t).toMatchObject({ ok: false });
     expect(t.ok ? "" : t.message).toContain("Anthropic");
-    expect(await ai.suggestRecipes("eggs", [], [], "ab12cd34")).toMatchObject({ ok: false });
-    expect(await ai.suggestRecipes("eggs", [], [], "zzzzzzzz")).toMatchObject({ ok: false });
+    expect(await ai.suggestRecipes("eggs", [], "ab12cd34")).toMatchObject({ ok: false });
+    expect(await ai.suggestRecipes("eggs", [], "zzzzzzzz")).toMatchObject({ ok: false });
     expect(ai.pictureQuestion("ab12cd34")).toBeUndefined();
   });
 
@@ -469,21 +469,20 @@ describe("the choice per action (ADR 0022 decision 2)", () => {
 });
 
 describe("What can I cook? asks in the language of the notes (#264, #593)", () => {
-  it("hands on the language of the notes, not of the interface, with the text, the titles and the names taken away", async () => {
+  it("hands on the language of the notes, not of the interface, with the text and the titles", async () => {
     setLanguage("en");
     try {
       const { ai } = service([profileFromFlat(gemini, "main")], {
         secrets: { "better-cooking-ai-key": "k1" },
         local: { "better-cooking-ai-key-host": GEMINI_ORIGIN },
       });
-      await ai.suggestRecipes("Eier", ["Omelett"], ["Ei"], "main");
+      await ai.suggestRecipes("Eier", ["Omelett"], "main");
       expect(aiImport.suggestWithAi).toHaveBeenLastCalledWith(
         expect.objectContaining({ provider: "openai" }),
         "k1",
         "Eier",
         "de",
         ["Omelett"],
-        ["Ei"],
       );
     } finally {
       setLanguage("de");
