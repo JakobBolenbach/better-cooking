@@ -23,13 +23,13 @@ describe("stopReason (#633)", () => {
       ["aldi-nord", "abc-12"],
       ["fristo", "12/muster-markt"],
       ["globus", "abc/muster-markt"],
+      ["aldi-sued", "abc-12"],
     ] as const)
       expect(stopReason({ chainId: c, id })).toBe("nearReasonSearchFills");
   });
 
   it("a chain the search cannot place gives no position", () => {
-    for (const c of ["rewe", "edeka", "aldi-sued"])
-      expect(stopReason({ chainId: c, id: "123456" })).toBe("nearReasonNoSource");
+    for (const c of ["rewe", "edeka"]) expect(stopReason({ chainId: c, id: "123456" })).toBe("nearReasonNoSource");
   });
 
   it("after a search that read the chain completely and found no store, the id was not found; other answers change nothing", () => {
@@ -39,6 +39,13 @@ describe("stopReason (#633)", () => {
     expect(stopReason(row, { kaufland: "none" })).toBe("nearReasonSearchFills");
     expect(stopReason({ chainId: "rewe", id: "123456" }, { rewe: "none" })).toBe("nearReasonNoSource");
     expect(stopReason({ chainId: "penny" }, { penny: "none" })).toBe("nearReasonNoPosition");
+  });
+
+  it("a row switched off says nothing: the user chose it and the search skips it", () => {
+    expect(stopReason({ chainId: "kaufland", id: "DE1234", use: "no" })).toBeUndefined();
+    expect(stopReason({ chainId: "rewe", id: "123456", use: "no" })).toBeUndefined();
+    expect(stopReason({ use: "no" })).toBeUndefined();
+    expect(stopReason({ chainId: "kaufland", id: "DE1234", use: "auto" })).toBe("nearReasonSearchFills");
   });
 
   it("has texts in both languages without a dash as separator", () => {
