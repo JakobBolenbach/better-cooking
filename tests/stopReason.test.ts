@@ -33,6 +33,17 @@ describe("stopReason (#633)", () => {
     expect(stopReason(s(undefined))).toBeUndefined();
   });
 
+  it("a row on yes without id: a chain that needs a market gets no prices from it, REWE and EDEKA point to their block, Aldi is meant as a whole", () => {
+    expect(stopReason(s("penny"))).toBe("nearReasonNoIdMarket");
+    expect(stopReason(s("kaufland"))).toBe("nearReasonNoIdMarket");
+    expect(stopReason(s("rewe"))).toBe("nearReasonNoIdPick");
+    expect(stopReason(s("edeka"))).toBe("nearReasonNoIdPick");
+    expect(stopReason(s("aldi-sued"))).toBe("nearReasonWholeChain");
+    expect(stopReason(s("kaufland", undefined, "auto"))).toBe("nearReasonNoIdAuto");
+    // A chain the plugin does not know: nothing true to say.
+    expect(stopReason(s("some-chain"))).toBeUndefined();
+  });
+
   it("a row without id is meant for the whole chain: neutral, no advice to remove it, no promise of the search", () => {
     expect(stopReason(s("aldi-nord"))).toBe("nearReasonWholeChain");
     // A row on auto counts only as yes: that is what helps.
@@ -83,7 +94,7 @@ describe("stopReason (#633)", () => {
 
   it("without a place the lines that promise the search ask for the place first; the others stay", () => {
     expect(stopReason(s("kaufland", "DE1234"), { placeKnown: false })).toBe("nearReasonNeedPlace");
-    expect(stopReason(s("penny", "123456", "auto"), { placeKnown: false })).toBe("nearReasonNeedPlace");
+    expect(stopReason(s("penny", "123456", "auto"), { placeKnown: false })).toBe("nearReasonNeedPlaceInside");
     expect(stopReason(s("rewe", "123456"), { placeKnown: false })).toBe("nearReasonPickAgain");
     expect(stopReason(s("aldi-nord"), { placeKnown: false })).toBe("nearReasonWholeChain");
   });
@@ -98,7 +109,10 @@ describe("stopReason (#633)", () => {
     for (const k of [
       "nearReasonWholeChain",
       "nearReasonNoIdAuto",
+      "nearReasonNoIdMarket",
+      "nearReasonNoIdPick",
       "nearReasonNeedPlace",
+      "nearReasonNeedPlaceInside",
       "nearReasonNoPosition",
       "nearReasonPickAgain",
       "nearReasonOsmChain",
@@ -196,6 +210,10 @@ describe("the not found ids of the search state (#633)", () => {
     expect(notFoundFor(again, P, 15).penny).toEqual(["123457"]);
     const cleared = recordSearch(again, P, 15, [rep("penny", "found")], "2026-12-14", { penny: [] });
     expect(notFoundFor(cleared, P, 15).penny).toBeUndefined();
+    // At most 50 ids per chain are written.
+    const many = Array.from({ length: 80 }, (_, i) => `${100000 + i}`);
+    const capped = recordSearch(undefined, P, 15, [rep("penny", "found")], "2026-12-14", { penny: many });
+    expect((capped.absent?.penny ?? []).length).toBe(50);
     const failed = recordSearch(other, P, 15, [rep("penny", "failed")], "2026-12-14", {});
     expect(notFoundFor(failed, P, 15)).toEqual({ kaufland: ["DE8801"] });
   });

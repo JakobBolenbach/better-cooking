@@ -17,6 +17,8 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["REWE", "REWE Köln Beispielplatz", "Beispielplatz 2, 50667 Köln", "", "4040001", "ja"],
   ["Aldi Süd", "Aldi Süd Altbestand", "Beispielweg 7, 50667 Köln", "", "abc-12", "ja"],
   ["Penny", "Penny Musterdorf", "Dorfstraße 4, 50999 Köln", "", "555200", "auto"],
+  ["Penny", "Penny ohne Nummer", "", "", "", "ja"],
+  ["EDEKA", "EDEKA ohne Nummer", "", "", "", "ja"],
   ["Lidl", "Lidl Handeintrag", "Beispielweg 3, 50667 Köln", "", "hand:0123abcd", "ja"],
 ];
 const HEAD_DE = "| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |\n| --- | --- | --- | --- | --- | --- |";

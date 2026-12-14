@@ -97,8 +97,12 @@ export const nearDe = {
     "Die Region der Lidl-Filiale ist unbekannt, deshalb gilt der nationale Prospekt. Liegt die Filiale in deinem Umkreis, führe „{search}“ mit Lidl noch einmal aus: Danach gilt der Prospekt der Region dieser Filiale.",
   nearNotOnRoute: "nicht auf der Route",
   nearReasonWholeChain: "Gilt für die ganze Kette. Die Fahrt dorthin wird nicht gezählt.",
+  nearReasonNoIdMarket: "Ohne Marktnummer holt der Abruf keine Preise. „{search}“ legt Filialen mit Nummer an.",
+  nearReasonNoIdPick: "Ohne Marktnummer holt der Abruf keine Preise. Wähle den Markt im Block „{block}“.",
   nearReasonNoIdAuto: "Zählt erst, wenn du die Zeile auf „ja“ stellst.",
-  nearReasonNeedPlace: "Setz zuerst deinen Ort, dann holt „{search}“ sie.",
+  nearReasonNeedPlace: "Setz zuerst deinen Ort. Dann kann „{search}“ sie holen, wenn die Kette angehakt ist.",
+  nearReasonNeedPlaceInside:
+    "Setz zuerst deinen Ort. Dann kann „{search}“ sie nur holen, wenn die Kette angehakt ist und der Laden in deinem Umkreis liegt.",
   nearReasonNoPosition: "Position fehlt. Trage die Filiale neu ein oder entferne die Zeile in der Notiz.",
   nearReasonPickAgain:
     "Position fehlt. Entferne die Zeile in der Notiz und wähle den Markt im Block „{block}“ neu. Die Fahrt dorthin wird nicht gezählt.",
@@ -108,7 +112,7 @@ export const nearDe = {
     "Bei der letzten Suche nicht gefunden. Prüfe die Id oder entferne die Zeile, wenn der Laden geschlossen ist.",
   nearReasonSearchFills: "Position fehlt. „{search}“ holt sie, wenn die Kette angehakt ist.",
   nearReasonSearchFillsInside:
-    "Position fehlt. „{search}“ holt sie, wenn die Kette angehakt ist und der Laden in deinem Umkreis liegt.",
+    "Position fehlt. „{search}“ kann sie nur holen, wenn die Kette angehakt ist und der Laden in deinem Umkreis liegt.",
   nearOutside: "außerhalb des Umkreises",
   nearUse: "nutzen",
   nearUseYes: "ja",

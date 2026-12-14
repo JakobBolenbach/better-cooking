@@ -191,6 +191,35 @@ describe("the radius search places a stored row through the chain's own source (
     const o = buildOutcome(HOME, 15, ["kaufland", "lidl", "penny"], reads, []);
     expect(o.absent).toEqual({ kaufland: ["DE8801"], lidl: [] });
   });
+  it("Kaufland: only a file the site says is gone (404) counts as absent, an unreadable one (a page without a store) does not (#633)", async () => {
+    const rows = [row("Kaufland", "DE8801"), row("Kaufland", "DE8802"), row("Kaufland", "DE8803")];
+    const { context, r } = setup(rows, ["kaufland"]);
+    r.set(
+      "https://filiale.kaufland.de/.sitemap.xml",
+      withSitemap(["entenhausen-8801", "entenhausen-8802", "entenhausen-8803"]),
+    );
+    r.set(`${FILE}DE8802.json`, { status: 200, text: "<html>no store</html>", headers: {}, bytes: 21 });
+    r.set(`${FILE}DE8803.json`, "{}");
+    const read = (await new RadiusReader(context).run()).get("kaufland")!;
+    expect(read.error).toBeUndefined();
+    expect(read.absent).toEqual(["DE8801"]);
+    // The unreadable files are not remembered as missing: the next search asks again.
+    expect(context.cache.store("DE8801")).toBeNull();
+    expect(context.cache.store("DE8802")).toBeUndefined();
+    expect(context.cache.store("DE8803")).toBeUndefined();
+  });
+  it("Kaufland: when almost all files asked for are unreadable the reading is 'changed', not a list of closed stores (#633)", async () => {
+    const ids = ["DE8801", "DE8802", "DE8803", "DE8804"];
+    const { context, r } = setup(
+      ids.map((id) => row("Kaufland", id)),
+      ["kaufland"],
+    );
+    r.set("https://filiale.kaufland.de/.sitemap.xml", withSitemap(ids.map((id) => `entenhausen-${id.slice(2)}`)));
+    for (const id of [...ids, ...KAUFLAND_SLUGS.map((x) => `DE${x.slice(-4)}`)])
+      r.set(`${FILE}${id}.json`, { status: 200, text: "<html></html>", headers: {}, bytes: 13 });
+    const read = (await new RadiusReader(context).run()).get("kaufland")!;
+    expect(read.error).toBe("changed");
+  });
   it("Kaufland: a row set to 'no' causes no request", async () => {
     const { context, r } = setup([row("Kaufland", "DE8801", { use: "no" })], ["kaufland"]);
     r.set("https://filiale.kaufland.de/.sitemap.xml", withSitemap(["entenhausen-8801"]));

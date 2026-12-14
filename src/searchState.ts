@@ -61,7 +61,7 @@ export function recordSearch(
     if (s) chains[r.id] = s;
     else delete chains[r.id];
     if (r.status === "failed") delete gone[r.id];
-    else if (absent[r.id]?.length) gone[r.id] = [...absent[r.id]];
+    else if (absent[r.id]?.length) gone[r.id] = absent[r.id].slice(0, MAX_ABSENT_IDS);
     else if (r.id in absent) delete gone[r.id];
   }
   return {

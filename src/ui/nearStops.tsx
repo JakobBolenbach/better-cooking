@@ -26,6 +26,12 @@ const BLOCK_TITLE = new Map<string, Key>([
   ["rewe", "reweTitle"],
   ["edeka", "edekaTitle"],
 ]);
+/** The title of the block that picks a market, only for the lines that name it; "" else. */
+const blockTitle = (reason: string, chainId: string | undefined): string => {
+  const key =
+    reason === "nearReasonPickAgain" || reason === "nearReasonNoIdPick" ? BLOCK_TITLE.get(chainId ?? "") : undefined;
+  return key ? tr(key) : "";
+};
 /** The map here shows the stores only; the route belongs to the shopping plan. */
 const NO_ROUTE: readonly string[] = [];
 const USES: StopUse[] = ["yes", "auto", "no"];
@@ -85,7 +91,7 @@ function StopRow(p: {
           <span class="rz-leise" data-stop-reason={reason}>
             {tr(reason, {
               search: tr("nearSearch"),
-              block: tr(BLOCK_TITLE.get(item.chainId ?? "") ?? "nearNotOnRoute"),
+              block: blockTitle(reason, item.chainId),
             })}
           </span>
         )}

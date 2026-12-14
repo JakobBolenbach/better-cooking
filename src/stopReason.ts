@@ -6,19 +6,17 @@
 import { CHAINS } from "./chains";
 import type { Key } from "./i18n";
 import { searchFill } from "./radiusOwn";
+import { ownValue } from "./ownKeys";
 import { ownId, type Stop } from "./stops";
-
-/** The ids a record holds for a chain: an own property only (a chain text of the note may be `constructor`), and only a list. */
-function idsOf(rec: Readonly<Record<string, readonly string[]>> | undefined, chain: string): readonly string[] {
-  const list: unknown = rec && Object.prototype.hasOwnProperty.call(rec, chain) ? rec[chain] : undefined;
-  return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
-}
 
 export type StopReason = Extract<
   Key,
   | "nearReasonWholeChain"
   | "nearReasonNoIdAuto"
+  | "nearReasonNoIdMarket"
+  | "nearReasonNoIdPick"
   | "nearReasonNeedPlace"
+  | "nearReasonNeedPlaceInside"
   | "nearReasonNoPosition"
   | "nearReasonPickAgain"
   | "nearReasonOsmChain"
@@ -30,7 +28,7 @@ export type StopReason = Extract<
 /**
  * The line for a row without a position, or undefined when it has one, is switched off (`no`: the user chose it and the search skips it, #625) or nothing
  * true and useful can be said.
- * - no id: a row for the whole chain (on purpose: "add chain anyway", a migrated name); the trip is not counted, and an `auto` row counts only as `yes`;
+ * - no id: on `auto` it counts only as `yes`; on `yes` a national chain (Aldi) is meant as a whole and the trip is not counted, a chain that needs a market gets no prices (the search adds stores with a number; REWE and EDEKA are picked in their block);
  * - an id that is no own market id (`hand:`, `osm:`): enter the store again or remove the row;
  * - an id of a chain without a store list (REWE, EDEKA): the block of the chain picks a market again, after the row is removed;
  * - an id of Aldi Süd: the search lists its stores through OpenStreetMap as rows of their own and never fills this one;
@@ -42,15 +40,21 @@ export function stopReason(
   kept: { notFound?: Readonly<Record<string, readonly string[]>>; placeKnown?: boolean } = {},
 ): StopReason | undefined {
   if (stop.lat !== undefined || stop.use === "no" || !stop.chainId) return undefined;
-  if (!stop.id) return stop.use === "auto" ? "nearReasonNoIdAuto" : "nearReasonWholeChain";
-  if (!ownId(stop.id, stop.chainId)) return "nearReasonNoPosition";
   const chain = CHAINS.find((c) => c.id === stop.chainId);
+  if (!stop.id) {
+    if (stop.use === "auto") return "nearReasonNoIdAuto";
+    if (!chain) return undefined;
+    // A chain that needs a market gets no prices from a row without a number; only a national chain (Aldi) is meant as a whole.
+    if (!chain.needsMarket) return "nearReasonWholeChain";
+    return chain.noRadius ? "nearReasonNoIdPick" : "nearReasonNoIdMarket";
+  }
+  if (!ownId(stop.id, stop.chainId)) return "nearReasonNoPosition";
   if (chain?.noRadius) return "nearReasonPickAgain";
-  if (idsOf(kept.notFound, stop.chainId).includes(stop.id)) return "nearReasonNotFound";
+  const gone: unknown = kept.notFound ? ownValue(kept.notFound, stop.chainId) : undefined;
+  if (Array.isArray(gone) && gone.includes(stop.id)) return "nearReasonNotFound";
   const fill = searchFill(stop);
-  // Without a place the search cannot run: setting it comes first.
-  if (fill !== "never" && kept.placeKnown === false) return "nearReasonNeedPlace";
-  if (fill === "always") return "nearReasonSearchFills";
-  if (fill === "inside") return "nearReasonSearchFillsInside";
+  // Without a place the search cannot run: setting it comes first, under the same condition as the line with a place.
+  if (fill === "always") return kept.placeKnown === false ? "nearReasonNeedPlace" : "nearReasonSearchFills";
+  if (fill === "inside") return kept.placeKnown === false ? "nearReasonNeedPlaceInside" : "nearReasonSearchFillsInside";
   return chain?.id === "aldi-sued" ? "nearReasonOsmChain" : undefined;
 }

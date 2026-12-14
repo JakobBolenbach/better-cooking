@@ -17,7 +17,7 @@ import { mergeStore } from "./chains/lidlPayload";
 import { listLidlTowns, MAX_TOWN_PAGES, readLidlTown, type LidlTown } from "./chains/lidlMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
 import { RADIUS_CHAINS } from "./chains";
-import { FetchFailure, type ChainId, type Get, type Market } from "./chains/types";
+import { FetchFailure, PageChanged, type ChainId, type Get, type Market } from "./chains/types";
 import { pinOf } from "./geocode";
 import type { PriceGet } from "./priceFetch";
 import {
@@ -46,6 +46,10 @@ import type { Stop } from "./stops";
 
 /** What the session remembers of the lists, and for how long. */
 export const CACHE_MS = 30 * 60_000;
+
+/** The reading of the Kaufland store files is `changed` when at least this many, and this share of the asked ones, are unreadable. */
+const MIN_UNREADABLE = 3;
+const UNREADABLE_SHARE = 0.8;
 
 /**
  * The lists read in this session. In memory only; also the source of the offline fallback of the geocoding (src/geocode.ts `postcodeCentroid`).
@@ -241,9 +245,13 @@ export class RadiusReader {
     if (fresh.length) {
       const got = await readKauflandStores(fresh, ctx.getFor("kaufland").get);
       cut = got.cut;
+      // Almost all files unreadable (a status or a page that is not a store) is a site that changed, not a list of closed stores.
+      if (got.unreadable.length >= MIN_UNREADABLE && got.unreadable.length >= got.asked.length * UNREADABLE_SHARE)
+        throw new PageChanged("the Kaufland store files cannot be read");
       const byId = new Map(got.markets.map((m) => [m.id, m]));
-      // After a cut the files not asked for yet stay unknown (asked for next time); the others are known, found or missing.
-      for (const id of got.asked) cache.setStore(id, byId.get(id) ?? null);
+      // After a cut the files not asked for yet stay unknown (asked for next time); the others are known: found, or missing (404, 410). An unreadable one stays unknown.
+      for (const id of got.asked) if (byId.has(id)) cache.setStore(id, byId.get(id)!);
+      for (const id of got.missing) cache.setStore(id, null);
     }
     const markets = wanted.map((id) => cache.store(id)).filter((m): m is Market => !!m);
     // The sitemap lists every store file: an id of a row that is not in it is a store that is gone (#633).

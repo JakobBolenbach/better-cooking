@@ -360,6 +360,22 @@ describe("listKauflandStores and readKauflandStores (the radius search)", () => 
     expect(read.cut).toBe(false);
     expect(calls.map((c) => c.url)).toEqual([`${ORIGIN}${storePath("DE9101")}`, `${ORIGIN}${storePath("DE9103")}`]);
   });
+  it("tells a missing file (404, 410) from an unreadable one (a page without a store, another status)", async () => {
+    const table = {
+      ...pages,
+      [storePath("DE9102")]: { status: 410, text: "", headers: {}, bytes: 0 },
+      [storePath("DE9103")]: "<html>nothing</html>",
+      [storePath("DE9104")]: { status: 500, text: "", headers: {}, bytes: 0 },
+    };
+    const read = await readKauflandStores(
+      ["DE9101", "DE9102", "DE9103", "DE9104", "DE9105"],
+      fakeGet(table, ORIGIN).get,
+    );
+    expect(read.markets.map((m) => m.id)).toEqual(["DE9101"]);
+    expect(read.missing).toEqual(["DE9102", "DE9105"]);
+    expect(read.unreadable).toEqual(["DE9103", "DE9104"]);
+    expect(read.asked).toHaveLength(5);
+  });
   it("a limit or a cancel ends the reading with what was read, a refusal throws", async () => {
     const limited = async (url: string) => {
       if (url.includes("DE9103")) throw new FetchFailure("limit", "request limit");
