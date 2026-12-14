@@ -1,6 +1,7 @@
 // "What can I cook?" (#600): the text is the one source of the chips. Pure functions for the places where the text and
 // the chips meet: taking a chip away (the name is marked as not at home and its entry leaves the text), carrying the
-// AI's reading over a change of the text, and working out which chips that were taken away stay away. Tested in
+// AI's reading over a change of the text, and working out which chips that were taken away stay away (#609: by counting
+// the mentions of the name in the text). Tested in
 // tests/cookReading.test.ts.
 import { compareReadings, readingKey } from "./haveCompare";
 
@@ -54,21 +55,50 @@ export function takeOutOfText(text: string, name: string): string | null {
   return took ? out : null;
 }
 
-/** How many entries of the text read as `name` (the whole entry, as in `takeOutOfText`). */
-export function countEntries(text: string, name: string): number {
-  return text.split(SEPARATOR).filter(isEntry(readingKey(name))).length;
+/** The words of a text: runs of letters and digits. */
+const WORDS = /[\p{L}\p{N}]+/gu;
+
+/**
+ * How often the text mentions `name`, at word level and anywhere, also inside a sentence: a run of words as long as the
+ * name, compared by `readingKey`, so "Pilze" and "Pilzen" mention "Pilz" and "saure Sahne" is two words; "Buttermilch"
+ * does not mention "Butter" and "Pil" does not mention "Pilz".
+ */
+export function mentions(text: string, name: string): number {
+  const key = readingKey(name);
+  const n = name.match(WORDS)?.length ?? 0;
+  const words = text.match(WORDS) ?? [];
+  if (n === 0 || key === "") return 0;
+  let count = 0;
+  for (let i = 0; i + n <= words.length; i++) if (readingKey(words.slice(i, i + n).join(" ")) === key) count++;
+  return count;
 }
+
+/** A name taken away with its cross: as the user saw it, and how often the text mentioned it right after the cross. */
+export interface RemovedName {
+  name: string;
+  base: number;
+}
+/** The names taken away, by `readingKey`. */
+export type RemovedMap = ReadonlyMap<string, RemovedName>;
 
 /**
  * A chip taken away with its cross: the name is always marked as not at home (it also goes to the AI so), and its entries
- * leave the text where there are any. After that no entry reads as the name, so typing it again as an entry releases it.
+ * leave the text where there are any. The mentions left in the text then are the baseline: the name stays away until the
+ * text mentions it more often (a word inside a sentence cannot be taken out, so typing it once more brings it back).
  */
-export function takeAway(
-  text: string,
-  removed: ReadonlyMap<string, string>,
-  name: string,
-): { text: string; removed: ReadonlyMap<string, string> } {
-  return { text: takeOutOfText(text, name) ?? text, removed: new Map(removed).set(readingKey(name), name) };
+export function takeAway(text: string, removed: RemovedMap, name: string): { text: string; removed: RemovedMap } {
+  const out = takeOutOfText(text, name) ?? text;
+  return { text: out, removed: new Map(removed).set(readingKey(name), { name, base: mentions(out, name) }) };
+}
+
+/** The baselines for a changed text: lowered to the count where the text mentions the name less than before, never raised. */
+export function lowerBases(removed: RemovedMap, text: string): RemovedMap {
+  let next: Map<string, RemovedName> | null = null;
+  for (const [key, r] of removed) {
+    const now = mentions(text, r.name);
+    if (now < r.base) (next ??= new Map(removed)).set(key, { ...r, base: now });
+  }
+  return next ?? removed;
 }
 
 /**
@@ -86,12 +116,12 @@ export function carryReading(ai: readonly string[], before: readonly string[], n
 }
 
 /**
- * The chips that stay away now: the names taken away whose key no entry of the text reads as. It is worked out from the
- * text each time and nothing is released for good, so a name that is only half typed ("Buttermilch" while "Butter" was
- * taken away) or typed and deleted again stays away, and the name comes back only while an entry of its own reads as it.
+ * The names that stay away now: those the text mentions no more often than right after the cross. It is worked out from
+ * the text each time, so a half typed name ("Buttermilch" while "Butter" was taken away) stays away and a name typed again
+ * anywhere comes back.
  */
-export function activeRemoved(removed: ReadonlyMap<string, string>, text: string): ReadonlyMap<string, string> {
-  if (removed.size === 0) return removed;
-  const kept = new Map([...removed].filter(([, name]) => countEntries(text, name) === 0));
-  return kept.size === removed.size ? removed : kept;
+export function activeRemoved(removed: RemovedMap, text: string): ReadonlyMap<string, string> {
+  const kept = new Map<string, string>();
+  for (const [key, r] of removed) if (mentions(text, r.name) <= r.base) kept.set(key, r.name);
+  return kept;
 }

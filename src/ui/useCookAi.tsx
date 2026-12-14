@@ -110,7 +110,7 @@ export function useCookAi(p: {
     }
     const items = answer.items.filter((i) => readingKey(i) !== key);
     const before = haveItems(text);
-    const line = readingLine(compareReadings(before, items));
+    const line = readingLine(compareReadings(before, items), new Set([key, ...p.removed().map(readingKey)]));
     setAnswer({ ...answer, asked: text, before, items, line });
     setNote(line);
   };
@@ -123,6 +123,8 @@ export function useCookAi(p: {
     const aiNow = p.aiId();
     if (aiNow === null) return;
     const asked = p.input;
+    // The names the user took away are not "left out" by the AI.
+    const except = new Set(p.removed().map(readingKey));
     // After a change of the text the answer replaces the ideas, so the titles given so far are not sent.
     const replace = changed;
     lock.current = true;
@@ -145,7 +147,7 @@ export function useCookAi(p: {
     }
     const diffBase = haveItems(asked);
     const diff = compareReadings(diffBase, r.items);
-    const line = readingLine(diff);
+    const line = readingLine(diff, except);
     setAnswer({ asked, before: diffBase, items: r.items, line });
     setAiAdded(new Set(diff.added.map(readingKey)));
     setIdeas((old) => (replace ? r.ideas : [...old, ...r.ideas]));

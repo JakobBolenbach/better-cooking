@@ -5,13 +5,14 @@
 // set up, one button, "Suggest recipes" (#593), sends the text to it on a click; the answer carries the ingredients it
 // read (they replace the chips, src/ui/useCookAi.tsx) and the recipe ideas (src/ui/cookIdeas.tsx), in one request.
 // The text stays the one source (#600): a chip taken away with its cross is marked as not at home (also for the AI) until
-// its name is typed again as an entry, and its entry also leaves the text (src/cookReading.ts); a change of the text keeps
+// the text mentions its name more often than after the cross (#609) or its button under the chips brings it back; its entry also
+// leaves the text (src/cookReading.ts); a change of the text keeps
 // the ideas and carries the AI's reading over. Nothing is stored; the text leaves the device only on that click. Part of the
 // UI from src/ui/App.tsx (Preact), without Obsidian.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cookWithItems, prepareRecipes, type CookMatch } from "../cookFromHome";
 import { readingKey } from "../haveCompare";
-import { activeRemoved, takeAway } from "../cookReading";
+import { activeRemoved, lowerBases, takeAway, type RemovedMap } from "../cookReading";
 import { haveItems, isLoose } from "../haveText";
 import { tr } from "../i18n";
 import type { RecipeView } from "../types";
@@ -42,7 +43,7 @@ export function CookPage(p: {
   const [shopped, setShopped] = useState<ReadonlySet<string>>(new Set());
   const [said, setSaid] = useState("");
   // The chips the user took away; what the AI read is in `ai`.
-  const [removed, setRemoved] = useState<ReadonlyMap<string, string>>(new Map());
+  const [removed, setRemoved] = useState<RemovedMap>(new Map());
   // One choice, one picker (one kind of action): it stands beside "Suggest recipes".
   const choice = useAiPick(p.aiChoice);
   const local = useMemo(() => haveItems(input), [input]);
@@ -99,8 +100,9 @@ export function CookPage(p: {
     if (text === input) return;
     setInput(text);
     ai.textChanged(text);
-    // The chips taken away are forgotten when the field is emptied.
-    if (!text.trim()) setRemoved((r) => (r.size ? new Map() : r));
+    // The chips taken away are forgotten when the field is emptied; else a name the text mentions less often than at the
+    // cross has a lower baseline, so typing it again brings it back (#609).
+    setRemoved((r) => (!text.trim() ? (r.size ? new Map() : r) : lowerBases(r, text)));
   };
   // A cross changes the text, which would close an open question or lose a paid answer: not while an action runs.
   const locked = () => ai.busy || ai.saving !== null || ai.lock.current;
@@ -115,6 +117,16 @@ export function CookPage(p: {
       ai.textTakenOut(gone.text, readingKey(item));
     }
     setSaid(tr("cookRemoved", { name: item }));
+  };
+  // A name taken away comes back with its button; the text is not changed.
+  const bringBack = (key: string, name: string) => {
+    if (locked()) return;
+    setRemoved((r) => {
+      const next = new Map(r);
+      next.delete(key);
+      return next;
+    });
+    setSaid(tr("cookBroughtBack", { name }));
   };
   // The section of ideas lies below up to 30 cards: a link by the count takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then.
   const jumpToIdeas = () => {
@@ -170,6 +182,26 @@ export function CookPage(p: {
               ))}
             </ul>
           )}
+        </div>
+      )}
+      {typed && away.size > 0 && (
+        <div class="rz-da-entfernt rz-leise">
+          <span id="rz-da-entfernt">{tr("cookRemovedList")}</span>
+          <ul class="rz-da-entfernt-liste" aria-labelledby="rz-da-entfernt">
+            {[...away].map(([key, name]) => (
+              <li key={key}>
+                <button
+                  type="button"
+                  class="rz-link"
+                  aria-label={tr("cookBringBack", { name })}
+                  aria-disabled={ai.busy || ai.saving !== null}
+                  onClick={() => bringBack(key, name)}
+                >
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {p.ideas && (

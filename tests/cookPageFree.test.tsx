@@ -207,6 +207,35 @@ describe("a cross after an answer of the AI (#600)", () => {
     await type("eggs, butterm");
     expect(chips()).not.toContain("butter");
   });
+  it("lists the names taken away, and a name comes back typed again inside a sentence (#609)", async () => {
+    await mount();
+    await type("mushrooms, tomatoes");
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove mushrooms"]')!.click());
+    const removed = () => g.root.querySelector(".rz-da-entfernt")?.textContent;
+    expect(removed()).toBe("Removed:mushrooms");
+    await type("tomatoes and mushrooms");
+    expect(g.root.querySelector(".rz-da-entfernt")).toBeNull();
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+  });
+  it("brings a name back with its button, the text stays", async () => {
+    await mount();
+    await type("mushrooms, tomatoes");
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove mushrooms"]')!.click());
+    expect(field()).toBe("tomatoes");
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Bring back mushrooms"]')!.click());
+    expect(field()).toBe("tomatoes");
+    expect(g.root.querySelector(".rz-da-entfernt")).toBeNull();
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("mushrooms brought back.");
+  });
+  it("does not report a name the user removed as left out by the AI", async () => {
+    await mount(ok(["spaghetti"]));
+    await type("spaghetti, ham");
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove ham"]')!.click());
+    await type("spaghetti and ham");
+    await act(() => g.root.querySelector<HTMLButtonElement>('button[aria-label="Remove ham"]')!.click());
+    await g.click("Suggest recipes");
+    expect(note()).toBe("");
+  });
   it("does nothing while the AI works", async () => {
     let answer: (r: Awaited<ReturnType<Suggest>>) => void = () => undefined;
     await mount(() => new Promise((res) => (answer = res)));
@@ -430,7 +459,7 @@ describe("the visible result of the AI (#264)", () => {
     await mount(ok(["spaghetti"]));
     await type("tomatoes, spaghetti");
     await g.click("Suggest recipes");
-    expect(note()).toBe("Your AI found no more ingredients and left out: tomatoes.");
+    expect(note()).toBe("Your AI left out: tomatoes.");
   });
   it("keeps the AI's reading when an input event leaves the text as it is", async () => {
     await mount(ok(["spaghetti", "ham"]));

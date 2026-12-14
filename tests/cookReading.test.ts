@@ -1,7 +1,15 @@
 // The text and the chips of "What can I cook?" (#600): taking a chip away, carrying the AI's reading over a change of
 // the text, and letting a chip that was taken away come back when it is typed again.
 import { describe, expect, it } from "vitest";
-import { carryReading, countEntries, activeRemoved, takeAway, takeOutOfText } from "../src/cookReading";
+import {
+  carryReading,
+  activeRemoved,
+  lowerBases,
+  mentions,
+  takeAway,
+  takeOutOfText,
+  type RemovedMap,
+} from "../src/cookReading";
 import { readingKey } from "../src/haveCompare";
 import { haveItems } from "../src/haveText";
 
@@ -50,7 +58,7 @@ describe("takeAway", () => {
   it("marks the name as taken away and takes the entry out", () => {
     const r = takeAway("Paprika, Tomaten", new Map(), "Tomate");
     expect(r.text).toBe("Paprika");
-    expect([...r.removed]).toEqual([[readingKey("Tomate"), "Tomate"]]);
+    expect([...r.removed]).toEqual([[readingKey("Tomate"), { name: "Tomate", base: 0 }]]);
   });
   it("marks the name also when the text has no such entry", () => {
     const r = takeAway("I have cream", new Map(), "cream");
@@ -60,7 +68,8 @@ describe("takeAway", () => {
   it("keeps working when the name is also in a sentence of the text", () => {
     const r = takeAway("Tomaten, Nudeln, ich habe noch Tomaten", new Map(), "Tomaten");
     expect(r.text).toBe("Nudeln, ich habe noch Tomaten");
-    expect(countEntries(r.text, "Tomaten")).toBe(0);
+    expect(mentions(r.text, "Tomaten")).toBe(1);
+    expect(activeRemoved(r.removed, r.text).size).toBe(1);
     expect(activeRemoved(r.removed, `${r.text}, Tomaten`).size).toBe(0);
   });
 });
@@ -89,26 +98,61 @@ describe("carryReading", () => {
   });
 });
 
-describe("activeRemoved", () => {
-  const removed = new Map([[readingKey("Sahne"), "Sahne"]]);
-  it("brings a name back while an entry of its own reads as it", () => {
-    expect(activeRemoved(removed, "Eier, Sahne").size).toBe(0);
-    expect(activeRemoved(removed, "Eier, sahnes").size).toBe(0);
+describe("mentions (#609)", () => {
+  it("finds a name at word level anywhere, singular and plural alike", () => {
+    expect(mentions("Tomaten und Pilze", "Pilz")).toBe(1);
+    expect(mentions("mit Pilzen, Pilz", "Pilz")).toBe(2);
+    expect(mentions("Pilze", "Pilzen")).toBe(1);
   });
-  it("keeps the name away for a compound typed character by character, and for a name typed and deleted", () => {
-    const butter = new Map([[readingKey("Butter"), "Butter"]]);
-    const target = "Eier, Buttermilch";
-    const away = (text: string) => activeRemoved(butter, text).size === 1;
-    // Never away only for the moment the word "Butter" stands whole; a word that goes on is another ingredient.
-    expect(away("Eier, Butterm")).toBe(true);
-    expect(away(target)).toBe(true);
-    expect(away("Eier, B")).toBe(true);
-    expect(away("Eier, Butter")).toBe(false);
-    expect(away("Eier, ")).toBe(true);
+  it("does not find a name inside another word or a half typed one", () => {
+    expect(mentions("Eier, Buttermilch", "Butter")).toBe(0);
+    expect(mentions("Eier, Pil", "Pilz")).toBe(0);
+    expect(mentions("Eier", " ")).toBe(0);
   });
-  it("keeps a name that is only a word in a sentence or not typed", () => {
-    expect(activeRemoved(removed, "Eier mit Sahne")).toBe(removed);
-    expect(activeRemoved(removed, "Eier, Butter")).toBe(removed);
+  it("finds a name of two words as a run of two words", () => {
+    expect(mentions("ich habe saure Sahne und Sahne", "saure Sahne")).toBe(1);
+    expect(mentions("saure und Sahne", "saure Sahne")).toBe(0);
+  });
+});
+
+describe("activeRemoved (#609)", () => {
+  const at = (name: string, base: number): RemovedMap => new Map([[readingKey(name), { name, base }]]);
+  const away = (r: RemovedMap, text: string) => activeRemoved(r, text).size === 1;
+  it("brings a name back when it is typed again, also inside a sentence", () => {
+    const r = takeAway("Pilze", new Map(), "Pilz");
+    expect(r.text).toBe("");
+    expect(away(r.removed, "")).toBe(true);
+    expect(away(r.removed, "Tomaten und Pilze")).toBe(false);
+    expect(away(r.removed, "Eier, sahnes Pilzen")).toBe(false);
+  });
+  it("keeps a name away that stands in a sentence which stays, until it is typed once more", () => {
+    const r = takeAway("Ich habe Pilze und Tomaten", new Map(), "Pilz");
+    expect(r.text).toBe("Ich habe Pilze und Tomaten");
+    expect(r.removed.get(readingKey("Pilz"))?.base).toBe(1);
+    expect(away(r.removed, r.text)).toBe(true);
+    expect(away(r.removed, `${r.text}, Pilze`)).toBe(false);
+  });
+  it("keeps a name away for a compound typed character by character", () => {
+    const butter = at("Butter", 0);
+    for (const t of ["Eier, B", "Eier, Butterm", "Eier, Buttermilch", "Eier, "]) expect(away(butter, t)).toBe(true);
+    expect(away(butter, "Eier, Butter")).toBe(false);
+  });
+  it("brings a name back when its word is deleted and typed again", () => {
+    let r = takeAway("Ich habe Pilze und Tomaten", new Map(), "Pilz").removed;
+    r = lowerBases(r, "Ich habe und Tomaten");
+    expect(r.get(readingKey("Pilz"))?.base).toBe(0);
+    expect(away(r, "Ich habe und Tomaten")).toBe(true);
+    expect(away(r, "Ich habe Pilz und Tomaten")).toBe(false);
+  });
+  it("never raises a baseline", () => {
+    const r = at("Pilz", 0);
+    expect(lowerBases(r, "Pilz, Pilze")).toBe(r);
+  });
+  it("works for a name of two words", () => {
+    const r = takeAway("saure Sahne, Eier", new Map(), "saure Sahne");
+    expect(r.text).toBe("Eier");
+    expect(away(r.removed, "Eier")).toBe(true);
+    expect(away(r.removed, "Eier mit saurer Sahne")).toBe(false);
   });
 });
 
