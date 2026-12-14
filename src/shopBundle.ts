@@ -5,6 +5,7 @@ import { estimatedGrams } from "./pieceWeights";
 import { countUnit } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
 import { baseUnit } from "./units";
+import { ownValue } from "./ownKeys";
 import { convertUnit, gramsToMl, isHerb, isSpoonUnit, mlToGrams } from "./unitConversion";
 
 type Kind = "weight" | "volume" | "count" | "other" | "none";
@@ -12,7 +13,7 @@ const KINDS: Record<string, Kind> = { g: "weight", ml: "volume", "": "count" };
 
 /** What an amount counts: weight and volume (in g and ml), things, another unit (spoons), or no amount. */
 export function amountKind(amount: number | undefined, unit: string | undefined): Kind {
-  return amount === undefined ? "none" : (KINDS[baseUnit(countUnit(unit))[0]] ?? "other");
+  return amount === undefined ? "none" : (ownValue(KINDS, baseUnit(countUnit(unit))[0]) ?? "other");
 }
 
 /** A row with what it counts after conversion: spoons and the like are grams or millilitres (`estimated`), a sprig has no amount. */

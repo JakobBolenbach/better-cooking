@@ -6,6 +6,7 @@
 import { ingredientKey } from "./ingredientKey";
 import { isMassForm } from "./processedWords";
 import { singularUnit } from "./units";
+import { ownValue } from "./ownKeys";
 
 /** Millilitres of one unit. A German "Tasse" is 200 ml, an English "cup" 240 ml. */
 const ML: Record<string, number> = {
@@ -161,12 +162,16 @@ export type Converted = { unit: "g" | "ml"; factor: number } | { pack: "one" | "
 export function convertUnit(unit: string | undefined, key?: string): Converted {
   if (!unit) return null;
   const u = lookup(unit);
-  if (ML[u] !== undefined) return { unit: "ml", factor: ML[u] };
-  if (G[u] !== undefined) return { unit: "g", factor: G[u] };
+  // Own keys only: a unit of a note may be "constructor" (#635).
+  const ml = ownValue(ML, u);
+  if (ml !== undefined) return { unit: "ml", factor: ml };
+  const g = ownValue(G, u);
+  if (g !== undefined) return { unit: "g", factor: g };
   const have = key === undefined ? [] : words(key);
   const piece = PIECE_UNITS.find((e) => e.units.includes(u) && e.stems.some((s) => matches(s, have)));
   if (piece) return { unit: piece.unit, factor: piece.size };
-  return PACK_KIND[u] ? { pack: PACK_KIND[u] } : null;
+  const pack = ownValue(PACK_KIND, u);
+  return pack ? { pack } : null;
 }
 
 /**

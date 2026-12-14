@@ -1,6 +1,8 @@
 // A unit word that is a member name of a plain object ("1 toString", "1 constructor") in an amount, a note cell or a receipt line is an unknown unit, never an inherited
 // member (#635; SECURITY.md: note content is untrusted). Self-written data.
 import { describe, expect, it } from "vitest";
+import { convertUnit } from "../src/unitConversion";
+import { amountKind } from "../src/shopBundle";
 import { baseUnit, singularUnit, unitFor } from "../src/units";
 import { readNumber } from "../src/quantities";
 import { unitPrice } from "../src/storesView";
@@ -34,5 +36,15 @@ describe("a receipt line with such a unit (and, for the kind cell, such a kind)"
     expect(lines[0]?.kind).toBe("");
     // An unknown unit cannot be priced; the line stays readable.
     expect(unitPriceOf(lines[0])).toBeUndefined();
+  });
+});
+
+describe("unit conversion and amount kind read own keys only (#635)", () => {
+  it("a unit named like an object member converts to nothing", () => {
+    expect(convertUnit("constructor")).toBeNull();
+    expect(convertUnit("Constructor")).toBeNull();
+  });
+  it("an amount in such a unit is of the kind other", () => {
+    expect(amountKind(1, "constructor")).toBe("other");
   });
 });
