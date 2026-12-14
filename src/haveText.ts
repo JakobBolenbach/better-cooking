@@ -13,6 +13,9 @@
 // or to buy ("ich brauche Eier", "Milch kaufen"), what is gone ("Eier und Milch sind alle": backwards over the pieces of
 // the clause); a piece that says what the user wants to cook ("ich möchte Lasagne machen") is no item either. A negation
 // before a name goes on over the following pieces up to "aber"/"but" or the end of the sentence.
+// A missing, needed or gone piece without a name and without a negation word ("Was fehlt", "what I need") carries to the next piece
+// only, if that is a plain name or a "sind"/"is" statement (#621); a piece that is only a name with "auch"/"too" follows the
+// statement before it ("die Eier sind alle, die Milch auch").
 // Typos are corrected only against the words of the user's own recipes (`correctTypos`).
 import {
   fold,
@@ -35,7 +38,17 @@ import {
   RESET,
   GONE_LEAD,
 } from "./haveWords";
-import { cutFurther, kindOf, markPlace, nameIn, tokensOf, wordOf } from "./haveName";
+import {
+  cutFurther,
+  isAlsoPiece,
+  kindOf,
+  markPlace,
+  nameIn,
+  opensCarry,
+  takesCarry,
+  tokensOf,
+  wordOf,
+} from "./haveName";
 
 interface Piece {
   text: string;
@@ -132,6 +145,10 @@ function clausePieces(clause: string, out: Piece[]): void {
   const start = out.length;
   const asking = QUESTION.test(clause);
   let carry = false;
+  // A missing, needed or gone piece without a name: its effect goes to the next piece only ("Was fehlt, sind Eier").
+  let hold = false;
+  // The piece before was taken by `hold`: an "und" addition to it is taken too ("Was alle ist, Milch und Eier").
+  let held = false;
   let withOpen = false;
   const parts = cutFurther(clause).split(JOIN);
   for (let n = 0; n < parts.length; n += 2) {
@@ -159,12 +176,25 @@ function clausePieces(clause: string, out: Piece[]): void {
       carry = true;
     } else if (kind === "plain") {
       if (possession) carry = false;
-      out.push({ text, out: carry, ...piece });
+      // "Die Eier sind alle, die Milch auch": a name with "auch"/"too" follows the statement before it.
+      const follows = isAlsoPiece(text) && out.length > start && out[out.length - 1].out;
+      const takes: boolean = named && ((hold && takesCarry(text)) || (held && joined));
+      out.push({ text, out: carry || follows || takes, ...piece });
+      if (named) {
+        held = takes;
+        hold = false;
+      }
+      continue;
     } else {
       withOpen = false;
       out.push({ text, out: true, ...piece });
       if (kind !== "after") carry = named || (possession && !k.much);
+      hold = opensCarry(text, k);
+      held = false;
+      continue;
     }
+    hold = false;
+    held = false;
   }
 }
 

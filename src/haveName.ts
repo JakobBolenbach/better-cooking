@@ -21,6 +21,7 @@ import {
   MARKERS,
   SENTENCE,
   CLOSERS,
+  ALSO,
   AMOUNT,
   UNIT_WORDS,
   NOUN_UNITS,
@@ -132,6 +133,34 @@ export function nameIn(text: string, stopAtMarker = false): string {
     }
   }
   return kept.join(" ");
+}
+
+/** Is the piece only a name with "auch"/"ebenfalls"/"too"/"also"/"as well" at its end ("die Milch auch")? Then it follows the statement before it. */
+export function isAlsoPiece(text: string): boolean {
+  const words = tokensOf(text).map(wordOf).filter(Boolean);
+  const last = words[words.length - 1] ?? "";
+  const alsoEnd = ALSO.has(last) && (last !== "well" || words[words.length - 2] === "as");
+  const k = kindOf(text);
+  return alsoEnd && k.kind === "plain" && !k.possession && !k.stated && nameIn(text) !== "";
+}
+
+/**
+ * A missing, needed or gone piece without a name and without a negation word ("Was fehlt", "Was ich brauche", "Was alle
+ * ist", "what's missing"): what it says goes on to the next piece, if that is a plain name (`takesCarry`).
+ */
+export function opensCarry(text: string, k: ReturnType<typeof kindOf>): boolean {
+  if (k.possession || k.summary || !["not", "missing", "after"].includes(k.kind)) return false;
+  return nameIn(text) === "" && !tokensOf(text).some((t) => NEGATORS.has(wordOf(t)));
+}
+
+/**
+ * Does a piece take such a carry: a plain name ("Eier", "Milch und Eier") or a "sind"/"is" statement ("sind Eier"), but
+ * no verb of having and no "noch"/"still"/"left": those say that something is there ("Eier liegen noch im Kühlschrank").
+ */
+export function takesCarry(text: string): boolean {
+  const k = kindOf(text);
+  const stating = tokensOf(text).some((t) => STATING.has(wordOf(t)));
+  return k.kind === "plain" && !k.possession && !stating && nameIn(text) !== "";
 }
 
 /** A piece that says nothing but "there" and has a name of its own: no negation, need, wish or "gone". */
