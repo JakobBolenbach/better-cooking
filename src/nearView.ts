@@ -194,12 +194,20 @@ const FAIL: Record<FailReason, Key> = {
   blocked: "nearFailBlocked",
   changed: "nearFailChanged",
   offline: "nearFailOffline",
+  server: "nearFailServer",
   timeout: "nearFailTimeout",
   limit: "nearFailLimit",
   cancelled: "nearFailCancelled",
   error: "nearFailError",
 };
 export const failKey = (r: FailReason): Key => FAIL[r];
+
+/** A line with the reason in it ("place lookup cannot be reached: {why}", the message `key`): the reason's sentence as a clause, without its full stop. */
+export const placeFailedSays = (
+  t: (key: Key, vars?: Record<string, string | number>) => string,
+  key: Key,
+  reason: FailReason,
+): string => t(key, { why: t(failKey(reason)).replace(/\.$/, "") });
 
 const WHY: Record<NotSearchableWhy, Key> = { terms: "nearWhyTerms", bot: "nearWhyBot", noPrices: "nearWhyNoPrices" };
 export const whyKey = (w: NotSearchableWhy): Key => WHY[w];
@@ -222,8 +230,11 @@ export function reportSays(r: ChainReport): { headline: Say; notes: Say[] } {
   }
   if (r.pinsMissing) notes.push({ key: "nearHintPinsMissing", vars: { n: r.pinsMissing } });
   if (r.status === "notSearchable") return { headline: { key: whyKey(r.why ?? "terms") }, notes: [] };
-  if (r.status === "failed")
-    return { headline: { key: "nearFailed" }, notes: [{ key: failKey(r.reason ?? "error") }, ...notes] };
+  if (r.status === "failed") {
+    // Aldi Süd comes from OpenStreetMap, which answers with a server error when it is at capacity: the ways out are named.
+    const busy: Say[] = r.id === "aldi-sued" && r.reason === "server" ? [{ key: "nearFailServerOsm" }] : [];
+    return { headline: { key: "nearFailed" }, notes: [{ key: failKey(r.reason ?? "error") }, ...busy, ...notes] };
+  }
   if (r.reason) notes.unshift({ key: failKey(r.reason) });
   if (r.status === "found") {
     const more = r.inRadius > r.kept;

@@ -56,6 +56,8 @@ describe("results", () => {
     expect(failedOf(penny, new PageChanged("x")).status).toBe("changed");
     expect(failedOf(penny, new FetchFailure("blocked", "x")).status).toBe("blocked");
     expect(failedOf(penny, new FetchFailure("offline", "x")).status).toBe("offline");
+    expect(failedOf(penny, new FetchFailure("server", "answer 502")).status).toBe("server");
+    expect(failedOf(penny, new Error("request failed")).status).toBe("error");
     expect(failedOf(penny, new FetchFailure("timeout", "x")).status).toBe("offline");
     expect(failedOf(penny, new FetchFailure("cancelled", "x")).status).toBe("cancelled");
     expect(failedOf(penny, new Error("bug")).status).toBe("error");

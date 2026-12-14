@@ -46,6 +46,98 @@ describe("the bar's model", () => {
     );
     expect(m.stale).toEqual({ week: { from: "2026-11-23", until: "2026-11-29" }, since: "2026-11-30" });
   });
+  describe("the bar mirrors what a tap would fetch (issue #610)", () => {
+    const regular = Array.from({ length: 9 }, (_, i) => ({
+      product: `Artikel ${i + 1}`,
+      brand: "",
+      price: 1 + i / 10,
+      amount: "1 kg",
+      unitPrice: "",
+      seen: "2026-12-12",
+      kind: "regular" as const,
+      id: `a${i + 1}`,
+      page: `/p/${i + 1}`,
+    }));
+    const referenceNote = (): string =>
+      formatCatalog(
+        {
+          header: {
+            chain: "aldi-nord",
+            format: "chain",
+            reference: true,
+            sources: [],
+            misses: [],
+            attempt: { day: "2026-12-12", result: "ok" },
+          },
+          offers: [],
+          regular,
+        },
+        "Aldi Nord",
+        "en",
+      );
+    const REWE_STORES = "# Stores\n\n## Rewe\n- Chain: rewe\n- Market: 4040404 · Rewe, Weg 9, 50667 Köln\n";
+    const reweNote = (offers: PriceCatalog["offers"], week?: { from: string; until: string }): string =>
+      formatCatalog(
+        {
+          header: {
+            chain: "rewe",
+            format: "chain",
+            sources: [],
+            misses: [],
+            fetched: "2026-12-11",
+            ...(week ? { week } : {}),
+          },
+          offers,
+          regular: [],
+        },
+        "Rewe",
+        "en",
+      );
+    it("a chain in use whose note is only a reference note still shows a call to action: a tap fetches its offers", () => {
+      const text = referenceNote();
+      expect(text).toContain("reference: true");
+      expect(text).toContain("offers: 0");
+      expect(text).toContain("regular: 9");
+      const m = barModel(STORES, { "aldi-nord": text }, "2026-12-12");
+      expect(m).toMatchObject({ missing: [], damaged: [], staleNoWeek: true });
+      expect(needsFetch(m)).toBe(true);
+    });
+    it("so does a chain-wide Aldi Nord (its search failed, no stop) with a reference note", () => {
+      const front = "---\nplace: Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n";
+      const m = barModel(front, { "aldi-nord": referenceNote() }, "2026-12-12", true, { "aldi-nord": "failed" });
+      expect(m.fetchable).toBe(1);
+      expect(m.staleNoWeek).toBe(true);
+    });
+    it("a chain proper with old offers is still stale, a missing note is still missing", () => {
+      const old = note({ fetched: "2026-11-24", week: { from: "2026-11-23", until: "2026-11-29" } });
+      expect(barModel(STORES, { "aldi-nord": old }, "2026-12-12").stale).toBeDefined();
+      const noWeek = note({ attempt: { day: "2026-12-12", result: "ok" } });
+      expect(barModel(STORES, { "aldi-nord": noWeek }, "2026-12-12").staleNoWeek).toBe(true);
+      expect(barModel(STORES, {}, "2026-12-12").missing).toContain("Aldi Nord");
+    });
+    it("a chain without an offers page (REWE) is never stale, with or without offer rows of an earlier day", () => {
+      const m = barModel(REWE_STORES, { rewe: reweNote([]) }, "2026-12-12");
+      expect(m.fetchable).toBe(1);
+      expect(m).toMatchObject({ staleNoWeek: false });
+      expect(m.stale).toBeUndefined();
+      // yesterday's day offers (the note's week is that one day): the next day they are past, and a tap would not fetch offers for REWE
+      const day = { from: "2026-12-11", until: "2026-12-11" };
+      const row = {
+        product: "Milch",
+        brand: "",
+        price: 0.99,
+        amount: "1 l",
+        unitPrice: "",
+        from: day.from,
+        until: day.until,
+        id: "o1",
+      };
+      const yesterday = barModel(REWE_STORES, { rewe: reweNote([row], day) }, "2026-12-14");
+      expect(yesterday.stale).toBeUndefined();
+      expect(yesterday.staleNoWeek).toBe(false);
+      expect(needsFetch(yesterday)).toBe(false);
+    });
+  });
   it("a damaged note is damaged, not missing (the plan says the same, so the bar names it apart)", () => {
     const damaged = note({ fetched: "2026-12-01" }).replace("offers: 0", "offers: 3");
     const m = barModel(STORES, { "aldi-nord": damaged }, "2026-12-02");

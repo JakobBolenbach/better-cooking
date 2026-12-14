@@ -295,8 +295,10 @@ export interface OfferExtras {
 export type FailKind =
   /** A refusal: 401, 403, 429, 503, `cf-mitigated`, a challenge or "access denied" page. */
   | "blocked"
-  /** No connection, a server error (other 5xx), or an answer that cannot be read. */
+  /** No connection, or an answer that cannot be read. */
   | "offline"
+  /** The server answered with an error (a 5xx that is no refusal): reachable, but not serving (Overpass at capacity, a gateway error). For a run of the price fetch it is `offline`; the store search names it apart. */
+  | "server"
   | "timeout"
   /** The body is over the size cap and was discarded. */
   | "tooLarge"

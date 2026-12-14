@@ -40,6 +40,8 @@ export type SearchStatus =
   | "changed"
   | "blocked"
   | "offline"
+  /** The service answered with an error (a 5xx): not "no connection". */
+  | "server"
   | "error"
   | "cancelled";
 
@@ -68,6 +70,7 @@ export function foundOf(chain: ChainSource, search: MarketSearch): ChainSearch {
 export function failedOf(chain: ChainSource, error: unknown): ChainSearch {
   if (error instanceof NeedsTown) return { chain, status: "needsTown", markets: [] };
   if (error instanceof FetchFailure && error.kind === "cancelled") return { chain, status: "cancelled", markets: [] };
+  if (error instanceof FetchFailure && error.kind === "server") return { chain, status: "server", markets: [] };
   const status = failedOutcome(error, []).status;
   const mapped = status === "blocked" || status === "changed" || status === "offline" ? status : "error";
   return { chain, status: mapped, markets: [] };

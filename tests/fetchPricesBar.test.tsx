@@ -409,6 +409,42 @@ regular: 0
     expect(g.root.textContent).toContain("Offers of 1 Jan–7 Jan · new week since");
   });
 
+  it("a store search that changes an answer (the Stores note stays) draws the bar again (issue #610)", () => {
+    const front = "---\nplace: Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n";
+    const refNote = formatCatalog(
+      {
+        header: { chain: "aldi-nord", format: "chain", reference: true, sources: [], misses: [] },
+        offers: [],
+        regular: [],
+      },
+      "Aldi Nord",
+      "en",
+    );
+    let state: "failed" | "none" = "failed";
+    let version = 0;
+    const listeners = new Set<() => void>();
+    const a = api();
+    const watched: PricesApi = {
+      ...a.api,
+      searches: () => ({ "aldi-nord": state }),
+      searchVersion: () => version,
+      watchSearches: (fn) => (listeners.add(fn), () => void listeners.delete(fn)),
+    };
+    void act(() =>
+      render(
+        h(FetchPricesBar, { api: watched, stores: front, catalogs: { "aldi-nord": refNote }, hint: true }),
+        g.root,
+      ),
+    );
+    // Aldi Nord is chain-wide (its search failed) and holds only a reference note: its offers are due.
+    expect(g.root.textContent).toContain("Offers are out of date");
+    // A later search reads the chain completely and finds no store: the chain is no target, the note and the props are the same.
+    state = "none";
+    version++;
+    void act(() => listeners.forEach((fn) => fn()));
+    expect(g.root.textContent).not.toContain("Offers are out of date");
+  });
+
   describe("the Lidl flyer", () => {
     const LIDL =
       "# Stores\n\n## Lidl\n- Chain: lidl\n- Market: DE90001 · Lidl, Weg 1, 12345 Musterstadt\n- Region: 901\n";

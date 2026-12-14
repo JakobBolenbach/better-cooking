@@ -77,6 +77,8 @@ export interface FetchHost {
   shopSettings?: () => ShopSettings;
   /** The record of the last store searches kept on this device (src/searchState.ts): the items asked for as reference are those the plan page lacks with the same candidates. Unset: none. */
   searchRecord?: () => unknown;
+  /** Follows the writes of that record (src/localStore.ts `watched`), so a bar drawn earlier is worked out again when a search changes the answers. Unset: no following. */
+  searchWatch?: { version(): number; subscribe(fn: () => void): () => void };
   /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
   mobile?: boolean;
   /** A move of the notes is unfinished (ADR 0015, the Stores note and the prices folder are split): no fetch starts. `say` tells the user once, on their own tap. */
@@ -253,6 +255,10 @@ export class PriceFetcher implements PricesApi {
       if (this.autoPre === attempt) this.autoPre = null;
     }
   }
+
+  /** How often the record of the store searches was written (0 without `searchWatch`), and a call back after each write; for the bar's memo (src/ui/useSearchVersion.ts). */
+  searchVersion = (): number => this.host.searchWatch?.version() ?? 0;
+  watchSearches = (fn: () => void): (() => void) => this.host.searchWatch?.subscribe(fn) ?? (() => undefined);
 
   /** The device's answers of the store searches for the place of this Stores note (src/searchState.ts). */
   searches(storesText: string) {

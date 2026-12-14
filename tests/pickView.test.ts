@@ -24,8 +24,12 @@ describe("EDEKA view", () => {
   });
   it("names a message for every search that gave no list, none for found", () => {
     expect(pickSays(EDEKA_PICK, "found")).toBeUndefined();
-    for (const s of ["none", "blocked", "changed", "offline", "error", "cancelled"] as const)
+    for (const s of ["none", "blocked", "changed", "offline", "server", "error", "cancelled"] as const)
       expect(pickSays(EDEKA_PICK, s)).toBeTruthy();
+  });
+  it("says a server error apart from no connection", () => {
+    expect(pickSays(EDEKA_PICK, "server")).toBe("nearFailServer");
+    expect(pickSays(EDEKA_PICK, "offline")).toBe("nearFailOffline");
   });
   it("names the left out results: beside a list, or instead of one", () => {
     expect(pickSays(EDEKA_PICK, "found", 2)).toBe("edekaSkippedMany");
