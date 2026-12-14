@@ -23,6 +23,10 @@ export const cookDe = {
   cookUnderstoodNone: "Noch keine Zutat erkannt.",
   cookRemove: "{name} entfernen",
   cookRemoved: "{name} entfernt.",
+  cookRemovedList: "Entfernt:",
+  cookBringBack: "{name} zurückholen",
+  cookBroughtBack: "{name} zurückgeholt.",
+  cookNoLongerRemoved: "{name} ist nicht mehr als entfernt markiert.",
   cookAiNote:
     "Schickt deinen Text auf deinen Klick an die KI, die du eingerichtet hast. Sie liest die Zutaten heraus und schlägt Rezepte vor, die vor allem nutzen, was da ist.",
   cookAiNoteChosen:
@@ -32,7 +36,7 @@ export const cookDe = {
   cookAiAdded: "Deine KI hat {n} Zutaten mehr erkannt: {list}.",
   cookAiAddedOne: "Deine KI hat 1 Zutat mehr erkannt: {list}.",
   cookAiDropped: "Sie hat weggelassen: {list}.",
-  cookAiDroppedOnly: "Deine KI hat keine Zutat mehr erkannt und weggelassen: {list}.",
+  cookAiDroppedOnly: "Deine KI hat weggelassen: {list}.",
   cookAiChanged: "Du hast den Text geändert. Deine KI liest ihn beim nächsten Klick auf „{button}“ neu.",
   cookAiStale:
     "Der Text hat sich geändert, während deine KI arbeitete. Ihre Antwort wurde nicht verwendet. Versuch es noch einmal.",

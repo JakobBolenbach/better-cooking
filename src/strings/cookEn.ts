@@ -24,6 +24,10 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookUnderstoodNone: "No ingredient understood yet.",
   cookRemove: "Remove {name}",
   cookRemoved: "{name} removed.",
+  cookRemovedList: "Removed:",
+  cookBringBack: "Bring back {name}",
+  cookBroughtBack: "{name} brought back.",
+  cookNoLongerRemoved: "{name} is no longer marked as removed.",
   cookAiNote:
     "Sends your text to the AI you set up, when you click. It reads the ingredients and suggests recipes that mostly use what is there.",
   cookAiNoteChosen:
@@ -33,7 +37,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookAiAdded: "Your AI found {n} more ingredients: {list}.",
   cookAiAddedOne: "Your AI found 1 more ingredient: {list}.",
   cookAiDropped: "It left out: {list}.",
-  cookAiDroppedOnly: "Your AI found no more ingredients and left out: {list}.",
+  cookAiDroppedOnly: "Your AI left out: {list}.",
   cookAiChanged: 'You changed the text. Your AI reads it again at your next click on "{button}".',
   cookAiStale: "The text changed while your AI was working, so its answer was not used. Try again.",
   cookAiEmpty: "Write down what you have first, then your AI can suggest recipes.",

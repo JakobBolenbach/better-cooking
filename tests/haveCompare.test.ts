@@ -32,9 +32,7 @@ describe("readingLine", () => {
       "Deine KI hat 1 Zutat mehr erkannt: Ei. Sie hat weggelassen: Sahne.",
     );
     setLanguage("en");
-    expect(readingLine({ added: [], dropped: ["cream"] })).toBe(
-      "Your AI found no more ingredients and left out: cream.",
-    );
+    expect(readingLine({ added: [], dropped: ["cream"] })).toBe("Your AI left out: cream.");
   });
   it("cuts a long list", () => {
     const added = Array.from({ length: 12 }, (_, n) => `Zutat${n}`);

@@ -298,11 +298,10 @@ export const MAX_ITEMS = 60;
 export const MAX_TEXT = 4000;
 
 /**
- * The items named in a free text, in order, each once and written as typed ("Tomaten", "Spaghetti", "Sahne").
- * Items that are negated, needed, gone or wanted and sentence words are left out; a piece of one letter is no item.
+ * The readings of a free text, one per piece, in order and not de-duplicated: the same pieces, negation, need and gone rules
+ * as `haveItems`, so a name typed twice is read twice. Used to count how often a name stands in the text (#609).
  */
-export function haveItems(text: string): string[] {
-  const seen = new Set<string>();
+export function haveReadings(text: string): string[] {
   const out: string[] = [];
   const prepared = text
     .slice(0, MAX_TEXT)
@@ -317,11 +316,29 @@ export function haveItems(text: string): string[] {
     for (const piece of piecesOf(sentence)) {
       if (piece.out) continue;
       const name = nameIn(piece.text);
-      const key = fold(name);
-      if (name.length < 2 || seen.has(key)) continue;
-      seen.add(key);
-      out.push(name);
+      if (name.length >= 2) out.push(name);
     }
+  }
+  return out;
+}
+
+/**
+ * The items named in a free text, in order, each once and written as typed ("Tomaten", "Spaghetti", "Sahne").
+ * Items that are negated, needed, gone or wanted and sentence words are left out; a piece of one letter is no item.
+ */
+export function haveItems(text: string): string[] {
+  return uniqueReadings(haveReadings(text));
+}
+
+/** The readings of `haveReadings` each once, in order, as typed (the first one), at most MAX_ITEMS. */
+export function uniqueReadings(readings: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const name of readings) {
+    const key = fold(name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
   }
   return out.slice(0, MAX_ITEMS);
 }

@@ -29,11 +29,11 @@ const mount = async (suggest?: Suggest) => {
   await act(() => render(h(CookPage, p), g.root));
   return p;
 };
-const type = (text: string) =>
+const type = (text: string, inputType = "insertText") =>
   act(() => {
     const box = g.root.querySelector<HTMLTextAreaElement>(".rz-da-feld textarea")!;
     box.value = text;
-    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.dispatchEvent(new InputEvent("input", { bubbles: true, inputType }));
   });
 const chips = () => [...g.root.querySelectorAll(".rz-da-chip > span:not(.rz-da-chip-marke)")].map((e) => e.textContent);
 /** The visible result line under the button (never the clipped screen-reader region). */
@@ -206,6 +206,154 @@ describe("a cross after an answer of the AI (#600)", () => {
     expect(chips()).toContain("butter");
     await type("eggs, butterm");
     expect(chips()).not.toContain("butter");
+  });
+  const removedLine = () => g.root.querySelector(".rz-da-entfernt")?.textContent;
+  const back = (name: string) =>
+    act(() => g.root.querySelector<HTMLButtonElement>(`button[aria-label="Bring back ${name}"]`)!.click());
+  it("lists the names taken away; a name typed again in a sentence shows its chip again, without AI", async () => {
+    await mount();
+    await type("mushrooms, tomatoes");
+    await cross("mushrooms");
+    expect(removedLine()).toBe("Removed:mushrooms");
+    expect(chips()).toEqual(["tomatoes"]);
+    await type("tomatoes and mushrooms");
+    expect(removedLine()).toBeUndefined();
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+  });
+  it("keeps a name away while the text is changed on the way, in a negation or in a longer name", async () => {
+    await mount();
+    await type("I have mushrooms and tomatoes");
+    await cross("mushrooms");
+    for (const t of [
+      "I have mush and tomatoes",
+      "I have mushroom and tomatoes",
+      "I have fmushrooms and tomatoes",
+      "I have and tomatoes",
+      "I have mushrooms and tomatoes",
+      "I have mushrooms and tomatoes. No mushrooms left",
+    ]) {
+      await type(t);
+      expect(chips(), t).toContain("tomatoes");
+      expect(chips(), t).not.toContain("mushrooms");
+      expect(chips(), t).not.toContain("mushroom");
+      expect(removedLine(), t).toBe("Removed:mushrooms");
+    }
+    await type("I have mushrooms and tomatoes, mushrooms");
+    expect(chips()).toEqual(["mushrooms", "tomatoes"]);
+    await type("");
+    await type("eggs, butter");
+    await cross("butter");
+    await type("eggs, peanut butter");
+    expect(chips()).toEqual(["eggs", "peanut butter"]);
+    expect(removedLine()).toBe("Removed:butter");
+  });
+  it("brings a name back with its button: the entry the cross took out returns, the chip and the focus follow", async () => {
+    await mount();
+    await type("mushrooms, tomatoes");
+    await cross("mushrooms");
+    expect(field()).toBe("tomatoes");
+    await back("mushrooms");
+    expect(field()).toBe("tomatoes\nmushrooms");
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+    expect(removedLine()).toBeUndefined();
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("mushrooms brought back.");
+    expect(document.activeElement).toBe(g.root.querySelector('button[aria-label="Remove mushrooms"]'));
+  });
+  it("brings a name back that the text still reads in a sentence: the text stays, the chip shows", async () => {
+    await mount();
+    await type("I have mushrooms and tomatoes");
+    await cross("mushrooms");
+    expect(chips()).toEqual(["tomatoes"]);
+    await back("mushrooms");
+    expect(field()).toBe("I have mushrooms and tomatoes");
+    expect(chips()).toEqual(["mushrooms", "tomatoes"]);
+    expect(document.activeElement).toBe(g.root.querySelector('button[aria-label="Remove mushrooms"]'));
+  });
+  it("puts the entry back where it is read: not behind a negation, a need or a marked list", async () => {
+    await mount();
+    for (const [text, want] of [
+      ["mushrooms, tomatoes, but no eggs", "tomatoes, but no eggs\nmushrooms"],
+      ["- mushrooms\n- tomatoes\n", "- tomatoes\n- mushrooms"],
+      ["1. mushrooms\n2. tomatoes", "2. tomatoes\n3. mushrooms"],
+    ]) {
+      await type("");
+      await type(text);
+      await cross("mushrooms");
+      await back("mushrooms");
+      expect(field()).toBe(want);
+      expect(chips()).toContain("mushrooms");
+    }
+  });
+  it("says truthfully when bring-back leaves the text as it is and no chip shows", async () => {
+    await mount();
+    await type(`mushrooms, ${"tomatoes, ".repeat(500)}`);
+    await cross("mushrooms");
+    const before = field();
+    await back("mushrooms");
+    expect(field()).toBe(before);
+    expect(chips()).not.toContain("mushrooms");
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("mushrooms is no longer marked as removed.");
+  });
+  it("keeps a name away for a pasted or replaced text that still holds it, and until the field is emptied", async () => {
+    await mount();
+    await type("I have mushrooms and tomatoes");
+    await cross("mushrooms");
+    await type("I have mushrooms, tomatoes and eggs", "insertFromPaste");
+    expect(chips()).not.toContain("mushrooms");
+    await type("I have mushrooms, tomatoes, eggs, rice", "insertReplacementText");
+    expect(chips()).not.toContain("mushrooms");
+    expect(removedLine()).toBe("Removed:mushrooms");
+    await type("");
+    await type("I have mushrooms and tomatoes");
+    expect(chips()).toContain("mushrooms");
+  });
+  it("brings back an AI chip that has no entry in the text: the chip shows and it is announced", async () => {
+    await mount(ok(["spaghetti", "ham"]));
+    await type("I have spaghetti and something");
+    await g.click("Suggest recipes");
+    expect(chips()).toEqual(["spaghetti", "ham"]);
+    await cross("ham");
+    expect(chips()).toEqual(["spaghetti"]);
+    const text = field();
+    await back("ham");
+    expect(field()).toBe(text);
+    expect(chips()).toEqual(["spaghetti", "ham"]);
+    expect(g.root.querySelector(".rz-sr")?.textContent).toBe("ham brought back.");
+  });
+  it("with an AI answer: a name typed again shows its chip, and bring-back changes the text", async () => {
+    const suggest = vi
+      .fn<Suggest>()
+      .mockResolvedValueOnce({ ok: true, items: ["mushrooms", "tomatoes"], ideas: [one] })
+      .mockResolvedValueOnce({ ok: true, items: ["tomatoes"], ideas: [one] });
+    await mount(suggest);
+    await type("mushrooms, tomatoes");
+    await g.click("Suggest recipes");
+    await cross("mushrooms");
+    expect(chips()).toEqual(["tomatoes"]);
+    expect(note()).toBe("");
+    await g.click("More suggestions");
+    expect(suggest).toHaveBeenLastCalledWith("tomatoes", ["Ham salad"], ["mushrooms"], undefined);
+    expect(note()).toBe("");
+    await type("tomatoes and mushrooms");
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+    expect(removedLine()).toBeUndefined();
+    await type("tomatoes");
+    await cross("tomatoes");
+    await type("mushrooms, tomatoes");
+    await cross("mushrooms");
+    expect(field()).toBe("tomatoes");
+    await back("mushrooms");
+    expect(field()).toBe("tomatoes\nmushrooms");
+    expect(chips()).toEqual(["tomatoes", "mushrooms"]);
+    expect(note()).toContain("You changed the text");
+  });
+  it("does not report a name the user removed as left out by the AI", async () => {
+    await mount(ok(["spaghetti"]));
+    await type("spaghetti, ham");
+    await cross("ham");
+    await g.click("Suggest recipes");
+    expect(note()).toBe("");
+    expect(chips()).toEqual(["spaghetti"]);
   });
   it("does nothing while the AI works", async () => {
     let answer: (r: Awaited<ReturnType<Suggest>>) => void = () => undefined;
@@ -430,7 +578,7 @@ describe("the visible result of the AI (#264)", () => {
     await mount(ok(["spaghetti"]));
     await type("tomatoes, spaghetti");
     await g.click("Suggest recipes");
-    expect(note()).toBe("Your AI found no more ingredients and left out: tomatoes.");
+    expect(note()).toBe("Your AI left out: tomatoes.");
   });
   it("keeps the AI's reading when an input event leaves the text as it is", async () => {
     await mount(ok(["spaghetti", "ham"]));
