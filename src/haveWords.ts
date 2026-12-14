@@ -66,6 +66,8 @@ export const SENTENCE = folded(
     "zusätzlich",
     "zusaetzlich",
     "ebenso",
+    "genauso",
+    "ebenfalls",
     "weiterhin",
     "besides",
     "dann",
@@ -156,6 +158,8 @@ export const QUESTION = /\b(?:was\s+(?:kann|könnte|soll)\s+ich|what\s+(?:can|co
 export const WITH_WORD = /\s(?:mit|with)\s/iu;
 
 /** Everything that decides a piece and is no part of a name. */
+/** The markers that say something is not there or not wanted: a text with one is never read as a loose run. */
+export const NEGATING = new Set([...NEGATORS, ...AFTER, ...AFTER_END, ...MISSING, ...NEED, ...WITHOUT]);
 export const MARKERS = new Set([...WANT, ...NEED, ...NEGATORS, ...AFTER, ...AFTER_END, ...MISSING, ...WITHOUT]);
 
 /** Articles, number words, filler and packaging: words of an amount. */
@@ -190,8 +194,8 @@ export const NO_ITEM =
 export const MUST_GO =
   /\b(?:muss|müssen|must|(?:has|have|needs?)\s+to)\s+(?:weg|(?:verbraucht|aufgebraucht|gegessen)\s+werden|(?:be\s+)?(?:used|eaten)(?:\s+up)?|use\s+(?:it\s+|them\s+)?up|go)\b/giu;
 export const RAN_OUT = /\b(?:ran|run|running|are|is|am|i['’]?m|we['’]?re|have|has|had)\s+out\s+of\b/giu;
-/** "Eier habe ich ebenso wenig wie Milch": a negation, "not". */
-export const AS_LITTLE = /\b(?:(?:ebenso|genauso|ebenfalls)\s+wenig|ebensowenig)\b/giu;
+/** "Eier habe ich ebenso wenig wie Milch", "Eier habe ich genauso wenig": a negation, "not"; not "genauso wenig Zucker wie Salz". */
+export const AS_LITTLE = /\b(?:(?:ebenso|genauso|ebenfalls)\s+wenig|ebensowenig)(?=\s+wie\b|\s*(?:[,;.!?]|$))/giu;
 export const GET_MORE = /\b(?:get|pick\s+up|grab)\s+more\b/giu;
 /** Abbreviations with a period: it ends no sentence ("2 EL. Mehl", "3 Stk. Eier", "ca. 500 g", "gestr. TL"). */
 export const ABBREVIATION = new RegExp(
@@ -208,8 +212,6 @@ const JOIN_WORDS = `${ADD_WORDS}|oder|or`;
 export const JOIN = new RegExp(`(\\s*[,;&+/]\\s*|\\s+(?:${JOIN_WORDS})\\s+)`, "iu");
 /** The same words for a quick test: does a text have a separator of its own (`isLoose`)? */
 export const HAS_JOIN = new RegExp(`[,;&+/\\n]|\\s(?:${JOIN_WORDS}|${FURTHER})\\s`, "iu");
-/** Text that may hold a statement the loose reading must not split: a further-statement word, "ebenso" or a place phrase. */
-export const LOOSE_BLOCK = new RegExp(`(?:^|\\s)(?:${FURTHER}|ebenso)(?=\\s|$)|${PLACE.source}`, "iu");
 /** The joins that add to a list ("Eier und Butter"), unlike a comma, which may start a new subject. */
 export const ADDS = new Set(["&", "+", ...ADD_WORDS.split("|")]);
 /** A piece that starts with such a join: the join stood after a comma ("Eier, Milch, und Butter"). */

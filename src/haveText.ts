@@ -17,7 +17,7 @@
 import {
   fold,
   CLOSERS,
-  MARKERS,
+  NEGATING,
   TRAILING,
   QUESTION,
   WITH_WORD,
@@ -30,7 +30,6 @@ import {
   LATIN,
   JOIN,
   HAS_JOIN,
-  LOOSE_BLOCK,
   ADDS,
   ADDS_LEAD,
   RESET,
@@ -228,12 +227,12 @@ export function uniqueReadings(readings: readonly string[]): string[] {
 /**
  * Is the text one run of words without any separator ("tomaten zwiebeln eier")? Only then its words may be taken one by
  * one; a name of several words that stands between separators ("cream cheese, olive oil") is never split. Not loose
- * either: a text with a deciding word ("alle", "nicht"), a place phrase or a further-statement word.
+ * either: a text with a negating word ("alle", "nicht", "brauche").
  */
 export function isLoose(text: string, items: readonly string[]): boolean {
-  // A deciding word, a place phrase or a further-statement word may hide a "gone" or a negation: no loose reading then.
-  const decided = tokensOf(text).some((t) => MARKERS.has(wordOf(t)));
-  return items.length === 1 && !HAS_JOIN.test(text) && !LOOSE_BLOCK.test(text) && !decided;
+  // A negating word may hide a "gone" or a negation inside the merged run: no loose reading then (not for a wish).
+  const decided = tokensOf(text).some((t) => NEGATING.has(wordOf(t)));
+  return items.length === 1 && !HAS_JOIN.test(text) && !decided;
 }
 
 /** Damerau-Levenshtein distance is exactly one: one letter more, less, different, or two neighbours swapped. */

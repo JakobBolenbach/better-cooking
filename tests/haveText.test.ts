@@ -602,4 +602,29 @@ describe("words that start a further statement and place phrases cut only betwee
   ])("what is gone or negated is not there for a recipe: %s", (text, found) => {
     expect(cooks(text)).toEqual(found);
   });
+
+  const german = ["2 Tomaten", "1 Zwiebel", "4 Eier"];
+  const english = ["2 tomatoes", "1 onion", "4 eggs"];
+  it.each([
+    ["Im Kühlschrank habe ich Tomaten Zwiebeln Eier", german],
+    ["eggs onions tomatoes in the fridge", english],
+    ["What can I make with tomatoes onions eggs", english],
+    ["Was kann ich mit Tomaten Zwiebeln Eiern kochen", german],
+  ])("a dictated run without separators keeps all its words: %s", (text, lines) => {
+    const m = cookFromHome(prepareRecipes([recipe("Pfanne", lines)]), text);
+    expect(m.map((x) => x.have)).toEqual([3]);
+    expect(m[0].missing).toEqual([]);
+  });
+
+  it("reads genauso/ebenso wenig as a negation only in front of wie or at the end", () => {
+    expect(haveItems("Eier habe ich genauso wenig wie Milch")).toEqual([]);
+    expect(haveItems("Eier habe ich ebenfalls wenig")).toEqual([]);
+    expect(haveItems("Ich habe genauso wenig Zucker wie Salz").join(" ")).toContain("Zucker");
+    expect(haveItems("Ich habe genauso wenig Zucker")).toEqual(["Zucker"]);
+  });
+
+  it("known limit: a need after a statement of having covers the whole sentence", () => {
+    // A miss is the safe side: a false "you have it" is worse.
+    expect(haveItems("Ich habe noch Eier dann brauche ich Mehl")).toEqual([]);
+  });
 });
