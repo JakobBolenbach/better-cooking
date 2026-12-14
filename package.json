@@ -34,6 +34,7 @@
     "e2e:off": "node dev/e2e/offReal.mjs",
     "e2e:near": "node dev/e2e/nearReal.mjs",
     "e2e:lidl": "node dev/e2e/lidlReal.mjs",
+    "e2e:lidl-read": "node dev/e2e/lidlParse.mjs",
     "e2e:map": "node dev/e2e/mapReal.mjs",
     "e2e:aldi": "node dev/e2e/aldiSuedReal.mjs",
     "e2e:auto": "node dev/e2e/autoReal.mjs",
