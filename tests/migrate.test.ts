@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanCoverUrls, cleanListRecipes, migrateSettings, needsMigrationWrite } from "../src/migrate";
+import { cleanCoverUrls, cleanListRecipes, migrateSettings } from "../src/migrate";
 import { DEFAULTS } from "../src/settings";
 
 describe("migrateSettings", () => {
@@ -330,10 +330,5 @@ describe("cost per km back to 0.30 (ADR 0016, amendment of 14.12.2026)", () => {
   });
   it("a 0 without the flag of the first reset stays: it was chosen while 0.30 was the default", () => {
     expect(merged({ shopKmCost: 0 })).toMatchObject({ shopKmCost: 0, shopKmCostBack: true, shopCostsReset: true });
-  });
-  it("asks for one write at load only while the marker is not in the file", () => {
-    expect(needsMigrationWrite({ shopCostsReset: true, shopKmCost: 0 })).toBe(true);
-    expect(needsMigrationWrite({ shopKmCostBack: true })).toBe(false);
-    expect(needsMigrationWrite(null)).toBe(false);
   });
 });

@@ -164,25 +164,13 @@ describe("SettingsSync", () => {
 });
 
 describe("SettingsSync: the cost per km migration", () => {
-  it("a file without the marker and with 0 does not undo a 0 chosen here after the marker", async () => {
-    const { d, sync } = device(s({ shopCostsReset: true, shopKmCostBack: true, shopKmCost: 0 }));
-    d.file = JSON.stringify({
-      ...s({ shopKmCost: 0, folder: "Kitchen" }),
-      shopCostsReset: undefined,
-      shopKmCostBack: undefined,
-    });
+  it("a file without the marker is migrated on the normal path: 0.30 and the marker in memory, nothing written at load", async () => {
+    const raw = { ...s({ folder: "Kitchen" }), shopCostsReset: true, shopKmCost: 0 } as Record<string, unknown>;
+    delete raw.shopKmCostBack;
+    const { d, sync } = device(s({ shopKmCost: 0, shopKmCostBack: false }));
+    d.file = JSON.stringify(raw);
     await sync.onExternal();
-    expect(d.mem.shopKmCost).toBe(0);
-    expect(d.mem.folder).toBe("Kitchen");
-  });
-  it("a file without the marker is migrated when this device has not done it", async () => {
-    const { d, sync } = device(s({ shopCostsReset: true, shopKmCostBack: false, shopKmCost: 0 }));
-    d.file = JSON.stringify({
-      ...s({ shopKmCost: 0, folder: "Kitchen" }),
-      shopCostsReset: true,
-      shopKmCostBack: undefined,
-    });
-    await sync.onExternal();
-    expect(d.mem.shopKmCost).toBe(0.3);
+    expect(d.mem).toMatchObject({ shopKmCost: 0.3, shopKmCostBack: true, folder: "Kitchen" });
+    expect(d.saves).toBe(0);
   });
 });

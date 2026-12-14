@@ -6,7 +6,7 @@ import { SelfReload } from "./development";
 import { DEFAULTS, type Settings } from "./settings";
 import { DEFAULT_FOLDER } from "./folder";
 import { BetterCookingSettingTab } from "./settingsTab";
-import { migrateSettings, needsMigrationWrite } from "./migrate";
+import { migrateSettings } from "./migrate";
 import { SettingsSync } from "./settingsSync";
 import { SettingsViews } from "./settingsViews";
 import { shopSettingsOf } from "./shopPlanItems";
@@ -202,8 +202,6 @@ export default class BetterCookingPlugin extends Plugin {
     // A new installation starts with no own AI (ADR 0022); the first-start guide makes the first one.
     if (!hasSettings) this.settings = { ...this.settings, noteFormat: language(), aiProfiles: [] };
     this.settingsSync.setBase(this.settings);
-    // The migration of the cost per km lives in memory only until a save: write it once (a local file write, no network), so the marker is in the file.
-    if (hasSettings && needsMigrationWrite(saved)) await this.settingsSync.write().catch(() => undefined);
     // Not in the base, so a merge with the file keeps the profile `main` as new here (ADR 0022, src/aiProfiles.ts).
     this.settings = keptKeyProfile(this.settings, !!this.secret(AI_KEY_ID));
     addIcon(ICON, ICON_SVG);

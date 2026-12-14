@@ -154,19 +154,6 @@ function restoreKmCost(s: Record<string, unknown>, before: Record<string, unknow
   return out;
 }
 
-/**
- * A data.json read while the plugin runs (another device wrote it). When this device has done the cost migrations, the file counts as migrated too: a 0 that a device without the marker saved
- * is that user's choice, and must not be turned into 0.30 again.
- */
-export function migrateExternal(raw: unknown, localDone: boolean): Partial<Settings> {
-  return migrateSettings(localDone && isObject(raw) ? { ...raw, shopCostsReset: true, shopKmCostBack: true } : raw);
-}
-
-/** A saved data.json that lacks the marker of the km migration: the plugin writes the migrated settings once at load, so the marker is in the file and another device's later 0 is not turned back. */
-export function needsMigrationWrite(raw: unknown): boolean {
-  return isObject(raw) && raw.shopKmCostBack !== true;
-}
-
 /** The flat AI keys as saved, each one only if it has the right type (the defaults otherwise). */
 function flatAiOf(s: Record<string, unknown>): FlatAi {
   const out: Record<string, unknown> = { ...NO_FLAT_AI };
