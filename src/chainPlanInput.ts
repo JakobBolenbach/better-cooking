@@ -6,7 +6,7 @@
 // chain are read as that chain's rows; nothing in the note is rewritten. Pure, no Obsidian. Tested in tests/chainPlanInput.test.ts.
 
 import type { ChainKeyer, ChainRef } from "./chainKeys";
-import { chainWide, chooseStop, regionExcludes, type SearchState } from "./chainCandidates";
+import { chainWide, chooseStop, nearestStops, regionExcludes, type SearchState } from "./chainCandidates";
 import { CHAINS, chainOf } from "./chains";
 import { addDays } from "./dates";
 import { ROAD_FACTOR } from "./geoRoute";
@@ -18,6 +18,7 @@ import { isUsed, ownNote, placeOfText } from "./chainUse";
 import { needsInput } from "./nearHint";
 import type { Place } from "./storesPlace";
 import type { PriceRow, ShopStore } from "./shopPlan";
+import type { StopChoice } from "./shopPlanTypes";
 import { storeId, type StoresNote } from "./storesNote";
 
 export { ROAD_FACTOR };
@@ -108,7 +109,14 @@ function chainStore(
 ): ShopStore {
   const own = at.km.get(chain.id);
   const mine = at.used.get(chain.id) ?? [];
-  const stop = chooseStop(mine, at.place.coords, at.ctx.headers?.[chain.id]?.market);
+  const market = at.ctx.headers?.[chain.id]?.market;
+  const stop = chooseStop(mine, at.place.coords, market);
+  const choices = nearestStops(mine, at.place.coords, market).map((c): StopChoice => ({
+    at: { lat: c.lat as number, lng: c.lng as number },
+    stop: { name: c.name || chain.name, ...(c.address ? { address: c.address } : {}) },
+    ...(market && c.id === market ? { market: true as const } : {}),
+    ...differingMarket(c, market, at.names),
+  }));
   const named = stop
     ? { name: stop.name || chain.name, ...(stop.address ? { address: stop.address } : {}) }
     : undefined;
@@ -118,9 +126,10 @@ function chainStore(
     ...(own !== undefined ? { km: own } : {}),
     ...(stop && stop.lat !== undefined && stop.lng !== undefined ? { at: { lat: stop.lat, lng: stop.lng } } : {}),
     ...(named ? { stop: named } : {}),
+    ...(choices.length > 1 ? { stops: choices } : {}),
     ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
     ...(chain.chain?.fullRange ? { fullRange: true as const } : {}),
-    ...differingMarket(stop, at.ctx.headers?.[chain.id]?.market, at.names),
+    ...differingMarket(stop, market, at.names),
   };
 }
 

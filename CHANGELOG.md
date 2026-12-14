@@ -21,6 +21,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **A plan of several chains goes to the stops of one trip (#611).** The plan chose each chain's nearest store alone, so with a Kaufland and a Lidl in one town and a Kaufland and two REWE in another it could send you to Kaufland in the first and REWE in the second (two directions). Now the stops of a plan are chosen together for the shortest tour: Kaufland and REWE of the second town. A plan of one chain still goes to its nearest store, and the route, the map, the Google Maps link, the line "prices of market X, route to market Y" and "km more" of the variants follow the stops of each variant. Stops without a position are still not on the route.
 - **The buttons of the default AI line up with the other rows (#592).** In "My AIs" the default had no star, so its other buttons sat one place further over. Now it shows a filled star in that place (not a button).
 
 - **A request to your own AI that never answers ends after a time limit (#589).** Obsidian's request has no time limit, so a provider that hung kept the page waiting (since #551 Back and Esc wait while the AI reads a receipt). Now the action stops after 3 minutes (15 minutes for an AI on your own computer or network, such as Ollama or LM Studio; 30 seconds for the connection test) with a message that the request may still run at the provider; a late answer is ignored. Import, translation, What can I cook?, feedback and receipt pictures alike.

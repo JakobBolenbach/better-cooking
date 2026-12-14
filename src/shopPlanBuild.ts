@@ -217,16 +217,24 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   });
   if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
   addOffersWithoutComparison(ctx, subset, at, lines, missing);
-  const built: PlanStore[] = subset.map((si, pos) => ({
-    id: stores[si].id,
-    name: stores[si].name,
-    ...(ctx.tour && stores[si].at && stores[si].stop ? { stop: { ...stores[si].stop, at: stores[si].at } } : {}),
-    items: lines[pos],
-    sum: cents(smooth(lines[pos].reduce((t, l) => t + l.price, 0))),
-    nothingToBuy: lines[pos].length === 0,
-  }));
   const visited = subset.filter((_, pos) => lines[pos].length > 0);
   const tour = ctx.tour ? tourOf({ ...ctx.tour, stores }, visited) : undefined;
+  const built: PlanStore[] = subset.map((si, pos) => {
+    // The stop is the one chosen for the set of the plan (src/shopTour.ts), so the route, the map and the link follow it.
+    const pick = tour?.picks?.get(si);
+    const at = pick?.at ?? stores[si].at;
+    const stop = pick?.stop ?? stores[si].stop;
+    const market = pick ? pick.priceMarket : stores[si].priceMarket;
+    return {
+      id: stores[si].id,
+      name: stores[si].name,
+      ...(ctx.tour && at && stop ? { stop: { ...stop, at } } : {}),
+      ...(ctx.tour && at && market ? { priceMarket: market } : {}),
+      items: lines[pos],
+      sum: cents(smooth(lines[pos].reduce((t, l) => t + l.price, 0))),
+      nothingToBuy: lines[pos].length === 0,
+    };
+  });
   const planStores = tour ? inRouteOrder(built, subset, tour) : built;
   const priceSum = cents(smooth(planStores.reduce((t, p) => t + p.sum, 0)));
   const travelCost = travelOf(ctx, visited);

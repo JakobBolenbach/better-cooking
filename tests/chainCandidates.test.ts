@@ -1,6 +1,6 @@
 // The one candidate rule and the stop every chain chooses (#337, ADR 0012 D8): the four tests of the ADR, Aldi Süd best effort, rows without coordinates.
 import { describe, expect, it } from "vitest";
-import { chooseStop, postcodeOf, regionExcludes } from "../src/chainCandidates";
+import { chooseStop, nearestStops, postcodeOf, regionExcludes } from "../src/chainCandidates";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import type { Stop } from "../src/stops";
 
@@ -116,6 +116,25 @@ describe("the stop a chain chooses", () => {
   });
   it("is undefined without stops", () => {
     expect(chooseStop([], home)).toBeUndefined();
+  });
+  it("keeps the nearest four with a position for the common choice, in table order", () => {
+    const list = [
+      stop("e", 51.5, 6.96),
+      stop("no"),
+      stop("c", 50.99, 6.96),
+      stop("a", 50.95, 6.96),
+      stop("d", 51.1, 6.96),
+      stop("b", 50.96, 6.96),
+    ];
+    expect(nearestStops(list, home).map((s) => s.id)).toEqual(["c", "a", "d", "b"]);
+  });
+  it("offers no choice without a home or with fewer than two stops with a position", () => {
+    expect(nearestStops([stop("a", 50.95, 6.96), stop("b", 50.96, 6.96)], undefined)).toEqual([]);
+    expect(nearestStops([stop("a", 50.95, 6.96), stop("no")], home)).toEqual([]);
+  });
+  it("keeps the price market among stops of the same distance", () => {
+    const same = ["a", "b", "c", "d", "m"].map((id) => stop(id, 50.95, 6.96));
+    expect(nearestStops(same, home, "m").map((s) => s.id)).toContain("m");
   });
 });
 

@@ -2,8 +2,8 @@
 // used stop with a position within the radius, or (2) it has a stop the user set to `yes` (with or without a position), or (3) its store search could not run,
 // failed or was incomplete and the region rule of D5 does not exclude it. A chain whose search ran completely and found no store in the radius is none (unless
 // (2)), and a chain whose stops are all `no` is none (so is one with `auto` stops all outside the radius, unless (3)). An `auto` stop without a position never makes a chain a candidate
-// (src/chainUse.ts `isUsed`). Each chain chooses its stop before the set search: the used stop with the shortest round trip from home, at a tie the stop of the
-// price market (D1), stops without a position by table order; a candidate without a position is "not on the route". Rule (3) reads the stored answer of the
+// (src/chainUse.ts `isUsed`). Each chain has a stop of its own (`chooseStop`, the plan of one chain and a set without a choice): the used stop with the shortest round trip from home, at a tie the stop of the
+// price market (D1), stops without a position by table order; a candidate without a position is "not on the route". A plan of several chains chooses their stops together (`nearestStops`, src/shopTour.ts, #611). Rule (3) reads the stored answer of the
 // last search (src/searchState.ts: `none` ran completely and found nothing, `failed` could not run, failed or was incomplete); without an answer a chain
 // with no stop is none, except Aldi Süd (found only through OpenStreetMap, best effort). A chain that needs no market (Aldi Nord, Aldi Süd) is a candidate by
 // rule (3) with or without a note and is a fetch target too, for its offers only (they are chain-wide, nothing personal is sent); its regular prices need a used stop (rule (1) or (2)), as the product paths show list items: src/chainUse.ts `wide`. A chain that needs a market
@@ -65,4 +65,27 @@ export function chooseStop(used: readonly Stop[], home: LatLng | undefined, mark
     if (d < -0.01 || (Math.abs(d) <= 0.01 && !!market && s.id === market && best.id !== market)) best = s;
   }
   return best;
+}
+
+/** How many stops of a chain enter the common choice of a plan's stops (the nearest ones; with at most `MAX_STORES` chains that is at most 4^4 = 256 combinations per set, src/shopTour.ts). */
+export const STOPS_PER_CHAIN = 4;
+
+/**
+ * The stops of a chain the tour of a set may choose among (ADR 0012 D8, #611): the used stops with a position, the `STOPS_PER_CHAIN` nearest to home (the price market of D1
+ * wins a tie of distance, as in `chooseStop`), in table order. Empty without a home or with fewer than two placed stops (then `chooseStop` decides alone).
+ */
+export function nearestStops(used: readonly Stop[], home: LatLng | undefined, market?: string): Stop[] {
+  const placed = used.filter(hasPosition);
+  if (!home || placed.length < 2) return [];
+  const far = (s: Stop & { lat: number; lng: number }): number => distanceKm(home, { lat: s.lat, lng: s.lng });
+  const keep = new Set(
+    placed
+      .map((s, n) => ({ s, n, d: far(s) }))
+      .sort((a, b) =>
+        Math.abs(a.d - b.d) > 0.01 ? a.d - b.d : Number(b.s.id === market) - Number(a.s.id === market) || a.n - b.n,
+      )
+      .slice(0, STOPS_PER_CHAIN)
+      .map((x) => x.s),
+  );
+  return placed.filter((s) => keep.has(s));
 }
