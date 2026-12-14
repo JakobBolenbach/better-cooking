@@ -25,6 +25,7 @@ import { PlanVariants } from "./shopPlanVariants";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
+import { ownValue } from "../ownKeys";
 
 /** The text of the first missing thing, as a hint above a plan that holds reference prices only (D9). */
 function Lacking({ why, place }: { why: "noStores" | "noPrices"; place: boolean }) {
@@ -179,7 +180,7 @@ export function ShopPlanPage(p: {
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
   const sources = useSourcesNote({ ...p, today, visited }, reference, input, view?.sources, empty);
   const missing = lackingOf(input);
-  const damaged = input.stores.filter((st) => input.fetched[st.id]?.state === "damaged").map((st) => st.name);
+  const damaged = input.stores.filter((st) => ownValue(input.fetched, st.id)?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (

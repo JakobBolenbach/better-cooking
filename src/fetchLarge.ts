@@ -13,6 +13,7 @@ import type { LargeSize } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { closedToday, verdict, type LargeTries, type Spent } from "./largeBudget";
 import { parseCatalog } from "./priceCatalog";
+import { ownValue } from "./ownKeys";
 
 /** Does the chain read one big download? */
 export const isLarge = (target: Pick<ChainTarget, "chain">): boolean => target.chain?.large !== undefined;
@@ -69,7 +70,7 @@ export function targetsForRun<T extends ChainTarget>(
 export const largeStatesOf =
   (texts: Record<string, string>, tries: LargeTries, day: string) =>
   (t: ChainTarget): LargeState | undefined =>
-    t.chain?.large ? largeStateOf(texts[t.id], t.chain, day, closedToday(tries, day), t.market) : undefined;
+    t.chain?.large ? largeStateOf(ownValue(texts, t.id), t.chain, day, closedToday(tries, day), t.market) : undefined;
 
 const SPENT_FLYER = {
   body: "spentBody",

@@ -28,6 +28,7 @@ import { readItemLine, type Item } from "./shopping";
 import { parseStoresNote, plannerData } from "./storesNote";
 import { chainTargets, placeOfText } from "./chainUse";
 import { foundRegionsFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
+import { dict, ownValue } from "./ownKeys";
 
 export { amountKind } from "./shopBundle";
 
@@ -188,7 +189,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
   const choices = keyChoices(parseProductChoices(storesText), keyer);
   const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
   // The notes are the chains' (chain id to text); the planner knows its chain candidates by `candidateId`.
-  const catalogs = Object.fromEntries([...chains].map(([id, ref]) => [id, notes?.catalogs[ref.id]]));
+  const catalogs = dict([...chains].map(([id, ref]) => [id, ownValue(notes?.catalogs ?? {}, ref.id)] as const));
   const found = has
     ? fetchedRows({
         items,

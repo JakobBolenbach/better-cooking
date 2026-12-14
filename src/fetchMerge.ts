@@ -33,6 +33,7 @@ import type { RegionEntry } from "./chainRegions";
 import { buildHeader } from "./fetchMergeHeader";
 import { runEntry } from "./fetchMergeEntry";
 import { withoutOffers, type OfferLike } from "./fetchOfferCheck";
+import { dict } from "./ownKeys";
 
 /** What the chain gave in a run (one representative market per chain); a part that was not due is absent. */
 export interface ChainRun {
@@ -104,7 +105,7 @@ export function previousCatalog(before: string): PriceCatalog | undefined {
 
 /** The headers of the chains' notes by chain id (a note that cannot be read gives none): what `chainTargets` reads the markets and the unlisted markets from. */
 export function headersOf(texts: Record<string, string | undefined>): Record<string, CatalogHeader | undefined> {
-  return Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, previousCatalog(text ?? "")?.header]));
+  return dict(Object.entries(texts).map(([id, text]) => [id, previousCatalog(text ?? "")?.header] as const));
 }
 
 /**

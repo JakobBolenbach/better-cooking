@@ -24,6 +24,7 @@ import {
   type ReferenceFlags,
   type SourcesView,
 } from "./shopPlanMissing";
+import { ownValue } from "./ownKeys";
 export type { HintView, MissingView, MissingWhy, ReferenceHint, SourcesView } from "./shopPlanMissing";
 
 export interface LineView {
@@ -278,7 +279,12 @@ function ownExpired(l: PlanLine, storeId: string, input: PlanInput, today: strin
 
 /** Names of the stores whose fetched-prices note is in the given state. */
 const storesWith = (input: PlanInput, test: (f: PlanInput["fetched"][string]) => boolean): string[] =>
-  input.stores.filter((st) => input.fetched[st.id] && test(input.fetched[st.id])).map((st) => st.name);
+  input.stores
+    .filter((st) => {
+      const f = ownValue(input.fetched, st.id);
+      return f !== undefined && test(f);
+    })
+    .map((st) => st.name);
 
 /** For how many items a store has a usable price today (only when some store has a fetched-prices note). */
 function known(id: string, input: PlanInput, prices: Prices): { known?: StoreView["known"] } {

@@ -6,6 +6,7 @@ import { servingsUnitText } from "./servingsWords";
 import { GR_UNIT, METRIC_BASE, UNIT_SOURCE, canonicalUnit, isCountable, unitFor } from "./units";
 import { largeMark } from "./largeMark";
 import { MEASURE } from "./ingredientWords";
+import { ownValue } from "./ownKeys";
 
 const UNIT_RE = UNIT_SOURCE;
 const FRACTION: Record<string, number> = {
@@ -30,7 +31,7 @@ const QUANTITY_AT_START = new RegExp(`^${RANGE}(?=\\s|$)`, "u");
 /** Units in which "1.000" or "1,500" is a thousands group (grams, millilitres), the same as no unit. Elsewhere (kg, l, spoons) it is a decimal. */
 const thousandsUnit = (unit?: string): boolean => {
   if (!unit) return true;
-  const base = METRIC_BASE[unit.toLowerCase()];
+  const base = ownValue(METRIC_BASE, unit.toLowerCase());
   return !!base && base[1] <= 1;
 };
 
@@ -41,7 +42,8 @@ const thousandsUnit = (unit?: string): boolean => {
  */
 export function readNumber(s: string, unit?: string): number | undefined {
   const t = s.trim().replace(/\s+/g, " ");
-  if (FRACTION[t] !== undefined) return FRACTION[t];
+  const whole = ownValue(FRACTION, t);
+  if (whole !== undefined) return whole;
   const fractionSlash = /^(\d+)\s*\/\s*(\d+)$/.exec(t);
   if (fractionSlash) return Number(fractionSlash[2]) ? Number(fractionSlash[1]) / Number(fractionSlash[2]) : undefined;
   const mixed = new RegExp(`^(\\d+)\\s*([${FRACTION_CHARS}])$`).exec(t);
@@ -89,7 +91,7 @@ export function roundingStep(v: number, metric: boolean, unit?: string): number 
 /** Rounds a metric amount by its size in the base unit (1,8 l is 1800 ml, so it stays 1,8). */
 function roundMetric(n: number, unit: string, lang: Lang): string {
   // mg and cm round as they are, without a factor.
-  const f = Math.max(METRIC_BASE[unit.toLowerCase()]?.[1] ?? 1, 1);
+  const f = Math.max(ownValue(METRIC_BASE, unit.toLowerCase())?.[1] ?? 1, 1);
   return decimal(smooth(roundBase(n * f) / f), lang);
 }
 

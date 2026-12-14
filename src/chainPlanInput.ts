@@ -20,6 +20,7 @@ import type { Place } from "./storesPlace";
 import type { PriceRow, ShopStore } from "./shopPlan";
 import type { StopChoice } from "./shopPlanTypes";
 import { storeId, type StoresNote } from "./storesNote";
+import { ownValue } from "./ownKeys";
 
 export { ROAD_FACTOR };
 
@@ -109,7 +110,7 @@ function chainStore(
 ): ShopStore {
   const own = at.km.get(chain.id);
   const mine = at.used.get(chain.id) ?? [];
-  const market = at.ctx.headers?.[chain.id]?.market;
+  const market = (at.ctx.headers ? ownValue(at.ctx.headers, chain.id) : undefined)?.market;
   const stop = chooseStop(mine, at.place.coords, market);
   const choices = placedStops(mine, at.place.coords).map((c): StopChoice => ({
     at: { lat: c.lat, lng: c.lng },
@@ -181,7 +182,7 @@ export function chainPlanData(
     }
     // Candidate rule (3): a chain whose stops are all out of use, or that has none, stays when its search could not run (`failed`, which includes an incomplete one that
     // found nothing) and the region rule does not exclude it; a search that ran completely and found nothing, or the region rule, drops it.
-    const state = ctx.searches?.[ref.id];
+    const state = ctx.searches ? ownValue(ctx.searches, ref.id) : undefined;
     const kept = state === "failed" && !regionExcludes(ref.id, place) && !switchedOff(keyer, ref);
     if (outOfUse(keyer, ref) && !kept) continue;
     if (!keyer.chains.has(ref.id) && (state === "none" || regionExcludes(ref.id, place))) continue;

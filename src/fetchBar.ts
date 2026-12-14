@@ -11,6 +11,7 @@ import { newWeekSince, offersFresh, pausedUntil } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
 import type { RegionsByChain, SearchState } from "./searchState";
+import { ownValue } from "./ownKeys";
 
 export interface BarModel {
   /** Chains in use that a run can fetch (a market where one is needed). */
@@ -106,7 +107,7 @@ export function barModel(
       continue;
     }
     if (t.status !== "ready" || !t.chain) continue;
-    const text = catalogs[t.id];
+    const text = ownValue(catalogs, t.id);
     if (t.chain.large) {
       const big = (model.large ??= {
         names: [],

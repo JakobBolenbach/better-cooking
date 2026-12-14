@@ -26,6 +26,7 @@ import { distanceKm, type LatLng } from "./stopGeo";
 import { ownId, type Stop } from "./stops";
 import { planStops, type PlanStop } from "./stopsPlan";
 import { frontMatterOf, readPlace, type Place } from "./storesPlace";
+import { ownValue } from "./ownKeys";
 
 /** A market that is not in the chain's list is not tried again for this many days (ADR 0012 D14). */
 export const UNLISTED_DAYS = 7;
@@ -205,23 +206,24 @@ export function chainTargets(
   const used = groupUsed(stops, place);
   const input = !needsInput(storesText);
   const targets = [...used].map(([id, group]) =>
-    targetOf(id, group, place.coords, headers[id], today, force, found[id], visited[id]),
+    targetOf(id, group, place.coords, ownValue(headers, id), today, force, ownValue(found, id), ownValue(visited, id)),
   );
   for (const chain of CHAINS) {
     if (used.has(chain.id)) continue;
     const mine = stops.filter(({ stop }) => (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id === chain.id);
     const off = mine.length > 0 && mine.every(({ stop }) => stop.use === "no");
-    if (off || !chainWide(chain, searches[chain.id], place, input, ownNote(headers[chain.id]))) continue;
+    if (off || !chainWide(chain, ownValue(searches, chain.id), place, input, ownNote(ownValue(headers, chain.id))))
+      continue;
     targets.push({
       ...targetOf(
         chain.id,
         { name: chain.name, stops: [] },
         place.coords,
-        headers[chain.id],
+        ownValue(headers, chain.id),
         today,
         force,
-        found[chain.id],
-        visited[chain.id],
+        ownValue(found, chain.id),
+        ownValue(visited, chain.id),
       ),
       wide: true as const,
     });

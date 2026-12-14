@@ -11,6 +11,7 @@ import type { ChainTarget } from "./chainUse";
 import { currentCatalog } from "./fetchMerge";
 import { pausedUntil, planStore, type PlanOptions } from "./fetchPlan";
 import type { LocalStore } from "./localStore";
+import { ownValue } from "./ownKeys";
 
 /** The days of the last automatic try per chain id, as this device keeps them. */
 export type AutoTries = Record<string, string>;
@@ -67,7 +68,7 @@ export function autoSkip(
   const kind = noteKind(note);
   if (kind === "foreign") return "not-ours";
   if (kind === "old" || old.has(target.id)) return "migrate";
-  if (tries[target.id] === today) return "tried";
+  if (ownValue(tries, target.id) === today) return "tried";
   const catalog = currentCatalog(note, target.chain, target.market);
   const header = catalog?.header;
   if (header?.attempt?.day === today) return "attempted";
@@ -91,6 +92,8 @@ export function autoChains<T extends ChainTarget>(
   extra: Pick<PlanOptions, "regularOnly"> = {},
 ): T[] {
   return targets.filter(
-    (t) => autoSkip(t, texts[t.id] ?? "", items, today, tries, { choices, store: t.name, ...extra }, old) === undefined,
+    (t) =>
+      autoSkip(t, ownValue(texts, t.id) ?? "", items, today, tries, { choices, store: t.name, ...extra }, old) ===
+      undefined,
   );
 }
