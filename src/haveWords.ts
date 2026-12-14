@@ -85,7 +85,21 @@ export const SENTENCE = folded(
   ["i", "ive", "im", "we", "you", "have", "has", "had", "got", "still", "left", "leftover", "leftovers", "remaining"],
   ["over", "there", "theres", "is", "are", "was", "were", "it", "its", "just", "only", "maybe", "perhaps"],
   ["um", "uh", "well", "yes", "please", "recipe", "recipes", "idea", "ideas", "today", "tonight", "dinner", "lunch"],
-  ["something", "anything", "what", "home", "fridge", "pantry", "cupboard", "kitchen", "now", "right"],
+  [
+    "something",
+    "anything",
+    "what",
+    "whats",
+    "shop",
+    "shopping",
+    "home",
+    "fridge",
+    "pantry",
+    "cupboard",
+    "kitchen",
+    "now",
+    "right",
+  ],
   ["currently", "took", "take", "seit", "bei", "since", "yesterday", "gestern", "wieder", ...TRAILING],
 );
 
@@ -149,6 +163,8 @@ export const CLOSERS = folded(
   ["mir", "uns", "auch", "komplett", "leider", "völlig"],
   ["me", "us", "too", "also", "completely", "totally", "unfortunately"],
 );
+/** The words of an elliptic addition ("die Milch auch", "the milk too", "the milk as well"): the piece follows the statement before it. */
+export const ALSO = folded(["auch", "ebenfalls", "ebenso", "genauso"], ["too", "also", "well"]);
 /** "ist"/"is": a "gone" with one is about the one name before it ("Milch ist alle"), not about a list ("Eier und Milch sind alle"). */
 export const BEING_SINGULAR = folded(["ist", "war"], ["is", "was"]);
 /** Words of an amount that make a negation say nothing about a name ("nicht viel", "not much"). */
@@ -193,6 +209,8 @@ export const NO_ITEM =
 /** "Milch muss weg", "has to go", "need to use up": something that is there and must be used. */
 export const MUST_GO =
   /\b(?:muss|müssen|must|(?:has|have|needs?)\s+to)\s+(?:weg|(?:verbraucht|aufgebraucht|gegessen)\s+werden|(?:be\s+)?(?:used|eaten)(?:\s+up)?|use\s+(?:it\s+|them\s+)?up|go)\b/giu;
+/** "I need to go shopping", "I have to go to the store": something to buy, not something that must go; read as "buy". */
+export const NEED_GO = /\b(?:must|(?:has|have|needs?)\s+to)\s+go(?=\s+(?:shopping|to|out)\b)/giu;
 export const RAN_OUT = /\b(?:ran|run|running|are|is|am|i['’]?m|we['’]?re|have|has|had)\s+out\s+of\b/giu;
 /** "Eier habe ich ebenso wenig wie Milch", "Eier habe ich genauso wenig": a negation, "not"; not "genauso wenig Zucker wie Salz". */
 export const AS_LITTLE = /\b(?:(?:ebenso|genauso|ebenfalls)\s+wenig|ebensowenig)(?=\s+wie\b|\s*(?:[,;.!?]|$))/giu;

@@ -13,6 +13,9 @@
 // or to buy ("ich brauche Eier", "Milch kaufen"), what is gone ("Eier und Milch sind alle": backwards over the pieces of
 // the clause); a piece that says what the user wants to cook ("ich möchte Lasagne machen") is no item either. A negation
 // before a name goes on over the following pieces up to "aber"/"but" or the end of the sentence.
+// A missing, needed or gone piece without a name and without a negation word ("Was fehlt", "what I need") carries to the next piece
+// only, if that is a plain name or a "sind"/"is" statement (#621); a piece that is only a name with "auch"/"too" follows the
+// statement before it ("die Eier sind alle, die Milch auch").
 // Typos are corrected only against the words of the user's own recipes (`correctTypos`).
 import {
   fold,
@@ -23,19 +26,28 @@ import {
   WITH_WORD,
   NO_ITEM,
   MUST_GO,
+  NEED_GO,
   RAN_OUT,
   GET_MORE,
   AS_LITTLE,
   ABBREVIATION,
   LATIN,
-  JOIN,
   HAS_JOIN,
-  ADDS,
-  ADDS_LEAD,
-  RESET,
   GONE_LEAD,
 } from "./haveWords";
-import { cutFurther, kindOf, markPlace, nameIn, tokensOf, wordOf } from "./haveName";
+import {
+  isAlsoPiece,
+  isRelative,
+  kindOf,
+  markPlace,
+  nameIn,
+  opensCarry,
+  runOut,
+  slotsOf,
+  clausesOf,
+  tokensOf,
+  wordOf,
+} from "./haveName";
 
 interface Piece {
   text: string;
@@ -128,22 +140,24 @@ function dropGone(out: Piece[], start: number, text: string, k: ReturnType<typeo
  * what "mit"/"with" names, and the plain pieces and wishes after it, are at home, until a negation, a need or a "gone"
  * ends it.
  */
-function clausePieces(clause: string, out: Piece[]): void {
+function clausePieces(clause: string, out: Piece[], resetAfter: boolean): void {
   const start = out.length;
   const asking = QUESTION.test(clause);
   let carry = false;
   let withOpen = false;
-  const parts = cutFurther(clause).split(JOIN);
-  for (let n = 0; n < parts.length; n += 2) {
-    // "Eier, Milch, und Butter" (comma before "und", as dictated or in English): the "und" word is no part of the name.
-    const lead = ADDS_LEAD.exec(parts[n]);
-    const text = lead ? parts[n].slice(lead[0].length) : parts[n];
-    const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
-    const k = kindOf(text);
+  const slots = slotsOf(clause);
+  // Slots that a missing, needed or gone piece without a name before them takes (`runOut`).
+  const taken = slots.map(() => false);
+  for (const [n, s] of slots.entries()) {
+    const { text, joined, named, k } = s;
     const { kind, at, possession, stated } = k;
-    const named = nameIn(text) !== "";
-    if (kind === "after" && !named && !k.summary) dropLastNamed(out);
-    else if (kind === "after" || kind === "missing") dropGone(out, start, text, k, joined);
+    const opens = opensCarry(s);
+    const run = opens ? runOut(slots, n, resetAfter) : [];
+    run.forEach((t, m) => (taken[m] ||= t));
+    // "Ich habe Reis, was alle ist, sind Eier": a relative opener that took the run takes nothing back.
+    if (kind === "after" && !named && !k.summary) {
+      if (!(isRelative(text) && run.some(Boolean))) dropLastNamed(out);
+    } else if (kind === "after" || kind === "missing") dropGone(out, start, text, k, joined);
     const withAt = asking && WITH_WORD.test(` ${text} `) && (kind === "want" || kind === "plain");
     if (withAt) withOpen = true;
     const piece = { possession, stated, joined };
@@ -159,7 +173,9 @@ function clausePieces(clause: string, out: Piece[]): void {
       carry = true;
     } else if (kind === "plain") {
       if (possession) carry = false;
-      out.push({ text, out: carry, ...piece });
+      // "Die Eier sind alle, die Milch auch": a name with "auch"/"too" follows the statement before it.
+      const follows = isAlsoPiece(s) && out.length > start && out[out.length - 1].out;
+      out.push({ text, out: carry || follows || taken[n], ...piece });
     } else {
       withOpen = false;
       out.push({ text, out: true, ...piece });
@@ -171,7 +187,8 @@ function clausePieces(clause: string, out: Piece[]): void {
 /** The pieces of a sentence in order, each marked as out or not. */
 function piecesOf(sentence: string): Piece[] {
   const all: Piece[] = [];
-  for (const clause of sentence.split(RESET)) clausePieces(clause, all);
+  const clauses = clausesOf(sentence);
+  clauses.forEach((clause, i) => clausePieces(clause, all, i < clauses.length - 1));
   return all;
 }
 
@@ -189,6 +206,7 @@ function haveReadings(text: string): string[] {
   const prepared = markPlace(
     text.slice(0, MAX_TEXT).replace(LATIN, " ").replace(ABBREVIATION, "$1 ").replace(NO_ITEM, " "),
   )
+    .replace(NEED_GO, " buy ")
     .replace(MUST_GO, " ")
     .replace(RAN_OUT, " nonemore ")
     .replace(AS_LITTLE, " nicht ")
