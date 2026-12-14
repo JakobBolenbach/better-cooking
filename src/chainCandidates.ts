@@ -2,8 +2,8 @@
 // used stop with a position within the radius, or (2) it has a stop the user set to `yes` (with or without a position), or (3) its store search could not run,
 // failed or was incomplete and the region rule of D5 does not exclude it. A chain whose search ran completely and found no store in the radius is none (unless
 // (2)), and a chain whose stops are all `no` is none (so is one with `auto` stops all outside the radius, unless (3)). An `auto` stop without a position never makes a chain a candidate
-// (src/chainUse.ts `isUsed`). Each chain chooses its stop before the set search: the used stop with the shortest round trip from home, at a tie the stop of the
-// price market (D1), stops without a position by table order; a candidate without a position is "not on the route". Rule (3) reads the stored answer of the
+// (src/chainUse.ts `isUsed`). Each chain has a stop of its own (`chooseStop`, the plan of one chain and a set without a choice): the used stop with the shortest round trip from home, at a tie the stop of the
+// price market (D1), stops without a position by table order; a candidate without a position is "not on the route". A plan of several chains chooses their stops together (`placedStops`, src/shopStopChoice.ts, #611). Rule (3) reads the stored answer of the
 // last search (src/searchState.ts: `none` ran completely and found nothing, `failed` could not run, failed or was incomplete); without an answer a chain
 // with no stop is none, except Aldi Süd (found only through OpenStreetMap, best effort). A chain that needs no market (Aldi Nord, Aldi Süd) is a candidate by
 // rule (3) with or without a note and is a fetch target too, for its offers only (they are chain-wide, nothing personal is sent); its regular prices need a used stop (rule (1) or (2)), as the product paths show list items: src/chainUse.ts `wide`. A chain that needs a market
@@ -14,6 +14,7 @@
 import type { LatLng } from "./geo";
 import { aldiRegion } from "./chains/aldiRegion";
 import { distanceKm } from "./stopGeo";
+import { TIE_KM } from "./shopStopChoice";
 import type { Stop } from "./stops";
 import type { ChainSource } from "./chains/types";
 import type { SearchState } from "./searchState";
@@ -51,7 +52,7 @@ export function chainWide(
 const hasPosition = (s: Stop): s is Stop & { lat: number; lng: number } => s.lat !== undefined && s.lng !== undefined;
 
 /**
- * The stop a chain drives to among its used stops: the nearest to home with a position (a tie within 10 m goes to the price market `market`, then the
+ * The stop a chain drives to among its used stops: the nearest to home with a position (a tie, a round trip within 10 m of the nearest one's (5 m one way, the tolerance of src/shopStopChoice.ts), goes to the price market `market`, then the
  * table order); without a position anywhere the first one, which is then not on the route. Without a home the table order decides.
  */
 export function chooseStop(used: readonly Stop[], home: LatLng | undefined, market?: string): Stop | undefined {
@@ -59,10 +60,17 @@ export function chooseStop(used: readonly Stop[], home: LatLng | undefined, mark
   if (placed.length === 0) return used[0];
   if (!home) return placed[0];
   const far = (s: Stop & { lat: number; lng: number }): number => distanceKm(home, { lat: s.lat, lng: s.lng });
-  let best = placed[0];
-  for (const s of placed.slice(1)) {
-    const d = far(s) - far(best);
-    if (d < -0.01 || (Math.abs(d) <= 0.01 && !!market && s.id === market && best.id !== market)) best = s;
-  }
-  return best;
+  // The tie is measured to the nearest stop, not stop to stop, so the choice does not drift with the table order.
+  const nearest = Math.min(...placed.map(far));
+  const tied = placed.filter((s) => far(s) <= nearest + TIE_KM / 2);
+  return tied.find((s) => !!market && s.id === market) ?? tied[0];
+}
+
+/**
+ * The stops of a chain the tour of a set may choose among (ADR 0012 D8, #611): every used stop with a position, in table order. Empty without a home or with fewer than two
+ * placed stops (then `chooseStop` decides alone). The tour prunes them exactly (src/shopStopChoice.ts), so none is cut here.
+ */
+export function placedStops(used: readonly Stop[], home: LatLng | undefined): (Stop & { lat: number; lng: number })[] {
+  const placed = used.filter(hasPosition);
+  return home && placed.length >= 2 ? placed : [];
 }

@@ -25,6 +25,15 @@ export interface ShopItem {
   /** Part of `amount` (in `unit`) that is converted from spoons, cups, pinches or between g and ml (src/unitConversion.ts): an estimate. */
   convertedPart?: number;
 }
+/** One stop of a chain the route may go to (ADR 0012 D8, #611): the plan picks among them per set of stores, so the tour of the set is the shortest. */
+export interface StopChoice {
+  at: LatLng;
+  stop: { name: string; address?: string };
+  /** The prices are of this other market (its name), not of this stop. */
+  priceMarket?: string;
+  /** This stop is the price market of its chain (D1): at a tie of two tours the one with more of them wins. */
+  market?: true;
+}
 export interface ShopStore {
   id: string;
   name: string;
@@ -35,6 +44,8 @@ export interface ShopStore {
   stop?: { name: string; address?: string };
   /** The user switched a stop of the chain to "yes": a candidate that the bound of eight keeps first (ADR 0012 D8). */
   ja?: boolean;
+  /** Every used stop of the chain that has a position, in table order (at least two, else none): the tour of a set of stores chooses among them, pruned exactly (src/shopStopChoice.ts). `at`, `stop` and `priceMarket` are the nearest one, for a set that has no choice. */
+  stops?: StopChoice[];
   /** The prices of the chain are those of this other market (its name), not of the stop the route goes to (ADR 0012 D8): the plan says so. */
   priceMarket?: string;
   /** The store is of a full-range chain (`ChainSource.fullRange`): it sells the usual items even where their price is not known (ADR 0016, P4 of 07.12.2026). */
@@ -134,6 +145,8 @@ export interface PlanStore {
   name: string;
   /** The stop to drive to (tour mode); stores of a plan are listed in route order, the ones not on the route last. */
   stop?: { name: string; address?: string; at: LatLng };
+  /** The prices of the chain are those of this other market, the route goes to the stop above (chosen with the stops of the whole plan). */
+  priceMarket?: string;
   items: PlanLine[];
   sum: number;
   /** Mode "chosen" only: nothing to buy here; the store costs nothing. */

@@ -34,6 +34,7 @@ import type { NeedPrice, PriceRow, PriceSource, ShopSettings } from "./shopPrice
 import { buildPlan, marginalTravel, needConverted, validKm } from "./shopPlanBuild";
 import type { Built, Context } from "./shopPlanBuild";
 import { isLatLng } from "./geo";
+import { PLAN_EVALUATIONS } from "./shopStopChoice";
 import type { Tour } from "./shopTour";
 import type { NormalValue, PlanRequest, ShopHint, ShopItem, ShopResult, ShopStore } from "./shopPlanTypes";
 
@@ -237,7 +238,10 @@ export function planShopping(
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
   } else ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums, hasPrice));
   const stores = picked.map((i) => all[i]);
-  const tour = req.home && isLatLng(req.home) ? { home: req.home, cache: new Map<string, Tour>() } : undefined;
+  const tour =
+    req.home && isLatLng(req.home)
+      ? { home: req.home, cache: new Map<string, Tour>(), budget: { left: PLAN_EVALUATIONS } }
+      : undefined;
   // Tour mode: every store is placed by its stop or "not on the route"; the old rule names the stores without a distance.
   const noDistance = tour ? [] : stores.filter((st) => !validKm(st)).map((st) => st.name);
   const travelCounted = tour ? stores.length > 0 : stores.length > 0 && noDistance.length === 0;
