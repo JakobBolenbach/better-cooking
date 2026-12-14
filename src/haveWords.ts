@@ -32,6 +32,9 @@ export const TRAILING = folded([
   "again",
 ]);
 
+/** Words that may start a further statement ("außerdem", "besides"); `cutFurther` cuts at them only between two plain pieces. */
+export const FURTHER = "außerdem|ausserdem|zudem|zusätzlich|zusaetzlich|weiterhin|besides|as\\s+well\\s+as";
+
 /** Words of a sentence about the speaker, not about food: pronouns, verbs, small words. */
 export const SENTENCE = folded(
   ["ich", "wir", "du", "hab", "habe", "haben", "hatte", "hätte", "hatten", "noch", "da", "hier", "dazu", "daheim"],
@@ -53,7 +56,28 @@ export const SENTENCE = folded(
     "grad",
     "jetzt",
   ],
-  ["aktuell", "momentan", "auch", "außerdem", "dann", "also", "ähm", "äh", "halt", "eben", "mal", "bitte", "kann"],
+  [
+    "aktuell",
+    "momentan",
+    "auch",
+    "außerdem",
+    "ausserdem",
+    "zudem",
+    "zusätzlich",
+    "zusaetzlich",
+    "ebenso",
+    "weiterhin",
+    "besides",
+    "dann",
+    "also",
+    "ähm",
+    "äh",
+    "halt",
+    "eben",
+    "mal",
+    "bitte",
+    "kann",
+  ],
   ["rezept", "rezepte", "idee", "ideen", "vorschlag", "heute", "abend", "mittag", "nur", "sonst", "soll", "up"],
   ["vielleicht", "eigentlich", "ja", "genau", "ok", "okay", "so", "was", "irgendwas", "zuhause", "kühlschrank"],
   ["i", "ive", "im", "we", "you", "have", "has", "had", "got", "still", "left", "leftover", "leftovers", "remaining"],
@@ -174,18 +198,22 @@ export const ABBREVIATION = new RegExp(
 );
 export const LATIN = /\b(?:z\.\s?b\.|e\.\s?g\.|i\.\s?e\.)/giu;
 
-/** Words that start a further statement ("außerdem", "besides"): a cut like "dann", not an addition (`ADDS`). */
-export const FURTHER = "außerdem|ausserdem|zudem|zusätzlich|zusaetzlich|ebenso|weiterhin|besides|as\\s+well\\s+as";
-/** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or", "dann"/"then" and `FURTHER`. */
-export const JOIN = new RegExp(`(\\s*[,;&+/]\\s*|\\s+(?:und|and|sowie|plus|oder|or|dann|then|${FURTHER})\\s+)`, "iu");
+/** The words that join with "und"-like meaning: they add to a list ("Eier und Butter"), unlike a comma. */
+const ADD_WORDS = "und|and|sowie|plus";
+/** The base join words; `JOIN`, `HAS_JOIN` and `ADDS_LEAD` are made from them. */
+const JOIN_WORDS = `${ADD_WORDS}|oder|or|dann|then`;
+/** What ends a piece: comma, semicolon, "&", "+", "/", "und"/"and", also "sowie", "oder"/"or", "dann"/"then". */
+export const JOIN = new RegExp(`(\\s*[,;&+/]\\s*|\\s+(?:${JOIN_WORDS})\\s+)`, "iu");
 /** The same words for a quick test: does a text have a separator of its own (`isLoose`)? */
-export const HAS_JOIN = new RegExp(`[,;&+/\\n]|\\s(?:und|and|oder|or|sowie|plus|dann|then|${FURTHER})\\s`, "iu");
+export const HAS_JOIN = new RegExp(`[,;&+/\\n]|\\s(?:${JOIN_WORDS}|${FURTHER})\\s`, "iu");
 /** The joins that add to a list ("Eier und Butter"), unlike a comma, which may start a new subject. */
-export const ADDS = new Set(["&", "+", "und", "and", "sowie", "plus"]);
-/** A piece that starts with a `FURTHER` word: the join stood after a comma ("Eier, außerdem Milch"); the word is no part of the name. */
-export const FURTHER_LEAD = new RegExp(`^(?:${FURTHER})\\s+`, "iu");
+export const ADDS = new Set(["&", "+", ...ADD_WORDS.split("|")]);
 /** A piece that starts with such a join: the join stood after a comma ("Eier, Milch, und Butter"). */
-export const ADDS_LEAD = /^(?:und|and|sowie|plus)\s+/iu;
+export const ADDS_LEAD = new RegExp(`^(?:${ADD_WORDS})\\s+`, "iu");
+/** Marks a place phrase that stood between two words; a no-break space, so word patterns see it as a space. */
+export const PLACE_MARK = "\u00a0";
+/** Words and the place mark that may start a further statement; see `cutFurther` in src/haveName.ts. */
+export const FURTHER_CUT = new RegExp(`(?:(?:^|\\s)\\s*(?:${FURTHER}|${PLACE_MARK}))+(?=\\s|$)`, "giu");
 /** What ends a clause, and with it a negation. */
 export const RESET =
   /\s+(?:aber|but|jedoch|however|sondern|dafür|nur|only|instead|stattdessen|though|although|obwohl)\s+/iu;

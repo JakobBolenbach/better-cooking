@@ -27,6 +27,10 @@ import {
   NUMBER,
   DETERMINERS,
   GONE_LEAD,
+  JOIN,
+  FURTHER_CUT,
+  PLACE_MARK,
+  PLACE,
 } from "./haveWords";
 
 export const tokensOf = (text: string) => text.split(/\s+/).filter(Boolean);
@@ -127,4 +131,28 @@ export function nameIn(text: string, stopAtMarker = false): string {
     }
   }
   return kept.join(" ");
+}
+
+/** A piece that says nothing but "there" and has a name of its own: no negation, need, wish or "gone". */
+const plainNamed = (text: string) => kindOf(text).kind === "plain" && nameIn(text) !== "";
+
+/** Marks the place phrases of a text ("im Kühlschrank") for `cutFurther`; they are no part of a name. */
+export const markPlace = (text: string) => text.replace(/\u00a0/g, " ").replace(PLACE, `$1 ${PLACE_MARK} `);
+
+/**
+ * Words that start a further statement ("außerdem", "besides", "as well as") and place phrases between words ("Paprika
+ * im Kühlschrank Hähnchen") are a cut only when a plain piece with a name stands on both sides, up to the next
+ * separator: "Paprika außerdem Hähnchen" is two items. Anywhere else they are fillers and fall away, so they never
+ * separate a verb or a negation from what it covers ("Ich brauche außerdem Milch", "Eier im Kühlschrank habe ich
+ * keine"): a false "you have it" is worse than a miss.
+ */
+export function cutFurther(clause: string): string {
+  return clause
+    .split(JOIN)
+    .map((part, i) => {
+      if (i % 2) return part;
+      const segs = part.split(FURTHER_CUT);
+      return segs.reduce((out, seg, k) => out + (k && plainNamed(segs[k - 1]) && plainNamed(seg) ? ", " : " ") + seg);
+    })
+    .join("");
 }

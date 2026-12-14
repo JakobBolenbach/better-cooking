@@ -2,8 +2,9 @@
 // ein paar Tomaten, eine halbe Packung Spaghetti und Sahne", "I still have some tomatoes, half a pack of spaghetti and
 // cream"). Pure, no AI, nothing leaves the device. Result: the items as short names, one per ingredient.
 //
-// The text is cut into sentences, clauses ("aber"/"but" and the like) and pieces (comma, "und"/"and", "&", "+", ...; also "dann" and words that start a further statement: "außerdem", "zudem",
-// "besides"; a place phrase between two names). "also" is no cut: it reads as "is also gone".
+// The text is cut into sentences, clauses ("aber"/"but" and the like) and pieces (comma, semicolon, "und"/"and", "&", "+", ...,
+// also "dann"/"then"). A word that starts a further statement ("außerdem", "zudem", "besides") or a place phrase ("im
+// Kühlschrank") is a cut too, but only between two plain pieces with a name each (`cutFurther`); elsewhere it falls away.
 // A piece is cut at its first preposition like an ingredient name of the shopping list ("Tortellini mit Spinat" is
 // "Tortellini"), and the words that are no part of an ingredient fall away: pronouns and verbs ("ich habe noch"), amounts
 // and number words ("ein paar", "halbe", "2"), packaging and units ("Packung", "pack of", "g"), where it is ("im
@@ -16,13 +17,9 @@
 import {
   fold,
   CLOSERS,
-  SENTENCE,
-  MARKERS,
-  PREPOSITION_WORDS,
   TRAILING,
   QUESTION,
   WITH_WORD,
-  PLACE,
   NO_ITEM,
   MUST_GO,
   RAN_OUT,
@@ -31,13 +28,12 @@ import {
   LATIN,
   JOIN,
   HAS_JOIN,
-  FURTHER_LEAD,
   ADDS,
   ADDS_LEAD,
   RESET,
   GONE_LEAD,
 } from "./haveWords";
-import { kindOf, nameIn, tokensOf, wordOf } from "./haveName";
+import { cutFurther, kindOf, markPlace, nameIn, tokensOf, wordOf } from "./haveName";
 
 interface Piece {
   text: string;
@@ -135,11 +131,11 @@ function clausePieces(clause: string, out: Piece[]): void {
   const asking = QUESTION.test(clause);
   let carry = false;
   let withOpen = false;
-  const parts = clause.split(JOIN);
+  const parts = cutFurther(clause).split(JOIN);
   for (let n = 0; n < parts.length; n += 2) {
     // "Eier, Milch, und Butter" (comma before "und", as dictated or in English): the "und" word is no part of the name.
     const lead = ADDS_LEAD.exec(parts[n]);
-    const text = (lead ? parts[n].slice(lead[0].length) : parts[n]).replace(FURTHER_LEAD, "");
+    const text = lead ? parts[n].slice(lead[0].length) : parts[n];
     const joined = lead !== null || (n > 0 && ADDS.has(parts[n - 1].trim().toLowerCase()));
     const k = kindOf(text);
     const { kind, at, possession, stated } = k;
@@ -165,7 +161,7 @@ function clausePieces(clause: string, out: Piece[]): void {
     } else {
       withOpen = false;
       out.push({ text, out: true, ...piece });
-      if (kind !== "after") carry = named || (possession && !k.much);
+      if (kind !== "after") carry = named || !k.much;
     }
   }
 }
@@ -175,30 +171,6 @@ function piecesOf(sentence: string): Piece[] {
   const all: Piece[] = [];
   for (const clause of sentence.split(RESET)) clausePieces(clause, all);
   return all;
-}
-
-/**
- * Takes the place phrase out ("im Kühlschrank"). In the middle of a piece, between a name and another name ("Paprika im
- * Kühlschrank Hähnchen"), it is a cut: the name in front ends there. It stays a plain gap when no name stands in front
- * ("Ich habe im Kühlschrank Tomaten") or when a small, deciding or closing word follows ("im Kühlschrank noch Eier",
- * "Milch im Kühlschrank ist alle"), so no statement is torn apart.
- */
-function withoutPlace(text: string): string {
-  return text.replace(PLACE, (m: string, pre: string, offset: number, whole: string) => {
-    const before =
-      whole
-        .slice(0, offset + pre.length)
-        .split(/[,;&+/.!?\n]/u)
-        .pop() ?? "";
-    const next = wordOf(
-      whole
-        .slice(offset + m.length)
-        .trimStart()
-        .split(/\s+/u)[0] ?? "",
-    );
-    const small = SENTENCE.has(next) || MARKERS.has(next) || CLOSERS.has(next) || PREPOSITION_WORDS.has(next);
-    return next && !small && nameIn(before) !== "" ? `${pre}, ` : `${pre} `;
-  });
 }
 
 /** Longest list of items read from one text; more is not what somebody says to a phone. */
@@ -212,7 +184,7 @@ export const MAX_TEXT = 4000;
  */
 export function haveReadings(text: string): string[] {
   const out: string[] = [];
-  const prepared = withoutPlace(
+  const prepared = markPlace(
     text.slice(0, MAX_TEXT).replace(LATIN, " ").replace(ABBREVIATION, "$1 ").replace(NO_ITEM, " "),
   )
     .replace(MUST_GO, " ")

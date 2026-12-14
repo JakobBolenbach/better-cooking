@@ -494,7 +494,7 @@ describe("what follows a gone marker is no name (#279)", () => {
   });
 });
 
-describe("words that start a further statement are cuts (#619)", () => {
+describe("words that start a further statement and place phrases cut only between plain pieces (#619)", () => {
   it.each([
     [
       "Ich habe noch Tomaten und Paprika im Kühlschrank außerdem noch Hähnchenbrustfilet",
@@ -508,9 +508,9 @@ describe("words that start a further statement are cuts (#619)", () => {
     ["Milch zudem Butter", ["Milch", "Butter"]],
     ["Ich habe Reis zusätzlich Linsen", ["Reis", "Linsen"]],
     ["Ich habe Reis zusaetzlich Linsen", ["Reis", "Linsen"]],
-    ["Reis ebenso Linsen", ["Reis", "Linsen"]],
     ["Reis weiterhin Linsen", ["Reis", "Linsen"]],
     ["Reis, zudem Linsen", ["Reis", "Linsen"]],
+    ["Eier und Milch zudem.", ["Eier", "Milch"]],
     ["also ich habe Eier", ["Eier"]],
   ])("%s", (text, items) => {
     expect(haveItems(text)).toEqual(items);
@@ -521,27 +521,50 @@ describe("words that start a further statement are cuts (#619)", () => {
     ["I have eggs, besides milk", ["eggs", "milk"]],
     ["I have eggs as well as milk", ["eggs", "milk"]],
     ["I also have eggs", ["eggs"]],
+    ["no eggs besides milk", []],
   ])("%s", (text, items) => {
     expect(lower(haveItems(text))).toEqual(items);
   });
 
-  it("reads a negation across the new words like across a comma", () => {
-    expect(haveItems("keine Eier außerdem Milch")).toEqual(haveItems("keine Eier, Milch"));
-    expect(haveItems("keine Eier zudem Milch")).toEqual([]);
-    expect(haveItems("Eier sind alle außerdem Milch")).toEqual(["Milch"]);
-    expect(haveItems("no eggs besides milk")).toEqual([]);
+  it.each([
+    "Ich brauche außerdem Milch",
+    "Ich brauche dann Milch",
+    "Mir fehlt zudem Mehl",
+    "Mir fehlt außerdem noch Mehl und Zucker",
+    "Ich habe Nudeln, aber ich brauche zusätzlich noch Eier",
+    "Milch habe ich außerdem keine mehr",
+    "Die Milch ist weiterhin nicht da",
+    "Eier sind zudem keine mehr da",
+    "keine Eier außerdem Milch",
+    "Eier im Kühlschrank waren keine mehr",
+    "Milch im Kühlschrank finde ich nicht",
+    "Tomaten im Kühlschrank sehe ich keine",
+    "Milch im Kühlschrank ist alle",
+  ])("a marker is never separated from what it covers: %s", (text) => {
+    const items = haveItems(text);
+    expect(items.filter((i) => !/^nudeln$/i.test(i))).toEqual([]);
   });
 
-  it("cuts at a place phrase between two names only", () => {
+  it("keeps what stays there next to a need", () => {
+    expect(haveItems("Ich habe Nudeln, aber ich brauche zusätzlich noch Eier")).toEqual(["Nudeln"]);
+  });
+
+  it("does not read ebenso as a cut or an item", () => {
+    expect(haveItems("Eier habe ich ebenso wenig wie Milch")).not.toContain("Eier");
+    expect(haveItems("Reis ebenso Linsen")).toEqual(["Reis Linsen"]);
+  });
+
+  it("cuts at a place phrase between two plain pieces only", () => {
     expect(haveItems("Paprika im Kühlschrank Hähnchen")).toEqual(["Paprika", "Hähnchen"]);
     expect(haveItems("Ich habe im Kühlschrank Tomaten")).toEqual(["Tomaten"]);
-    expect(haveItems("Ich habe Eier im Kühlschrank noch Milch")).toEqual(["Eier Milch"]);
-    expect(haveItems("Milch im Kühlschrank ist alle")).toEqual([]);
+    expect(haveItems("Ich habe Eier im Kühlschrank noch Milch")).toEqual(["Eier", "Milch"]);
+    expect(haveItems("Ich habe Paprika im Kühlschrank auch noch Hähnchen")).toEqual(["Paprika", "Hähnchen"]);
+    expect(haveItems("Eier im Kühlschrank und im Gefrierfach Erbsen")).toEqual(["Eier", "Erbsen"]);
+    expect(lower(haveItems("eggs in the fridge and in the freezer peas"))).toEqual(["eggs", "peas"]);
   });
 
-  it("does not take the single text with a new word for a loose run", () => {
-    expect(isLoose("eier außerdem butter", ["eier"])).toBe(false);
-    expect(isLoose("eier zusätzlich butter", ["eier"])).toBe(false);
+  it("separates the loose run check as well", () => {
+    expect(isLoose("eier außerdem butter", ["eier butter"])).toBe(false);
     expect(isLoose("tomaten eier", ["tomaten eier"])).toBe(true);
   });
 });
