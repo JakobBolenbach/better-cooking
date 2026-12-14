@@ -173,6 +173,23 @@ describe("the market a fetch asks", () => {
   });
 });
 
+describe("without a usable visited stop the note's market goes first, fresh or not", () => {
+  const text = note(ROWS);
+  it("due and without a visited stop: the note's market (B, not the nearest A)", () => {
+    const due = catalogs({}, "DE1002");
+    expect(targetOf(text, due)?.market?.id).toBe("DE1002");
+    expect(targetOf(text, due, {})?.market?.id).toBe("DE1002");
+    expect(targetOf(text, due, { kaufland: "osm:node/42" })?.market?.id).toBe("DE1002");
+  });
+  it("'fetch again' without a usable visited stop stays with the note's market", () => {
+    expect(targetOf(text, catalogs({ fresh: true }, "DE1002"), {}, true)?.market?.id).toBe("DE1002");
+  });
+  it("the nearest comes first only when the note's market does not qualify", () => {
+    expect(targetOf(text, catalogs({}, "DE9999"))?.market?.id).toBe("DE1001");
+    expect(targetOf(text, {})?.market?.id).toBe("DE1001");
+  });
+});
+
 describe("a chain whose stop drops out of the plan within the week", () => {
   const text = note(ROWS);
   const fresh = catalogs({ fresh: true }, "DE1002");

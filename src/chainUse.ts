@@ -133,7 +133,7 @@ export function foundRegionsOfText(raw: unknown, storesText: string): RegionsByC
  * The markets of a chain in the order the run tries them (#628). While the chain's offers are fresh the note's market (when it qualifies) comes first, whatever the plan visits:
  * nothing is due, nothing is fetched, and a stop that drops out of the plan cannot send the run back to the nearest market within the week. When the offers are due anyway (no note,
  * a new offer week, not fresh, or "fetch again") the visited stop goes first, then the note's market, then nearest first; so the market changes at most once per offer week, at that
- * refresh. A chain of one flyer per offer region (Lidl) ignores a visited stop whose region is unknown. Due and without a visited stop of the chain's own id, the nearest-first order stays.
+ * refresh. A chain of one flyer per offer region (Lidl) ignores a visited stop whose region is unknown. Without a usable visited stop the note's market still goes first (fresh, due or "fetch again"); nearest first applies only when the note holds no market that qualifies (none yet, or its stop is no longer in use).
  */
 function followRoute(
   nearest: Stop[],
@@ -150,7 +150,7 @@ function followRoute(
   const due = at.force || !offersFresh(at.header, at.today);
   const seen = at.visited ? nearest.find((s) => s.id === at.visited) : undefined;
   const usable = seen && !(chain.large && !hasOfferRegion(regionOfStop(seen, at.header, at.found)?.region));
-  const first = (due ? (usable ? [seen, kept] : []) : [kept]).filter((s): s is Stop => !!s);
+  const first = (due && usable ? [seen, kept] : [kept]).filter((s): s is Stop => !!s);
   return first.length ? [...first, ...nearest.filter((s) => !first.includes(s))] : nearest;
 }
 
