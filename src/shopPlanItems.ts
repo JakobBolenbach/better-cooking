@@ -140,6 +140,10 @@ export interface FetchedNotes {
   searchRecord?: unknown;
   /** Leaves out the reference sources (src/shopReference.ts): for a caller that only asks which items no candidate prices. */
   withoutReference?: boolean;
+  /** Leaves out only the summary of what was searched (it asks the fetch targets, which ask the visited markets): the reference estimate stays. For the plan a visited market is worked out from (src/visitedMarkets.ts). */
+  withoutSources?: boolean;
+  /** The stop ids the plan visits by chain id (src/visitedMarkets.ts): the markets the summary says a run asks. */
+  visited?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -224,7 +228,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
           })
         : [],
     // Only the page's plan says what it searched; a caller that asks which items no candidate prices does not need it.
-    ...(notes?.withoutReference
+    ...(notes?.withoutReference || notes?.withoutSources
       ? {}
       : {
           sources: planSources({
@@ -232,7 +236,15 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
             catalogs: notes?.catalogs ?? {},
             headers,
             // What a run fetches, the way the fetch bar and the run find it: a candidate by rule 3 with no stop in use is a `wide` target (offers only).
-            targets: chainTargets(storesText, headers, notes?.today ?? "", false, searches, regionsFound),
+            targets: chainTargets(
+              storesText,
+              headers,
+              notes?.today ?? "",
+              false,
+              searches,
+              regionsFound,
+              notes?.visited,
+            ),
             ...(notes ? { today: notes.today } : {}),
           }),
         }),

@@ -27,7 +27,7 @@ export function Progress({ api }: { api: PricesApi }) {
 }
 
 /** The first tap reads the small documents and the question then names the size the flyer states (a stub api without it names the approximate one). */
-export function useAskLarge(api: PricesApi, model: BarModel) {
+export function useAskLarge(api: PricesApi, model: BarModel, visited?: Record<string, string>) {
   const [asking, setAsking] = useState<{ force: boolean; size: AskedSize } | null>(null);
   const ask = (force: boolean) => {
     const store = model.large?.target;
@@ -35,10 +35,11 @@ export function useAskLarge(api: PricesApi, model: BarModel) {
     const mb = model.large?.mb ?? 0;
     setAsking({ force, size: "loading" });
     const sized =
-      api.largeSize?.(store) ?? Promise.resolve<LargeSize>({ kind: "size", mb, second: false, store, slug: "" });
+      api.largeSize?.(store, visited) ??
+      Promise.resolve<LargeSize>({ kind: "size", mb, second: false, store, slug: "" });
     void sized.then((size) => setAsking((now) => (now?.size === "loading" ? { force, size } : now)));
   };
-  return { asking, setAsking, ask };
+  return { asking, setAsking, ask, visited };
 }
 
 /** The hints of the stores without a chain or without rows (the places where the bar is a hint only). */
@@ -148,7 +149,12 @@ export function LargeAsk(p: { api: PricesApi; model: BarModel; ask: ReturnType<t
       onYes={() => {
         ask.setAsking(null);
         if (size !== "loading" && size.kind === "size")
-          void api.run({ large: size.store, ...(size.slug ? { flyer: size.slug } : {}), ...(force ? { force } : {}) });
+          void api.run({
+            large: size.store,
+            ...(size.slug ? { flyer: size.slug } : {}),
+            ...(force ? { force } : {}),
+            ...(ask.visited ? { visited: ask.visited } : {}),
+          });
       }}
       onNo={() => (size === "loading" && api.cancel(), ask.setAsking(null))}
     />

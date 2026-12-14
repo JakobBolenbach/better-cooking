@@ -17,6 +17,8 @@ export interface SourcesKit {
   prices?: PricesApi;
   stores: string;
   catalogs?: Record<string, string>;
+  /** The stop ids the plan visits by chain id (src/visitedMarkets.ts): the market the bar's fetch asks. */
+  visited?: Record<string, string>;
   settings: Settings;
   today: string;
   onSettings?: () => void;
@@ -66,9 +68,10 @@ export function useSourcesNote(
             true,
             prices?.searches?.(k.stores),
             prices?.foundRegions?.(k.stores),
+            k.visited,
           )
         : undefined,
-    [needsBar, prices, k.stores, k.catalogs, k.today, searched],
+    [needsBar, prices, k.stores, k.catalogs, k.today, searched, k.visited],
   );
   const step = useMemo(
     () =>

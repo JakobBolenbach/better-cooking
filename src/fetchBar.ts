@@ -83,8 +83,9 @@ export function barModel(
   closedToday = true,
   searches: Readonly<Record<string, SearchState | undefined>> = {},
   found: RegionsByChain = {},
+  visited: Readonly<Record<string, string>> = {},
 ): BarModel {
-  const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches, found);
+  const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches, found, visited);
   const idle = idleChains(storesText, new Set(targets.map((t) => t.id)));
   const model: BarModel = {
     fetchable: 0,
@@ -140,8 +141,14 @@ export function barModel(
     // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
     // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
     if (t.chain.noOffers === true || offersFresh(here, today)) continue;
-    const since = newWeekSince(here, today);
-    if (here?.week && since) model.stale ??= { week: here.week, since };
+    // The banner names the week of the offers the note holds: those of the market in its header, also when the run asks another one (the visited stop) at this refresh.
+    const held = currentCatalog(
+      text ?? "",
+      t.chain,
+      t.candidates.find((c) => c.id === read.catalog.header.market) ?? t.market,
+    )?.header;
+    const since = newWeekSince(held, today);
+    if (held?.week && since) model.stale ??= { week: held.week, since };
     else if (!model.stale) model.staleNoWeek = true;
   }
   // One button at most: "read again" and the line wait for a flyer that is due.

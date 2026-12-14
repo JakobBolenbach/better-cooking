@@ -129,7 +129,13 @@ export function Notice(p: {
 }
 
 /** Which notice is open (if any) and what a tap or an answer does: the consent decisions themselves are in src/fetchAnswer.ts. */
-export function useNotice(api: PricesApi, stores: string, catalogs?: Record<string, string>) {
+export function useNotice(
+  api: PricesApi,
+  stores: string,
+  catalogs?: Record<string, string>,
+  visited?: Record<string, string>,
+) {
+  const start = (force: boolean) => void api.run({ force, ...(visited ? { visited } : {}) });
   const [asking, setAsking] = useState<{ force: boolean; back?: boolean } | null>(null);
   const kind = noticeKind(api.confirmed(), asking?.back === true);
   const apply = (o: Outcome) => {
@@ -137,14 +143,14 @@ export function useNotice(api: PricesApi, stores: string, catalogs?: Record<stri
     if (o.confirm) api.confirm(o.confirm.auto, o.confirm.reference);
     if (o.reference !== undefined) api.confirmReference?.(o.reference);
     setAsking(null);
-    if (o.run) void api.run({ force });
+    if (o.run) start(force);
   };
   return {
     open: asking !== null,
     kind,
     // A tap runs at once when the device confirmed and no reference question is open; else the notice asks first.
     tap: (force: boolean) =>
-      api.confirmed() && !api.referenceAsk?.(stores, catalogs) ? void api.run({ force }) : setAsking({ force }),
+      api.confirmed() && !api.referenceAsk?.(stores, catalogs) ? start(force) : setAsking({ force }),
     back: () => setAsking({ force: false, back: true }),
     // On the second notice "No" declines only the reference prices (remembered on this device) and the fetch the user asked for still runs;
     // from the way back a No (Cancel) just closes the notice.
