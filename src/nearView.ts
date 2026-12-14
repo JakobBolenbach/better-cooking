@@ -202,6 +202,12 @@ const FAIL: Record<FailReason, Key> = {
 };
 export const failKey = (r: FailReason): Key => FAIL[r];
 
+/** The line "place lookup cannot be reached: <reason>": the reason's sentence as a clause, without its full stop. */
+export const placeFailedSays = (
+  t: (key: Key, vars?: Record<string, string | number>) => string,
+  reason: FailReason,
+): string => t("nearPlaceFailed", { why: t(failKey(reason)).replace(/\.$/, "") });
+
 const WHY: Record<NotSearchableWhy, Key> = { terms: "nearWhyTerms", bot: "nearWhyBot", noPrices: "nearWhyNoPrices" };
 export const whyKey = (w: NotSearchableWhy): Key => WHY[w];
 

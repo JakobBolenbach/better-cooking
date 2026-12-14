@@ -21,7 +21,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- **A busy service no longer reads as "no connection" in the store search (#612).** When a service answers with a server error (OpenStreetMap at capacity for Aldi Süd often does), the result says "Der Dienst hat gerade nicht geantwortet. Versuch es später noch einmal." For Aldi Süd it adds that OpenStreetMap is often busy and that "Kette trotzdem hinzufügen" or a tap on the map is the way out. "Keine Verbindung." stays for a request that got no answer at all. The price fetch reads a server error as before.
+- **A busy service no longer reads as "no connection" in the store search (#612).** When a service answers with a server error, the result now says "Der Dienst ist gestört oder überlastet." For Aldi Süd, which comes from OpenStreetMap that is often busy, it adds to try again later or to use "Kette trotzdem hinzufügen". "Keine Verbindung." stays for a request that got no answer at all. The same wording is used when the place lookup (Photon) fails this way. The price fetch reads a server error as before.
 
 - **The buttons of the default AI line up with the other rows (#592).** In "My AIs" the default had no star, so its other buttons sat one place further over. Now it shows a filled star in that place (not a button).
 
