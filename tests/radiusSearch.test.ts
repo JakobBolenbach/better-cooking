@@ -164,6 +164,8 @@ describe("failReason", () => {
     expect(failReason(new FetchFailure("tooLarge", "x"))).toBe("changed");
     expect(failReason(new FetchFailure("refused", "x"))).toBe("error");
     expect(failReason(new FetchFailure("blocked", "x"))).toBe("blocked");
+    expect(failReason(new FetchFailure("server", "x"))).toBe("server");
+    expect(failReason(new FetchFailure("offline", "x"))).toBe("offline");
     expect(failReason(new FetchFailure("timeout", "x"))).toBe("timeout");
     expect(failReason(new FetchFailure("cancelled", "x"))).toBe("cancelled");
     expect(failReason(new Error("bug"))).toBe("error");

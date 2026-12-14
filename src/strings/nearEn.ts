@@ -59,6 +59,9 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearFailBlocked: "The site refuses the request.",
   nearFailChanged: "The site has changed, an update is needed.",
   nearFailOffline: "No connection.",
+  nearFailServer: "The service did not answer just now. Try again later.",
+  nearFailServerOsm:
+    'OpenStreetMap is often busy. "Add chain anyway" or a tap on the map is the way out when the search does not get through.',
   nearFailTimeout: "Timed out.",
   nearFailLimit: "The request limit of the search is reached.",
   nearFailCancelled: "Cancelled.",

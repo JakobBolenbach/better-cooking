@@ -57,6 +57,9 @@ export const nearDe = {
   nearFailBlocked: "Die Seite lehnt die Anfrage ab.",
   nearFailChanged: "Die Seite hat sich geändert, ein Update ist nötig.",
   nearFailOffline: "Keine Verbindung.",
+  nearFailServer: "Der Dienst hat gerade nicht geantwortet. Versuch es später noch einmal.",
+  nearFailServerOsm:
+    "OpenStreetMap ist oft ausgelastet. „Kette trotzdem hinzufügen“ oder ein Tipp auf die Karte ist der Weg, wenn die Suche nicht durchkommt.",
   nearFailTimeout: "Zeitüberschreitung.",
   nearFailLimit: "Die Anfragegrenze der Suche ist erreicht.",
   nearFailCancelled: "Abgebrochen.",

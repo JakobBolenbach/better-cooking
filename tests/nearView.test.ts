@@ -15,6 +15,7 @@ import {
   stopGroups,
   toggledUse,
 } from "../src/nearView";
+import { trIn } from "../src/i18n";
 import type { CatalogHeader } from "../src/priceCatalog";
 import type { ChainReport } from "../src/radiusSearch";
 import type { MergeResult } from "../src/stopsMerge";
@@ -151,6 +152,22 @@ describe("reportSays", () => {
     const s = reportSays(report({ status: "failed", reason: "blocked", inRadius: 0, kept: 0 }));
     expect(s.headline.key).toBe("nearFailed");
     expect(s.notes[0].key).toBe("nearFailBlocked");
+  });
+  it("says a busy service as such, with the ways out for Aldi Süd only (issue #612)", () => {
+    const failed = { status: "failed", reason: "server", inRadius: 0, kept: 0 } as const;
+    const penny = reportSays(report(failed));
+    expect(penny.notes.map((n) => n.key)).toEqual(["nearFailServer"]);
+    expect(trIn("de", "nearFailServer")).toBe(
+      "Der Dienst hat gerade nicht geantwortet. Versuch es später noch einmal.",
+    );
+    expect(trIn("en", "nearFailServer")).toMatch(/did not answer/);
+    const sued = reportSays(report({ ...failed, id: "aldi-sued", name: "Aldi Süd" }));
+    expect(sued.notes.map((n) => n.key)).toEqual(["nearFailServer", "nearFailServerOsm"]);
+    expect(trIn("de", "nearFailServerOsm")).toMatch(/OpenStreetMap.*Kette trotzdem hinzufügen.*Karte/);
+    // no connection stays no connection, without the hint
+    const off = reportSays(report({ ...failed, reason: "offline", id: "aldi-sued", name: "Aldi Süd" }));
+    expect(off.notes.map((n) => n.key)).toEqual(["nearFailOffline"]);
+    expect(trIn("de", "nearFailOffline")).toBe("Keine Verbindung.");
   });
   it("notes best effort, a cut reading with its reason and missing pins", () => {
     const s = reportSays(report({ hints: ["bestEffort", "cut"], reason: "limit", pinsMissing: 2 }));
