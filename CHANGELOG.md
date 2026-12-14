@@ -21,7 +21,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- **No red bar "Angebote sind nicht mehr aktuell" after a full fetch (#610).** A prices note that holds no offers (the reference prices of Aldi Nord, regular prices only, or a chain without an offers page such as REWE) no longer makes the bar say the offers are old. A chain whose offers are really from a past week still shows it, and a missing note still counts as missing.
+- **REWE no longer turns the bar red with "Angebote sind nicht mehr aktuell" (#610).** REWE has no offers page, so a tap never fetches offers for it; the day offers of an earlier day in its note counted as old offers all the same. The bar now only calls offers old where a fetch would get them.
 
 - **The buttons of the default AI line up with the other rows (#592).** In "My AIs" the default had no star, so its other buttons sat one place further over. Now it shows a filled star in that place (not a button).
 

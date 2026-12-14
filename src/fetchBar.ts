@@ -136,9 +136,9 @@ export function barModel(
     // The pause of the current market only (a note of another market is not this chain's state).
     const until = pausedUntil(currentCatalog(text ?? "", t.chain, t.market)?.header, today);
     if (until) model.paused.push({ name: t.name, until });
-    if (offersFresh(header, today)) continue;
-    // A note without offers has none to be old: the reference note (regular prices only, ADR 0012 D9) and a chain without an offers page (`noOffers`).
-    if (read.catalog.offers.length === 0 && (header.reference === true || t.chain.noOffers === true)) continue;
+    // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
+    // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
+    if (t.chain.noOffers === true || offersFresh(header, today)) continue;
     const since = newWeekSince(header, today);
     if (header.week && since) model.stale ??= { week: header.week, since };
     else if (!model.stale) model.staleNoWeek = true;
