@@ -137,6 +137,8 @@ export function barModel(
     const until = pausedUntil(currentCatalog(text ?? "", t.chain, t.market)?.header, today);
     if (until) model.paused.push({ name: t.name, until });
     if (offersFresh(header, today)) continue;
+    // A note without offers has none to be old: the reference note (regular prices only, ADR 0012 D9) and a chain without an offers page (`noOffers`).
+    if (read.catalog.offers.length === 0 && (header.reference === true || t.chain.noOffers === true)) continue;
     const since = newWeekSince(header, today);
     if (header.week && since) model.stale ??= { week: header.week, since };
     else if (!model.stale) model.staleNoWeek = true;

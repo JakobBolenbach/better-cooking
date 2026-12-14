@@ -46,6 +46,69 @@ describe("the bar's model", () => {
     );
     expect(m.stale).toEqual({ week: { from: "2026-11-23", until: "2026-11-29" }, since: "2026-11-30" });
   });
+  describe("a note that holds no offers (issue #610)", () => {
+    const regular = Array.from({ length: 9 }, (_, i) => ({
+      product: `Artikel ${i + 1}`,
+      brand: "",
+      price: 1 + i / 10,
+      amount: "1 kg",
+      unitPrice: "",
+      seen: "2026-12-12",
+      kind: "regular" as const,
+      id: `a${i + 1}`,
+      page: `/p/${i + 1}`,
+    }));
+    const referenceNote = (): string =>
+      formatCatalog(
+        {
+          header: {
+            chain: "aldi-nord",
+            format: "chain",
+            reference: true,
+            sources: [],
+            misses: [],
+            attempt: { day: "2026-12-12", result: "ok" },
+          },
+          offers: [],
+          regular,
+        },
+        "Aldi Nord",
+        "en",
+      );
+    it("a reference-prices note (no fetched day, regular prices only) does not make the offers stale", () => {
+      const text = referenceNote();
+      expect(text).toContain("reference: true");
+      expect(text).toContain("offers: 0");
+      expect(text).toContain("regular: 9");
+      const m = barModel(STORES, { "aldi-nord": text }, "2026-12-12");
+      expect(m).toMatchObject({ missing: [], damaged: [], staleNoWeek: false });
+      expect(m.stale).toBeUndefined();
+      expect(needsFetch(m)).toBe(false);
+    });
+    it("a chain proper with old offers is still stale, a missing note is still missing", () => {
+      const old = note({ fetched: "2026-11-24", week: { from: "2026-11-23", until: "2026-11-29" } });
+      expect(barModel(STORES, { "aldi-nord": old }, "2026-12-12").stale).toBeDefined();
+      const noWeek = note({ attempt: { day: "2026-12-12", result: "ok" } });
+      expect(barModel(STORES, { "aldi-nord": noWeek }, "2026-12-12").staleNoWeek).toBe(true);
+      expect(barModel(STORES, {}, "2026-12-12").missing).toContain("Aldi Nord");
+    });
+    it("a chain without an offers page (REWE) holding no offers is not stale either", () => {
+      const rewe = formatCatalog(
+        {
+          header: { chain: "rewe", format: "chain", sources: [], misses: [], fetched: "2026-12-03" },
+          offers: [],
+          regular: [],
+        },
+        "Rewe",
+        "en",
+      );
+      const stores = "# Stores\n\n## Rewe\n- Chain: rewe\n- Market: 4040404 · Rewe, Weg 9, 50667 Köln\n";
+      const m = barModel(stores, { rewe }, "2026-12-12");
+      expect(m.fetchable).toBe(1);
+      expect(m.stale).toBeUndefined();
+      expect(m.staleNoWeek).toBe(false);
+    });
+  });
   it("a damaged note is damaged, not missing (the plan says the same, so the bar names it apart)", () => {
     const damaged = note({ fetched: "2026-12-01" }).replace("offers: 0", "offers: 3");
     const m = barModel(STORES, { "aldi-nord": damaged }, "2026-12-02");

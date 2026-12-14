@@ -21,6 +21,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **No red bar "Angebote sind nicht mehr aktuell" after a full fetch (#610).** A prices note that holds no offers (the reference prices of Aldi Nord, regular prices only, or a chain without an offers page such as REWE) no longer makes the bar say the offers are old. A chain whose offers are really from a past week still shows it, and a missing note still counts as missing.
+
 - **The buttons of the default AI line up with the other rows (#592).** In "My AIs" the default had no star, so its other buttons sat one place further over. Now it shows a filled star in that place (not a button).
 
 - **A request to your own AI that never answers ends after a time limit (#589).** Obsidian's request has no time limit, so a provider that hung kept the page waiting (since #551 Back and Esc wait while the AI reads a receipt). Now the action stops after 3 minutes (15 minutes for an AI on your own computer or network, such as Ollama or LM Studio; 30 seconds for the connection test) with a message that the request may still run at the provider; a late answer is ignored. Import, translation, What can I cook?, feedback and receipt pictures alike.
