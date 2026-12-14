@@ -24,21 +24,23 @@ import type { PriceGet } from "./priceFetch";
 import {
   GLOBUS_MARGIN_KM,
   MAX_GLOBUS_PINS,
-  MAX_KAUFLAND_FILES,
-  KAUFLAND_REACH_KM,
-  LIDL_REACH_KM,
   TOTAL_BYTES,
   addressOf,
   centroids,
   failReason,
   type FailReason,
   globusPrefilter,
-  kauflandCandidates,
-  lidlTownSlugs,
-  townIndex,
   type ChainRead,
   type Hint,
 } from "./radiusSearch";
+import {
+  kauflandCandidates,
+  KAUFLAND_REACH_KM,
+  LIDL_REACH_KM,
+  lidlTownSlugs,
+  MAX_KAUFLAND_FILES,
+  townIndex,
+} from "./radiusTowns";
 import type { LatLng } from "./stopGeo";
 import type { Stop } from "./stops";
 

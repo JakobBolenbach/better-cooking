@@ -1,7 +1,7 @@
 // How many Kaufland stores a set of index towns reaches by name (#325, the open point of ADR 0012 D5).
 import { describe, expect, it } from "vitest";
 import { parseSitemap } from "../src/chains/kauflandMarkets";
-import { kauflandCoverage } from "../src/radiusSearch";
+import { kauflandCoverage } from "../src/radiusTowns";
 import { sitemap } from "./chains/kauflandFixtures";
 
 const stores = parseSitemap(
