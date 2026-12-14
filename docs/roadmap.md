@@ -60,8 +60,11 @@ Released as 1.3.0 after betas; there was no public 1.2.
 
 ## Next
 
-- **1.4** (milestone 1.4.0): the design pass of the experimental shopping plan, Stores & prices and loyalty cards (#516), the rest of the receipts work (#450, #551, #517, #460, #454), several own AIs at once (#519), research on use on several devices (#546).
-- **1.5** (milestone 1.5.0): more from free AI tiers, a fallback on a used-up quota (#505).
+- **1.4** (milestone 1.4.0, in beta): several own AIs at once (#519), receipts on the side, "What can I cook?" with one AI button and without chips (#624), the experimental shopping plan with a joint choice of stops for the shortest trip (#611) and a cost per km of 0.30 EUR by default (#626), the design pass of the shopping plan, Stores & prices and loyalty cards (#516), the versioning scheme (#576).
+- **1.4.1** (milestone 1.4.1): the rest of the receipts work (#450, #454, #517).
+- **1.4.2** (milestone 1.4.2): stores the plugin does not support, with flyers the user imports (#414).
+- **1.4.3** (milestone 1.4.3): one list for all AIs and processors (#579), smaller Claude models for the processor (#518), research on use on several devices (#546).
+- **1.5** (milestone 1.5.0): real driving distance for the tour (#627), more from free AI tiers with a fallback on a used-up quota (#505).
 
 ## After 1.0
 

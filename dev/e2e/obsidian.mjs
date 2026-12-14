@@ -195,7 +195,16 @@ export function setupVault(repo, runDir, lang = "en", { priceComparison = true }
   ];
   fs.writeFileSync(
     path.join(plugin, "data.json"),
-    JSON.stringify({ setupSeen: 1, showWhatsNew: false, shopExperimental: priceComparison, jobs }),
+    // The cost per km of 0 (marker set, so the migration keeps it): the example list's stores have no distance worth weighing, and the shots of the
+    // variants and the pack mix (ADR 0016) need the plan chosen by price, as before the default of 0.30 EUR (#626).
+    JSON.stringify({
+      setupSeen: 1,
+      showWhatsNew: false,
+      shopExperimental: priceComparison,
+      shopKmCost: 0,
+      shopKmCostBack: true,
+      jobs,
+    }),
   );
   fs.writeFileSync(path.join(vault, ".obsidian", "app.json"), "{}");
   // Register the vault as the open one, so Obsidian starts without the vault picker.
