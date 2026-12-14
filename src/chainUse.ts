@@ -13,6 +13,7 @@
 
 import { chainWide } from "./chainCandidates";
 import { needsInput } from "./nearHint";
+import { hasOfferRegion } from "./chains/lidlPayload";
 import { regionOfStop, type RegionEntry } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
 import { foundRegionsFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
@@ -129,11 +130,10 @@ export function foundRegionsOfText(raw: unknown, storesText: string): RegionsByC
 }
 
 /**
- * The markets of a chain in the order the run tries them when the plan visits a stop of it (#628). The visited stop goes first only when the chain's offers are due anyway (no note,
- * a new offer week, not fresh, or "fetch again"): the market changes at the natural refresh, at most once per offer week, never by a fetch of its own, so two stops of
- * a chain cannot take turns within a week. Then the note's market follows, then nearest first. While the offers are fresh the note's market stays first (so a run
- * right after a fetch finds nothing due). A Lidl-like chain (one flyer per offer region) ignores a visited stop whose region is unknown. Without a visited stop of the
- * chain's own id the nearest-first order stays untouched.
+ * The markets of a chain in the order the run tries them (#628). While the chain's offers are fresh the note's market (when it qualifies) comes first, whatever the plan visits:
+ * nothing is due, nothing is fetched, and a stop that drops out of the plan cannot send the run back to the nearest market within the week. When the offers are due anyway (no note,
+ * a new offer week, not fresh, or "fetch again") the visited stop goes first, then the note's market, then nearest first; so the market changes at most once per offer week, at that
+ * refresh. A chain of one flyer per offer region (Lidl) ignores a visited stop whose region is unknown. Due and without a visited stop of the chain's own id, the nearest-first order stays.
  */
 function followRoute(
   nearest: Stop[],
@@ -146,12 +146,12 @@ function followRoute(
     found: readonly RegionEntry[];
   },
 ): Stop[] {
-  const seen = at.visited ? nearest.find((s) => s.id === at.visited) : undefined;
-  if (!seen || (chain.large && !regionOfStop(seen, at.header, at.found))) return nearest;
   const kept = at.header?.market ? nearest.find((s) => s.id === at.header?.market) : undefined;
-  const lead = at.force || !offersFresh(at.header, at.today) ? [seen, kept] : [kept];
-  const first = lead.filter((s): s is Stop => !!s);
-  return [...first, ...nearest.filter((s) => !first.includes(s))];
+  const due = at.force || !offersFresh(at.header, at.today);
+  const seen = at.visited ? nearest.find((s) => s.id === at.visited) : undefined;
+  const usable = seen && !(chain.large && !hasOfferRegion(regionOfStop(seen, at.header, at.found)?.region));
+  const first = (due ? (usable ? [seen, kept] : []) : [kept]).filter((s): s is Stop => !!s);
+  return first.length ? [...first, ...nearest.filter((s) => !first.includes(s))] : nearest;
 }
 
 /** The chain in use as a target for a run: see the head. `header` is the chain note's header (undefined: no note yet). */

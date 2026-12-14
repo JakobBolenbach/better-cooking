@@ -14,8 +14,8 @@ export interface PlanData {
   chosen: string[];
   empty: PlanEmpty | null;
   view: ReturnType<typeof planView>;
-  /** The stop ids the shown plan visits by chain id; empty without a plan. */
-  visited: Record<string, string>;
+  /** The stop ids the shown plan visits by chain id; undefined without a plan (nothing ticked, no items): a fetch then works the default plan out. */
+  visited: Record<string, string> | undefined;
 }
 
 export function usePlanData(k: {
@@ -45,7 +45,10 @@ export function usePlanData(k: {
   const req = { today, mode, chosen, settings, reference, ...(storeCount ? { storeCount } : {}) };
   const key = JSON.stringify([settings, today, mode, chosen, reference, storeCount ?? null]);
   const result = useMemo(() => (empty || none ? null : runPlan(base, req)), [base, key]);
-  const visited = useMemo(() => visitedFrom(result?.best), [result]);
+  // Held by content, so a tick or a tap on a variant that visits the same stops does not read the notes again.
+  const found = result ? visitedFrom(result.best) : undefined;
+  const visitedKey = JSON.stringify(found ?? null);
+  const visited = useMemo(() => found, [visitedKey]);
   // The summary asks which markets a run asks, which depends on the stops the plan visits: a second reading of the notes, only when those change.
   const input = useMemo(() => {
     const { sources } = planInput(shopping, stores, { ...notes, visited });

@@ -113,10 +113,16 @@ describe("which stop the plan visits", () => {
     const osm = [ROWS[0], row("Kaufland", "Kaufland B", B, "osm:node/42"), ROWS[2]];
     expect(visited(note(osm), catalogs()).kaufland).toBeUndefined();
   });
-  it("is nothing, not an error, when the notes are unreadable", () => {
-    expect(
-      defaultVisited(LIST, note(ROWS), { catalogs: { kaufland: "\u0000{", penny: "" }, today: "no day" }),
-    ).toBeDefined();
+  it("is nothing, not an error, when working the plan out throws", () => {
+    const boom = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error("unreadable");
+        },
+      },
+    );
+    expect(defaultVisited(LIST, note(ROWS), { catalogs: boom, today: TODAY })).toEqual({});
   });
 });
 
@@ -150,14 +156,55 @@ describe("the market a fetch asks", () => {
     const osm = [ROWS[0], row("Kaufland", "Kaufland B", B, "osm:node/42")];
     expect(targetOf(note(osm), catalogs(), { kaufland: "osm:node/42" })?.market?.id).toBe("DE1001");
   });
-  it("falls back to the nearest one when the visited market is unlisted", () => {
-    const t = targetOf(text, catalogs({ unlisted: [{ id: "DE1002", day: "2026-12-13" }] }), V);
-    expect(ids(t)).toEqual(["DE1001"]);
+  it("puts the note's market second, after the visited one, then the nearest (the note's market is not the nearest)", () => {
+    const three = [...ROWS, row("Kaufland", "Kaufland C", B - 0.1, "DE1003")];
+    const c = catalogs({}, "DE1002");
+    expect(ids(targetOf(note(three), c, { kaufland: "DE1003" }))).toEqual(["DE1003", "DE1002", "DE1001"]);
+  });
+  it("falls back to the note's market, not the nearest one, when the visited market is unlisted", () => {
+    const three = [...ROWS, row("Kaufland", "Kaufland C", B - 0.1, "DE1003")];
+    const c = catalogs({ unlisted: [{ id: "DE1003", day: "2026-12-13" }] }, "DE1002");
+    expect(ids(targetOf(note(three), c, { kaufland: "DE1003" }))).toEqual(["DE1002", "DE1001"]);
   });
   it("does not change a chain without markets", () => {
     const aldi = note([row("Aldi Nord", "Aldi Nord", B, "", "yes")]);
     const t = chainTargets(aldi, {}, TODAY, false, {}, {}, { "aldi-nord": "x" })[0];
     expect(t).toMatchObject({ id: "aldi-nord", status: "ready", market: null });
+  });
+});
+
+describe("a chain whose stop drops out of the plan within the week", () => {
+  const text = note(ROWS);
+  const fresh = catalogs({ fresh: true }, "DE1002");
+  const cases: [string, Record<string, string> | undefined][] = [
+    ["a plan without it (visited {})", {}],
+    ["no plan (visited undefined)", undefined],
+    ["an osm: stop", { kaufland: "osm:node/42" }],
+  ];
+  it.each(cases)("stays with the note's market (B, not the nearest A) and nothing is due: %s", (_name, v) => {
+    expect(targetOf(text, fresh, v)?.market?.id).toBe("DE1002");
+    const model = barModel(text, fresh, TODAY, true, {}, {}, v);
+    expect(model.stale).toBeUndefined();
+    expect(model.staleNoWeek).toBe(false);
+  });
+  it("and a run does not download the nearest one in the same week", async () => {
+    const host = {
+      shoppingText: async () => "# List\n",
+      storesText: async () => text,
+      catalogs: { readTexts: async () => fresh, readOld: async () => [] },
+    } as unknown as FetchHost;
+    const run = await loadRun(host, { visited: {} }, TODAY, {
+      referenceAllowed: false,
+      abandoned: () => false,
+      show: () => undefined,
+    });
+    expect(run?.targets.find((t) => t.id === "kaufland")?.market?.id).toBe("DE1002");
+  });
+  it("a stale note still names the week of the offers it holds when the run asks the visited stop", () => {
+    const c = catalogs({}, "DE1002");
+    const model = barModel(text, c, TODAY, true, {}, {}, { kaufland: "DE1001" });
+    expect(model.stale?.week).toEqual({ from: "2026-12-07", until: "2026-12-13" });
+    expect(model.staleNoWeek).toBe(false);
   });
 });
 
