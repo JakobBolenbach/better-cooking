@@ -157,9 +157,9 @@ export const MUCH = folded(["viel", "viele", "much", "many", "mehr", "lot", "lot
 export const QUESTION = /\b(?:was\s+(?:kann|könnte|soll)\s+ich|what\s+(?:can|could|should)\s+i)\b/iu;
 export const WITH_WORD = /\s(?:mit|with)\s/iu;
 
-/** Everything that decides a piece and is no part of a name. */
 /** The markers that say something is not there or not wanted: a text with one is never read as a loose run. */
 export const NEGATING = new Set([...NEGATORS, ...AFTER, ...AFTER_END, ...MISSING, ...NEED, ...WITHOUT]);
+/** Everything that decides a piece and is no part of a name. */
 export const MARKERS = new Set([...WANT, ...NEED, ...NEGATORS, ...AFTER, ...AFTER_END, ...MISSING, ...WITHOUT]);
 
 /** Articles, number words, filler and packaging: words of an amount. */
