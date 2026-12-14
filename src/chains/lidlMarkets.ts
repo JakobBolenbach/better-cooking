@@ -3,7 +3,7 @@
 // one store; issue #618). A page names the build id of its payload, and the payload holds the stores of its page and the nearby ones with their
 // offer region (lidlPayload.ts). The sitemap carries no postcodes, so a search needs the town (a postcode alone throws `NeedsTown` and sends nothing).
 // A search reads the sitemap (855 KB) and two files per page, at most three pages (a town page or a street page, ADR 0012 D5). What is sent is the
-// town's slug, or for a town with only street pages its street slug, in an address; the postcode never leaves the device.
+// town's slug, and for a town with only street pages also its street slug, in an address; the postcode never leaves the device.
 // Pure parsers, the fetch is the injected `get`. Tests: tests/chains/lidlMarkets.test.ts.
 
 import { searchMarkets, type MarketQuery } from "../marketSearch";
