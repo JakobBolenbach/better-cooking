@@ -41,6 +41,7 @@ import {
   MAX_KAUFLAND_FILES,
   townIndex,
 } from "./radiusTowns";
+import { kauflandFiles, ownTowns, unplacedRows } from "./radiusOwn";
 import type { LatLng } from "./stopGeo";
 import type { Stop } from "./stops";
 
@@ -227,8 +228,11 @@ export class RadiusReader {
       cache.setSitemap(slugs);
     }
     const towns = townIndex(lists, ctx.home, ctx.radius + KAUFLAND_REACH_KM);
-    const wanted = kauflandCandidates(slugs, towns);
-    const fresh = wanted.filter((s) => cache.store(s.id) === undefined).map((s) => s.id);
+    // Rows of the note with an id but no coordinates come first (#625): their store file is read by id, whatever town they are in, inside the same cap.
+    const own = unplacedRows(ctx.known, "kaufland").map((r) => r.id!);
+    const all = kauflandCandidates(slugs, towns, Infinity);
+    const { ids: wanted, capped } = kauflandFiles(own, all, MAX_KAUFLAND_FILES);
+    const fresh = wanted.filter((id) => cache.store(id) === undefined);
     let cut = false;
     if (fresh.length) {
       const got = await readKauflandStores(fresh, ctx.getFor("kaufland").get);
@@ -237,9 +241,9 @@ export class RadiusReader {
       // After a cut the files not asked for yet stay unknown (asked for next time); the others are known, found or missing.
       for (const id of got.asked) cache.setStore(id, byId.get(id) ?? null);
     }
-    const markets = wanted.map((s) => cache.store(s.id)).filter((m): m is Market => !!m);
+    const markets = wanted.map((id) => cache.store(id)).filter((m): m is Market => !!m);
     const hints: Hint[] = ["townsOnly"];
-    if (kauflandCandidates(slugs, towns, Infinity).length > MAX_KAUFLAND_FILES) hints.push("capped");
+    if (capped) hints.push("capped");
     // A list of the index that failed leaves towns out: the result is cut (rows of earlier searches stay) and says why.
     if (first) hints.push("indexGaps");
     return {
@@ -268,7 +272,8 @@ export class RadiusReader {
     const bySlug = new Map(towns.map((t) => [t.slug, t]));
     const { picked, more } = lidlTownSlugs(
       [...bySlug.keys()],
-      townIndex(lists, ctx.home, ctx.radius),
+      // The towns of rows without coordinates (#625) first, then the index towns; a town twice is read once.
+      [...ownTowns(unplacedRows(ctx.known, "lidl")), ...townIndex(lists, ctx.home, ctx.radius)],
       MAX_TOWN_PAGES,
       (slug) => bySlug.get(slug)?.pages.length ?? 1,
     );
