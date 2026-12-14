@@ -21,6 +21,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **The bar no longer keeps saying "Angebote sind nicht mehr aktuell" after a store search (#610).** The answers of the store searches are kept on the device, and the bar of "Preise holen" read them only when the Stores note changed. A search that changed an answer (a chain that was "not searched" before and is now read completely) left a red bar although a fetch had nothing to ask of that chain; the bar now follows the searches. REWE, which has no offers page, no longer turns the bar red either: the day offers of an earlier day in its note counted as old offers although a tap never fetches offers for REWE.
+
 - **A busy service no longer reads as "no connection" in the store search (#612).** When a service answers with a server error, the result now says "Der Dienst ist gestört oder überlastet." For Aldi Süd, which comes from OpenStreetMap that is often busy, it adds to try again later or to use "Kette trotzdem hinzufügen". "Keine Verbindung." stays for a request that got no answer at all. The same wording is used when the place lookup (Photon) fails this way. The price fetch reads a server error as before.
 
 - **The buttons of the default AI line up with the other rows (#592).** In "My AIs" the default had no star, so its other buttons sat one place further over. Now it shows a filled star in that place (not a button).
