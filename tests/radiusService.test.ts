@@ -557,6 +557,28 @@ describe("search", () => {
       expect(r.merge?.result.rows.some((x) => x.stop.id === "DE90031")).toBe(true);
     });
 
+    it("counts the budget in pages: a street-only town with two streets takes two of the three, the next town one, and the search says it is capped (#618)", async () => {
+      const base = "https://www.lidl.de/s/de-DE/filialen";
+      const loc = (u: string): string => `<url><loc>${base}/${u}</loc></url>`;
+      const payload = (id: string): string =>
+        townPayload([{ id, zip: "50667", city: "Koeln", lat: 50.94, lon: 6.96 }], []);
+      const { s, chains } = setup({
+        table: {
+          [`${base}/sitemap.xml`]: `<urlset>${["koeln/a-1/", "koeln/b-2/", "bergisch-gladbach/c-3/", "bergisch-gladbach/d-4/"].map(loc).join("")}</urlset>`,
+          [`${base}/koeln/a-1/`]: townPage("k1"),
+          [`${base}/koeln/a-1/_payload.json?_b=k1`]: payload("DE90041"),
+          [`${base}/koeln/b-2/`]: townPage("k2"),
+          [`${base}/koeln/b-2/_payload.json?_b=k2`]: payload("DE90042"),
+          [`${base}/bergisch-gladbach/c-3/`]: townPage("k3"),
+          [`${base}/bergisch-gladbach/c-3/_payload.json?_b=k3`]: payload("DE90043"),
+        },
+      });
+      const r = await s.search({ home: HOME, radius: 15, chains: ["lidl"] });
+      const pages = chains.calls.filter((u) => u.includes("lidl.de") && u.endsWith("/") && !u.endsWith("filialen/"));
+      expect(pages).toHaveLength(3);
+      expect(r.reports.find((x) => x.id === "lidl")).toMatchObject({ kept: 3, hints: ["townsOnly", "capped"] });
+    });
+
     it("never guesses a town page by a prefix: Hamm has no page of its own, so none is read for it", async () => {
       const { s, chains } = setup({
         table: {

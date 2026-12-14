@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildOf,
   findLidlMarkets,
-  MAX_STREET_PAGES,
+  MAX_TOWN_PAGES,
   readLidlTown,
   parsePayload,
   parseSitemap,
@@ -119,12 +119,12 @@ describe("sitemap, town page, candidates", () => {
       { slug: "vielort", pages: ["/s/de-DE/filialen/vielort/"] },
     ]);
   });
-  it("reads at most a handful of street pages of one town", () => {
+  it("keeps one street page more than the page budget, so that a cut town is known", () => {
     const xml = Array.from(
       { length: 12 },
       (_, i) => `<loc>https://www.lidl.de/s/de-DE/filialen/viele/str-${i}/</loc>`,
     ).join("");
-    expect(parseSitemap(xml)[0].pages).toHaveLength(MAX_STREET_PAGES);
+    expect(parseSitemap(xml)[0].pages).toHaveLength(MAX_TOWN_PAGES + 1);
   });
   it("finds the build id of the payload", () => {
     expect(buildOf(townPage("bid_26_22_19"))).toBe("bid_26_22_19");
@@ -251,6 +251,31 @@ describe("findLidlMarkets", () => {
         townPath("musterstadt"),
         payloadPath(townPath("musterstadt"), "bid_a"),
       ]);
+    });
+    it("spends a budget of three pages: the first town's two streets, then one street of the next, nothing more", async () => {
+      const xml2 = `<urlset>${[
+        "zweiort/erste-str-2/",
+        "zweiort/zweite-str-3/",
+        "zweiort-sued/s-1/",
+        "zweiort-sued/s-2/",
+      ]
+        .map((p) => `<url><loc>https://www.lidl.de/s/de-DE/filialen/${p}</loc></url>`)
+        .join("")}</urlset>`;
+      const t = {
+        ...streets(),
+        "/s/de-DE/filialen/sitemap.xml": xml2,
+        [street("zweiort-sued", "s-1")]: townPage("s1"),
+        [payloadPath(street("zweiort-sued", "s-1"), "s1")]: townPayload([
+          { id: "DE90014", zip: "12397", city: "Zweiort", lat: 50.3, lon: 7.3 },
+        ]),
+        [street("zweiort-sued", "s-2")]: townPage("s2"),
+      };
+      const fake = fakeGet(t, ORIGIN);
+      const found = await findLidlMarkets({ town: "Zweiort" }, fake.get);
+      expect(found.markets.map((m) => m.id).sort()).toEqual(["DE90012", "DE90013", "DE90014"]);
+      const pages = fake.calls.map((c) => c.url).filter((u) => !u.includes("sitemap") && !u.includes("_payload"));
+      expect(pages).toHaveLength(MAX_TOWN_PAGES);
+      expect(fake.calls).toHaveLength(1 + 2 * MAX_TOWN_PAGES);
     });
     it("skips a street page that is gone (404) and gives null when all are", async () => {
       const t = { slug: "zweiort", pages: [street("zweiort", "gone-1"), street("zweiort", "erste-str-2")] };

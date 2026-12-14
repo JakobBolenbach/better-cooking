@@ -13,7 +13,7 @@ import { listAldiNordStores } from "./chains/aldiNordStores";
 import { listFristoMarkets } from "./chains/fristoMarkets";
 import { listGlobusMarkets } from "./chains/globusMarkets";
 import { listKauflandStores, readKauflandStores } from "./chains/kauflandMarkets";
-import { listLidlTowns, readLidlTown, type LidlTown } from "./chains/lidlMarkets";
+import { listLidlTowns, MAX_TOWN_PAGES, readLidlTown, type LidlTown } from "./chains/lidlMarkets";
 import type { StoreSlug } from "./chains/kauflandMarkets";
 import { loadMarketList as listPennyMarkets } from "./chains/penny";
 import { RADIUS_CHAINS } from "./chains";
@@ -263,15 +263,22 @@ export class RadiusReader {
       ctx.cache.setLidlTowns(towns);
     }
     const bySlug = new Map(towns.map((t) => [t.slug, t]));
-    const { picked, more } = lidlTownSlugs([...bySlug.keys()], townIndex(lists, ctx.home, ctx.radius));
+    const { picked, more } = lidlTownSlugs(
+      [...bySlug.keys()],
+      townIndex(lists, ctx.home, ctx.radius),
+      MAX_TOWN_PAGES,
+      (slug) => bySlug.get(slug)?.pages.length ?? 1,
+    );
     const markets = new Map<string, Market>();
     let cut = false;
-    for (const slug of picked) {
+    for (const { slug, pages } of picked) {
+      const t = bySlug.get(slug)!;
       let town = ctx.cache.lidlTown(slug);
       if (!town) {
         try {
-          town = (await readLidlTown(bySlug.get(slug)!, ctx.getFor("lidl").get)) ?? [];
-          ctx.cache.setLidlTown(slug, town);
+          town = (await readLidlTown(t, ctx.getFor("lidl").get, pages)) ?? [];
+          // A town read only in part (the page budget ended inside it) is not remembered as the town.
+          if (pages >= t.pages.length) ctx.cache.setLidlTown(slug, town);
         } catch (e) {
           if (e instanceof FetchFailure && (e.kind === "limit" || e.kind === "cancelled")) {
             cut = true;
