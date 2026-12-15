@@ -197,6 +197,22 @@ describe("reportSays", () => {
       "nearHintPinsMissing",
     ]);
   });
+  it("says what helps when REWE has no postcode, and that a postcode search reads only the markets named for it (#645)", () => {
+    const s = reportSays(
+      report({ id: "rewe", name: "REWE", status: "failed", reason: "noPostcode", inRadius: 0, kept: 0 }),
+    );
+    expect(s.headline.key).toBe("nearFailed");
+    expect(s.notes.map((n) => n.key)).toEqual(["nearFailNoPostcode"]);
+    expect(trIn("de", "nearFailNoPostcode")).toBe(
+      "Es fehlt die PLZ deines Ortes. Gib sie in die Ortszeile ein, tippe auf „Ort suchen“ und such noch einmal.",
+    );
+    expect(trIn("en", "nearFailNoPostcode")).toContain("Look up place");
+    const found = reportSays(report({ id: "edeka", hints: ["postcodeOnly"] }));
+    expect(found.notes.map((n) => n.key)).toEqual(["nearHintPostcodeOnly"]);
+    for (const lang of ["de", "en"] as const)
+      for (const k of ["nearHintPostcodeOnly", "nearOwnZipMissing", "nearNoticePostcode", "nearOwnConfirmYes"] as const)
+        expect(trIn(lang, k)).not.toMatch(/[–—]/);
+  });
   it("gives a chain that is not searched its reason", () => {
     expect(reportSays(report({ status: "notSearchable", why: "bot" })).headline.key).toBe("nearWhyBot");
   });

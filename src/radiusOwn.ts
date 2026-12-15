@@ -25,7 +25,7 @@ export function unplacedRows(known: readonly Stop[], chain: ChainId): Stop[] {
 
 /**
  * Does the radius search fill the position of a row by its id (#633)? `always`: whatever the distance of the store (rows with `yes`; the lists of Penny, Aldi Nord,
- * Fristo, the store files of Kaufland, the town of the address for Lidl); `inside`: only a store inside the radius fills it (a row with `auto`, Globus, a Lidl row whose address names no postcode and town, whose pins are read
+ * Fristo, the store files of Kaufland, the town of the address for Lidl); `inside`: only a store inside the radius fills it (a row with `auto`, Globus, REWE and EDEKA, a Lidl row whose address names no postcode and town, whose pins are read
  * inside the radius only); `never`: the search does not fill it (not a row without position, switched off, no own id, a chain without a radius search, Aldi Süd:
  * its stores come from OpenStreetMap with `osm:` ids, so an own id never matches). The same rule as `unplacedRows` and `mergeStops`, tested against both.
  */
@@ -42,7 +42,8 @@ export function searchFill(s: Pick<Stop, "chainId" | "id" | "use" | "lat" | "add
     unplacedRows([{ ...s, name: "", address: "", chain: "" }], chain.id).length === 0
   )
     return "never";
-  if (s.use === "auto" || chain.id === "globus") return "inside";
+  // REWE and EDEKA name only the markets around the place's postcode (#645): a row is filled only by one of them, which lies inside the radius.
+  if (s.use === "auto" || chain.id === "globus" || chain.byPostcode) return "inside";
   // Lidl is read by the town of the row's address ("Street 1, 12345 Town"): without one, only a store in a town near the user is found.
   if (chain.id === "lidl" && !hasPostcodeTown(s.address)) return "inside";
   return "always";

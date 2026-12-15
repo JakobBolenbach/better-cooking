@@ -51,6 +51,7 @@ function ctx(over: Partial<ReadContext> & { bytes?: () => number } = {}) {
     home: HOME,
     radius: 15,
     ticked: ["penny"],
+    place: { postcode: "50667", text: "50667 Köln" },
     known: [],
     rows: [],
     getFor: (id) => {

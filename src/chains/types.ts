@@ -353,10 +353,11 @@ export interface ChainSource {
   /** The chain's offers and prices depend on the market (a store); false for national chains. */
   needsMarket: boolean;
   /**
-   * The chain publishes no list of its stores, only a search by postcode (EDEKA): the radius search (src/radiusRead.ts) never reads it and the
-   * checkbox list of "Where do you shop?" leaves it out. Its market is picked on its own (`findMarkets` on the user's tap, src/ui/edekaPick.tsx).
+   * The chain publishes no list of its stores, only a search by postcode (REWE) or by postcode or place (EDEKA), owner decision 15.12.2026, #645: the radius search
+   * (src/radiusRead.ts) asks it once per search with the postcode of the place (`findMarkets`) and keeps the markets inside the radius, so it is ticked like the others.
+   * It is a chain of its own kind: the answer is about the markets around the postcode only, so a result is never taken as the whole list.
    */
-  noRadius?: true;
+  byPostcode?: true;
   /**
    * The chain is a full-range grocer (every chain but Fristo, a drinks market): it sells the usual items of a list even where its price is not known, so a plan
    * with one of its stores counts such an item at its stand-in instead of as missing (src/shopVariants.ts `unbought`, ADR 0016, owner decision P4 of 07.12.2026).

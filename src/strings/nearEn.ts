@@ -26,6 +26,9 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearRadius: "Radius",
   nearRadiusChip: "{km} km",
   nearRadiusNote: "Straight line. The drive time assumes 1.3 times the distance.",
+  nearOwnConfirmYes: "Understood, tick",
+  nearOwnZipMissing:
+    "REWE is ticked, but your place has no postcode. Enter the postcode in the place line and tap “Look up place”.",
   nearChains: "Chains to search",
   nearNotSearched: "Cannot be searched",
   nearWhyTerms: "The terms of use forbid automatic reading.",
@@ -43,7 +46,9 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
     "The search loads the store lists of the ticked chains. For Kaufland, Lidl and Globus it also reads the lists of Penny, Aldi Nord and Fristo as a town index, even if you did not tick those. Your device works out which stores lie within your radius. It starts only when you tap “Search stores nearby”.",
   nearNoticeHosts: "These servers are asked:",
   nearNoticeSent:
-    "Your place is not sent to the chains, but the requests that follow depend on it: Kaufland can see which files of towns near you are read, Lidl the names of up to three towns. Photon gets the addresses of the Globus stores in the radius, Overpass (for Aldi Süd) your place to 2 decimals and the radius, both with your IP address.",
+    "Your coordinates are not sent to any chain, but the requests that follow depend on it: Kaufland can see which files of towns near you are read, Lidl the names of up to three towns. Photon gets the addresses of the Globus stores in the radius, Overpass (for Aldi Süd) your place to 2 decimals and the radius, both with your IP address.",
+  nearNoticePostcode:
+    "REWE and EDEKA have no list of their markets. When they are ticked, each one gets its market search asked with your postcode and your IP address, EDEKA without a postcode with the name of your place, one request per search.",
   nearNoticeSize:
     "Up to about 10 MB are read (Penny about 4 MB, Aldi Nord about 1.8 MB, Fristo about 140 KB), with at least one second between requests to a server. Stores found are written to your Stores note afterwards; the lists themselves are not stored.",
   nearNoticeYes: "Got it, search stores",
@@ -64,6 +69,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearFailTimeout: "Timed out.",
   nearFailLimit: "The request limit of the search is reached.",
   nearFailCancelled: "Cancelled.",
+  nearFailNoPostcode: "Your place has no postcode. Enter it in the place line, tap “Look up place” and search again.",
   nearFailError: "Something went wrong.",
   nearHintTownsOnly: "Only towns with a known position were searched, stores may be missing.",
   nearHintCapped: "Not all towns were read (cap), the nearest first.",
@@ -71,6 +77,8 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearHintCut: "The search ended early, stores may be missing.",
   nearHintIndexGaps: "A list of towns was missing, towns may be missing.",
   nearHintBestEffort: "Best effort from OpenStreetMap, stores may be missing.",
+  nearHintPostcodeOnly:
+    "Only the markets the chain names for your postcode were read, markets inside the radius may be missing.",
   nearHintPinsMissing: "{n} stores without a position, they are missing from the list.",
   nearMerge: "New: {added}, removed: {removed}, kept: {kept}.",
   nearMergeFilled: "{n} rows got a position or address.",
@@ -97,14 +105,11 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearNotOnRoute: "not on the route",
   nearReasonWholeChain: "Applies to the whole chain. The trip there is not counted.",
   nearReasonNoIdMarket: "Without a market number the fetch gets no prices. “{search}” adds stores with a number.",
-  nearReasonNoIdPick: "Without a market number the fetch gets no prices. Pick the market in the “{block}” block.",
   nearReasonNoIdAuto: "Counts only once you set the row to “yes”.",
   nearReasonNeedPlace: "Set your place first. Then “{search}” can get it if the chain is ticked.",
   nearReasonNeedPlaceInside:
     "Set your place first. Then “{search}” can only get it if the chain is ticked and the store is inside your radius.",
   nearReasonNoPosition: "No position. Enter the store again or remove the row in the note.",
-  nearReasonPickAgain:
-    "No position. Remove the row in the note and pick the market again in the “{block}” block. The trip there is not counted.",
   nearReasonOsmChain:
     "No position. The search does not fill this row; the Aldi Süd stores it finds are added as rows of their own.",
   nearReasonNotFound: "Not found in the last search. Check the id or remove the row if the store is closed.",
@@ -125,52 +130,12 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearNeeded:
     "The shopping plan still needs your place or a store. Enter a postcode or town and a radius and we take all matching stores nearby, or choose stores.",
   nearNeededButton: "Enter place and radius",
-  edekaTitle: "EDEKA",
-  edekaIntro:
-    "EDEKA has no list of all its markets. Enter your postcode or place, Better Cooking asks the market search of edeka.de, and you pick a market. Its offers are then fetched.",
   edekaInfo:
     "EDEKA's terms of use forbid automatic reading and storing. If you switch EDEKA on here, you fetch the offer page of your market on your own responsibility.",
   edekaNoticeInfo:
     "EDEKA's terms of use forbid automatic reading and storing. By confirming, you fetch the offer page of your EDEKA market on your own responsibility.",
-  edekaLabel: "Postcode or place for EDEKA",
-  edekaSent:
-    'Your text and your IP address are sent to www.edeka.de, one request, only when you tap "Search EDEKA markets".',
-  edekaSearch: "Search EDEKA markets",
-  edekaSearching: "Asking EDEKA ...",
-  edekaNeedText: "Enter a postcode or a place.",
-  edekaPick: "Pick your EDEKA market:",
-  edekaChooseLabel: "Choose {name}",
-  edekaAdded: "✓",
-  edekaAddedLabel: "{name}, added",
-  edekaSkippedOne: "Not listed: 1 result without an offer page.",
-  edekaSkippedMany: "Not listed: {n} results without an offer page.",
-  edekaNoneSkippedOne: "EDEKA names 1 result here, but none with an offer page. Try another postcode.",
-  edekaNoneSkippedMany: "EDEKA names {n} results here, but none with an offer page. Try another postcode.",
-  edekaNone: "EDEKA names no market with an offer page here. Check the spelling or try another postcode.",
-  edekaDone: "{name} added.",
-  reweTitle: "REWE",
-  reweIntro:
-    "REWE has no list of all its markets. Enter your postcode, Better Cooking asks the market selection of rewe.de for markets with a pickup service, and you pick a market. The shelf prices for your shopping list are then fetched from it.",
   reweInfo:
     "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.",
   reweNoticeInfo:
     "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every ingredient of your shopping list go to REWE, one request per ingredient.",
-  reweLabel: "Postcode for REWE",
-  reweSent:
-    'Your postcode and your IP address are sent to www.rewe.de, one request, only when you tap "Search REWE markets". When prices are fetched, the number of the market and the name of every ingredient of your list go to REWE.',
-  reweSearch: "Search REWE markets",
-  reweSearching: "Asking REWE ...",
-  reweNeedText: "Enter a postcode.",
-  reweNeedZip: "REWE's market selection takes only a five digit postcode. Enter your postcode.",
-  rewePick: "Pick your REWE market:",
-  reweChooseLabel: "Choose {name}",
-  reweAdded: "✓",
-  reweAddedLabel: "{name}, added",
-  reweSkippedOne: "Not listed: 1 entry without a market number.",
-  reweSkippedMany: "Not listed: {n} entries without a market number.",
-  reweNoneSkippedOne: "REWE names 1 entry here, but none with a market number. Try another postcode.",
-  reweNoneSkippedMany: "REWE names {n} entries here, but none with a market number. Try another postcode.",
-  reweNone:
-    "REWE names no market with a pickup service here. Only markets with a pickup service are found. Try another postcode.",
-  reweDone: "{name} added.",
 };

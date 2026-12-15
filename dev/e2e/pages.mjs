@@ -32,15 +32,29 @@ async function scrollToIngredients({ page, shot, view }) {
   await shot("recipe-groups-ingredients");
 }
 
-/** The EDEKA and REWE blocks lie below the fold: scroll to each and look at its sentence about the terms. Nothing is tapped: the search would ask edeka.de or rewe.de. */
+/**
+ * REWE and EDEKA are ticks under "Chains to search" (#645): scroll to them, tap each tick (it shows the note on the user's own responsibility and waits for
+ * the confirmation, no request) and look at the note; the tap on "Cancel" leaves the tick unticked, so nothing is kept on the device and nothing is asked of REWE or EDEKA.
+ */
 async function scrollToEdeka({ page, shot, view }) {
-  await page.locator(`${view} #rz-edeka`).scrollIntoViewIfNeeded({ timeout: 5000 });
-  await page.waitForTimeout(300);
-  await shot("stores-edeka");
-  // The block goes to the top of the view, not just into it: on a phone the navigation bar would otherwise cover the note under the block.
-  await page.locator(`${view} #rz-rewe`).evaluate((el) => el.scrollIntoView({ block: "start" }));
-  await page.waitForTimeout(300);
-  await shot("stores-rewe");
+  for (const id of ["rewe", "edeka"]) {
+    const tick = page.locator(`${view} [data-tick="${id}"]`);
+    await tick.scrollIntoViewIfNeeded({ timeout: 5000 });
+    // The fixture's Stores note has a row of REWE: that chain starts ticked and needs no confirmation; EDEKA asks.
+    const asks = !(await tick.isChecked());
+    if (asks) {
+      await tick.click();
+      await page.locator(`${view} [data-own-yes="${id}"]`).waitFor({ state: "attached", timeout: 5000 });
+    }
+    // The note goes to the middle of the view, not just into it: on a phone the navigation bar would otherwise cover it.
+    await page.locator(`${view} [data-own-note="${id}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    await shot(`stores-${id}`);
+    if (asks) {
+      await page.locator(`${view} [data-own-no="${id}"]`).click();
+      if (await tick.isChecked()) throw new Error(`the tick of ${id} holds without the confirmation`);
+    }
+  }
 }
 
 /**

@@ -42,7 +42,6 @@ const near = (
   gate: RequestGate,
 ): {
   api: NearApi;
-  findEdeka: ReturnType<typeof vi.fn>;
   search: ReturnType<typeof vi.fn>;
   setPlace: ReturnType<typeof vi.fn>;
   cancel: ReturnType<typeof vi.fn>;
@@ -50,18 +49,16 @@ const near = (
   const search = vi.fn(async () => ({ status: "cancelled", reports: [] }));
   const setPlace = vi.fn(async () => ({ written: true }));
   const cancel = vi.fn();
-  const findEdeka = vi.fn(async () => ({ chain: { id: "edeka" }, status: "cancelled", markets: [] }));
   const api = {
     requests: gate,
-    findEdeka,
-    findRewe: findEdeka,
+    ownConfirmed: () => [],
     cancel,
     search,
     setPlace,
     confirmed: () => true,
     tiles: { version: "1", fetch: () => Promise.reject(new Error("no tiles")) },
   } as unknown as NearApi;
-  return { api, findEdeka, search, setPlace, cancel };
+  return { api, search, setPlace, cancel };
 };
 const click = (el: Element | null | undefined): void =>
   void act(() => {
@@ -116,19 +113,10 @@ describe("the pages follow the request gate", () => {
     void act(() => void (release = gate.acquire("search")));
     mount();
     expect(g.root.querySelector("[data-near-search-on]")?.textContent).toContain("Läden werden gesucht");
-    for (const sel of ["[data-near-search]", "[data-edeka-search]", "[data-rewe-search]"])
-      expect(g.root.querySelector(sel)?.getAttribute("aria-disabled")).toBe("true");
-    const field = g.root.querySelector<HTMLInputElement>("#rz-edeka-suche");
-    void act(() => {
-      if (field) field.value = "50667";
-      field?.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    click(g.root.querySelector("[data-edeka-search]"));
-    expect(n.findEdeka).not.toHaveBeenCalled();
+    expect(g.root.querySelector("[data-near-search]")?.getAttribute("aria-disabled")).toBe("true");
 
     void act(() => release?.());
     expect(g.root.querySelector("[data-near-search-on]")).toBeNull();
-    expect(g.root.querySelector("[data-edeka-search]")?.getAttribute("aria-disabled")).not.toBe("true");
   });
 
   it("with only Lidl due the off button says why while a search holds the gate", () => {
@@ -145,7 +133,7 @@ describe("the pages follow the request gate", () => {
     expect(g.root.querySelector("[data-fetch-search-on]")?.textContent).toContain("Läden werden gesucht");
   });
 
-  it("a fetch that holds the gate without a running state (the pre-phase) switches the market buttons off and says why", () => {
+  it("a fetch that holds the gate without a running state (the pre-phase) switches the search button off and says why", () => {
     setLanguage("de");
     const gate = new RequestGate();
     const n = near(gate);
@@ -165,8 +153,7 @@ describe("the pages follow the request gate", () => {
     let release: (() => void) | undefined;
     void act(() => void (release = gate.acquire("fetch")));
     expect(g.root.textContent).toContain("Preise werden gerade geholt");
-    for (const sel of ["[data-near-search]", "[data-edeka-search]", "[data-rewe-search]"])
-      expect(g.root.querySelector(sel)?.getAttribute("aria-disabled")).toBe("true");
+    expect(g.root.querySelector("[data-near-search]")?.getAttribute("aria-disabled")).toBe("true");
     void act(() => release?.());
     expect(g.root.textContent).not.toContain("Preise werden gerade geholt");
   });

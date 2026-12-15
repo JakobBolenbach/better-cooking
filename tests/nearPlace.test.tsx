@@ -51,7 +51,9 @@ describe("place", () => {
     expect(calls.geocode).toEqual(["50667 Köln"]);
     expect(calls.setPlace).toEqual([]);
     await click("[data-candidate]");
-    expect(calls.setPlace).toEqual([{ text: "50667 Köln, Nordrhein-Westfalen", coords: { lat: 50.94, lng: 6.96 } }]);
+    expect(calls.setPlace).toEqual([
+      { text: "50667 Köln, Nordrhein-Westfalen", coords: { lat: 50.94, lng: 6.96 }, postcode: "50667" },
+    ]);
     expect(g.root.textContent).toContain("Your place: 50667 Köln, Nordrhein-Westfalen");
     expect(g.root.querySelector("[data-needs-input]")).toBeNull();
   });

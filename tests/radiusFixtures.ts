@@ -7,6 +7,8 @@ import { nextPage } from "./chains/aldiNordFixtures";
 import { marketsPage, storeList, type FixtureStore } from "./chains/globusFixtures";
 import { finderPage, MARKETS as FRISTO } from "./chains/fristoFixtures";
 import { townPage, townPayload, type FxStore } from "./chains/lidlPayloadFixtures";
+import { searchPage as edekaSearchPage } from "./chains/edekaFixtures";
+import { marketsAnswer as reweMarkets } from "./chains/reweFixtures";
 import type { FetchResponse } from "../src/chains/types";
 import type { Clock, Transport } from "../src/priceFetch";
 
@@ -178,7 +180,7 @@ export const lidlSitemap = (slugs: string[]): string =>
 
 const ok = (text: string, status = 200): FetchResponse => ({ status, text, headers: {}, bytes: text.length });
 
-/** The pages the four older chains and Fristo answer, by path; a path that is not here answers 404. */
+/** The pages the chains answer, by path (REWE's and EDEKA's market searches for the postcode 50667); a path that is not here answers 404. */
 export function pages(): Record<string, string> {
   return {
     "https://www.penny.de/.rest/market": marketList(PENNY),
@@ -190,6 +192,8 @@ export function pages(): Record<string, string> {
         storeJson(id, over),
       ]),
     ),
+    "https://www.rewe.de/shop/api/marketselection/zipcodes/50667/services/pickup": reweMarkets(),
+    "https://www.edeka.de/maerkte/suche/?suchbegriff=50667": edekaSearchPage(),
     "https://www.globus.de/maerkte.php": marketsPage(GLOBUS_CODES),
     "https://produkte.globus.de/netformic/markets/list": storeList(GLOBUS),
     "https://www.fristo.de/angebote-maerkte/marktfinder/": finderPage(FRISTO),

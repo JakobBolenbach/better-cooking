@@ -3,13 +3,9 @@
 // comes from a tap on the page. A value of the device store that cannot be read or saved never stops anything (the notice is then shown
 // again). Tested through tests/nearService.test.ts.
 
-import { edeka } from "./chains/edeka";
-import { rewe } from "./chains/rewe";
-import type { ChainSource } from "./chains/types";
-import type { StoreFinder } from "./findStoresService";
 import type { LocalStore } from "./localStore";
 import type { NearApi } from "./nearApi";
-import { parseQuery } from "./findStores";
+import { storedOwn, withOwn } from "./nearOwn";
 import type { GateView } from "./requestGate";
 import type { RadiusSearcher } from "./radiusService";
 import type { StoresNotes } from "./storesService";
@@ -19,12 +15,12 @@ import type { TileFetch } from "./tileLoader";
 
 export interface NearHost {
   searcher: Pick<RadiusSearcher, "geocode" | "search" | "cancel">;
-  /** The search of one chain's markets by postcode or place (the EDEKA and REWE blocks); shares the request gate with the price fetch and the radius search. */
-  finder: Pick<StoreFinder, "search" | "cancel">;
   stores: Pick<StoresNotes, "setPlace">;
   /** The request gate shared with the price fetch (`NearApi.requests`). */
   gate?: GateView;
   confirmation: LocalStore;
+  /** The chains with a note on own responsibility (REWE, EDEKA) whose tick was confirmed (a JSON list of chain ids). Unset: never kept, the question comes every time. */
+  ownChains?: LocalStore;
   /** The price comparison is on (ADR 0020, `priceComparisonOn`): while it is not, the map's tiles are not asked for either. */
   enabled: () => boolean;
   version: string;
@@ -33,20 +29,25 @@ export interface NearHost {
 }
 
 export function nearApi(host: NearHost): NearApi {
-  const markets = async (chain: ChainSource, typed: string) => {
-    const found = await host.finder.search(parseQuery(typed), [chain], () => undefined);
-    return found[0] ?? { chain, status: "error" as const, markets: [] };
-  };
   return {
     ...(host.gate ? { requests: host.gate } : {}),
     geocode: (typed) => host.searcher.geocode(typed),
     search: (req, onStep) => host.searcher.search(req, onStep),
-    cancel: () => {
-      host.searcher.cancel();
-      host.finder.cancel();
+    cancel: () => host.searcher.cancel(),
+    ownConfirmed: () => {
+      try {
+        return storedOwn(host.ownChains?.load());
+      } catch {
+        return [];
+      }
     },
-    findEdeka: (typed) => markets(edeka, typed),
-    findRewe: (typed) => markets(rewe, typed),
+    confirmOwn: (id) => {
+      try {
+        host.ownChains?.save(withOwn(storedOwn(host.ownChains.load()), id));
+      } catch {
+        /* the question is asked again next time */
+      }
+    },
     setPlace: (change) => host.stores.setPlace(change),
     confirmed: () => {
       try {

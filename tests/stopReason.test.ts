@@ -33,11 +33,11 @@ describe("stopReason (#633)", () => {
     expect(stopReason(s(undefined))).toBeUndefined();
   });
 
-  it("a row on yes without id: a chain that needs a market gets no prices from it, REWE and EDEKA point to their block, Aldi is meant as a whole", () => {
+  it("a row on yes without id: a chain that needs a market gets no prices from it (REWE and EDEKA too: the search adds markets with a number), Aldi is meant as a whole", () => {
     expect(stopReason(s("penny"))).toBe("nearReasonNoIdMarket");
     expect(stopReason(s("kaufland"))).toBe("nearReasonNoIdMarket");
-    expect(stopReason(s("rewe"))).toBe("nearReasonNoIdPick");
-    expect(stopReason(s("edeka"))).toBe("nearReasonNoIdPick");
+    expect(stopReason(s("rewe"))).toBe("nearReasonNoIdMarket");
+    expect(stopReason(s("edeka"))).toBe("nearReasonNoIdMarket");
     expect(stopReason(s("aldi-sued"))).toBe("nearReasonWholeChain");
     expect(stopReason(s("kaufland", undefined, "auto"))).toBe("nearReasonNoIdAuto");
     // A chain the plugin does not know: nothing true to say.
@@ -56,9 +56,9 @@ describe("stopReason (#633)", () => {
     expect(stopReason(s("lidl", "not an id"))).toBe("nearReasonNoPosition");
   });
 
-  it("REWE and EDEKA with an id: remove the row and pick the market again, the search is not promised", () => {
-    expect(stopReason(s("rewe", "123456"))).toBe("nearReasonPickAgain");
-    expect(stopReason(s("edeka", "123456", "auto"))).toBe("nearReasonPickAgain");
+  it("REWE and EDEKA with an id are chains of the search now: it fills the row only with a market inside the radius (#645)", () => {
+    expect(stopReason(s("rewe", "123456"))).toBe("nearReasonSearchFillsInside");
+    expect(stopReason(s("edeka", "123456", "auto"))).toBe("nearReasonSearchFillsInside");
   });
 
   it("Aldi Süd with an own id: the search adds its stores as rows of their own and does not fill this one", () => {
@@ -95,7 +95,7 @@ describe("stopReason (#633)", () => {
   it("without a place the lines that promise the search ask for the place first; the others stay", () => {
     expect(stopReason(s("kaufland", "DE1234"), { placeKnown: false })).toBe("nearReasonNeedPlace");
     expect(stopReason(s("penny", "123456", "auto"), { placeKnown: false })).toBe("nearReasonNeedPlaceInside");
-    expect(stopReason(s("rewe", "123456"), { placeKnown: false })).toBe("nearReasonPickAgain");
+    expect(stopReason(s("rewe", "123456"), { placeKnown: false })).toBe("nearReasonNeedPlaceInside");
     expect(stopReason(s("aldi-nord"), { placeKnown: false })).toBe("nearReasonWholeChain");
   });
 
@@ -110,18 +110,16 @@ describe("stopReason (#633)", () => {
       "nearReasonWholeChain",
       "nearReasonNoIdAuto",
       "nearReasonNoIdMarket",
-      "nearReasonNoIdPick",
       "nearReasonNeedPlace",
       "nearReasonNeedPlaceInside",
       "nearReasonNoPosition",
-      "nearReasonPickAgain",
       "nearReasonOsmChain",
       "nearReasonNotFound",
       "nearReasonSearchFills",
       "nearReasonSearchFillsInside",
     ] as const)
       for (const lang of ["de", "en"] as const) {
-        const t = trIn(lang, k, { search: "S", block: "B" });
+        const t = trIn(lang, k, { search: "S" });
         expect(t).not.toBe(k);
         expect(t).not.toMatch(/\{|[–—]/);
       }
@@ -131,7 +129,7 @@ describe("stopReason (#633)", () => {
     const head = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
     const text = `## Branches\n\n${head}| Kaufland | Kaufland Test | Teststr. 1 |  | DE1234 | yes |\n| Rewe | Rewe Test |  |  | 40400 | yes |\n`;
     const items = stopGroups(text, undefined, 10).flatMap((g) => g.items);
-    expect(items.map((i) => stopReason(i))).toEqual(["nearReasonSearchFills", "nearReasonPickAgain"]);
+    expect(items.map((i) => stopReason(i))).toEqual(["nearReasonSearchFills", "nearReasonSearchFillsInside"]);
   });
 });
 
@@ -145,6 +143,8 @@ describe("searchFill agrees with buildOutcome and mergeStops (#633)", () => {
     ["fristo", "Fristo", "12/muster-markt"],
     ["globus", "Globus", "abc/muster-markt"],
     ["aldi-sued", "Aldi Süd", "abc-12"],
+    ["rewe", "REWE", "4300101"],
+    ["edeka", "EDEKA", "300101"],
   ];
   const INSIDE = { lat: 50.95, lon: 6.97 };
   const OUTSIDE = { lat: 51.4, lon: 7.4 };
@@ -186,12 +186,15 @@ describe("searchFill agrees with buildOutcome and mergeStops (#633)", () => {
         // Globus reads pins inside the radius only, so a store outside it is never delivered to the merge.
         if (chain !== "globus") expect(filled(chain, name, id, use, OUTSIDE, marketId)).toBe(fill === "always");
       });
-  it("a row without an own id, with coordinates, or a chain without a radius search is never filled", () => {
+  it("a row without an own id or with coordinates is never filled", () => {
     expect(searchFill({ chainId: "kaufland", id: "hand:0123abcd", use: "yes", lat: undefined, address: "" })).toBe(
       "never",
     );
     expect(searchFill({ chainId: "kaufland", id: "DE8801", use: "yes", lat: 50.9, address: "" })).toBe("never");
-    expect(searchFill({ chainId: "rewe", id: "123456", use: "yes", lat: undefined, address: "" })).toBe("never");
+    expect(searchFill({ chainId: "rewe", id: "123456", use: "yes", lat: undefined, address: "" })).toBe("inside");
+    expect(searchFill({ chainId: "edeka", id: "hand:0123abcd", use: "yes", lat: undefined, address: "" })).toBe(
+      "never",
+    );
   });
 });
 

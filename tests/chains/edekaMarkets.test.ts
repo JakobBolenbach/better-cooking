@@ -180,8 +180,8 @@ describe("EDEKA find markets", () => {
     const blocked = fakeGet({ [searchPath("50667")]: new FetchFailure("blocked", "403") }, ORIGIN);
     await expect(findEdekaMarkets({ zip: "50667" }, blocked.get)).rejects.toMatchObject({ kind: "blocked" });
   });
-  it("is the chain's market search, for a chain that needs a market and has no radius search", () => {
-    expect(edeka).toMatchObject({ id: "edeka", needsMarket: true, noRadius: true, hosts: ["www.edeka.de"] });
+  it("is the chain's market search, for a chain that needs a market and has no list of its markets (asked by the radius search with a postcode)", () => {
+    expect(edeka).toMatchObject({ id: "edeka", needsMarket: true, byPostcode: true, hosts: ["www.edeka.de"] });
     expect(typeof edeka.findMarkets).toBe("function");
     expect("fetchRegular" in edeka).toBe(false);
   });

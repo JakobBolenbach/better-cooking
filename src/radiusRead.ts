@@ -41,6 +41,7 @@ import {
   townIndex,
 } from "./radiusTowns";
 import { kauflandFiles, MAX_OWN_LIDL_PAGES, ownTowns, unplacedRows } from "./radiusOwn";
+import { readMarkets, type PlaceQuery } from "./radiusMarkets";
 import type { LatLng } from "./stopGeo";
 import type { Stop } from "./stops";
 
@@ -120,6 +121,8 @@ export interface ReadContext {
   home: LatLng;
   radius: number;
   ticked: readonly ChainId[];
+  /** The postcode and the text of the place, for the chains that have only a search by postcode (REWE, EDEKA, #645). */
+  place?: PlaceQuery;
   /** The stops of the note, for the pins of Globus stores that are in the table already. */
   known: readonly Stop[];
   /** The rows of the stops table (not those of an earlier beta's sections): the rows without coordinates are read through the chain's own source (#625). */
@@ -141,6 +144,7 @@ export interface ReadContext {
   stopped(): boolean;
 }
 
+const BY_POSTCODE: ReadonlySet<ChainId> = new Set(RADIUS_CHAINS.filter((c) => c.byPostcode).map((c) => c.id));
 const INDEX: readonly ChainId[] = ["penny", "aldi-nord", "fristo"];
 const LISTERS: Partial<Record<ChainId, (get: Get) => Promise<Market[]>>> = {
   penny: listPennyMarkets,
@@ -211,10 +215,18 @@ export class RadiusReader {
     if (id === "kaufland") return this.kaufland();
     if (id === "globus") return this.globus();
     if (id === "lidl") return this.lidl();
+    if (BY_POSTCODE.has(id)) return this.byPostcode(id);
     const markets = await this.list(id);
     // The list is the chain's whole list: a row of the note with an id that it does not hold is a store that is gone (#633).
     const have = new Set(markets.map((m) => m.id));
     return { markets, absent: unplacedRows(this.ctx.rows, id).flatMap((r) => (have.has(r.id!) ? [] : [r.id!])) };
+  }
+
+  /** REWE, EDEKA (#645): one request to the chain's market search with the postcode of the place; nothing is sent without one. */
+  private async byPostcode(id: ChainId): Promise<ChainRead> {
+    if (this.ctx.bytes() >= TOTAL_BYTES) throw new FetchFailure("limit", "the search's byte budget is spent");
+    const chain = RADIUS_CHAINS.find((c) => c.id === id)!;
+    return readMarkets(chain, this.ctx.place ?? {}, this.ctx.getFor(id).get);
   }
 
   private async aldiSued(): Promise<ChainRead> {

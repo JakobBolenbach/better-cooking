@@ -4,15 +4,16 @@
 // src/ui/nearStops.tsx). Part of the UI from src/ui/storesPage.tsx (Preact).
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { CHAINS, RADIUS_CHAINS } from "../chains";
+import { CHAINS } from "../chains";
 import { radiusLabel } from "../geoRoute";
 import { tr } from "../i18n";
 import { searchHosts } from "../nearHosts";
-import { placeFailedSays, whyKey } from "../nearView";
-import { NOT_SEARCHABLE } from "../radiusSearch";
+import { zipOfPlace } from "../radiusMarkets";
+import { placeFailedSays } from "../nearView";
 import type { GateHolder } from "../requestGate";
 import { RADII, type Place } from "../storesPlace";
 import { Icon } from "./icons";
+import { Chains } from "./nearChains";
 import { Field } from "./storesFields";
 import type { Message, Near } from "./useNear";
 
@@ -78,32 +79,6 @@ function Radius(p: { place: Place; locked: boolean; onRadius: (km: number) => vo
   );
 }
 
-function Chains(p: { near: Near }) {
-  return (
-    <>
-      <fieldset class="rz-sp-laeden rz-near-ketten">
-        <legend class="rz-feld-name">{tr("nearChains")}</legend>
-        {RADIUS_CHAINS.map((c) => (
-          <label key={c.id} class="rz-haken-zeile rz-sp-wahl">
-            <input type="checkbox" checked={p.near.ticked.includes(c.id)} onChange={() => p.near.toggle(c.id)} />
-            {c.name}
-          </label>
-        ))}
-      </fieldset>
-      <section class="rz-near-nicht" aria-label={tr("nearNotSearched")}>
-        <p class="rz-leise rz-near-nicht-kopf">{tr("nearNotSearched")}</p>
-        <ul>
-          {NOT_SEARCHABLE.map((n) => (
-            <li key={n.id} class="rz-leise">
-              <strong>{n.name}</strong>: {tr(whyKey(n.why))}
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
-  );
-}
-
 /** The note of the first search: the servers asked, what depends on the place, the sizes. Shown once per device, before the first search. */
 function Notice(p: { near: Near }) {
   const yes = useRef<HTMLButtonElement>(null);
@@ -129,6 +104,7 @@ function Notice(p: { near: Near }) {
         ))}
       </ul>
       <p>{tr("nearNoticeSent")}</p>
+      {(p.near.ticked.includes("rewe") || p.near.ticked.includes("edeka")) && <p>{tr("nearNoticePostcode")}</p>}
       <p>{tr("nearNoticeSize")}</p>
       <div class="rz-holen-knoepfe">
         <button
@@ -223,7 +199,11 @@ export function NearBlock(p: {
         {place.coords && place.text ? tr("nearPlaceSet", { text: place.text }) : tr("nearPlaceNotSet")}
       </p>
       <Radius place={place} locked={near.searching || p.holder != null} onRadius={(km) => void near.setRadius(km)} />
-      <Chains near={near} />
+      <Chains
+        near={near}
+        placeSet={!!place.coords}
+        hasPostcode={!!zipOfPlace({ postcode: place.postcode, text: place.text })}
+      />
       {near.notice && <Notice near={near} />}
       <HolderHint holder={p.holder} quiet={near.searching || near.looking} />
       <div class="rz-la-knoepfe">

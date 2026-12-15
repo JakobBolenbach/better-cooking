@@ -19,6 +19,7 @@ import { createGeoGet } from "./geoGet";
 import { obsidianGeoTransport } from "./geoTransport";
 import type { Clock, PriceGet, Transport } from "./priceFetch";
 import type { LocalStore } from "./localStore";
+import type { PlaceQuery } from "./radiusMarkets";
 import { RadiusCache, RadiusReader } from "./radiusRead";
 import { recordRegions, recordSearch } from "./searchState";
 import { buildOutcome, failReason, roundedPlace, type ChainReport, type FailReason } from "./radiusSearch";
@@ -46,6 +47,8 @@ export interface RadiusRequest {
   radius: number;
   /** The chains the user ticked. */
   chains: readonly ChainId[];
+  /** The postcode saved with the place and its text, for REWE and EDEKA, which are asked by postcode (#645). Nothing finer than the postcode. */
+  place?: PlaceQuery;
 }
 
 export interface RadiusResult {
@@ -184,6 +187,7 @@ export class RadiusSearcher {
         home,
         radius: req.radius,
         ticked: req.chains,
+        ...(req.place ? { place: req.place } : {}),
         known,
         rows,
         getFor: (id) => {

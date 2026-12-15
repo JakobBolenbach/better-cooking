@@ -17,8 +17,8 @@ import type { ChainId, ChainSource } from "./types";
 /** The chains in the order the interface lists them. */
 export const CHAINS: readonly ChainSource[] = [aldiNord, aldiSued, penny, kaufland, globus, fristo, lidl, edeka, rewe];
 
-/** The chains the radius search reads and "Where do you shop?" lists as checkboxes: every chain with a list of its stores (not EDEKA or REWE, which have only a search by postcode). */
-export const RADIUS_CHAINS: readonly ChainSource[] = CHAINS.filter((c) => !c.noRadius);
+/** The chains the radius search reads and "Where do you shop?" lists as checkboxes: every chain with a list of its stores, and EDEKA and REWE, which have a search by postcode (`byPostcode`, owner decision 15.12.2026, #645). */
+export const RADIUS_CHAINS: readonly ChainSource[] = CHAINS;
 
 const spelled = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 

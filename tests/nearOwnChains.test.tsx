@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+// REWE and EDEKA as ticks under "Chains to search" (owner decision 15.12.2026, #645): the notes on own responsibility with the confirmation, what starts ticked, the postcode of the
+// place and what the search is given. The blocks of the two chains are gone.
+import { describe, expect, it } from "vitest";
+import { PLACE, calls, click, g, lookup, mount, st } from "./nearHarness";
+
+const ZIP_PLACE =
+  '---\nplace: "Köln"\nplace-coordinates: [50.94, 6.96]\nplace-postcode: "50667"\nradius: 15\n---\n# Stores\n';
+const REWE_ROW =
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| REWE | REWE Test | | | 4300101 | yes |\n";
+
+const tick = (id: string) => g.root.querySelector<HTMLInputElement>(`[data-tick="${id}"]`)!;
+const note = (id: string) => g.root.querySelector(`[data-own-info="${id}"]`);
+const searchedChains = () => (calls.search[0] as { chains: string[] }).chains;
+
+describe("ticks of REWE and EDEKA", () => {
+  it("are there beside the others, unticked, without a note and without the blocks of the two chains", async () => {
+    await mount(PLACE);
+    expect(tick("rewe").checked).toBe(false);
+    expect(tick("edeka").checked).toBe(false);
+    expect(tick("penny").checked).toBe(true);
+    expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    for (const old of ["#rz-rewe", "#rz-edeka", "[data-rewe-search]", "[data-edeka-search]"])
+      expect(g.root.querySelector(old), old).toBeNull();
+    expect(g.root.textContent).not.toContain("PLZ für REWE");
+  });
+  it("a tick waits for the confirmation: the note and its two buttons show, the box stays empty until it is given", async () => {
+    await mount(PLACE);
+    await click('[data-tick="rewe"]');
+    expect(tick("rewe").checked).toBe(false);
+    expect(note("rewe")?.textContent).toContain("REWE");
+    expect(note("rewe")?.textContent).toContain("own responsibility");
+    expect(g.root.querySelector("[data-own-yes]")).not.toBeNull();
+    await click("[data-own-no]");
+    expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    expect(tick("rewe").checked).toBe(false);
+    expect(st.own).toEqual([]);
+    await click('[data-tick="rewe"]');
+    await click('[data-own-yes="rewe"]');
+    expect(tick("rewe").checked).toBe(true);
+    expect(st.own).toEqual(["rewe"]);
+    // The note stays beside the tick while it is ticked, without the buttons.
+    expect(note("rewe")).not.toBeNull();
+    expect(g.root.querySelector("[data-own-yes]")).toBeNull();
+  });
+  it("EDEKA asks the same way with its own note on its terms of use", async () => {
+    await mount(PLACE);
+    await click('[data-tick="edeka"]');
+    expect(note("edeka")?.textContent).toContain("terms of use");
+    expect(note("rewe")).toBeNull();
+    await click('[data-own-yes="edeka"]');
+    expect(tick("edeka").checked).toBe(true);
+    expect(st.own).toEqual(["edeka"]);
+  });
+  it("a chain confirmed on this device holds at once, an untick never asks, and the note goes with the tick", async () => {
+    st.own = ["rewe"];
+    await mount(PLACE);
+    expect(tick("rewe").checked).toBe(true);
+    expect(note("rewe")).not.toBeNull();
+    await click('[data-tick="rewe"]');
+    expect(tick("rewe").checked).toBe(false);
+    expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    await click('[data-tick="rewe"]');
+    expect(tick("rewe").checked).toBe(true);
+    expect(g.root.querySelector("[data-own-yes]")).toBeNull();
+  });
+  it("a user with a row of REWE keeps it ticked, EDEKA is not, and nothing is written at load", async () => {
+    await mount(REWE_ROW);
+    expect(tick("rewe").checked).toBe(true);
+    expect(tick("edeka").checked).toBe(false);
+    expect(note("rewe")).not.toBeNull();
+    expect(st.own).toEqual([]);
+  });
+  it("the search is asked for the ticked chains only, with the postcode and the text of the place", async () => {
+    st.confirmed = true;
+    await mount(ZIP_PLACE);
+    await click('[data-tick="edeka"]');
+    await click('[data-own-yes="edeka"]');
+    await click("[data-near-search]");
+    expect(searchedChains()).toContain("edeka");
+    expect(searchedChains()).not.toContain("rewe");
+    expect(calls.search[0]).toMatchObject({ place: { postcode: "50667", text: "Köln" } });
+  });
+  it("names the chain's host in the note of the first search, with what is sent", async () => {
+    await mount(ZIP_PLACE);
+    await click('[data-tick="rewe"]');
+    await click('[data-own-yes="rewe"]');
+    await click("[data-near-search]");
+    const n = g.root.querySelector("[data-near-notice]")!.textContent;
+    expect(n).toContain("www.rewe.de");
+    expect(n).toContain("postcode");
+    expect(n).not.toContain("www.edeka.de");
+  });
+});
+
+describe("the postcode of the place", () => {
+  it("asks for it in the place line while REWE is ticked and the place has none", async () => {
+    st.own = ["rewe"];
+    await mount(PLACE.replace('"50667 Köln"', '"Köln"'));
+    expect(g.root.querySelector("[data-zip-missing]")?.textContent).toContain("place line");
+    await click('[data-tick="rewe"]');
+    expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
+  });
+  it("does not ask when the note has it, or the place text has it, or REWE is not ticked", async () => {
+    st.own = ["rewe"];
+    await mount(ZIP_PLACE);
+    expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
+    await mount(PLACE);
+    expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
+    st.own = [];
+    await mount(PLACE.replace('"50667 Köln"', '"Köln"'));
+    expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
+  });
+  it("is saved with the place from the lookup, or from a typed postcode, and removed for a place without one", async () => {
+    await mount("# Stores\n");
+    await lookup("50667 Köln");
+    await click("[data-candidate]");
+    expect(calls.setPlace.at(-1)).toMatchObject({ postcode: "50667" });
+    st.geocodeAnswer = {
+      status: "found",
+      candidates: [{ label: "Hamm, Nordrhein-Westfalen", lat: 51.68, lng: 7.82, kind: "place" }],
+    };
+    await lookup("Hamm");
+    await click("[data-candidate]");
+    expect(calls.setPlace.at(-1)).toEqual({
+      text: "Hamm, Nordrhein-Westfalen",
+      coords: { lat: 51.68, lng: 7.82 },
+      postcode: null,
+    });
+    await lookup("59063 Hamm");
+    await click("[data-candidate]");
+    expect(calls.setPlace.at(-1)).toMatchObject({ postcode: "59063" });
+    expect(st.text).toContain("place-postcode");
+  });
+});
