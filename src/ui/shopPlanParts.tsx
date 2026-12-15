@@ -12,7 +12,7 @@ import type { PlanMode } from "./shopPlanUi";
 export const money = (n: number): string => formatEuro(n, locale());
 
 /** "20.11." or "20 Nov" within this year, the full date otherwise. */
-function shortDate(iso: string): string {
+export function shortDate(iso: string): string {
   const full = formatDate(iso);
   return iso.slice(0, 4) === todayIso().slice(0, 4) ? full.replace(/\s?\d{4}$/, "") : full;
 }
@@ -168,6 +168,19 @@ const partFacts = (p: PartView): string =>
     .filter(Boolean)
     .join(" · ");
 
+/** What the plan says about one line: its title, the product, the facts, the packs of a mixed buy and the product choices (the page's row and the sheet of the shopping list). */
+export function LineBody({ l, onChoice }: { l: LineView; onChoice?: OnChoice }) {
+  return (
+    <span class="rz-sp-text">
+      <span class="rz-sp-name">{l.title}</span>
+      {l.product && <span class="rz-sp-produkt">{l.product}</span>}
+      {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
+      {l.parts && <Parts parts={l.parts} onChoice={onChoice} />}
+      {l.choice && onChoice && <ChoiceActions choice={l.choice} product={l.product ?? l.title} onChoice={onChoice} />}
+    </span>
+  );
+}
+
 function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoice }) {
   return (
     <section class="rz-sp-laden">
@@ -192,15 +205,7 @@ function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoi
         <ul class="rz-sp-liste">
           {store.lines.map((l, i) => (
             <li key={i} class="rz-sp-zeile">
-              <span class="rz-sp-text">
-                <span class="rz-sp-name">{l.title}</span>
-                {l.product && <span class="rz-sp-produkt">{l.product}</span>}
-                {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
-                {l.parts && <Parts parts={l.parts} onChoice={onChoice} />}
-                {l.choice && onChoice && (
-                  <ChoiceActions choice={l.choice} product={l.product ?? l.title} onChoice={onChoice} />
-                )}
-              </span>
+              <LineBody l={l} onChoice={onChoice} />
               <span class={l.old ? "rz-sp-preis rz-sp-alt" : "rz-sp-preis"}>{money(l.price)}</span>
             </li>
           ))}

@@ -100,6 +100,7 @@ export function App(p: AppProps) {
       recipe: () => setOpenPath(null),
       planDialog: () => planUi.setDialog(null),
       undo: () => planUi.setUndo(null),
+      priceSheet: () => shoppingUi.setSheet(null),
       ask: () => shoppingUi.setAsk(null),
       details: () => shoppingUi.setOpenRow(null),
       storesForm: () => storesUi.setForm(null),

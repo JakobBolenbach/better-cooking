@@ -29,6 +29,8 @@ export function usePlanData(k: {
   picked: string[] | null;
   storeCount: number | undefined;
   reference: ReferenceFlags;
+  /** The shopping list asks for the plan only: no second reading of the notes for the summary of the sources (`input` is then the base). */
+  lean?: boolean;
 }): PlanData {
   const { shopping, stores, catalogs, today, settings, mode, picked, storeCount, reference } = k;
   const record = JSON.stringify(k.searchRecord ?? null);
@@ -51,9 +53,10 @@ export function usePlanData(k: {
   const visited = useMemo(() => found, [visitedKey]);
   // The summary asks which markets a run asks, which depends on the stops the plan visits: a second reading of the notes, only when those change.
   const input = useMemo(() => {
+    if (k.lean) return base;
     const { sources } = planInput(shopping, stores, { ...notes, visited });
     return sources ? { ...base, sources } : base;
-  }, [base, visited]);
+  }, [base, visited, k.lean]);
   const view = useMemo(() => (result ? planView(result, input, req) : null), [result, input]);
   return { input, chosen, empty, view, visited };
 }

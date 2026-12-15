@@ -16,7 +16,8 @@ import { NeedsInputHint } from "./needsInputHint";
 import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
-import { Missing, Notes, StoreSections, Total, type PlanChoice } from "./shopPlanParts";
+import { Missing, Notes, StoreSections, Total } from "./shopPlanParts";
+import { RejectedBar } from "./rejectedBar";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
 import { useChoice } from "./useChoice";
@@ -66,23 +67,6 @@ function Damaged({ names }: { names: string[] }) {
     <ul class="rz-sp-hinweise">
       <li class="rz-hinweis">{tr("shopPlanDamaged", { stores: names.join(", ") })}</li>
     </ul>
-  );
-}
-
-/** "<product> will not be suggested again" with a way back; stays until the next tap. */
-function RejectedBar({ choice, onUndo }: { choice: PlanChoice; onUndo: () => void }) {
-  return (
-    <div class="rz-plan-rueckgaengig" role="status">
-      <span>{tr("shopPlanRejected", { product: choice.product })}</span>
-      <button
-        type="button"
-        class="rz-knopf rz-knopf-klein"
-        aria-label={tr("planUndoFor", { title: choice.product })}
-        onClick={onUndo}
-      >
-        {tr("planUndo")}
-      </button>
-    </div>
   );
 }
 

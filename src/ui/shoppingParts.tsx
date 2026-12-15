@@ -1,5 +1,9 @@
 // Building blocks of the shopping list page (issue #64): field for own items, the list rows and the "Done" part. Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
+import type { ComponentChildren } from "preact";
 import { rowKey, type ShoppingRow, type ShoppingView } from "../shoppingEdit";
+import type { ShoppingSort } from "../shoppingSort";
+import { StoreRows } from "./shoppingByStore";
+import type { ByStore, StoreItem } from "../shoppingByStore";
 import type { ShoppingUi } from "./shoppingUi";
 import { Icon } from "./icons";
 import { SectionRows, SortSwitch } from "./shoppingAisles";
@@ -78,6 +82,8 @@ export function Row(p: {
   onOpen: () => void;
   onCheck: () => void;
   onRemove: () => void;
+  /** The price of the plan at the right of the row (the list by store). */
+  price?: ComponentChildren;
 }) {
   const { r } = p;
   const label = [r.amount, r.name].filter(Boolean).join(" ");
@@ -100,6 +106,7 @@ export function Row(p: {
           {r.amount && <b class="rz-ek-menge">{r.amount}</b>}
           <span class="rz-ek-name">{r.name}</span>
         </button>
+        {p.price}
       </div>
       {p.open && (
         <div class="rz-ek-detail">
@@ -151,10 +158,18 @@ export function ShoppingList(p: {
   onCheck: (r: ShoppingRow) => void;
   onRemove: (r: ShoppingRow) => void;
   onClear: () => void;
+  /** The order of the open rows (the remembered one, or the category view where "by store" has no plan to show). */
+  sort: ShoppingSort;
+  /** Whether "by store" is offered (a plan can be shown). */
+  storeSort: boolean;
+  /** The open rows by store of the plan; set only while the sort is "by store". */
+  byStore: ByStore | null;
+  onPrice: (store: string, item: StoreItem) => void;
 }) {
   const { view, ui } = p;
-  const row = (r: ShoppingRow) => (
+  const priced = (r: ShoppingRow, price?: ComponentChildren) => (
     <Row
+      price={price}
       key={rowKey(r)}
       r={r}
       open={ui.openRow === rowKey(r)}
@@ -163,6 +178,8 @@ export function ShoppingList(p: {
       onRemove={() => p.onRemove(r)}
     />
   );
+  // Without the price: what `map` passes as a second argument must never land in its place.
+  const row = (r: ShoppingRow) => priced(r);
   const empty = view.open === 0 && view.done.length === 0;
   return (
     <div>
@@ -173,17 +190,19 @@ export function ShoppingList(p: {
           {p.filter === null ? tr("shoppingAllDone") : tr("shoppingRecipeDone", { recipe: p.filter })}
         </p>
       )}
-      {view.open > 0 && <SortSwitch sort={ui.sort} onChange={ui.setSort} />}
-      {view.groups.map((g) => {
-        // Items above the first heading of the note have no section heading of their own (#266).
-        const titled = g.name !== undefined;
-        return (
-          <section key={g.name ?? ""} class="rz-ek-gruppe">
-            {titled && <h2 class="rz-raster-titel">{g.name}</h2>}
-            <SectionRows rows={g.rows} sort={ui.sort} level={titled ? "h3" : "h2"} row={row} />
-          </section>
-        );
-      })}
+      {view.open > 0 && <SortSwitch sort={p.sort} onChange={ui.setSort} withStore={p.storeSort} />}
+      {p.byStore && <StoreRows by={p.byStore} row={priced} onPrice={p.onPrice} />}
+      {!p.byStore &&
+        view.groups.map((g) => {
+          // Items above the first heading of the note have no section heading of their own (#266).
+          const titled = g.name !== undefined;
+          return (
+            <section key={g.name ?? ""} class="rz-ek-gruppe">
+              {titled && <h2 class="rz-raster-titel">{g.name}</h2>}
+              <SectionRows rows={g.rows} sort={p.sort} level={titled ? "h3" : "h2"} row={row} />
+            </section>
+          );
+        })}
       {view.done.length > 0 && (
         <DoneSection
           rows={view.done}

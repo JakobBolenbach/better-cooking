@@ -55,47 +55,79 @@ function sizedItem(item: Item): Pick<Item, "name" | "amount" | "unit"> & { packO
   return container ? { name, amount: item.amount, packOnly: true, container: item.unit } : { ...item, name };
 }
 
-/** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */
-export function shopItemsFromList(text: string): ShopItem[] {
+/** What one list line is for the planner: an item of its own, a part of the eggs (bought as a whole), or nothing (water of a recipe, no name). */
+type Entry = { item: ShopItem } | { egg: EggPart } | undefined;
+
+function entryOf(read: Item): Entry {
+  const sized = sizedItem(read);
+  const { name, amount, unit, packOnly, container } = sized;
+  // Water of a recipe on a list written before it was left out: not bought, not planned. A line the shopper wrote
+  // ("6 Flaschen Wasser", "Wasser" without a recipe) is meant to be bought and stays.
+  if (
+    !name.trim() ||
+    (read.recipes.length && !container && !isContainer(read.unit) && (isWater(name) || onlyWater(name)))
+  )
+    return undefined;
+  // A part is bought as the whole (src/buyAs.ts): the plan asks for eggs and lemons, the list line stays as written.
+  const whole = packOnly ? undefined : boughtAs({ name, amount, unit, recipes: read.recipes.length });
+  if (whole?.part) return { egg: { part: whole.part, amount: whole.amount, recipes: read.recipes } };
+  if (whole)
+    return {
+      item: { key: ingredientKey(whole.name) || whole.name.toLowerCase(), name: whole.name, amount: whole.amount },
+    };
+  const key = ingredientKey(name) || name.trim().toLowerCase();
+  const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
+  // A stalk of an item with a piece weight is a piece: the exact price per piece is used before any estimate by weight.
+  const each = pieceUnit(key, unit);
+  if (amount !== undefined && each) item.unit = each;
+  if (amount !== undefined && unit && isYeastPacket(unit, name)) item.packet = unit;
+  if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
+  return { item };
+}
+
+/**
+ * The planner's items of the list text and where each open line went. `lines` are the open lines as written, in order; `itemOf[n]` is the item (its place in `items`,
+ * which is the place the plan's lines and missing items name) the n-th open line is part of: `null` for a line the plan leaves out on purpose (water of a recipe,
+ * no name), `undefined` for none. A line that gave way inside its group (a sprig next to grams, a line without amount) belongs to the item that took its place.
+ */
+export interface ListItems {
+  items: ShopItem[];
+  lines: string[];
+  itemOf: (number | null | undefined)[];
+}
+
+export function listItems(text: string): ListItems {
   const byKey = new Map<string, ShopItem[]>();
+  const lines: string[] = [];
+  const keys: (string | null)[] = [];
   const eggParts: EggPart[] = [];
+  const eggLines: number[] = [];
   const add = (item: ShopItem): void => {
     byKey.set(item.key, [...(byKey.get(item.key) ?? []), item]);
   };
   for (const line of split(text)) {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
-    const sized = sizedItem(read);
-    const { name, amount, unit, packOnly, container } = sized;
-    // Water of a recipe on a list written before it was left out: not bought, not planned. A line the shopper wrote ("6 Flaschen
-    // Wasser", "Wasser" without a recipe) is meant to be bought and stays.
-    if (
-      !name.trim() ||
-      (read.recipes.length && !container && !isContainer(read.unit) && (isWater(name) || onlyWater(name)))
-    )
-      continue;
-    // A part is bought as the whole (src/buyAs.ts): the plan asks for eggs and lemons, the list line stays as written.
-    const whole = packOnly ? undefined : boughtAs({ name, amount, unit, recipes: read.recipes.length });
-    if (whole?.part) {
-      eggParts.push({ part: whole.part, amount: whole.amount, recipes: read.recipes });
-      continue;
+    const n = lines.push(line) - 1;
+    const e = entryOf(read);
+    keys[n] = !e ? null : "item" in e ? e.item.key : ingredientKey("Eier");
+    if (!e) continue;
+    if ("item" in e) add({ ...e.item, from: [n] });
+    else {
+      eggParts.push(e.egg);
+      eggLines.push(n);
     }
-    if (whole) {
-      add({ key: ingredientKey(whole.name) || whole.name.toLowerCase(), name: whole.name, amount: whole.amount });
-      continue;
-    }
-    const key = ingredientKey(name) || name.trim().toLowerCase();
-    const item: ShopItem = { key, name: name.trim(), ...(amount !== undefined ? { amount } : {}) };
-    // A stalk of an item with a piece weight is a piece: the exact price per piece is used before any estimate by weight.
-    const each = pieceUnit(key, unit);
-    if (amount !== undefined && each) item.unit = each;
-    if (amount !== undefined && unit && isYeastPacket(unit, name)) item.packet = unit;
-    if (packOnly) Object.assign(item, { packOnly: true, ...(container ? { container } : {}) });
-    add(item);
   }
-  if (eggParts.length) add({ key: ingredientKey("Eier"), name: "Eier", amount: eggsNeeded(eggParts) });
-  return [...byKey.values()].flatMap(bundle);
+  if (eggParts.length) add({ key: ingredientKey("Eier"), name: "Eier", amount: eggsNeeded(eggParts), from: eggLines });
+  const bundled = [...byKey.values()].flatMap(bundle);
+  const itemOf: ListItems["itemOf"] = lines.map((_, n) => (keys[n] === null ? null : undefined));
+  bundled.forEach((it, i) => it.from?.forEach((n) => (itemOf[n] = i)));
+  // A line that gave way is part of the item that took its place (see `adopt` in src/shopBundle.ts); only a key whose items hold no line at all is left without.
+  return { items: bundled.map(({ from: _f, ...rest }) => rest), lines, itemOf };
 }
+
+/** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */
+export const shopItemsFromList = (text: string): ShopItem[] => listItems(text).items;
 
 /** The plan's settings as the plugin stores them (a value that is not valid is the default). */
 export const shopSettingsOf = (s: Settings): ShopSettings =>

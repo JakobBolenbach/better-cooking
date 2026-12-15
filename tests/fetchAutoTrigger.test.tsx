@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { SubPage } from "../src/ui/subPages";
 import { useShoppingUi } from "../src/ui/shoppingUi";
+import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import { useGuide } from "./setupHarness";
 
@@ -31,13 +32,27 @@ const prices = (): { api: PricesApi; auto: ReturnType<typeof vi.fn> } => {
   };
 };
 
-function Shopping(p: { api: PricesApi; pages: string[] }) {
+const STORES = `# Stores
+
+## Aldi
+- Distance: 3 km
+
+## Prices
+
+| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Aldi | Milch |  | 0.99 | 1 l |  |  |  | manual |
+`;
+
+function Shopping(p: { api: PricesApi; pages: string[]; stores?: string }) {
   const ui = useShoppingUi();
   return h(SubPage, {
     page: "shopping",
     shopping: "# Shopping list\n\n- [ ] 1 l Milch\n",
     shoppingUi: ui,
+    shopPlanUi: useShopPlanUi(),
     priceComparison: true,
+    stores: p.stores ?? "",
     prices: p.api,
     onPage: (page: string) => void p.pages.push(page),
     onBack: () => p.pages.push("back"),
@@ -69,5 +84,18 @@ describe("opening the plan", () => {
     void act(() => render(h(Shopping, { api: undefined as never, pages }), g.root));
     void act(() => planButton().click());
     expect(pages).toEqual(["shopPlan"]);
+  });
+  it("with a plan to show, one tap on the plan line asks for one try and drawing the list asks for none", () => {
+    const { api, auto } = prices();
+    const pages: string[] = [];
+    void act(() => render(h(Shopping, { api, pages, stores: STORES }), g.root));
+    void act(() => render(h(Shopping, { api, pages, stores: STORES }), g.root));
+    const line = g.root.querySelector<HTMLElement>(".rz-ek-planzeile");
+    expect(line).not.toBeNull();
+    expect(planButton()).toBeUndefined();
+    expect(auto).not.toHaveBeenCalled();
+    void act(() => line!.click());
+    expect(pages).toEqual(["shopPlan"]);
+    expect(auto).toHaveBeenCalledTimes(1);
   });
 });

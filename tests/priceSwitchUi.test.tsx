@@ -7,6 +7,8 @@ import { h, render } from "preact";
 import { useEffect } from "preact/hooks";
 import { SubPage } from "../src/ui/subPages";
 import { useShoppingUi } from "../src/ui/shoppingUi";
+import { CLOSED_BY_PAGE_CHANGE, type PageClosed } from "../src/ui/pages";
+import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { usePageNav } from "../src/ui/usePageNav";
 import { SettingsPage } from "../src/ui/settingsPage";
 import { SETTING_SPECS, specsIn } from "../src/settingsSpecs";
@@ -23,6 +25,7 @@ function Shopping(p: { on?: boolean; cards?: boolean }) {
     page: "shopping",
     shopping: "# Shopping list\n\n- [ ] 1 l Milch\n",
     shoppingUi: ui,
+    shopPlanUi: useShopPlanUi(),
     ...(p.on === undefined ? {} : { priceComparison: p.on }),
     onPage: () => undefined,
     onBack: () => undefined,
@@ -54,7 +57,10 @@ describe("the view's page", () => {
       root: { current: null },
       onHint: () => undefined,
       blocked: () => false,
-      close: {},
+      close: Object.fromEntries(CLOSED_BY_PAGE_CHANGE.map((l) => [l, () => undefined])) as Record<
+        PageClosed,
+        () => void
+      >,
     });
     useEffect(() => void seen.push(nav.page));
     return null;

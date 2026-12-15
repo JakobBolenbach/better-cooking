@@ -1,5 +1,5 @@
-// What is open on the shopping list page: the question about a recipe and the details of an item. It lives in the App
-// because both are layers for Esc (src/ui/keyboard.ts). Also how the list is sorted (category, A to Z, Z to A), kept per device.
+// What is open on the shopping list page: the question about a recipe, the details of an item and the price sheet. It lives in the App
+// because they are layers for Esc (src/ui/keyboard.ts). Also how the list is sorted (category, by store, A to Z, Z to A), kept per device.
 import { useState } from "preact/hooks";
 import type { LocalStore } from "../localStore";
 import { parseShoppingSort, type ShoppingSort } from "../shoppingSort";
@@ -13,9 +13,18 @@ export const readShoppingSort = (store?: LocalStore): ShoppingSort => {
   }
 };
 
+/** The plan line a sheet is about. */
+export interface PriceSheetRef {
+  store: string;
+  /** The place of the planner item (`LineView.item`). */
+  item: number;
+}
+
 export function useShoppingUi(aisleStore?: LocalStore) {
   const [ask, setAsk] = useState<string | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  // The price sheet of the list by store (#646): the store and the planner item of the line, so the sheet follows the plan when it is worked out again.
+  const [sheet, setSheet] = useState<PriceSheetRef | null>(null);
   // Show only the lines of this recipe (#248); for this session, not remembered.
   const [filter, setFilter] = useState<string | null>(null);
   const [sort, setSortNow] = useState(() => readShoppingSort(aisleStore));
@@ -32,6 +41,8 @@ export function useShoppingUi(aisleStore?: LocalStore) {
     setAsk,
     openRow,
     setOpenRow,
+    sheet,
+    setSheet,
     filter,
     setFilter,
     sort,

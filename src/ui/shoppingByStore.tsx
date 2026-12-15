@@ -1,0 +1,94 @@
+// The shopping list by store (#646): the plan line at the top, a section per store of the plan with its subtotal and the open rows in the order of the walk,
+// the price at the right of a row, and the last section "No price". Display only; the grouping is src/shoppingByStore.ts and the plan is the one of the page
+// "Shopping plan". Part of the UI from src/ui/shoppingPage.tsx (Preact).
+import type { ComponentChildren, JSX } from "preact";
+import { isEstimate, oldestSeen, type ByStore, type PlanSummary, type StoreItem } from "../shoppingByStore";
+import type { ShoppingRow } from "../shoppingEdit";
+import { tr } from "../i18n";
+import { Icon } from "./icons";
+import { money, shortDate } from "./shopPlanParts";
+
+/** "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln" with a chevron; opens the page "Shopping plan". */
+export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
+  const { summary: s } = p;
+  const line = tr(s.estimated ? "listPlanLineEstimate" : "listPlanLine", {
+    stores: s.stores.join(" + "),
+    sum: money(s.total),
+    priced: s.priced,
+    open: s.open,
+  });
+  return (
+    <button type="button" class="rz-ek-planzeile" aria-label={tr("listPlanLineLabel", { line })} onClick={p.onOpen}>
+      <span>{line}</span>
+      <Icon n="rechts" large={18} />
+    </button>
+  );
+}
+
+/** The small words under a price: an offer, an old price, app only. Quiet, like the plan page's marks. */
+function marks(l: StoreItem["line"]): string {
+  return [l.offer ? tr("shopPlanOffer") : "", l.old ? tr("listPriceOld") : "", l.appOnly ? tr("priceApp") : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The price of a row: a button that opens the sheet ("ca." for an estimate, an old price quiet); a row the plan merged into another line says so instead. */
+function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
+  const { line, row } = p.item;
+  if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
+  const text = isEstimate(line) ? tr("listPriceEstimate", { price: money(line.price) }) : money(line.price);
+  const small = marks(line);
+  const choosable = !!(line.choice || line.parts?.some((x) => x.choice));
+  return (
+    <button
+      type="button"
+      class={`rz-ek-preis${line.old ? " alt" : ""}`}
+      aria-label={tr(choosable ? "listPriceDetailsChoose" : "listPriceDetails", { item: row.name, price: text })}
+      onClick={p.onOpen}
+    >
+      <span>{text}</span>
+      {small && <small class={line.offer ? "angebot" : undefined}>{small}</small>}
+    </button>
+  );
+}
+
+function Heading(p: { children: ComponentChildren; sum?: number; seen?: string }) {
+  return (
+    <>
+      <div class="rz-ek-laden-kopf">
+        <h2 class="rz-ek-laden-titel">{p.children}</h2>
+        {p.sum !== undefined && <span class="rz-ek-laden-summe">{money(p.sum)}</span>}
+      </div>
+      {p.seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(p.seen) })}</p>}
+    </>
+  );
+}
+
+/** The sections of the list by store. `row` draws a row with its price (the page's own row: checking off, details and removing work as in the other sorts). */
+export function StoreRows(p: {
+  by: ByStore;
+  row: (r: ShoppingRow, price?: ComponentChildren) => JSX.Element;
+  onPrice: (store: string, item: StoreItem) => void;
+}) {
+  return (
+    <>
+      {p.by.sections.map((s) => (
+        <section key={s.store} class="rz-ek-gruppe">
+          <Heading sum={s.sum} seen={oldestSeen(s.items)}>
+            {s.store}
+          </Heading>
+          <ul class="rz-ek-liste">
+            {s.items.map((i) => p.row(i.row, <RowPrice item={i} onOpen={() => p.onPrice(s.store, i)} />))}
+          </ul>
+        </section>
+      ))}
+      {p.by.unpriced.length > 0 && (
+        <section class="rz-ek-gruppe">
+          <Heading>{tr("listNoPrice")}</Heading>
+          {p.by.sections.length > 0 && <p class="rz-leise rz-ek-laden-hinweis">{tr("listNoPriceHint")}</p>}
+          <ul class="rz-ek-liste">{p.by.unpriced.map((r) => p.row(r))}</ul>
+        </section>
+      )}
+    </>
+  );
+}
