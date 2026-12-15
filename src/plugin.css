@@ -3202,6 +3202,15 @@ settings:
 .rz-root .rz-ki-wahl-grund {
   flex-basis: 100%;
 }
+/* The sentence on the AI ideas and the jump to them: part of the AI block, quiet, below the status line. */
+.rz-da .rz-da-ki-ideen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
 .rz-da .rz-da-ki-ergebnis {
   margin: 8px 0 0;
   font-size: 14px;
