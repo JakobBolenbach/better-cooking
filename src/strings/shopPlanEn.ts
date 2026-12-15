@@ -21,7 +21,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanPickNone: "Pick at least one store.",
   shopPlanBuyAt: "Buy at {store}",
   shopPlanNothingHere: "Nothing to buy here.",
-  shopPlanSubtotal: "Subtotal {sum}",
   shopPlanTotal: "Total {sum}",
   shopPlanTotalItems: "bought items {sum}",
   shopPlanTotalNotBought: "not bought {sum}",

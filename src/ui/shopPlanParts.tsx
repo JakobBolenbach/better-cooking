@@ -1,12 +1,12 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
-import { EPS, cents } from "../money";
+import { EPS } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
 import { MAX_CANDIDATES } from "../shopPrices";
-import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView, StoreView } from "../shopPlanView";
-import { legText } from "./shopPlanRoute";
+import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView } from "../shopPlanView";
+import { Disclosure } from "./disclosure";
 import type { PlanMode } from "./shopPlanUi";
 
 export const money = (n: number): string => formatEuro(n, locale());
@@ -181,51 +181,6 @@ export function LineBody({ l, onChoice }: { l: LineView; onChoice?: OnChoice }) 
   );
 }
 
-function StoreSection({ store, onChoice }: { store: StoreView; onChoice?: OnChoice }) {
-  return (
-    <section class="rz-sp-laden">
-      <h2 class="rz-sp-kopf" data-sp-laden={store.n || undefined}>
-        {store.n ? tr("shopPlanBuyAtN", { n: store.n, store: store.name }) : tr("shopPlanBuyAt", { store: store.name })}
-      </h2>
-      {store.stop && (
-        <p class="rz-leise rz-sp-halt">
-          {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
-        </p>
-      )}
-      {store.priceMarket && store.stop && (
-        <p class="rz-leise rz-sp-halt">{tr("shopPlanMarketNote", { market: store.priceMarket })}</p>
-      )}
-      {store.offRoute && <p class="rz-leise rz-sp-halt">{tr("shopRouteOffMark")}</p>}
-      {store.known && (
-        <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
-      )}
-      {store.nothingToBuy ? (
-        <p class="rz-leise">{tr("shopPlanNothingHere")}</p>
-      ) : (
-        <ul class="rz-sp-liste">
-          {store.lines.map((l, i) => (
-            <li key={i} class="rz-sp-zeile">
-              <LineBody l={l} onChoice={onChoice} />
-              <span class={l.old ? "rz-sp-preis rz-sp-alt" : "rz-sp-preis"}>{money(l.price)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!store.nothingToBuy && <p class="rz-sp-summe">{tr("shopPlanSubtotal", { sum: money(store.sum) })}</p>}
-    </section>
-  );
-}
-
-export function StoreSections({ stores, onChoice }: { stores: StoreView[]; onChoice?: OnChoice }) {
-  return (
-    <>
-      {stores.map((s) => (
-        <StoreSection key={s.name} store={s} onChoice={onChoice} />
-      ))}
-    </>
-  );
-}
-
 /** "davon nicht in diesem Plan 1,00 €, davon geschätzt 5,88 €": the two parts of a number that are not bought here, named as the owner confirmed them (ADR 0016, A2); the total and the button use it alike. */
 export const standInText = (p: { elsewhere?: number; estimated?: number }): string =>
   [
@@ -234,51 +189,6 @@ export const standInText = (p: { elsewhere?: number; estimated?: number }): stri
   ]
     .filter(Boolean)
     .join(", ");
-
-/** The two parts of the total that the plan does not buy at a real price of its own stores, once under the number ("davon nicht in diesem Plan 1,00 €, davon geschätzt 5,88 €"). */
-function partsLine(view: PlanView) {
-  const text = standInText(view);
-  return text ? (
-    <p class="rz-leise" data-stand-in>
-      {text}
-    </p>
-  ) : null;
-}
-
-/** What the total leaves out: beside variant buttons only items without any price (the others are in the number), else every item the plan does not buy that the number does not hold. */
-function leftOutText(n: number, buttons: boolean): string {
-  if (buttons) return n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
-  return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
-}
-
-/**
- * Total with the parts that add up to it (bought items, not bought, extra stores, travel when it counts), the two "davon" parts under it (they are parts of the
- * total, not further terms: an estimate the plan buys is inside "bought items" and inside "davon geschätzt"), what it leaves out, and the travel note when it does not count.
- */
-export function Total({ view }: { view: PlanView }) {
-  const notBought = cents(view.shown - view.total);
-  const parts = [
-    tr("shopPlanTotalItems", { sum: money(view.priceSum) }),
-    notBought > EPS
-      ? tr(view.fullRange ? "shopPlanTotalUnknown" : "shopPlanTotalNotBought", { sum: money(notBought) })
-      : "",
-    view.storeCost > 0 ? tr("shopPlanTotalStores", { sum: money(view.storeCost) }) : "",
-    view.travelCounted && view.travelCost > 0 ? tr("shopPlanTotalTravel", { sum: money(view.travelCost) }) : "",
-  ].filter(Boolean);
-  const buttons = view.variants.length > 0;
-  const n = view.missingLeftOut;
-  return (
-    <section class="rz-sp-gesamt" role="status" aria-live="polite" aria-atomic="true">
-      <p class="rz-sp-gesamt-summe">{tr("shopPlanTotal", { sum: money(view.shown) })}</p>
-      <p class="rz-leise">{parts.join(" · ")}</p>
-      {partsLine(view)}
-      {n > 0 && <p class="rz-leise">{leftOutText(n, buttons)}</p>}
-      {!view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0 && (
-        <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>
-      )}
-    </section>
-  );
-}
 
 const KIND: Record<string, Key> = {
   weight: "shopPlanKindWeight",
@@ -327,11 +237,15 @@ function missingText(m: MissingView, fullRange?: boolean): string {
   return tr("shopPlanMissingNone", { item: m.name });
 }
 
+/** The items the plan does not buy, folded: the page is a short decision, the list is one tap away. */
 export function Missing({ items, fullRange }: { items: MissingView[]; fullRange?: boolean }) {
   if (items.length === 0) return null;
+  const label = tr("shopFoldMissing", {
+    label: tr(fullRange ? "shopPlanMissingUnknown" : "shopPlanMissing"),
+    n: items.length,
+  });
   return (
-    <section class="rz-sp-fehlt">
-      <h2 class="rz-sp-kopf">{tr(fullRange ? "shopPlanMissingUnknown" : "shopPlanMissing")}</h2>
+    <Disclosure class="rz-sp-fehlt" closedLabel={label} openLabel={label}>
       <ul class="rz-sp-liste">
         {items.map((m, i) => (
           <li key={i} class="rz-sp-zeile">
@@ -339,7 +253,7 @@ export function Missing({ items, fullRange }: { items: MissingView[]; fullRange?
           </li>
         ))}
       </ul>
-    </section>
+    </Disclosure>
   );
 }
 
@@ -379,13 +293,16 @@ export function Notes({ view, mode, sourced }: { view: PlanView; mode: PlanMode;
     view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",
   ].filter(Boolean);
   if (lines.length === 0) return null;
+  const label = tr("shopFoldNotes", { n: lines.length });
   return (
-    <ul class="rz-sp-hinweise">
-      {lines.map((t, i) => (
-        <li key={i} class="rz-hinweis">
-          {t}
-        </li>
-      ))}
-    </ul>
+    <Disclosure class="rz-sp-hinweis-falte" closedLabel={label} openLabel={label}>
+      <ul class="rz-sp-hinweise">
+        {lines.map((t, i) => (
+          <li key={i} class="rz-hinweis">
+            {t}
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
   );
 }

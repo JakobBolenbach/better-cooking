@@ -19,7 +19,6 @@ export const shopPlanDe = {
   shopPlanPickNone: "Wähl mindestens einen Laden.",
   shopPlanBuyAt: "Kaufen bei {store}",
   shopPlanNothingHere: "Hier gibt es nichts zu kaufen.",
-  shopPlanSubtotal: "Zwischensumme {sum}",
   shopPlanTotal: "Gesamt {sum}",
   shopPlanTotalItems: "gekaufte Artikel {sum}",
   shopPlanTotalNotBought: "nicht gekauft {sum}",

@@ -141,7 +141,7 @@ describe("the route on the page", () => {
   });
   it("counts the tour in the total", () => {
     mount();
-    expect(text()).toMatch(/items €1\.80 · travel €[\d.]+/);
+    expect(q(".rz-sp-gesamt")?.textContent).toMatch(/Bought items €1\.80travel €[\d.]+Total/);
   });
   it("has a link button for Google Maps: the destination is the last stop; on a computer the origin is the place, on a phone there is none", () => {
     mount({ mobile: false });
@@ -241,7 +241,7 @@ describe("reference prices on the page", () => {
     expect(ref.querySelector(".rz-sp-preis")?.textContent).toBe("≈ €0.99");
     // one total: the estimate is in it and named under it ("of which estimated"), the button of the variant names its own; the section does not sum it a second time
     expect(ref.textContent).not.toContain("Reference prices about");
-    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €0.99");
+    expect(q(".rz-sp-gesamt .rz-sp-davon")?.textContent).toBe("of which estimated €0.99");
     expect(q(".rz-sp-gesamt")?.textContent).toContain("of which estimated €0.99");
     expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).toContain("of which estimated €0.99");
     expect(ref.textContent).not.toContain("of which estimated");
@@ -260,7 +260,7 @@ describe("reference prices on the page", () => {
     expect(only).toBeDefined();
     void act(() => only!.click());
     expect(q(".rz-sp-varianten")).toBeNull();
-    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €0.99");
+    expect(q(".rz-sp-gesamt .rz-sp-davon")?.textContent).toBe("of which estimated €0.99");
   });
   it("marks a reference price made of a substitute product as an estimate", () => {
     const aldi = formatCatalog(

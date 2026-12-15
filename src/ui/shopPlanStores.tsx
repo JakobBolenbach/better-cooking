@@ -1,0 +1,92 @@
+// The store sections of the short page "Shopping plan" (#647): a heading with the subtotal and "Stand <date>", the stop, and one compact row per line (name, price,
+// the small marks of an offer, an old price and app only, as on the shopping list by store). A tap on a row opens the price sheet (src/ui/priceSheet.tsx) with the
+// details and "Not this product" / "Always this one". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
+import { tr } from "../i18n";
+import { oldestSeenOf } from "../shoppingByStore";
+import type { LineView, StoreView } from "../shopPlanView";
+import { marks, priceText } from "./shoppingByStore";
+import { money, shortDate } from "./shopPlanParts";
+import { legText } from "./shopPlanRoute";
+
+/** The plan line a sheet is about (the store and the planner's item). */
+export type OpenLine = (store: string, item: number) => void;
+
+function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: OpenLine }) {
+  const text = priceText(line);
+  const small = marks(line);
+  const body = (
+    <>
+      <span class="rz-sp-name">{line.title}</span>
+      <span class={`rz-sp-preis${line.old ? " rz-sp-alt" : ""}`}>
+        <span>{text}</span>
+        {small && <small class={line.offer ? "angebot" : undefined}>{small}</small>}
+      </span>
+    </>
+  );
+  const item = line.item;
+  return (
+    <li class="rz-sp-zeile rz-sp-reihe-zeile">
+      {onOpen && item !== undefined ? (
+        <button
+          type="button"
+          class="rz-sp-reihe"
+          data-sp-row
+          aria-label={tr("listPriceDetails", { item: line.title, price: text })}
+          onClick={() => onOpen(store, item)}
+        >
+          {body}
+        </button>
+      ) : (
+        <span class="rz-sp-reihe">{body}</span>
+      )}
+    </li>
+  );
+}
+
+function StoreSection({ store, onOpen }: { store: StoreView; onOpen?: OpenLine }) {
+  const seen = oldestSeenOf(store.lines);
+  return (
+    <section class="rz-sp-laden">
+      <div class="rz-ek-laden-kopf">
+        <h2 class="rz-sp-kopf rz-ek-laden-titel" data-sp-laden={store.n || undefined}>
+          {store.n
+            ? tr("shopPlanBuyAtN", { n: store.n, store: store.name })
+            : tr("shopPlanBuyAt", { store: store.name })}
+        </h2>
+        {!store.nothingToBuy && <span class="rz-ek-laden-summe">{money(store.sum)}</span>}
+      </div>
+      {seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(seen) })}</p>}
+      {store.stop && (
+        <p class="rz-leise rz-sp-halt">
+          {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {store.priceMarket && store.stop && (
+        <p class="rz-leise rz-sp-halt">{tr("shopPlanMarketNote", { market: store.priceMarket })}</p>
+      )}
+      {store.offRoute && <p class="rz-leise rz-sp-halt">{tr("shopRouteOffMark")}</p>}
+      {store.known && (
+        <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
+      )}
+      {store.nothingToBuy ? (
+        <p class="rz-leise">{tr("shopPlanNothingHere")}</p>
+      ) : (
+        <ul class="rz-sp-liste">
+          {store.lines.map((l, i) => (
+            <Row key={i} line={l} store={store.name} onOpen={onOpen} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function StoreSections({ stores, onOpen }: { stores: StoreView[]; onOpen?: OpenLine }) {
+  return (
+    <>
+      {stores.map((s) => (
+        <StoreSection key={s.name} store={s} onOpen={onOpen} />
+      ))}
+    </>
+  );
+}

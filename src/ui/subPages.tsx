@@ -179,6 +179,13 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         onEdit={p.onStoresEdit}
         settings={p.settings?.settings() ?? DEFAULTS}
         ui={p.shopPlanUi}
+        sheet={p.shoppingUi.sheet}
+        onSheet={p.shoppingUi.setSheet}
+        onList={() => {
+          // The list opens in the sort by store; where no plan can be shown there it falls back to the categories (the choice stays remembered).
+          p.shoppingUi.setSort("store");
+          p.onPage("shopping");
+        }}
         routeKit={p.routeKit}
         searchRecord={p.searchRecord}
         conflict={

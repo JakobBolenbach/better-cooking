@@ -85,23 +85,23 @@ describe("the number of a plan that cannot buy everything", () => {
     // the same number on both buttons (items 1,20 plus the milk at 1,00), and a tie goes to the plan with fewer stores (ADR 0016, choice 1)
     expect(buttons().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     // the same two parts as on the pressed button stand under the one total, so the total and the number it is made of read alike
-    expect(g.root.querySelector("[data-stand-in]")?.textContent).toBe("of which not in this plan €1.00");
+    expect(g.root.querySelector(".rz-sp-gesamt .rz-sp-davon")?.textContent).toBe("of which not in this plan €1.00");
     const total = () => g.root.querySelector(".rz-sp-gesamt-summe")?.textContent;
-    expect(total()).toBe("Total €2.20");
+    expect(total()).toBe("€2.20, 2 of 3 with a price");
     await click(buttons()[0]);
     // the big line is the number on the pressed button (the one that orders the variants and "saves" is made of), the plan's own total stays in the parts line
-    expect(total()).toBe("Total €2.20");
+    expect(total()).toBe("€2.20, 2 of 3 with a price");
     expect(buttons()[0].textContent).toContain("€2.20");
-    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("bought items €1.20");
+    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("Bought items €1.20");
     // named on the pressed button and under the total (one line, no second total)
-    expect(g.root.querySelector("[data-stand-in]")?.textContent).toBe("of which not in this plan €1.00");
+    expect(g.root.querySelector(".rz-sp-gesamt .rz-sp-davon")?.textContent).toBe("of which not in this plan €1.00");
     expect(buttons()[0].textContent).toContain("of which not in this plan €1.00");
     expect(g.root.textContent?.match(/of which not in this plan/g)).toHaveLength(2);
     expect(g.root.textContent?.match(/Total €/g)).toHaveLength(1);
     expect(g.root.textContent).not.toContain("Comparison total");
     // the big number holds the milk: the box shows its amount, so the parts add up to the big line (bought items 1,20 plus 1,00 not bought is 2,20), and never says "without" for an item that is in the number
     const gesamt = g.root.querySelector(".rz-sp-gesamt")?.textContent ?? "";
-    expect(gesamt).toContain("bought items €1.20 · not bought €1.00");
+    expect(gesamt).toContain("Bought items €1.20not bought €1.00");
     expect(gesamt).toContain("of which not in this plan €1.00");
     expect(gesamt).not.toContain("without 1 item");
     expect(gesamt).not.toContain("including");
@@ -134,8 +134,8 @@ describe("the number of a plan that cannot buy everything", () => {
     );
     await click(rewe);
     expect(g.root.querySelectorAll(".rz-sp-wahl input:checked")).toHaveLength(1);
-    expect(g.root.querySelector("[data-stand-in]")).toBeNull();
-    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("Total €2.00");
+    expect(g.root.querySelector(".rz-sp-gesamt .rz-sp-davon")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("€2.00, 2 of 3 with a price");
   });
 });
 

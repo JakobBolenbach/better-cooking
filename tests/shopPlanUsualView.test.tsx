@@ -46,7 +46,7 @@ describe("a plan of a full-range chain", () => {
     expect(v.missing).toEqual([{ name: "Milch", index: 1, usual: 0.8, elsewhere: { store: "Aldi", price: 0.8 } }]);
     expect([v.shown, v.estimated, v.elsewhere, v.missingLeftOut]).toEqual([1.8, 0.8, 0, 0]);
     expect(text(v)).toBe(
-      "Ohne bekannten Preis in diesem PlanMilch: Preis hier unbekannt, gezählt mit dem üblichen Preis 0,80 €",
+      "Ohne bekannten Preis in diesem Plan (1)Milch: Preis hier unbekannt, gezählt mit dem üblichen Preis 0,80 €",
     );
   });
 
@@ -96,7 +96,7 @@ describe("a plan of hand stores", () => {
     expect(v.missing).toEqual([{ name: "Brot", index: 1, usual: 2, elsewhere: { store: "C", price: 1 } }]);
     expect([v.shown, v.elsewhere]).toEqual([3, 2]);
     expect(text(v)).toBe(
-      "Nicht in diesem PlanBrot: woanders am günstigsten 1,00 € bei C, gezählt mit dem üblichen Preis 2,00 €",
+      "Nicht in diesem Plan (1)Brot: woanders am günstigsten 1,00 € bei C, gezählt mit dem üblichen Preis 2,00 €",
     );
   });
 

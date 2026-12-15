@@ -132,10 +132,13 @@ export function planSummary(all: ByStore): PlanSummary {
   };
 }
 
-/** The oldest day a price of the store's rows was seen (the date the heading names), also over the parts of a mixed buy. */
-export function oldestSeen(items: readonly StoreItem[]): string | undefined {
-  return items
-    .flatMap((i) => [i.line.seen, ...(i.line.parts ?? []).map((p) => p.seen)])
+/** The oldest day a price of these lines was seen, also over the parts of a mixed buy. */
+export function oldestSeenOf(lines: readonly LineView[]): string | undefined {
+  return lines
+    .flatMap((l) => [l.seen, ...(l.parts ?? []).map((p) => p.seen)])
     .filter((d): d is string => !!d)
     .sort()[0];
 }
+
+/** The oldest day a price of the store's rows was seen (the date the heading names). */
+export const oldestSeen = (items: readonly StoreItem[]): string | undefined => oldestSeenOf(items.map((i) => i.line));

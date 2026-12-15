@@ -13,12 +13,14 @@ export function Disclosure(p: {
   /** The accessible name when the visible words are not enough ("Show more about Name"); each falls back to the visible text. */
   closedAria?: string;
   openAria?: string;
+  /** Starts open (a page that has nothing else to show yet); afterwards the user's toggles decide. */
+  startOpen?: boolean;
   children: ComponentChildren;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!p.startOpen);
   const text = open ? p.openLabel : p.closedLabel;
   return (
-    <details class={p.class} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details class={p.class} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary class="rz-aufklapp" aria-label={(open ? p.openAria : p.closedAria) ?? text}>
         <Icon n="unten" large={16} className={open ? "auf" : ""} />
         <span>{text}</span>

@@ -88,12 +88,12 @@ describe("a substitute in a store the selected variant does not use", () => {
     // Penny is a full-range chain: it sells the Magerquark at a price not known, counted at the substitute's estimate; Globus would add nothing at the same number,
     // so there is no second variant (P4 of 07.12.2026)
     expect(buttons()).toHaveLength(0);
-    expect(q(".rz-sp-fehlt h2")?.textContent).toBe("No known price in this plan");
+    expect(q(".rz-sp-fehlt summary")?.textContent).toBe("No known price in this plan (1)");
     const missing = q(".rz-sp-fehlt")?.textContent ?? "";
     expect(missing).toContain("Magerquark: substitute at Globus ≈ €1.50, estimated");
     expect(missing).not.toContain("no price yet");
     // the number of the button is the one in the big line, the 1,50 is the estimate named once, there is no hint about missing prices
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
     expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without 1 item");
     expect(q("[data-reference]")).toBeNull();
   });
@@ -101,7 +101,7 @@ describe("a substitute in a store the selected variant does not use", () => {
     mount({ globus: note("globus", "Globus", 1.5), "aldi-nord": note("aldi-nord", "Aldi Nord", 2) });
     expect(q(".rz-sp-fehlt")?.textContent).toContain("substitute at Globus ≈ €1.50, estimated");
     expect(q("[data-reference]")).toBeNull();
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
     expect(g.root.textContent).not.toContain("2.00");
   });
 });
@@ -110,25 +110,30 @@ describe("a substitute is no known price (ADR 0016, A2)", () => {
   it("does not count a store that has only a substitute for an item in 'Prices known for n of m items'", async () => {
     mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
     // Globus is the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so only the salt has a known price
-    expect(g.root.textContent).toContain("Buy at GlobusPrices known for 1 of 3 items");
+    expect(g.root.textContent).toContain("Buy at Globus€1.60as of 1 DecPrices known for 1 of 3 items");
     expect(g.root.textContent?.match(/Prices known for/g)).toHaveLength(1);
   });
 });
 
-describe("the parts of the total add up, with an estimate bought or only counted", () => {
-  const parts = () => q(".rz-sp-gesamt .rz-leise")?.textContent ?? "";
-  it("Penny: the substitute is counted, not bought, so it is its own term; Globus: it is bought and inside the bought items; the estimate is named in both", async () => {
+describe("the parts of the total add up, with an estimate bought or only counted (#647)", () => {
+  const lines = () => [...g.root.querySelectorAll(".rz-sp-aufschluss li")].map((li) => li.textContent);
+  it("each 'of which estimated' sits under the line it is a part of: the estimate bought is under the bought items, the one only counted under the unknown price", async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
-    // 3,00 bought + 1,50 at a price not known = 4,50; "of which estimated 1,50" is a part of the total, not a third term
-    expect(parts()).toBe("bought items €3.00 · price unknown €1.50");
-    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €1.50");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
+    // 3,00 bought + 1,50 at a price not known = 4,50; the 1,50 estimate is part of the unknown price
+    expect(lines()).toEqual(["Bought items €3.00", "price unknown €1.50", "of which estimated €1.50", "Total €4.50"]);
     void act(() => render(null, g.root));
     mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
-    // Globus buys salt 0,10 and the substitute 1,50; the butter it has no price for counts at Penny's 3,00: estimated are the substitute and the butter
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.60");
-    expect(parts()).toBe("bought items €1.60 · price unknown €3.00");
-    expect(q("[data-stand-in]")?.textContent).toBe("of which estimated €4.50");
+    // Globus buys salt 0,10 and the substitute 1,50; the butter it has no price for counts at Penny's 3,00. Before, "of which estimated" said 4,50 under "price unknown 3,00":
+    // the substitute (1,50) is inside the bought items 1,60, the butter (3,00) is the whole unknown price
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.60, /);
+    expect(lines()).toEqual([
+      "Bought items €1.60",
+      "of which estimated €1.50",
+      "price unknown €3.00",
+      "of which estimated €3.00",
+      "Total €4.60",
+    ]);
   });
 });
 
@@ -137,7 +142,7 @@ describe("a substitute that the plan itself buys", () => {
     mount({ globus: note("globus", "Globus", 1.5) });
     expect(buttons()).toHaveLength(0);
     expect(g.root.textContent).not.toContain("covers 1 more");
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
   });
   it("names the estimate under the total in the mode Only these stores, where no button names it", async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
@@ -149,7 +154,7 @@ describe("a substitute that the plan itself buys", () => {
     });
     const boxes = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")];
     for (const b of boxes) if (!b.checked) await act(() => b.click());
-    expect(q("[data-stand-in]")?.textContent).toContain("of which estimated €1.50");
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("Total €4.50");
+    expect(q(".rz-sp-gesamt .rz-sp-davon")?.textContent).toContain("of which estimated €1.50");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
   });
 });
