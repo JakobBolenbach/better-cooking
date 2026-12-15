@@ -159,3 +159,18 @@ The open points and the Engineer's choices above were put to the owner on 07.12.
 - **The app interface:** needs a certificate from the app; refused (ADR 0012).
 - **Asking REWE first and building only with its consent:** the research recommended it; the owner decided to build, and no request for consent is sent to REWE (owner rule, which stood before 08.12.2026 and was confirmed by the owner on 08.12.2026). _(Replaced on 08.12.2026: the earlier wording said the owner decided to ask later.)_
 - **Receipts and hand prices only (status quo):** works without REWE, but leaves the regular prices of a large chain empty.
+
+## Amended 15.12.2026 (owner decision, #645): REWE is a chain of the radius search
+
+Owner decision of Jakob Bolenbach, 15.12.2026 (issue #645; the same decision is recorded in ADR 0012, "Amended 15.12.2026"): REWE no longer has a block of its own on "Stores & prices". It is a tick under "Chains to search", and the radius search "Läden in der Nähe suchen" asks the market selection of the pickup service (`/shop/api/marketselection/zipcodes/<postcode>/services/pickup`, one request per search, only when REWE is ticked) with the five digit postcode saved with the place, and takes the markets inside the radius as stops (nearest first, at most ten, `Use` `auto`). A place without a postcode sends nothing and asks for one.
+
+- **"No chain is switched on by itself"** (section "The user is told and decides") stays in spirit: REWE starts unticked, and the tick needs a confirmation once per device; the sentence "REWE is a chain only when the user picked a market; the radius search never reads REWE" is superseded: the radius search reads REWE when it is ticked. A user who has a REWE row, or confirmed the tick before, keeps it ticked.
+- **The sentence on own responsibility** (as replaced on 07.12.2026: "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.") now stands beside the tick instead of above the field of the block; the first-run notice of "Fetch prices" keeps its own sentence.
+- **Unchanged:** only pickup markets are found (choice 5), the prices (the stationary product search of the market the route visits, one request per due item, the general limit of 100 per chain and run), the requests of the price fetch, that a refusal is never worked around, and that the market the prices come from is the stop the route visits with REWE's own id (ADR 0012, #628).
+- **Not a complete list.** The market selection names about 20 markets around the postcode; the reading is `incomplete` (hint `postcodeOnly`), so a result without a market is "none found" and removes no rows of earlier searches.
+- **Network.** `www.rewe.de` gets the postcode and the IP address on the tap of "Läden in der Nähe suchen" when REWE is ticked; before, on the tap of "REWE-Märkte suchen". The README says so, and the notice of the first store search names the host.
+
+### Superseded sentences
+
+1. "Where the user picks a REWE market, one sentence stands above the field, the button and the list" (section "The user is told and decides"): the sentence stands beside the tick (see above); there is no field, button or list of its own any more.
+2. "REWE is a chain only when the user picked a market; the radius search never reads REWE" (same section).

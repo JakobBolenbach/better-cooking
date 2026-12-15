@@ -777,3 +777,25 @@ Source: issue #429, a follow-up of #410 point 3 in the project's own tracker: "a
 ### Superseded sentences
 
 "Herb packs" (Decision, from PR #314) and D10 of the first draft: the sentences that a price per Bund serves a weight need as one pack marked "nicht prüfbar" now hold for pots, millilitres and the herbs without a bunch weight only.
+
+## Amended 15.12.2026 (owner decision, #645): REWE and EDEKA are chains of the radius search
+
+Owner decision of Jakob Bolenbach, 15.12.2026 (issue #645, after the test of 1.4.0-beta.9): **no extra block for single chains on "Stores & prices".** REWE and EDEKA had a block each ("PLZ für REWE", "PLZ oder Ort für EDEKA", with its own search button) because they publish no list of all their markets and so could not be read by the radius search ("EDEKA, REWE, Netto, dm and Rossmann are not searched", D5). That was extra effort for the user, and a chain can be left out with its tick anyway. They become normal chains of the radius search "Läden in der Nähe suchen", with ticks under "Chains to search"; the blocks go away.
+
+### What changes
+
+- **Searched by postcode.** When REWE or EDEKA is ticked, the tap on "Läden in der Nähe suchen" also asks the market search of `www.rewe.de` (market selection of the pickup service by postcode, ADR 0018) and of `www.edeka.de` (market search), **one request each per search**, with the postcode of the place (EDEKA: the place text without digits when the place has no postcode; REWE takes only a five digit postcode and sends nothing without one). The markets of the answer that have coordinates and lie inside the radius (by distance from the place's coordinates) are handled like the stores of the other chains: nearest first, at most ten per chain, the merge rule for rows the search wrote, `Use` `auto`, a found market with the id of an existing row without position fills only that row's position and address (and only when it lies inside the radius), rows of the user are never rewritten. The request is started by the user's tap, so it is within "When" (ADR 0012, AGENTS.md); nothing is asked of a chain that is not ticked.
+- **Not a complete list.** The answers name only the markets around the postcode (about 20 for REWE, about 10 for EDEKA; EDEKA's skipped results without an offer link are left out as before). The reading carries the hint `postcodeOnly`: its result is `incomplete`, so "no market found" is "none found", not "none there", and rows of earlier searches are not removed by it (the rule of D8, rule (3), as for the other incomplete readings).
+- **The postcode of the place** is saved with the place, in the front matter of the Stores note (`place-postcode` / `ort-plz`, five digits), when the lookup of the place gives one or the user typed a five digit postcode; a place without one has none. **Nothing finer than the postcode is stored.** A place without a postcode (a typed town, an older note) asks for it under the ticks while REWE is ticked: the user types the postcode in the place line. EDEKA can search by the place text.
+- **The notes stay, at the tick.** EDEKA's note (the terms of use forbid automated reading and storing; the user is responsible, "Amended 05.12.2026: EDEKA offers") and REWE's note (ADR 0018) stand beside the tick while it is ticked, and a tick needs a confirmation before it holds, once per device (kept on the device only). REWE and EDEKA start unticked; a user who has a row of the chain in the stops table, or confirmed the tick before, keeps it ticked (nothing is written to find this out).
+- **Failures** are reported per chain like the others (blocked, changed, no connection, timeout), with a reason of its own for a place without a postcode ("Nicht durchsucht" and what helps).
+- **Hosts and what is sent.** `www.rewe.de` and `www.edeka.de` join the hosts the notice of the first store search names; what they get is the postcode (EDEKA: or the place text) and the IP address, one request each per search. The README ("Network use, accounts and privacy") says so.
+
+### Unchanged
+
+What is fetched for prices and offers, the "When" rules, the market the prices come from (the stop the route visits that carries the chain's own id, #628), the notes on responsibility, the rule that a refusal is never worked around, and Netto, dm and Rossmann as not searchable.
+
+### Superseded sentences
+
+1. D5, "EDEKA, REWE, Netto, dm and Rossmann are not searched" (~line 377): for EDEKA and REWE, which are searched by postcode; Netto, dm and Rossmann stand. The two earlier marks on that sentence ("the radius search still does not read EDEKA", "still does not read REWE") are superseded with it.
+2. "Amended 05.12.2026: EDEKA offers", the block of the page in which the user picks an EDEKA market: replaced by the tick and the search above (the note on EDEKA's terms is unchanged).
