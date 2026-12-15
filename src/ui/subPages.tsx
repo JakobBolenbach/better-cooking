@@ -298,6 +298,19 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
             />
           )
         }
+        plan={
+          p.priceComparison
+            ? {
+                stores: p.stores,
+                catalogs: p.catalogs,
+                searchRecord: p.searchRecord,
+                settings: p.settings?.settings() ?? DEFAULTS,
+                ui: p.shopPlanUi,
+                prices: p.prices,
+                onEdit: p.onStoresEdit,
+              }
+            : undefined
+        }
         onStores={p.priceComparison ? () => p.onPage("stores") : undefined}
         onPlan={
           p.priceComparison

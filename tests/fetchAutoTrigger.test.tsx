@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { SubPage } from "../src/ui/subPages";
 import { useShoppingUi } from "../src/ui/shoppingUi";
+import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import { useGuide } from "./setupHarness";
 
@@ -37,6 +38,7 @@ function Shopping(p: { api: PricesApi; pages: string[] }) {
     page: "shopping",
     shopping: "# Shopping list\n\n- [ ] 1 l Milch\n",
     shoppingUi: ui,
+    shopPlanUi: useShopPlanUi(),
     priceComparison: true,
     prices: p.api,
     onPage: (page: string) => void p.pages.push(page),

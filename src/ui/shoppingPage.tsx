@@ -1,7 +1,7 @@
 // Shopping list page (issue #64): the list note shown as a checklist; the note stays the storage.
 // Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import type { ComponentChildren } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { shoppingView, type ShoppingEdit } from "../shoppingEdit";
 import { AddField, ShoppingList } from "./shoppingParts";
 import { RecipeBar } from "./recipeBar";
@@ -11,6 +11,13 @@ import { Icon } from "./icons";
 import type { ShoppingUi } from "./shoppingUi";
 import { useShoppingEdits } from "./useShoppingEdits";
 import { language, tr } from "../i18n";
+import { effectiveSort } from "../shoppingSort";
+import { groupByStore } from "../shoppingByStore";
+import { PlanLine } from "./shoppingByStore";
+import { PriceSheet } from "./priceSheet";
+import { RejectedBar } from "./rejectedBar";
+import { useChoice } from "./useChoice";
+import { useListPlan, type ListPlanKit } from "./useListPlan";
 import type { Contributions } from "../listRecipes";
 
 export function ShoppingPage(p: {
@@ -28,6 +35,8 @@ export function ShoppingPage(p: {
   onStores?: () => void;
   /** Opens the page "Shopping plan"; unset (the price comparison is off, ADR 0020): no button. */
   onPlan?: () => void;
+  /** What shows the plan on the list (sort "by store", the plan line, the price sheet); unset while the price comparison is off (ADR 0020). The list reads only, it never fetches. */
+  plan?: ListPlanKit;
   /** The link to the page Cards (unset: no link). */
   onCards?: () => void;
   /** Opens the purchase history, the way to the receipts; it does not depend on the price comparison (unset: no chip). */
@@ -41,6 +50,32 @@ export function ShoppingPage(p: {
   const titles = p.titles?.();
   const view = useMemo(() => shoppingView(p.text, known, titles), [p.text, known, titles, language()]);
   const { filter, shown } = useRecipeFilter(view, p.ui);
+  // The plan is worked out only while the price comparison is on and the Stores note exists (src/ui/useListPlan.ts).
+  const open = useMemo(() => view.groups.flatMap((g) => g.rows), [view]);
+  const plan = useListPlan(p.plan, p.text, open);
+  const sort = effectiveSort(p.ui.sort, !!plan);
+  const byStore = useMemo(
+    () =>
+      plan && sort === "store"
+        ? groupByStore(
+            shown.groups.flatMap((g) => g.rows),
+            plan.view,
+            filter !== null,
+          )
+        : null,
+    [plan, sort, shown, filter],
+  );
+  const { rejected, undo, choose } = useChoice(p.plan?.onEdit);
+  const sheetRef = p.ui.sheet;
+  const sheetLine = useMemo(() => {
+    const st = plan?.view.stores.find((s) => s.name === sheetRef?.store);
+    const line = st?.lines.find((l) => l.key === sheetRef?.key);
+    return st && line ? { store: st.name, line } : null;
+  }, [plan, sheetRef]);
+  // A plan that is worked out again without the line (a choice was written, the list changed) takes the sheet with it.
+  useEffect(() => {
+    if (sheetRef && !sheetLine) p.ui.setSheet(null);
+  }, [sheetRef, sheetLine]);
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -65,9 +100,10 @@ export function ShoppingPage(p: {
         onBack={p.onBack}
       />
       {p.conflict}
+      {plan && p.onPlan && <PlanLine summary={plan.summary} onOpen={p.onPlan} />}
       {(p.onPlan || p.onStores || p.onCards || p.onReceipts) && (
         <div class="rz-ek-links">
-          {p.onPlan && (
+          {p.onPlan && !plan && (
             <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onPlan}>
               <Icon n="regler" large={15} /> {tr("shopPlanButton")}
             </button>
@@ -101,7 +137,12 @@ export function ShoppingPage(p: {
         onAsk={p.ui.setAsk}
         onRemove={edits.removeRecipe}
       />
+      {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
       <ShoppingList
+        sort={sort}
+        storeSort={!!plan}
+        byStore={byStore}
+        onPrice={(store, item) => p.ui.setSheet({ store, key: item.line.key })}
         view={shown}
         ui={p.ui}
         filter={filter}
@@ -111,6 +152,14 @@ export function ShoppingPage(p: {
         onRemove={edits.remove}
         onClear={edits.clearDone}
       />
+      {sheetLine && (
+        <PriceSheet
+          store={sheetLine.store}
+          line={sheetLine.line}
+          onChoice={choose}
+          onClose={() => p.ui.setSheet(null)}
+        />
+      )}
     </div>
   );
 }

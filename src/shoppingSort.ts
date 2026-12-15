@@ -1,9 +1,13 @@
-// How the open rows of the shopping list page are ordered (#247): by category (the default), A to Z or Z to A by the
-// name that is shown. View only: the note is not changed. Pure functions without Obsidian, tested in tests/shoppingSort.test.ts.
+// How the open rows of the shopping list page are ordered (#247): by category (the default), by store of the plan (#646, only where a plan can be
+// shown: src/shoppingByStore.ts), A to Z or Z to A by the name that is shown. View only: the note is not changed. Pure functions without Obsidian, tested in tests/shoppingSort.test.ts.
 import { groupByAisle } from "./aisles";
 
-export const SHOPPING_SORTS = ["aisle", "az", "za"] as const;
+export const SHOPPING_SORTS = ["aisle", "store", "az", "za"] as const;
 export type ShoppingSort = (typeof SHOPPING_SORTS)[number];
+
+/** The sort that is really used: "by store" needs a plan to show, without one the category view stands in (the choice stays remembered). */
+export const effectiveSort = (sort: ShoppingSort, planShown: boolean): ShoppingSort =>
+  sort === "store" && !planShown ? "aisle" : sort;
 
 /** The remembered choice: a known mode counts; anything else (nothing stored, the old on/off switch, a broken value) is the category view. */
 export function parseShoppingSort(value: unknown): ShoppingSort {
@@ -27,6 +31,6 @@ export function orderRows<T extends { name: string; unit?: string }>(
   sort: ShoppingSort,
   lang: string,
 ): T[] {
-  if (sort === "aisle") return groupByAisle(rows).flatMap((g) => g.rows);
+  if (sort === "aisle" || sort === "store") return groupByAisle(rows).flatMap((g) => g.rows);
   return sortByName(rows, sort === "za", lang);
 }

@@ -12,7 +12,7 @@
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
 // ?bons=1 opens the page "Receipts" (bons=pruefen|abweichung|ki|ohnedatum|original|penny|allgemein|preisbuch: the review of an invented bon; bons=bild: the vault picker gives a picture and the page offers the AI route; bons=keineki: the same without an AI; bons=folge: a run of five files, with a picture for the AI and a file that cannot be read; bons=folgebilder: five files with four pictures for "Read all", one of them fails; with ?kis=1|2|3 the box offers the choice of the AI, &kibild=nein|unsicher|keine for models that take no or maybe no pictures; see dev/previewReceipts.ts and dev/previewAiChoice.ts).
 // ?verlauf=1 opens the page "Purchase history" with a year of invented receipts (verlauf=leer|hinweise|lade|lesen|artikel: the view of one item is open, see dev/previewReceiptHistory.ts).
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az or sort=za for the sorted list; category is the default), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz|light: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az, sort=za or sort=store for the sorted list, "by store" with a plan to show; category is the default; with produkte=1 the plan buys from the fetched prices of Aldi), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz|light: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Suggest recipes" with the ideas (#249, #593).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { previewAiChoice, previewReceiptAi } from "./previewAiChoice";
@@ -47,7 +47,7 @@ import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
 import { previewMigration } from "./previewMigrate";
-import { routeStores } from "./previewRoute";
+import { productsStores, routeStores } from "./previewRoute";
 import { variantsPreview } from "./previewVariants";
 import { placeholderFetch } from "./previewMapTiles";
 import { lidlReadNote, marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
@@ -213,6 +213,7 @@ if (q.has("annahmen")) {
 if (q.has("unbekannt")) for (const [path, text] of texts) texts.set(path, text.replace(/^import_hash:.*\n/m, ""));
 // The shopping list note of the preview: the page changes it with the same function the plugin uses.
 let shopping = q.get("einkauf") === "leer" ? "" : english ? fixture.shoppingEn : fixture.shopping;
+// ?produkte=1: the Stores note holds Aldi Nord alone and the fetched-prices note of ?preise=1 is on (the list by store and the plan page show products and their choices).
 // ?einheiten=1: spoons, a cup, herbs and mixed packs on the example list (the page "Shopping plan" with preise=1).
 if (q.get("einheiten") === "1") shopping += unitsList(noteLang);
 // How the example recipes were added to the example list (amount per recipe, #68): recipes on the list get a record,
@@ -245,6 +246,8 @@ const storesNote = previewStores(
 // ?route=1 (with ?einkaufsplan=1): a place, stops with positions and hand prices, so the plan shows its route; with ?preise=1 the reference prices too.
 if (q.get("route") === "1") storesNote.set(routeStores(noteLang, todayIso()));
 // ?varianten=3|2|ohneweg|luecke|ersatz (with ?einkaufsplan=1): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"; light: the line "Light Feta" priced by a full-fat Feta), see dev/previewVariants.ts.
+// ?produkte=1 (with ?einkauf=1&sort=store and ?preise=1, or on the plan page): the plan buys from the fetched-prices note of Aldi alone, so its lines name products with "Not this product" and "Always this one".
+if (q.get("produkte") === "1") storesNote.set(productsStores(noteLang));
 const variantsDemo = variantsPreview(noteLang, todayIso(), q.get("varianten"));
 if (variantsDemo) {
   shopping = variantsDemo.shopping;
@@ -586,7 +589,7 @@ function renderPreview() {
       catalogs: {
         ...previewCatalogs(
           noteLang,
-          q.get("preise") === "1",
+          q.get("preise") === "1" || q.get("produkte") === "1",
           todayIso(),
           q.has("veraltet") ? 7 : 0,
           q.get("einheiten") === "1",

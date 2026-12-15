@@ -243,6 +243,7 @@ describe("an opened item", () => {
     cooking: false,
     recipe: false,
     ask: false,
+    priceSheet: false,
     details: false,
     planDialog: false,
     undo: false,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderRows, parseShoppingSort, sortByName } from "../src/shoppingSort";
+import { effectiveSort, orderRows, parseShoppingSort, sortByName } from "../src/shoppingSort";
 
 const rows = (...names: string[]) => names.map((name, i) => ({ name, i }));
 const names = (r: { name: string }[]) => r.map((x) => x.name);
@@ -57,10 +57,23 @@ describe("orderRows", () => {
 });
 
 describe("parseShoppingSort", () => {
-  it("knows the three modes", () => {
-    for (const m of ["aisle", "az", "za"]) expect(parseShoppingSort(m)).toBe(m);
+  it("knows the four modes", () => {
+    for (const m of ["aisle", "store", "az", "za"]) expect(parseShoppingSort(m)).toBe(m);
   });
   it("reads the old switch, nothing and broken values as category", () => {
     for (const v of [true, false, null, undefined, "", "yes", "AZ", 1, {}]) expect(parseShoppingSort(v)).toBe("aisle");
+  });
+});
+
+describe("effectiveSort", () => {
+  it("uses 'by store' only where a plan is shown, else the categories; the other modes are never changed", () => {
+    expect(effectiveSort("store", true)).toBe("store");
+    expect(effectiveSort("store", false)).toBe("aisle");
+    for (const m of ["aisle", "az", "za"] as const)
+      for (const shown of [true, false]) expect(effectiveSort(m, shown)).toBe(m);
+  });
+  it("orders the rows of the plan's sections by category", () => {
+    const r = rows("Milch", "Käse", "Gurke", "Apfel");
+    expect(names(orderRows(r, "store", "de"))).toEqual(names(orderRows(r, "aisle", "de")));
   });
 });

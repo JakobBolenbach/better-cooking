@@ -66,3 +66,18 @@ export function routeStores(lang: NoteLang, today: string): string {
     "",
   ].join("\n");
 }
+
+/** A Stores note with one chain, Aldi Nord, and no hand price: the plan buys from the fetched-prices note of ?preise=1, so its lines name products with the choices (?produkte=1). */
+export function productsStores(lang: NoteLang): string {
+  const t = lang === "de" ? DE : EN;
+  return [
+    t.title,
+    "",
+    t.branches,
+    "",
+    t.head,
+    "| --- | --- | --- | --- | --- | --- |",
+    `| Aldi Nord | Aldi | | | | ${lang === "de" ? "ja" : "yes"} |`,
+    "",
+  ].join("\n");
+}

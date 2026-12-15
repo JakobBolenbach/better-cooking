@@ -482,6 +482,8 @@ settings:
     .rz-ek-chip,
     .rz-ek-weg,
     .rz-ek-text,
+    .rz-ek-preis,
+    .rz-ek-planzeile,
     .rz-bon-lesen,
     .rz-ek-erledigt-knopf,
     .rz-plan-titel,
@@ -3707,9 +3709,87 @@ settings:
   margin: 0;
 }
 @media (hover: hover) {
-  .rz-root .rz-ek-text:hover {
+  .rz-root .rz-ek-text:hover,
+  .rz-root .rz-ek-preis:hover {
     --rz-bg: color-mix(in srgb, var(--k-tinte) 4%, transparent);
   }
+}
+/* The list by store (#646): the plan line at the top, a heading per store with its subtotal, and the price at the right of a row. */
+.rz-root .rz-ek-planzeile {
+  --rz-bg: var(--k-akzent-zart);
+  --rz-pad: 12px 14px;
+  background: var(--rz-bg);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 0 12px;
+  border-radius: var(--k-r-m);
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--k-tinte);
+  overflow-wrap: anywhere;
+}
+.rz-ek-planzeile > span {
+  flex: 1;
+  min-width: 0;
+}
+.rz-ek-laden-kopf {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+}
+.rz-root .rz-ek-laden-titel {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.rz-ek-laden-summe {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rz-ek-laden-hinweis {
+  margin: -4px 0 8px;
+  font-size: 13px;
+}
+.rz-root .rz-ek-preis {
+  --rz-bg: transparent;
+  --rz-pad: 8px 16px 8px 8px;
+  background: var(--rz-bg);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 44px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--k-tinte);
+  white-space: nowrap;
+}
+.rz-ek-preis small {
+  font-size: 12px;
+  color: var(--k-kraut-tinte);
+}
+.rz-ek-preis-drin {
+  flex: none;
+  align-self: center;
+  max-width: 9em;
+  padding: 0 16px 0 8px;
+  font-size: 12px;
+  text-align: right;
+}
+.rz-ek-zeile.erledigt .rz-ek-preis {
+  color: var(--k-leise);
+}
+.rz-preis-blatt .rz-sp-text {
+  gap: 2px;
 }
 
 /* ---------- Meal plan page (issue #65) ---------- */
