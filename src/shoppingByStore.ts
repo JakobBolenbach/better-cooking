@@ -73,7 +73,8 @@ export function lineTotals(view: PlanView, items: ReadonlySet<number>, loose = 0
     total: view.shown,
     priced: [...by.values()].filter(isKnownPrice).length,
     open: items.size + loose,
-    estimated: view.estimated > EPS,
+    // One definition of an estimate for the mark of a row and for the total: a guess from piece weights, spoons, a substitute or an unchecked match is "ca.".
+    estimated: view.estimated > EPS || [...new Set(by.values())].some(isEstimate),
   };
 }
 
@@ -145,7 +146,7 @@ function inAisleOrder(items: StoreItem[]): StoreItem[] {
   return groupByAisle(items.map((i) => i.row)).flatMap((g) => g.rows.flatMap((r) => byRow.get(r) ?? []));
 }
 
-/** What the plan line at the top says: the stores the rows are bought at, what these rows cost (the sum of the sections, not the plan page's total with travel) and how many open rows have a price. */
+/** What the plan line at the top says, over the plan the list keeps (the snapshot, #647): the stores of that plan, its total and how many of its items have a known price. It does not shrink while rows are checked off; the plan page plans the open items fresh, so the two agree as long as nothing has been checked off since the plan was made. */
 export interface PlanSummary {
   stores: string[];
   total: number;
@@ -155,13 +156,11 @@ export interface PlanSummary {
   estimated: boolean;
 }
 
-export function planSummary(all: ByStore): PlanSummary {
+export function planSummary(view: PlanView, itemCount: number): PlanSummary {
+  const all = new Set(Array.from({ length: itemCount }, (_, i) => i));
   return {
-    stores: all.sections.map((s) => s.store),
-    total: all.totals.total,
-    priced: all.totals.priced,
-    open: all.totals.open,
-    estimated: all.totals.estimated,
+    stores: view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name),
+    ...lineTotals(view, all),
   };
 }
 

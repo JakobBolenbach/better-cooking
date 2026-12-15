@@ -102,7 +102,7 @@ describe("groupByStore", () => {
     };
     const costly = planView(runPlan(input, req), input, req)!;
     const g = groupByStore(rowsOf(list), costly, list);
-    const s = planSummary(g);
+    const s = planSummary(costly, 3);
     // one number on both pages: the plan total, the one that ranks the variants (ADR 0016 rule 3)
     expect(s.total).toBe(costly.shown);
     const rows = g.sections.reduce((t, x) => t + x.sum, 0);
@@ -199,10 +199,17 @@ describe("planSummary, oldestSeen and isEstimate", () => {
   const v = plan(list);
   const g = groupByStore(rowsOf(list), v, list);
   it("names the stores of the sections, what their rows cost and how many open rows have a price", () => {
-    const s = planSummary(g);
+    const s = planSummary(v, 3);
     expect(s.stores).toEqual(g.sections.map((x) => x.store));
     expect(s.total).toBeCloseTo(2.18, 2);
     expect([s.priced, s.open]).toEqual([2, 3]);
+  });
+  it("says 'ca.' for any estimate the rows mark, an unchecked match too (one definition for the mark and the total)", () => {
+    const line = v.stores[0].lines[0];
+    const withLine = (l: typeof line): PlanView => ({ ...v, estimated: 0, stores: [{ ...v.stores[0], lines: [l] }] });
+    expect(planSummary(withLine(line), 3).estimated).toBe(false);
+    expect(planSummary(withLine({ ...line, unchecked: true }), 3).estimated).toBe(true);
+    expect(planSummary(withLine({ ...line, substitute: true }), 3).estimated).toBe(true);
   });
   it("gives the oldest day a price of the store was seen", () => {
     const lidl = g.sections.find((s) => s.store === "Lidl")!;

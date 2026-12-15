@@ -283,9 +283,11 @@ function offRouteNotes(view: PlanView): string[] {
 }
 
 /** The state warnings of the plan (stores without prices, a date that is not valid, a damaged note, a failed search), in one hint box under the recommendation (design guide: one hint box, at the top). A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
-export function StateNotes({ view, sourced }: { view: PlanView; sourced?: boolean }) {
+export function StateNotes({ view, sourced, named = [] }: { view: PlanView; sourced?: boolean; named?: string[] }) {
+  // Stores the fetch bar already names as without prices are not said twice.
+  const noPrices = view.noPrices.filter((n) => !named.includes(n));
   const lines = [
-    view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
+    noPrices.length ? tr("shopPlanNoPrices", { stores: noPrices.join(", ") }) : "",
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length && !sourced ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
     view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",

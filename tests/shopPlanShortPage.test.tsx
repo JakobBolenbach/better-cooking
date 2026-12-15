@@ -351,6 +351,15 @@ describe("state warnings", () => {
   });
 });
 
+describe("state warnings and the fetch bar", () => {
+  it("does not say twice that a store has no prices when the bar already names it", async () => {
+    mount({ stores: STORES.replace("\n## Prices", `${BRANCH}\n## Prices`) });
+    await flush();
+    expect(q(".rz-holen")?.textContent).toMatch(/Aldi/);
+    expect(q("[data-sp-state]")?.textContent ?? "").not.toMatch(/Aldi/);
+  });
+});
+
 describe("the estimate in the breakdown", () => {
   const view = (over: Partial<PlanView>): PlanView =>
     ({

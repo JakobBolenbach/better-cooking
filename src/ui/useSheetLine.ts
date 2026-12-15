@@ -11,14 +11,16 @@ export function useSheetLine(
   /** What the item numbers come from (the list's open lines, or the id of the plan the list keeps): when it changes the sheet is about another item. A plan that is worked out again from the same list (a price note written) keeps it. */
   key: string | number,
 ): { store: string; line: LineView } | null {
+  // The key is compared while drawing: with the items numbered anew the sheet shows nothing at once (no frame with another item), and the effect below closes it.
+  const numbered = useRef(key);
+  const current = numbered.current === key;
   const found = useMemo(() => {
-    const st = view?.stores.find((s) => s.name === ref?.store);
+    const st = current ? view?.stores.find((s) => s.name === ref?.store) : undefined;
     const line = st?.lines.find((l) => l.item === ref?.item);
     return st && line ? { store: st.name, line } : null;
-  }, [view, ref]);
-  const numbered = useRef(key);
+  }, [view, ref, current]);
   useEffect(() => {
-    if (numbered.current !== key && ref) set?.(null);
+    if (!current && ref) set?.(null);
     numbered.current = key;
   }, [key]);
   useEffect(() => {

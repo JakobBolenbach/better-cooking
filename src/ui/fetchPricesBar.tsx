@@ -38,6 +38,8 @@ export function FetchPricesBar(p: {
   openBack?: number;
   /** The user answered a notice (the device's answer about reference prices may have changed): the page reads it again. */
   onAnswer?: () => void;
+  /** The stores the bar names as without prices while it shows that line (the plan page then leaves them out of its own hint box); an empty list when the bar shows something else. */
+  onMissing?: (stores: string[]) => void;
 }) {
   const { api, visited } = p;
   const state = useFetchState(api);
@@ -64,6 +66,11 @@ export function FetchPricesBar(p: {
   );
   const notice = useNotice(api, p.stores, p.catalogs, visited);
   const large = useAskLarge(api, model, visited);
+  const shown = !state.running && !notice.open && model.withChain !== 0 && !(large.asking && model.large);
+  const named = shown ? model.missing.join("\n") : "";
+  useEffect(() => {
+    p.onMissing?.(named ? named.split("\n") : []);
+  }, [named]);
   useEffect(() => {
     if (!p.openBack) return;
     notice.back();
