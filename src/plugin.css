@@ -3207,6 +3207,10 @@ settings:
   flex-wrap: wrap;
   align-items: baseline;
 }
+.rz-da .rz-da-ki-zeile .rz-da-unten {
+  margin: 8px 12px 0 0;
+  font-size: 14px;
+}
 .rz-da .rz-da-ki-zeile .rz-da-sprung {
   margin: 8px 0 0;
 }

@@ -38,6 +38,8 @@ export const cookDe = {
   cookIdeasNone: "Die KI hat keine neuen Ideen geliefert. Versuch es noch einmal.",
   cookIdeasDone: "Deine KI hat {n} Ideen vorgeschlagen.",
   cookIdeasDoneOne: "Deine KI hat 1 Idee vorgeschlagen.",
+  cookIdeasBelow: "Deine KI hat {n} Ideen vorgeschlagen, sie stehen unter deinen Rezepten.",
+  cookIdeasBelowOne: "Deine KI hat 1 Idee vorgeschlagen, sie steht unter deinen Rezepten.",
   cookIdeasJump: "Zu den Ideen",
   cookIdeasWriteNoteChosen: "„Als Rezept speichern“: {name} schreibt das Rezept.",
   cookIdeasWriteNote: "„Als Rezept speichern“: Deine KI schreibt das Rezept.",

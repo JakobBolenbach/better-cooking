@@ -255,7 +255,9 @@ describe("ideas from your AI", () => {
     const jump = g.root.querySelector<HTMLButtonElement>(".rz-da-sprung")!;
     expect(jump.textContent).toBe("Go to the ideas");
     expect(jump.closest("[role=status]")).toBeNull();
-    expect(jump.previousElementSibling?.getAttribute("role")).toBe("status");
+    const below = jump.previousElementSibling as HTMLElement;
+    expect(below.textContent).toBe("Your AI suggested 3 ideas, they are below your recipes.");
+    expect(below.closest("[role=status]")).toBeNull();
     await act(() => jump.click());
     expect(document.activeElement?.id).toBe("rz-da-ideen-titel");
   });
