@@ -120,7 +120,7 @@ export function CookPage(p: {
         </p>
       )}
       {p.ideas && ai.ideas.length > 0 && shown.length > 0 && (
-        <div class="rz-da-ideen-hinweis">
+        <div class="rz-da-ki-ideen">
           <span class="rz-leise">
             {tr(ai.ideas.length === 1 ? "cookIdeasBelowOne" : "cookIdeasBelow", { n: ai.ideas.length })}
           </span>

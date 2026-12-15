@@ -9,7 +9,7 @@ export const cookEn: Record<keyof typeof cookDe, string> = {
   cookPlaceholder: "e.g. I still have some tomatoes, half a pack of spaghetti and cream",
   cookBasics: "Salt, pepper, water and oil are taken as there. Without AI everything stays on this device.",
   cookNone: "None of your recipes uses any of it. Check the spelling, or use the name your recipes use.",
-  cookFoundOne: "1 of your recipes fits",
+  cookFoundOne: "One of your recipes fits",
   cookFoundMany: "{n} of your recipes fit",
   cookFoundMore: "{n} of your recipes fit, here are the first {shown}",
   cookHave: "{have} of {need} ingredients there",

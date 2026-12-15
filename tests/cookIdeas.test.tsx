@@ -251,7 +251,7 @@ describe("ideas from your AI", () => {
     await mount({}, [withCream]);
     await type("cream");
     expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
-    expect(g.root.querySelector(".rz-da-ideen-hinweis")).toBeNull();
+    expect(g.root.querySelector(".rz-da-ki-ideen")).toBeNull();
     await g.click("Suggest recipes");
     const jump = g.root.querySelector<HTMLButtonElement>(".rz-da-sprung")!;
     expect(jump.textContent).toBe("Go to the ideas");
@@ -260,7 +260,6 @@ describe("ideas from your AI", () => {
     expect(below.textContent).toBe("3 ideas from your AI are below your recipes.");
     expect(below.closest("[role=status]")).toBeNull();
     // The link belongs to the AI part: it comes before the count of the own recipes, not right after it.
-    expect(jump.parentElement!.previousElementSibling).not.toBe(g.root.querySelector(".rz-da-zahl"));
     expect(
       jump.compareDocumentPosition(g.root.querySelector(".rz-da-zahl")!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -275,7 +274,7 @@ describe("ideas from your AI", () => {
     await mount({ suggest }, [withCream]);
     await type("cream");
     await g.click("Suggest recipes");
-    const sentence = () => g.root.querySelector(".rz-da-ideen-hinweis span")!.textContent;
+    const sentence = () => g.root.querySelector(".rz-da-ki-ideen span")!.textContent;
     expect(sentence()).toBe("One idea from your AI is below your recipes.");
     await g.click("More suggestions");
     expect(sentence()).toBe("3 ideas from your AI are below your recipes.");
@@ -285,12 +284,12 @@ describe("ideas from your AI", () => {
     await type("cream");
     await g.click("Suggest recipes");
     await type("cream and onion");
-    expect(g.root.querySelector(".rz-da-ideen-hinweis span")!.textContent).toBe(
+    expect(g.root.querySelector(".rz-da-ki-ideen span")!.textContent).toBe(
       "3 ideas from your AI are below your recipes.",
     );
     expect(g.root.querySelector(".rz-da-sprung")).not.toBeNull();
     await type("");
-    expect(g.root.querySelector(".rz-da-ideen-hinweis")).toBeNull();
+    expect(g.root.querySelector(".rz-da-ki-ideen")).toBeNull();
   });
   it("has no link when no recipe fits, as it would only repeat the heading right below", async () => {
     await mount({ suggest: async () => ({ ok: true, items: ["zzzz"], ideas: [idea("One")] }) }, [withCream]);
@@ -298,7 +297,7 @@ describe("ideas from your AI", () => {
     await g.click("Suggest recipes");
     expect(g.root.querySelector(".rz-da-liste .rz-da-karte:not(.rz-da-idee)")).toBeNull();
     expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
-    expect(g.root.querySelector(".rz-da-ideen-hinweis")).toBeNull();
+    expect(g.root.querySelector(".rz-da-ki-ideen")).toBeNull();
     expect(g.root.querySelector("#rz-da-ideen-titel")).not.toBeNull();
   });
   describe("the question about the cost of pictures (ADR 0013)", () => {

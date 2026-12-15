@@ -3203,7 +3203,7 @@ settings:
   flex-basis: 100%;
 }
 /* The sentence on the AI ideas and the jump to them: part of the AI block, quiet, below the status line. */
-.rz-da .rz-da-ideen-hinweis {
+.rz-da .rz-da-ki-ideen {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
