@@ -182,6 +182,28 @@ describe("the postcode of the place (#645)", () => {
   });
 });
 
+describe("the town of the place (#645)", () => {
+  it("is read and written like the other fields, both languages, and removed with null", () => {
+    expect(readPlace({ "ort-stadt": "Köln" }).town).toBe("Köln");
+    expect(readPlace({ "place-town": "Hamm" }).town).toBe("Hamm");
+    const fm: Record<string, unknown> = {};
+    expect(applyPlace(fm, "de", { town: "Köln" })).toBeUndefined();
+    expect(fm).toEqual({ "ort-stadt": "Köln" });
+    applyPlace(fm, "de", { town: null });
+    expect(fm).toEqual({});
+    expect([PLACE_KEYS.en.town, PLACE_KEYS.de.town]).toEqual(["place-town", "ort-stadt"]);
+  });
+  it("is one plain name: a street, a postcode or a list of parts is not used, reported, and not written", () => {
+    for (const bad of ["Hauptstr. 1", "50667 Köln", "Köln, NRW", 5, ["Köln"]]) {
+      expect(readPlace({ "ort-stadt": bad }).town).toBeUndefined();
+      expect(readPlace({ "ort-stadt": bad }).invalid).toEqual(["town"]);
+    }
+    const fm: Record<string, unknown> = {};
+    expect(applyPlace(fm, "en", { town: "Hauptstr. 1" })).toBe("town");
+    expect(fm).toEqual({});
+  });
+});
+
 describe("frontMatterOf (the fallback reader)", () => {
   const read = (...fm: string[]) => frontMatterOf(["---", ...fm, "---", "# Stores"]);
   it("reads single quotes, with '' as one apostrophe", () => {

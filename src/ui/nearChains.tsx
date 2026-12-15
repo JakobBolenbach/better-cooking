@@ -32,7 +32,11 @@ function OwnNote(p: { id: string; asking: boolean; near: Near }) {
     <div class="rz-near-kette-info" data-own-note={p.id}>
       <div class="rz-hinweis" data-own-info={p.id}>
         <p>{tr(key)}</p>
-        <p data-own-sent={p.id}>{tr(OWN_SENT[p.id as keyof typeof OWN_SENT]!)}</p>
+        {OWN_SENT[p.id as keyof typeof OWN_SENT]!.map((k) => (
+          <p key={k} data-own-sent={p.id}>
+            {tr(k)}
+          </p>
+        ))}
       </div>
       <div class="rz-la-knoepfe">
         <button

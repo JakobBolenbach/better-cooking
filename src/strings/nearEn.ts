@@ -51,6 +51,10 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
     "REWE and EDEKA have no list of their markets. When one of them is ticked, the search asks its market search with your postcode and your IP address, for EDEKA without a postcode with the name of your place, one request per chain and search.",
   nearOwnSentRewe:
     "When you search, your postcode and your IP address go to www.rewe.de, one request per search, only while REWE is ticked.",
+  nearOwnPricesRewe:
+    "Markets found are used by the price fetch, the automatic one too: then the number of the market and the name of every ingredient of your list go to www.rewe.de.",
+  nearOwnPricesEdeka:
+    "Markets found are used by the price fetch, the automatic one too: then it reads the offer page of the market by its number from www.edeka.de.",
   nearOwnSentEdeka:
     "When you search, your postcode (without one, the name of your place) and your IP address go to www.edeka.de, one request per search, only while EDEKA is ticked.",
   nearNoticeSize:

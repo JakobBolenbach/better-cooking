@@ -1379,7 +1379,7 @@ settings:
 .rz-karte-text {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 14px 14px;
 }
 .rz-karte-titel {

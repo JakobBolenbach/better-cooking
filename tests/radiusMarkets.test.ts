@@ -76,16 +76,17 @@ describe("the query of a market search", () => {
     expect(zipOfPlace({ text: "Hauptstr. 1 50667 Köln" })).toBe("50667");
   });
   it("EDEKA without a postcode is asked with the town only: no street, no place of interest, no state", () => {
-    expect(townOfPlace("Hamm, Nordrhein-Westfalen")).toBe("Hamm");
-    expect(townOfPlace("Hauptstr. 1, Köln, Nordrhein-Westfalen")).toBeUndefined();
-    expect(townOfPlace("Dom, Domplatz 1, 50667 Köln, Nordrhein-Westfalen")).toBe("Köln");
+    // The town saved with the place wins; a text is used only when it is one plain name (older notes).
+    expect(marketQuery({ id: "edeka" }, { text: "Dom, Domplatz 1, Köln", town: "Köln" })).toEqual({ town: "Köln" });
     expect(townOfPlace("Köln")).toBe("Köln");
+    expect(townOfPlace("Hamm, Nordrhein-Westfalen")).toBeUndefined();
+    expect(townOfPlace("Hauptbahnhof, Bahnhofsplatz 1, Köln")).toBeUndefined();
     expect(townOfPlace("Hauptstr. 1")).toBeUndefined();
     expect(townOfPlace("")).toBeUndefined();
-    expect(marketQuery({ id: "edeka" }, { text: "Hamm, Nordrhein-Westfalen" })).toEqual({ town: "Hamm" });
-    expect(marketQuery({ id: "edeka" }, { text: "Hauptstr. 1" })).toBeUndefined();
+    expect(marketQuery({ id: "edeka" }, { text: "Hauptstr. 1, Köln" })).toBeUndefined();
+    expect(marketQuery({ id: "edeka" }, { text: "Dom, Köln" })).toBeUndefined();
   });
-  it("REWE needs the postcode, EDEKA takes the town of the place text without it", () => {
+  it("REWE needs the postcode, EDEKA takes the saved town, else a plain place text", () => {
     expect(marketQuery({ id: "rewe" }, ZIP)).toEqual({ zip: "50667" });
     expect(marketQuery({ id: "edeka" }, ZIP)).toEqual({ zip: "50667" });
     expect(marketQuery({ id: "rewe" }, { text: "Köln" })).toBeUndefined();

@@ -52,7 +52,7 @@ describe("place", () => {
     expect(calls.setPlace).toEqual([]);
     await click("[data-candidate]");
     expect(calls.setPlace).toEqual([
-      { text: "50667 Köln, Nordrhein-Westfalen", coords: { lat: 50.94, lng: 6.96 }, postcode: "50667" },
+      { text: "50667 Köln, Nordrhein-Westfalen", coords: { lat: 50.94, lng: 6.96 }, postcode: "50667", town: null },
     ]);
     expect(g.root.textContent).toContain("Your place: 50667 Köln, Nordrhein-Westfalen");
     expect(g.root.querySelector("[data-needs-input]")).toBeNull();

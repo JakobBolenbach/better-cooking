@@ -40,7 +40,7 @@ async function scrollToEdeka({ page, shot, view }) {
   for (const id of ["rewe", "edeka"]) {
     const tick = page.locator(`${view} [data-tick="${id}"]`);
     await tick.scrollIntoViewIfNeeded({ timeout: 5000 });
-    // The fixture's Stores note has a row of REWE: that chain starts ticked and needs no confirmation; EDEKA asks.
+    // Both chains start unticked on a new device, whatever rows the note has, and ask; a tick that already holds (kept by the device) is only photographed.
     const asks = !(await tick.isChecked());
     if (asks) {
       await tick.click();

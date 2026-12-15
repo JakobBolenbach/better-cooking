@@ -9,8 +9,11 @@ import type { Key } from "./i18n";
 
 /** The chains whose tick needs the confirmation, with the key of their note. */
 export const OWN_NOTES: Readonly<Partial<Record<ChainId, Key>>> = { edeka: "edekaInfo", rewe: "reweInfo" };
-/** What the search sends to the chain, said at the moment of the tick (the consent covers it). */
-export const OWN_SENT: Readonly<Partial<Record<ChainId, Key>>> = { edeka: "nearOwnSentEdeka", rewe: "nearOwnSentRewe" };
+/** What the search sends to the chain and what the price fetch then does with the markets found, said at the moment of the tick (the consent covers it). */
+export const OWN_SENT: Readonly<Partial<Record<ChainId, readonly Key[]>>> = {
+  edeka: ["nearOwnSentEdeka", "nearOwnPricesEdeka"],
+  rewe: ["nearOwnSentRewe", "nearOwnPricesRewe"],
+};
 
 /** What this device remembers: per chain with a note, whether it is ticked; a chain that is not a key was never confirmed here. */
 export type OwnState = Partial<Record<ChainId, boolean>>;

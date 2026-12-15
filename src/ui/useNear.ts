@@ -4,7 +4,7 @@
 // device. Part of the UI from src/ui/nearBlock.tsx (Preact).
 import { useRef, useState } from "preact/hooks";
 import type { ChainId } from "../chains/types";
-import type { GeoCandidate } from "../geocode";
+import { townOfCandidate, type GeoCandidate } from "../geocode";
 import type { Key } from "../i18n";
 import type { NearApi } from "../nearApi";
 import { holdsWithoutAsking, needsConfirm, startTicked } from "../nearOwn";
@@ -56,6 +56,7 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
       text: c.label,
       coords: { lat: c.lat, lng: c.lng },
       postcode: zip ?? null,
+      town: townOfCandidate(c) ?? null,
     });
     if (!r.written) return setSays({ key: "nearPlaceSaveFailed" });
     setCandidates([]);
@@ -107,6 +108,7 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onSta
           chains: ticked,
           place: {
             ...(place.postcode ? { postcode: place.postcode } : {}),
+            ...(place.town ? { town: place.town } : {}),
             ...(place.text ? { text: place.text } : {}),
           },
         },

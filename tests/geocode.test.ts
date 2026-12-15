@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { FetchFailure } from "../src/chains/types";
 import {
+  townOfCandidate,
   MAX_FEATURES,
   type PinCheck,
   geocode,
@@ -233,5 +234,19 @@ describe("postcodeCentroid (the offline fallback)", () => {
     expect(postcodeCentroid("50668", [m("50667", 50.9, 6.9)])).toBeUndefined();
     expect(postcodeCentroid("50667", [m("50667")])).toBeUndefined();
     expect(postcodeCentroid("50667", [])).toBeUndefined();
+  });
+});
+
+describe("townOfCandidate (#645)", () => {
+  const c = (over: Partial<Parameters<typeof townOfCandidate>[0]>) => ({ label: "x", kind: "other" as const, ...over });
+  it("takes the city of a hit, or the name of a town or village; never a street, a place of interest or an address without a city", () => {
+    expect(townOfCandidate(c({ city: "Köln", kind: "postcode", label: "50667 Köln" }))).toBe("Köln");
+    expect(townOfCandidate(c({ kind: "place", label: "Hamm, Nordrhein-Westfalen" }))).toBe("Hamm");
+    expect(
+      townOfCandidate(c({ kind: "other", label: "Hauptbahnhof, Bahnhofsplatz, Nordrhein-Westfalen" })),
+    ).toBeUndefined();
+    expect(townOfCandidate(c({ kind: "address", label: "Hauptstr. 1, 50667 Köln" }))).toBeUndefined();
+    expect(townOfCandidate(c({ kind: "place", label: "50667" }))).toBeUndefined();
+    expect(townOfCandidate(c({ city: "Köln, Süd", kind: "other" }))).toBeUndefined();
   });
 });

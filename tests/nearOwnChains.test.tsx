@@ -49,13 +49,21 @@ describe("ticks of REWE and EDEKA", () => {
     await mount(ZIP_PLACE);
     await click('[data-tick="rewe"]');
     expect(tick("rewe").checked).toBe(false);
-    const sent = g.root.querySelector('[data-own-sent="rewe"]')!.textContent;
+    const all = [...g.root.querySelectorAll('[data-own-sent="rewe"]')].map((x) => x.textContent ?? "");
+    expect(all).toHaveLength(2);
+    // The price fetch uses the markets found, also the automatic one: said before the tick holds.
+    expect(all[1]).toContain("price fetch");
+    expect(all[1]).toContain("name of every ingredient");
+    const sent = all[0];
     expect(sent).toContain("www.rewe.de");
     expect(sent).toContain("postcode");
     expect(sent).toContain("IP address");
     await click('[data-tick="edeka"]');
     expect(g.root.querySelector('[data-own-sent="rewe"]')).toBeNull();
-    expect(g.root.querySelector('[data-own-sent="edeka"]')!.textContent).toContain("www.edeka.de");
+    const edeka = [...g.root.querySelectorAll('[data-own-sent="edeka"]')].map((x) => x.textContent ?? "");
+    expect(edeka).toHaveLength(2);
+    expect(edeka.join(" ")).toContain("offer page of the market by its number");
+    expect(edeka.join(" ")).toContain("www.edeka.de");
   });
   it("the search button waits while a confirmation is open, and sends nothing", async () => {
     st.confirmed = true;
@@ -162,6 +170,7 @@ describe("the postcode of the place", () => {
       text: "Hamm, Nordrhein-Westfalen",
       coords: { lat: 51.68, lng: 7.82 },
       postcode: null,
+      town: "Hamm",
     });
     await lookup("59063 Hamm");
     await click("[data-candidate]");

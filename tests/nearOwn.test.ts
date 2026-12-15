@@ -29,14 +29,15 @@ describe("a tick on a chain with a note", () => {
     expect([needsConfirm("rewe"), needsConfirm("edeka"), needsConfirm("lidl")]).toEqual([true, true, false]);
   });
   it("has a note and a line on what is sent, in both languages, without a dash as separator", () => {
-    for (const key of [...Object.values(OWN_NOTES), ...Object.values(OWN_SENT)])
+    for (const key of [...Object.values(OWN_NOTES), ...Object.values(OWN_SENT).flat()])
       for (const lang of ["de", "en"] as const) {
         const t = trIn(lang, key, {});
         expect(t).not.toBe(key);
         expect(t).not.toMatch(/[–—]/);
       }
-    expect(trIn("en", OWN_SENT.rewe!)).toContain("www.rewe.de");
-    expect(trIn("de", OWN_SENT.edeka!)).toContain("www.edeka.de");
+    for (const k of OWN_SENT.rewe!) expect(trIn("en", k)).toContain("www.rewe.de");
+    for (const k of OWN_SENT.edeka!) expect(trIn("de", k)).toContain("www.edeka.de");
+    expect(OWN_SENT.rewe!.length).toBeLessThanOrEqual(2);
   });
 });
 

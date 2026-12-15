@@ -49,6 +49,10 @@ export const nearDe = {
     "REWE und EDEKA haben keine Liste ihrer Märkte. Ist eine der beiden angekreuzt, fragt die Suche deren Marktsuche mit deiner PLZ und deiner IP-Adresse, bei EDEKA ohne PLZ mit dem Namen deines Ortes, eine Anfrage je Kette und Suche.",
   nearOwnSentRewe:
     "Beim Suchen gehen deine PLZ und deine IP-Adresse an www.rewe.de, eine Anfrage je Suche, nur solange REWE angekreuzt ist.",
+  nearOwnPricesRewe:
+    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: dann gehen die Nummer des Marktes und der Name jeder Zutat deiner Liste an www.rewe.de.",
+  nearOwnPricesEdeka:
+    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: dann liest er die Angebotsseite des Marktes anhand seiner Nummer von www.edeka.de.",
   nearOwnSentEdeka:
     "Beim Suchen gehen deine PLZ (ohne PLZ der Name deines Ortes) und deine IP-Adresse an www.edeka.de, eine Anfrage je Suche, nur solange EDEKA angekreuzt ist.",
   nearNoticeSize:

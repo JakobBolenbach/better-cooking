@@ -11,6 +11,8 @@ import type { ChainRead } from "./radiusSearch";
 /** What the search knows of the place for these chains: the postcode as saved with the place, and the place text. */
 export interface PlaceQuery {
   postcode?: string;
+  /** The town saved with the place (the lookup's city). */
+  town?: string;
   text?: string;
 }
 
@@ -19,19 +21,17 @@ export const zipOfPlace = (place: PlaceQuery): string | undefined =>
   postcodeOf(place.text) ?? (place.postcode && /^\d{5}$/.test(place.postcode) ? place.postcode : undefined);
 
 /**
- * The town of a place text, for EDEKA without a postcode: the town after a postcode ("Hauptstr. 1, 50667 Köln" gives "Köln"), else the first part before a comma when it has no
- * digit ("Hamm, Nordrhein-Westfalen" gives "Hamm"). Never the whole text: no street, no place of interest and no state is sent. undefined when there is none.
+ * The town for EDEKA without a postcode, from an older note that saved none: the place text only when it is one plain name ("Köln"), so no street, no place of interest and no state
+ * is ever sent. A text with a digit or a comma gives none; the town saved with the place (`PlaceQuery.town`) is taken first.
  */
 export function townOfPlace(text: string | undefined): string | undefined {
-  const parts = (text ?? "").split(",").map((x) => x.trim());
-  const after = parts.map((x) => /^\d{5}\s+(.+)$/.exec(x)?.[1]).find(Boolean);
-  const town = after ?? (parts[0] && !/\d/.test(parts[0]) ? parts[0] : undefined);
-  return town?.replace(/\s+/g, " ").slice(0, 60) || undefined;
+  const t = (text ?? "").replace(/\s+/g, " ").trim();
+  return t && t.length <= 60 && !/[\d,]/.test(t) ? t : undefined;
 }
 
 /**
  * The query a chain's market search takes for the place, or undefined when it cannot be asked: REWE takes only a five digit postcode; EDEKA a postcode, else the place text
- * (its town only, `townOfPlace`).
+ * (the town saved with the place, else a plain place text: `townOfPlace`).
  */
 export function marketQuery(
   chain: Pick<ChainSource, "id">,
@@ -40,7 +40,7 @@ export function marketQuery(
   const zip = zipOfPlace(place);
   if (zip) return { zip };
   if (chain.id === "rewe") return undefined;
-  const town = townOfPlace(place.text);
+  const town = place.town ?? townOfPlace(place.text);
   return town ? { town } : undefined;
 }
 
