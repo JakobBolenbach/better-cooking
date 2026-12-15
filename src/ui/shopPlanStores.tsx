@@ -31,6 +31,7 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
           type="button"
           class="rz-sp-reihe"
           data-sp-row
+          data-parts={line.parts ? "" : undefined}
           aria-label={tr("listPriceDetails", { item: line.title, price: text })}
           onClick={() => onOpen(store, item)}
         >

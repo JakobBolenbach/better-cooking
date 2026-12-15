@@ -111,7 +111,13 @@ describe("groupByStore", () => {
   });
 
   it("gives an empty list nothing", () => {
-    expect(group([], v, rowItems(listItems("")))).toEqual({ sections: [], unpriced: [], priced: 0, open: 0 });
+    expect(group([], v, rowItems(listItems("")))).toEqual({
+      sections: [],
+      unpriced: [],
+      priced: 0,
+      open: 0,
+      totals: { total: 0, priced: 0, open: 0, estimated: false },
+    });
   });
 
   it("matches robustly: several rows of one item share its line, the first carries the price", () => {
@@ -121,7 +127,8 @@ describe("groupByStore", () => {
     expect(milk.map((i) => i.included)).toEqual([false, true]);
     expect(milk[0].line).toBe(milk[1].line);
     expect(g.unpriced).toEqual([]);
-    expect([g.priced, g.open]).toEqual([3, 3]);
+    // three rows, two items: one item counts once however many rows it is (the plan page counts items too)
+    expect([g.priced, g.open]).toEqual([2, 2]);
   });
 
   it("matches a row the plan merged under another name (parts of eggs)", () => {

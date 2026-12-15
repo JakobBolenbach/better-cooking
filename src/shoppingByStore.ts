@@ -28,9 +28,11 @@ export interface ByStore {
   sections: StoreGroup[];
   /** The rows no store of the plan prices, in the order of the list. */
   unpriced: ShoppingRow[];
-  /** Rows with a price and the rows that count (water of a recipe, which the plan leaves out on purpose, is neither listed nor counted), for "4 of 12 with price". */
+  /** Items with a price and the items that count (water of a recipe, which the plan leaves out on purpose, is neither listed nor counted), for "4 of 12 items"; one item counts once however many rows it is. */
   priced: number;
   open: number;
+  /** What the plan line says: the same function as the plan page's top total (`lineTotals`). */
+  totals: LineTotals;
 }
 
 /** The price is an estimate (a guess from piece weights, spoons and the like, or a substitute product): shown as "ca.". */
@@ -44,6 +46,32 @@ export const isEstimate = (l: LineView): boolean =>
     l.unchecked ||
     l.parts?.some((p) => p.substitute)
   );
+
+/** A price that is known: a substitute product's price is a guess and does not count as a known price (ADR 0016, A2), the same rule as "Prices known for n of m items". */
+export const isKnownPrice = (l: LineView): boolean =>
+  !(l.substitute || (l.parts && l.parts.length > 0 && l.parts.every((p) => p.substitute)));
+
+/** What a plan costs for some items, in one definition for the list's plan line and the top of the plan page: the sum of the lines of these items (each line once), how many of the items have a known price, how many items there are, and whether an estimate is in the sum. */
+export interface LineTotals {
+  total: number;
+  priced: number;
+  open: number;
+  estimated: boolean;
+}
+
+/** `items` are the planner's item numbers that count (the plan page: all of them; the list: those of the open rows shown); `loose` are rows of the list whose item the plan does not know (each is an item that is open and unpriced). */
+export function lineTotals(view: PlanView, items: ReadonlySet<number>, loose = 0): LineTotals {
+  const by = new Map<number, LineView>();
+  for (const st of view.stores)
+    if (!st.nothingToBuy) for (const l of st.lines) if (l.item !== undefined && items.has(l.item)) by.set(l.item, l);
+  const lines = new Set(by.values());
+  return {
+    total: cents([...lines].reduce((t, l) => t + l.price, 0)),
+    priced: [...by.values()].filter(isKnownPrice).length,
+    open: items.size + loose,
+    estimated: [...lines].some(isEstimate),
+  };
+}
 
 /** Which item each open line went into, by the line as written: a line written twice has its items in order. */
 export type RowItems = ReadonlyMap<string, readonly (number | null | undefined)[]>;
@@ -79,20 +107,20 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
   const seen = new Set<number>();
   const placed = new Map<string, StoreItem[]>();
   const unpriced: ShoppingRow[] = [];
-  let priced = 0;
-  let open = 0;
+  const openItems = new Set<number>();
+  let loose = 0;
   for (const row of rows) {
     const n = taken.get(row.raw) ?? 0;
     taken.set(row.raw, n + 1);
     const item = items.get(row.raw)?.[n];
     if (item === null) continue;
-    open++;
+    if (item === undefined) loose++;
+    else openItems.add(item);
     const slot = item === undefined ? undefined : slots.get(item);
     if (item === undefined || !slot) {
       unpriced.push(row);
       continue;
     }
-    priced++;
     const included = seen.has(item);
     seen.add(item);
     placed.set(slot.store, [...(placed.get(slot.store) ?? []), { row, line: slot.line, included }]);
@@ -103,7 +131,8 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
     const sum = [...new Set(list.map((i) => i.line))].reduce((t, l) => t + l.price, 0);
     return [{ store: st.name, sum: cents(sum), items: inAisleOrder(list) }];
   });
-  return { sections, unpriced, priced, open };
+  const totals = lineTotals(view, openItems, loose);
+  return { sections, unpriced, priced: totals.priced, open: totals.open, totals };
 }
 
 /** The rows of one store in the order of the walk through it; the rows keep their object, so the order of the rest of the list is not touched. */
@@ -125,10 +154,10 @@ export interface PlanSummary {
 export function planSummary(all: ByStore): PlanSummary {
   return {
     stores: all.sections.map((s) => s.store),
-    total: cents(all.sections.reduce((t, s) => t + s.sum, 0)),
-    priced: all.priced,
-    open: all.open,
-    estimated: all.sections.some((s) => s.items.some((i) => !i.included && isEstimate(i.line))),
+    total: all.totals.total,
+    priced: all.totals.priced,
+    open: all.totals.open,
+    estimated: all.totals.estimated,
   };
 }
 

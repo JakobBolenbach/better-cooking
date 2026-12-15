@@ -146,6 +146,8 @@ export interface PlanView {
   /** What was searched per chain and the hint for reference prices, once above "Not in this plan"; only when an item has no price anywhere. */
   sources?: SourcesView;
   hints: HintView[];
+  /** What the search tried (#647): the number of store counts it made a plan for (fewer than `maxStores` means there are no more stores to add), the user's limit and the minimum saving per extra store, so the page can say why there is nothing to compare. */
+  search: { counts: number; maxStores: number; minSaving: number };
   /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
   variants: VariantView[];
   leftOut: string[];
@@ -388,6 +390,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, prices)),
     variants,
+    search: { counts: result.byStoreCount.length, maxStores: s.maxStores, minSaving: s.minSaving },
     leftOut: result.leftOut,
     noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),

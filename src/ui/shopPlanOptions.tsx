@@ -44,7 +44,6 @@ function Controls(p: {
               {s.name}
             </label>
           ))}
-          {p.chosen.length === 0 && <p class="rz-leise">{tr("shopPlanPickNone")}</p>}
         </fieldset>
       )}
     </div>
@@ -64,13 +63,10 @@ export function PlanOptions(p: {
   startOpen?: boolean;
 }) {
   const { variants, onPick, startOpen, ...controls } = p;
+  // "Other options" are the variants; with none to choose the disclosure is for the stores.
+  const label = tr(variants.length > 1 ? "shopOptions" : "shopOptionsStores");
   return (
-    <Disclosure
-      class="rz-sp-optionen"
-      closedLabel={tr("shopOptions")}
-      openLabel={tr("shopOptions")}
-      startOpen={startOpen}
-    >
+    <Disclosure class="rz-sp-optionen" closedLabel={label} openLabel={label} startOpen={startOpen}>
       <Controls {...controls} />
       <PlanVariants variants={variants} onPick={onPick} />
     </Disclosure>

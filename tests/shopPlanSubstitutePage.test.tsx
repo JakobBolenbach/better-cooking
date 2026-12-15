@@ -7,6 +7,8 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
+import { SubPage } from "../src/ui/subPages";
+import { useShoppingUi } from "../src/ui/shoppingUi";
 import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
 import type { PriceCatalog } from "../src/priceCatalog";
@@ -93,7 +95,7 @@ describe("a substitute in a store the selected variant does not use", () => {
     expect(missing).toContain("Magerquark: substitute at Globus ≈ €1.50, estimated");
     expect(missing).not.toContain("no price yet");
     // the number of the button is the one in the big line, the 1,50 is the estimate named once, there is no hint about missing prices
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€3.00 for 1 of 2 items");
     expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without 1 item");
     expect(q("[data-reference]")).toBeNull();
   });
@@ -101,7 +103,7 @@ describe("a substitute in a store the selected variant does not use", () => {
     mount({ globus: note("globus", "Globus", 1.5), "aldi-nord": note("aldi-nord", "Aldi Nord", 2) });
     expect(q(".rz-sp-fehlt")?.textContent).toContain("substitute at Globus ≈ €1.50, estimated");
     expect(q("[data-reference]")).toBeNull();
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€3.00 for 1 of 2 items");
     expect(g.root.textContent).not.toContain("2.00");
   });
 });
@@ -119,20 +121,19 @@ describe("the parts of the total add up, with an estimate bought or only counted
   const lines = () => [...g.root.querySelectorAll(".rz-sp-aufschluss li")].map((li) => li.textContent);
   it("each 'of which estimated' sits under the line it is a part of: the estimate bought is under the bought items, the one only counted under the unknown price", async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€3.00 for 1 of 2 items");
     // 3,00 bought + 1,50 at a price not known = 4,50; the 1,50 estimate is part of the unknown price
-    expect(lines()).toEqual(["Bought items €3.00", "price unknown €1.50", "of which estimated €1.50", "Total €4.50"]);
+    expect(lines()).toEqual(["Items in the plan €3.00", "Price unknown €1.50", "Plan total €4.50"]);
     void act(() => render(null, g.root));
     mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
     // Globus buys salt 0,10 and the substitute 1,50; the butter it has no price for counts at Penny's 3,00. Before, "of which estimated" said 4,50 under "price unknown 3,00":
     // the substitute (1,50) is inside the bought items 1,60, the butter (3,00) is the whole unknown price
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.60, /);
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("approx. €1.60 for 1 of 3 items");
     expect(lines()).toEqual([
-      "Bought items €1.60",
+      "Items in the plan €1.60",
       "of which estimated €1.50",
-      "price unknown €3.00",
-      "of which estimated €3.00",
-      "Total €4.60",
+      "Price unknown €3.00",
+      "Plan total €4.60",
     ]);
   });
 });
@@ -142,9 +143,9 @@ describe("a substitute that the plan itself buys", () => {
     mount({ globus: note("globus", "Globus", 1.5) });
     expect(buttons()).toHaveLength(0);
     expect(g.root.textContent).not.toContain("covers 1 more");
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€3.00 for 1 of 2 items");
   });
-  it("names the estimate under the total in the mode Only these stores, where no button names it", async () => {
+  it('says "approx." in the mode Only these stores, where the estimate is inside the items and no breakdown is needed', async () => {
     mount({ globus: note("globus", "Globus", 1.5) });
     const only = [...g.root.querySelectorAll<HTMLElement>("button")].find((b) =>
       /Only these stores/.test(b.textContent ?? ""),
@@ -154,7 +155,46 @@ describe("a substitute that the plan itself buys", () => {
     });
     const boxes = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")];
     for (const b of boxes) if (!b.checked) await act(() => b.click());
-    expect(q(".rz-sp-gesamt .rz-sp-davon")?.textContent).toContain("of which estimated €1.50");
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toMatch(/^approx\. €4\.50, /);
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("approx. €4.50 for 1 of 2 items");
+  });
+});
+
+describe("the plan page and the shopping list say the same total (#647)", () => {
+  // One definition (`lineTotals`): the sum of the items' lines, how many have a known price (a substitute product's price is a guess, ADR 0016 A2) and how many items there are.
+  const both = (catalogs: Record<string, string>, shopping: string) => {
+    const Both = (p: { page: "shopPlan" | "shopping" }) => {
+      const ui = useShoppingUi();
+      return h(SubPage, {
+        page: p.page,
+        shopping,
+        stores: STORES,
+        catalogs,
+        shoppingUi: ui,
+        shopPlanUi: useShopPlanUi(),
+        priceComparison: true,
+        settings: {
+          settings: () => ({ ...DEFAULTS, shopMaxStores: 2, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0 }),
+        },
+        onPage: () => undefined,
+        onBack: () => undefined,
+        onShoppingEdit: () => Promise.resolve(true),
+      } as never);
+    };
+    void act(() => render(h(Both, { page: "shopPlan" }), g.root));
+    const top = q(".rz-sp-gesamt-summe")?.textContent;
+    void act(() => render(null, g.root));
+    void act(() => render(h(Both, { page: "shopping" }), g.root));
+    const line = q(".rz-ek-planzeile")?.textContent ?? "";
+    return { top, line };
+  };
+  it("the same sum and the same count, with a substitute that counts as an estimate but not as a known price", () => {
+    const { top, line } = both({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
+    expect(top).toBe("approx. €1.60 for 1 of 3 items");
+    expect(line).toBe(`Plan: Globus · ${top}`);
+  });
+  it("the same without any estimate", () => {
+    const { top, line } = both({}, LIST);
+    expect(top).toMatch(/^€\d+\.\d\d for 1 of 2 items$/);
+    expect(line).toBe(`Plan: Penny · ${top}`);
   });
 });

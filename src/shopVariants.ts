@@ -141,10 +141,14 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
  * one taken so far by at least `minSaving` per extra store. With 0 that is the cheapest variant; a tie stays with fewer stores. The variants are listed with more
  * items bought first, so the cheapest is not always the last one. Null without variants.
  */
-export function pickVariant(variants: readonly PlanVariant[], remembered?: number, minSaving = 0): PlanVariant | null {
+export function pickVariant<V extends Pick<PlanVariant, "stores" | "total">>(
+  variants: readonly V[],
+  remembered?: number,
+  minSaving = 0,
+): V | null {
   const own = remembered === undefined ? undefined : variants.find((v) => v.stores === remembered);
   if (own) return own;
-  return variants.reduce<PlanVariant | null>((best, v) => {
+  return variants.reduce<V | null>((best, v) => {
     if (!best) return v;
     const saving = best.total - v.total;
     return saving > EPS && saving >= minSaving * (v.stores - best.stores) - EPS ? v : best;

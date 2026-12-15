@@ -55,8 +55,7 @@ describe("page Shopping plan", () => {
     expect(sections).toHaveLength(2);
     expect(text()).toContain("Buy at Aldi");
     expect(text()).toContain("Buy at Lidl");
-    expect(text()).toContain("Total €2.18");
-    expect(text()).toContain("without 1 item that has no price");
+    expect(text()).toContain("€2.18 for 2 of 3 items");
     expect(g.root.querySelector(".rz-sp-fehlt")?.textContent).toContain("Kaviar: no price yet");
   });
 
@@ -70,7 +69,7 @@ describe("page Shopping plan", () => {
     await click([...boxes].find((b) => b.parentElement?.textContent === "Aldi"));
     expect(text()).not.toContain("Buy at Aldi");
     expect(text()).toContain("Buy at Lidl");
-    expect(text()).toContain("Total €2.59");
+    expect(text()).toContain("€2.59 for 2 of 3 items");
   });
 
   it("names the number of stores in the mode label from the settings", () => {
@@ -191,7 +190,7 @@ describe("page Shopping plan, notes", () => {
   it("says nothing about distances when no store has one", () => {
     mount(LIST, STORES.replace(/- Distance: \d km\n/g, ""));
     expect(text()).not.toContain("No distances");
-    expect(text()).toContain("Total");
+    expect(text()).toContain("for 2 of 3 items");
   });
 
   it("says which distances are missing, what is cheaper elsewhere and asks for a store when none is picked", async () => {

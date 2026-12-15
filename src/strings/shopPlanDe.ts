@@ -20,10 +20,9 @@ export const shopPlanDe = {
   shopPlanBuyAt: "Kaufen bei {store}",
   shopPlanNothingHere: "Hier gibt es nichts zu kaufen.",
   shopPlanTotal: "Gesamt {sum}",
-  shopPlanTotalItems: "gekaufte Artikel {sum}",
-  shopPlanTotalNotBought: "nicht gekauft {sum}",
+  shopPlanTotalNotBought: "Nicht gekauft {sum}",
   shopPlanTotalUnknown: "Preis unbekannt {sum}",
-  shopPlanTotalStores: "weitere Läden {sum}",
+  shopPlanTotalStores: "Weitere Läden {sum}",
   shopPlanTotalTravel: "Fahrt {sum}",
   shopPlanNoDistance:
     "Fahrt nicht gezählt: Für {stores} ist keine Entfernung notiert (Zeile „- Entfernung:“ im Abschnitt des Ladens in der Läden-Notiz).",

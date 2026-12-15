@@ -1,4 +1,5 @@
-// Parts of the page "Shopping plan" (#238, ADR 0012): the store sections, the total and the notes under the plan. Display only.
+// Parts of the page "Shopping plan" (#238, ADR 0012): what a plan line says (facts, parts of a mixed buy and the product choices, shown in the price sheet since #647), the items
+// without a price and the notes, both folded. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { EPS } from "../money";
 import { formatEuro } from "../storesView";
@@ -281,28 +282,37 @@ function offRouteNotes(view: PlanView): string[] {
   ];
 }
 
-/** Detours, stores left out, stores without prices and a date that is not valid. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
+/** What the plan page says besides the plan: state warnings stay in the open (stores without prices, a date that is not valid, a damaged note, a failed search); the detour hints, the stores left out and the notes about the route are folded. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
 export function Notes({ view, mode, sourced }: { view: PlanView; mode: PlanMode; sourced?: boolean }) {
-  const lines = [
-    ...view.hints.map((h) => detourText(h, mode)),
-    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
+  const open = [
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
-    ...offRouteNotes(view),
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length && !sourced ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
     view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",
   ].filter(Boolean);
-  if (lines.length === 0) return null;
-  const label = tr("shopFoldNotes", { n: lines.length });
+  const folded = [
+    ...view.hints.map((h) => detourText(h, mode)),
+    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
+    ...offRouteNotes(view),
+  ].filter(Boolean);
+  const list = (lines: string[]) => (
+    <ul class="rz-sp-hinweise">
+      {lines.map((t, i) => (
+        <li key={i} class="rz-hinweis">
+          {t}
+        </li>
+      ))}
+    </ul>
+  );
+  const label = tr("shopFoldNotes", { n: folded.length });
   return (
-    <Disclosure class="rz-sp-hinweis-falte" closedLabel={label} openLabel={label}>
-      <ul class="rz-sp-hinweise">
-        {lines.map((t, i) => (
-          <li key={i} class="rz-hinweis">
-            {t}
-          </li>
-        ))}
-      </ul>
-    </Disclosure>
+    <>
+      {open.length > 0 && list(open)}
+      {folded.length > 0 && (
+        <Disclosure class="rz-sp-hinweis-falte" closedLabel={label} openLabel={label}>
+          {list(folded)}
+        </Disclosure>
+      )}
+    </>
   );
 }

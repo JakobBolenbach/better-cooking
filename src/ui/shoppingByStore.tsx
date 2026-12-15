@@ -29,9 +29,15 @@ export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
 export const priceText = (l: StoreItem["line"]): string =>
   isEstimate(l) ? tr("listPriceEstimate", { price: money(l.price) }) : money(l.price);
 
-/** The small words under a price: an offer, an old price, app only. Quiet, like the plan page's marks. */
+/** The small words under a price: an offer, an old price, an earlier price, the AI's "poor match", app only. Quiet, like the plan page's marks. */
 export function marks(l: StoreItem["line"]): string {
-  return [l.offer ? tr("shopPlanOffer") : "", l.old ? tr("listPriceOld") : "", l.appOnly ? tr("priceApp") : ""]
+  return [
+    l.offer ? tr("shopPlanOffer") : "",
+    l.old ? tr("listPriceOld") : "",
+    l.earlier ? tr("shopPlanEarlier") : "",
+    l.aiNo ? tr("shopPlanAiNo") : "",
+    l.appOnly ? tr("priceApp") : "",
+  ]
     .filter(Boolean)
     .join(" · ");
 }
