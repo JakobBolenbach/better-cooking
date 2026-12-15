@@ -67,7 +67,7 @@ export function CookPage(p: {
     setInput(text);
     ai.textChanged(text);
   };
-  // The section of ideas lies below up to 30 cards: a link beside the AI status line takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then. The sentence and the link are siblings of the live region (the screen-reader-only region already announces the ideas), so nothing is announced twice.
+  // The section of ideas lies below up to 30 cards: a link in the AI part takes the focus there (phone first); without a card in between it would only repeat the heading, so it is not shown then. The sentence (how many ideas lie below) and the link stand in a box of their own after the status line, outside any live region (the screen-reader-only region already announces new ideas), so nothing is announced twice.
   const jumpToIdeas = () => {
     const title = page.current?.querySelector<HTMLElement>("#rz-da-ideen-titel");
     title?.scrollIntoView({ block: "start" });
@@ -115,20 +115,18 @@ export function CookPage(p: {
         </div>
       )}
       {p.ideas && (
-        <div class="rz-da-ki-zeile">
-          <p class="rz-da-ki-ergebnis" role="status">
-            {ai.note}
-          </p>
-          {ai.ideas.length > 0 && shown.length > 0 && (
-            <>
-              <span class="rz-leise rz-da-unten">
-                {tr(ai.ideas.length === 1 ? "cookIdeasBelowOne" : "cookIdeasBelow", { n: ai.ideas.length })}
-              </span>
-              <button type="button" class="rz-link rz-da-sprung" onClick={jumpToIdeas}>
-                {tr("cookIdeasJump")}
-              </button>
-            </>
-          )}
+        <p class="rz-da-ki-ergebnis" role="status">
+          {ai.note}
+        </p>
+      )}
+      {p.ideas && ai.ideas.length > 0 && shown.length > 0 && (
+        <div class="rz-da-ideen-hinweis">
+          <span class="rz-leise">
+            {tr(ai.ideas.length === 1 ? "cookIdeasBelowOne" : "cookIdeasBelow", { n: ai.ideas.length })}
+          </span>
+          <button type="button" class="rz-link rz-da-sprung" onClick={jumpToIdeas}>
+            {tr("cookIdeasJump")}
+          </button>
         </div>
       )}
       {ai.error && (

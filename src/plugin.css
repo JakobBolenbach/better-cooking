@@ -3202,17 +3202,14 @@ settings:
 .rz-root .rz-ki-wahl-grund {
   flex-basis: 100%;
 }
-.rz-da .rz-da-ki-zeile {
+/* The sentence on the AI ideas and the jump to them: part of the AI block, quiet, below the status line. */
+.rz-da .rz-da-ideen-hinweis {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-}
-.rz-da .rz-da-ki-zeile .rz-da-unten {
-  margin: 8px 12px 0 0;
-  font-size: 14px;
-}
-.rz-da .rz-da-ki-zeile .rz-da-sprung {
-  margin: 8px 0 0;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  font-size: 13px;
 }
 .rz-da .rz-da-ki-ergebnis {
   margin: 8px 0 0;
@@ -3221,9 +3218,6 @@ settings:
 }
 .rz-da .rz-da-ki-ergebnis:empty {
   margin: 0;
-}
-.rz-da .rz-da-ki-ergebnis:not(:empty) {
-  margin-right: 12px;
 }
 .rz-da .rz-da-fehler {
   margin: 10px 0 0;

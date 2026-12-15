@@ -247,19 +247,50 @@ describe("ideas from your AI", () => {
     expect(save).toHaveBeenCalledTimes(1);
     await act(async () => done({ ok: true, path: "Recipes/New.md" }));
   });
-  it("has a link beside the AI status line that takes the focus to the section", async () => {
+  it("has a sentence and a link in the AI part that take the focus to the section", async () => {
     await mount({}, [withCream]);
     await type("cream");
     expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
+    expect(g.root.querySelector(".rz-da-ideen-hinweis")).toBeNull();
     await g.click("Suggest recipes");
     const jump = g.root.querySelector<HTMLButtonElement>(".rz-da-sprung")!;
     expect(jump.textContent).toBe("Go to the ideas");
     expect(jump.closest("[role=status]")).toBeNull();
     const below = jump.previousElementSibling as HTMLElement;
-    expect(below.textContent).toBe("Your AI suggested 3 ideas, they are below your recipes.");
+    expect(below.textContent).toBe("3 ideas from your AI are below your recipes.");
     expect(below.closest("[role=status]")).toBeNull();
+    // The link belongs to the AI part: it comes before the count of the own recipes, not right after it.
+    expect(jump.parentElement!.previousElementSibling).not.toBe(g.root.querySelector(".rz-da-zahl"));
+    expect(
+      jump.compareDocumentPosition(g.root.querySelector(".rz-da-zahl")!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await act(() => jump.click());
     expect(document.activeElement?.id).toBe("rz-da-ideen-titel");
+  });
+  it("names one idea in the singular and counts the whole stock after more suggestions", async () => {
+    const suggest = vi
+      .fn<CookIdeasApi["suggest"]>()
+      .mockResolvedValueOnce({ ok: true, items: ["cream"], ideas: [idea("One")] })
+      .mockResolvedValueOnce({ ok: true, items: ["cream"], ideas: [idea("Two"), idea("Three")] });
+    await mount({ suggest }, [withCream]);
+    await type("cream");
+    await g.click("Suggest recipes");
+    const sentence = () => g.root.querySelector(".rz-da-ideen-hinweis span")!.textContent;
+    expect(sentence()).toBe("One idea from your AI is below your recipes.");
+    await g.click("More suggestions");
+    expect(sentence()).toBe("3 ideas from your AI are below your recipes.");
+  });
+  it("keeps the sentence and the link while the text changed and the ideas still stand", async () => {
+    await mount({}, [withCream]);
+    await type("cream");
+    await g.click("Suggest recipes");
+    await type("cream and onion");
+    expect(g.root.querySelector(".rz-da-ideen-hinweis span")!.textContent).toBe(
+      "3 ideas from your AI are below your recipes.",
+    );
+    expect(g.root.querySelector(".rz-da-sprung")).not.toBeNull();
+    await type("");
+    expect(g.root.querySelector(".rz-da-ideen-hinweis")).toBeNull();
   });
   it("has no link when no recipe fits, as it would only repeat the heading right below", async () => {
     await mount({ suggest: async () => ({ ok: true, items: ["zzzz"], ideas: [idea("One")] }) }, [withCream]);
@@ -267,6 +298,7 @@ describe("ideas from your AI", () => {
     await g.click("Suggest recipes");
     expect(g.root.querySelector(".rz-da-liste .rz-da-karte:not(.rz-da-idee)")).toBeNull();
     expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
+    expect(g.root.querySelector(".rz-da-ideen-hinweis")).toBeNull();
     expect(g.root.querySelector("#rz-da-ideen-titel")).not.toBeNull();
   });
   describe("the question about the cost of pictures (ADR 0013)", () => {
