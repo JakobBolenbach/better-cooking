@@ -1,0 +1,30 @@
+// English interface strings of the short shopping plan page (#647); added to src/strings/en.ts by src/i18n.ts.
+import type { planShortDe } from "./planShortDe";
+
+export const planShortEn: Record<keyof typeof planShortDe, string> = {
+  shopAdviceAnd: "and",
+  shopAdviceChosen: "You shop only at {stores}.",
+  shopAdviceAloneOne: "Everything at {stores}. There is no other plan to compare with.",
+  shopAdviceAloneMany: "Shopping at {stores}. There is no other plan to compare with.",
+  shopAdviceEnoughOne: "1 store is enough",
+  shopAdviceEnoughMany: "{n} stores are enough",
+  shopAdviceEnoughNone: "{head}: more stores save nothing.",
+  shopAdviceEnoughLittle: "{head}: {more} save only {sum}.",
+  shopAdviceDearer: "{base}: {more} would be {sum} cheaper.",
+  shopAdviceSaves: "{stores}: {sum} cheaper than {base}.",
+  shopAdviceSavesLittle: "{stores}: only {sum} cheaper than {base}.",
+  shopAdviceCovers: "{stores}: cover {n} more items than {base}.",
+  shopAdviceCoversMore: "More stores cover {n} more items.",
+  shopAdviceStoresOne: "1 store",
+  shopAdviceStoresMany: "{n} stores",
+  shopAdviceBaseOne: "one store",
+  shopAdviceBaseMany: "{n} stores",
+  shopHeadline: "{sum}, {priced} of {of} with a price",
+  shopHeadlineApprox: "approx. {sum}, {priced} of {of} with a price",
+  shopGoList: "Go to the list by store",
+  shopOptions: "Other options",
+  shopBreakdown: "How the price adds up",
+  shopBreakdownBought: "Bought items {sum}",
+  shopFoldMissing: "{label} ({n})",
+  shopFoldNotes: "Notes ({n})",
+};
