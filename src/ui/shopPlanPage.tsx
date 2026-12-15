@@ -6,7 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useMemo, useRef } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
-import { shopSettingsOf } from "../shopPlanItems";
+import { listItems, shopSettingsOf } from "../shopPlanItems";
 import { lacking as lackingOf, nothingPriced, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
@@ -17,7 +17,7 @@ import { NeedsInputHint } from "./needsInputHint";
 import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
-import { Missing, Notes } from "./shopPlanParts";
+import { Missing, Notes, StateNotes } from "./shopPlanParts";
 import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
@@ -139,7 +139,9 @@ export function ShopPlanPage(p: {
   const damaged = input.stores.filter((st) => ownValue(input.fetched, st.id)?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
   const open = p.onSheet ? (store: string, item: number) => p.onSheet?.({ store, item }) : undefined;
-  const sheet = useSheetLine(view, p.sheet ?? null, p.onSheet);
+  // The item numbers come from the list: the sheet closes when the list changes, not when a note is written (the automatic fetch writes price notes).
+  const listKey = useMemo(() => listItems(p.shopping).lines.join("\n"), [p.shopping]);
+  const sheet = useSheetLine(view, p.sheet ?? null, p.onSheet, listKey);
   // The one total is the list's plan line: the same function over every item of the plan (src/shoppingByStore.ts).
   const totals = useMemo(
     () => (view ? lineTotals(view, new Set(input.items.map((_, i) => i))) : null),
@@ -180,6 +182,7 @@ export function ShopPlanPage(p: {
               {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
               <Recommendation view={view} mode={mode} totals={totals} onList={p.onList} loud={loud} />
+              <StateNotes view={view} sourced={!!sources.note} />
             </>
           )}
           <PlanOptions
@@ -208,7 +211,7 @@ export function ShopPlanPage(p: {
               {view.reference && <ReferenceSection reference={view.reference} />}
               {sources.note}
               <Missing items={view.missing} fullRange={view.fullRange} />
-              <Notes view={view} mode={mode} sourced={!!sources.note} />
+              <Notes view={view} mode={mode} />
             </>
           )}
           {sheet && (

@@ -1,5 +1,5 @@
 // The short answer of the page "Shopping plan" (#647, owner decision of 15.12.2026): the one sentence on top ("1 Laden reicht: 2 Läden sparen nur 0,10 €."), the
-// one total (the list's plan line, `lineTotals` in src/shoppingByStore.ts) and the parts of the full plan cost, each a clear subset of its line. Pure functions of the
+// one total (the plan total, the same number and count as the list's plan line, `lineTotals` in src/shoppingByStore.ts) and the parts of the full plan cost, each a clear subset of its line. Pure functions of the
 // plan view, no Obsidian, no network, no clock. The numbers are the ones the page already has (`PlanView`, the ranking of the variants of src/shopVariants.ts);
 // nothing is worked out again. Tested in tests/shopPlanAdvice.test.ts.
 import { EPS } from "./money";
@@ -150,14 +150,16 @@ export function adviceText(a: PlanAdvice): string {
   }
 }
 
-/** "ca. 38,72 € für 4 von 12 Artikeln": the same total as the plan line on the shopping list ("ca." only when an estimate is in it). */
+/** "ca. 11,36 €": the plan total (the number that ranks the variants), "ca." only when an estimate is in it; the same as the list's plan line. */
 export const headlineText = (t: LineTotals): string =>
-  tr(t.estimated ? "shopHeadlineApprox" : "shopHeadline", { sum: money(t.total), priced: t.priced, of: t.open });
+  tr(t.estimated ? "shopHeadlineApprox" : "shopHeadline", { sum: money(t.total) });
+
+/** "5 von 6 Artikeln mit Preis": the count under the total, items with a known price (like "Prices known for n of m items"). */
+export const headlineCount = (t: LineTotals): string => tr("shopHeadlineCount", { priced: t.priced, of: t.open });
 
 /**
- * The full cost of the plan in parts, each a subset of its line, in integer cents (rounded once per number, then only added and subtracted). The top total is `items` (what the
- * items cost); the plan costs more by what it does not buy at a price of its own (counted at a price not known, or at a real price of another store), the extra stores and the
- * travel. Of the items some can be an estimate (`itemsEstimated`); of the rest some is an estimate (`restEstimated`) and some a real price of a store outside this plan
+ * The full cost of the plan in parts, each a subset of its line, in integer cents (rounded once per number, then only added and subtracted). The top total is `total`: the items
+ * the plan buys (`items`) plus what it does not buy at a price of its own (counted at a price not known, or at a real price of another store), the extra stores and the travel. Of the items some can be an estimate (`itemsEstimated`); of the rest some is an estimate (`restEstimated`) and some a real price of a store outside this plan
  * (`restElsewhere`). Before, "of which estimated" held both kinds and could be larger than the rest it sat beside.
  */
 export interface Breakdown {

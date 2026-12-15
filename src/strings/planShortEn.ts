@@ -3,7 +3,7 @@ import type { planShortDe } from "./planShortDe";
 
 export const planShortEn: Record<keyof typeof planShortDe, string> = {
   shopAdviceAnd: "and",
-  shopAdviceOnlyOne: "Only {stores} has prices for your list.",
+  shopAdviceOnlyOne: "Only {stores} is an option for your list.",
   shopAdviceLimit: "Everything at {stores}: your limit is 1 store.",
   shopAdviceNoSaving: "Everything at {stores}: a second store saves nothing.",
   shopAdvicePlain: "Shopping at {stores}.",
@@ -27,8 +27,9 @@ export const planShortEn: Record<keyof typeof planShortDe, string> = {
   shopAdviceStoresMany: "{n} stores",
   shopAdviceBaseOne: "one store",
   shopAdviceBaseMany: "{n} stores",
-  shopHeadline: "{sum} for {priced} of {of} items",
-  shopHeadlineApprox: "approx. {sum} for {priced} of {of} items",
+  shopHeadline: "{sum}",
+  shopHeadlineCount: "{priced} of {of} items with a price",
+  shopHeadlineApprox: "approx. {sum}",
   shopGoList: "Go to the list by store",
   shopOptions: "Other options",
   shopBreakdown: "How the price adds up",

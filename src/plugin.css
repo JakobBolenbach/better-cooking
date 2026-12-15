@@ -4835,9 +4835,20 @@ settings:
   line-height: 1.35;
 }
 .rz-sp-gesamt-summe {
-  font-size: 15px;
+  font-size: 22px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--k-leise);
+  color: var(--k-tinte);
+}
+.rz-sp-rat .rz-sp-anzahl {
+  margin-top: -6px;
+  font-size: 13px;
+}
+.rz-sp-zustand {
+  margin: 0 0 16px;
+}
+.rz-sp-zustand .rz-sp-hinweise {
+  gap: 4px;
 }
 .rz-root .rz-sp-zur-liste {
   align-self: stretch;

@@ -33,6 +33,6 @@ export function useStorePlan(p: {
     [plan, sort, shown, filter],
   );
   const choice = useChoice(kit?.onEdit);
-  const sheet = useSheetLine(plan?.view, ui.sheet, ui.setSheet);
+  const sheet = useSheetLine(plan?.view, ui.sheet, ui.setSheet, plan?.numbering ?? "");
   return { plan, sort, byStore, sheet, ...choice };
 }

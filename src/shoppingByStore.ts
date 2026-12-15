@@ -3,7 +3,7 @@
 // `listItems` in src/shopPlanItems.ts says which item an open line went into), never by the ingredient key alone, because one key can be several items (a can
 // and loose goods). Pure, no Obsidian. Tested in tests/shoppingByStore.test.ts.
 import { groupByAisle } from "./aisles";
-import { cents } from "./money";
+import { EPS, cents } from "./money";
 import type { ListItems } from "./shopPlanItems";
 import type { LineView, PlanView } from "./shopPlanView";
 import type { ShoppingRow } from "./shoppingEdit";
@@ -51,7 +51,12 @@ export const isEstimate = (l: LineView): boolean =>
 export const isKnownPrice = (l: LineView): boolean =>
   !(l.substitute || (l.parts && l.parts.length > 0 && l.parts.every((p) => p.substitute)));
 
-/** What a plan costs for some items, in one definition for the list's plan line and the top of the plan page: the sum of the lines of these items (each line once), how many of the items have a known price, how many items there are, and whether an estimate is in the sum. */
+/**
+ * The number of a plan and its count, in one definition for the list's plan line and the top of the plan page (#647): the plan total (`PlanView.shown`, the number that ranks the
+ * variants and that "spart" is made of; ADR 0016 rule 3), "ca." when an estimate is in it, how many of the items have a known price (a substitute product's price is a guess,
+ * ADR 0016 A2) and how many items there are. The store sections of the list keep partial sums of their own rows; travel, other stores and the stand-ins of items without a
+ * price belong to no store.
+ */
 export interface LineTotals {
   total: number;
   priced: number;
@@ -64,12 +69,11 @@ export function lineTotals(view: PlanView, items: ReadonlySet<number>, loose = 0
   const by = new Map<number, LineView>();
   for (const st of view.stores)
     if (!st.nothingToBuy) for (const l of st.lines) if (l.item !== undefined && items.has(l.item)) by.set(l.item, l);
-  const lines = new Set(by.values());
   return {
-    total: cents([...lines].reduce((t, l) => t + l.price, 0)),
+    total: view.shown,
     priced: [...by.values()].filter(isKnownPrice).length,
     open: items.size + loose,
-    estimated: [...lines].some(isEstimate),
+    estimated: view.estimated > EPS,
   };
 }
 

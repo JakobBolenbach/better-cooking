@@ -92,7 +92,7 @@ describe("groupByStore", () => {
     expect(part.sections[0].sum).toBe(0.99);
   });
 
-  it("counts only what costs something in the plan line, also with travel in the plan page's total", () => {
+  it("the plan line holds the plan total with its travel and stores; the sections stay partial sums of their rows", () => {
     const input = planInput(list, HEAD + ROWS);
     const req = {
       today: "2026-12-01",
@@ -103,11 +103,11 @@ describe("groupByStore", () => {
     const costly = planView(runPlan(input, req), input, req)!;
     const g = groupByStore(rowsOf(list), costly, list);
     const s = planSummary(g);
-    expect(costly.shown).toBeGreaterThan(s.total);
-    expect(s.total).toBeCloseTo(
-      g.sections.reduce((t, x) => t + x.items.reduce((u, i) => u + (i.included ? 0 : i.line.price), 0), 0),
-      2,
-    );
+    // one number on both pages: the plan total, the one that ranks the variants (ADR 0016 rule 3)
+    expect(s.total).toBe(costly.shown);
+    const rows = g.sections.reduce((t, x) => t + x.sum, 0);
+    expect(costly.shown).toBeGreaterThan(rows);
+    expect(costly.priceSum).toBeCloseTo(rows, 2);
   });
 
   it("gives an empty list nothing", () => {
@@ -116,7 +116,7 @@ describe("groupByStore", () => {
       unpriced: [],
       priced: 0,
       open: 0,
-      totals: { total: 0, priced: 0, open: 0, estimated: false },
+      totals: { total: v.shown, priced: 0, open: 0, estimated: v.estimated > 0 },
     });
   });
 

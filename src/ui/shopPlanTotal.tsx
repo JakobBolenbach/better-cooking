@@ -1,8 +1,8 @@
-// The top of the short page "Shopping plan" (#647): the one sentence, the one total ("ca. 38,72 € für 4 von 12 Artikeln", the same as the plan line of the shopping
-// list), what the plan costs in all behind a tap, and the one primary action. Display only; the sentence and the numbers come from src/shopPlanAdvice.ts and
+// The top of the short page "Shopping plan" (#647): the one sentence, the one total ("ca. 11,36 €", the plan total, with "5 von 6 Artikeln mit Preis" under it, the same
+// number and count as the plan line of the shopping list), what the plan costs in all behind a tap, and the one primary action. Display only; the sentence and the numbers come from src/shopPlanAdvice.ts and
 // src/shoppingByStore.ts. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
-import { adviceText, breakdown, headlineText, planAdvice } from "../shopPlanAdvice";
+import { adviceText, breakdown, headlineCount, headlineText, planAdvice } from "../shopPlanAdvice";
 import type { PlanView } from "../shopPlanView";
 import type { LineTotals } from "../shoppingByStore";
 import { Disclosure } from "./disclosure";
@@ -15,19 +15,18 @@ function leftOutText(n: number, buttons: boolean): string {
   return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
 }
 
-/** An "of which" line is shown only where it says something the line above does not: not when it is the whole of it. */
-const part = (sum: number, of: number): number => (sum > 0 && sum !== of ? sum : 0);
-
-/** The full cost of the plan in lines that add up: the items (the top total), the rest the plan does not buy, extra stores, travel, and the plan total. */
+/** The full cost of the plan in lines that add up to the top number: the items it buys, the rest it does not buy, extra stores, travel, and the plan total. An "of which" line is a part of the line above it. */
 export function Breakdown({ view }: { view: PlanView }) {
   const b = breakdown(view);
   const lines: { text: string; sub?: boolean }[] = [{ text: tr("shopBreakdownBought", { sum: money(b.items) }) }];
-  if (part(b.itemsEstimated, b.items)) lines.push({ text: standInText({ estimated: b.itemsEstimated }), sub: true });
+  if (b.itemsEstimated > 0) lines.push({ text: standInText({ estimated: b.itemsEstimated }), sub: true });
   if (b.rest > 0) {
     lines.push({
       text: tr(b.restKind === "unknown" ? "shopPlanTotalUnknown" : "shopPlanTotalNotBought", { sum: money(b.rest) }),
     });
-    const inRest = standInText({ elsewhere: b.restElsewhere, estimated: part(b.restEstimated, b.rest) });
+    // In a plan with a full-range store the price not known is an estimate by its nature: a line that says it again adds nothing.
+    const estimate = b.restKind === "unknown" && b.restEstimated === b.rest ? 0 : b.restEstimated;
+    const inRest = standInText({ elsewhere: b.restElsewhere, estimated: estimate });
     if (inRest) lines.push({ text: inRest, sub: true });
   }
   if (b.stores > 0) lines.push({ text: tr("shopPlanTotalStores", { sum: money(b.stores) }) });
@@ -68,6 +67,7 @@ export function Recommendation(p: {
       <div role="status" aria-live="polite" aria-atomic="true" class="rz-sp-rat-kopf">
         {advice && <p class="rz-sp-satz">{adviceText(advice)}</p>}
         <p class="rz-sp-gesamt-summe">{headlineText(p.totals)}</p>
+        <p class="rz-leise rz-sp-anzahl">{headlineCount(p.totals)}</p>
       </div>
       <Breakdown view={p.view} />
       {p.onList && (

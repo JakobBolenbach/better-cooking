@@ -1,7 +1,7 @@
 // German interface strings of the short shopping plan page (#647): the sentence on top, the one total, the action, the folds. Added to src/strings/de.ts by src/i18n.ts.
 export const planShortDe = {
   shopAdviceAnd: "und",
-  shopAdviceOnlyOne: "Nur {stores} hat Preise für deine Liste.",
+  shopAdviceOnlyOne: "Nur {stores} kommt für deine Liste in Frage.",
   shopAdviceLimit: "Alles bei {stores}: Dein Limit ist 1 Laden.",
   shopAdviceNoSaving: "Alles bei {stores}: ein zweiter Laden spart nichts.",
   shopAdvicePlain: "Einkauf bei {stores}.",
@@ -25,8 +25,9 @@ export const planShortDe = {
   shopAdviceStoresMany: "{n} Läden",
   shopAdviceBaseOne: "ein Laden",
   shopAdviceBaseMany: "{n} Läden",
-  shopHeadline: "{sum} für {priced} von {of} Artikeln",
-  shopHeadlineApprox: "ca. {sum} für {priced} von {of} Artikeln",
+  shopHeadline: "{sum}",
+  shopHeadlineCount: "{priced} von {of} Artikeln mit Preis",
+  shopHeadlineApprox: "ca. {sum}",
   shopGoList: "Zur Liste nach Laden",
   shopOptions: "Andere Varianten",
   shopBreakdown: "So setzt sich der Preis zusammen",

@@ -1,7 +1,7 @@
 // The short answer of the page "Shopping plan" (#647): the sentence, the one total and the parts of the full cost. The views come from the real planner
 // (planInput, runPlan, planView), so the variants are the ones `variantList` really makes. Self-written notes.
 import { afterEach, describe, expect, it } from "vitest";
-import { adviceText, breakdown, headlineText, planAdvice, type PlanAdvice } from "../src/shopPlanAdvice";
+import { adviceText, breakdown, headlineCount, headlineText, planAdvice, type PlanAdvice } from "../src/shopPlanAdvice";
 import { setLanguage } from "../src/i18n";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView, type PlanView } from "../src/shopPlanView";
@@ -116,9 +116,9 @@ describe("no variants to compare: the reason is said", () => {
     const v = view(notes(["Penny"], [row("Penny", "Milch", 1), row("Penny", "Brot", 1), row("Penny", "Mehl", 1)]));
     expect(v.variants).toEqual([]);
     expect(planAdvice(v, "atMost")).toMatchObject({ kind: "alone", why: "one" });
-    expect(say(v)).toBe("Only Penny has prices for your list.");
+    expect(say(v)).toBe("Only Penny is an option for your list.");
     setLanguage("de");
-    expect(say(v)).toBe("Nur Penny hat Preise für deine Liste.");
+    expect(say(v)).toBe("Nur Penny kommt für deine Liste in Frage.");
   });
 
   it("the user's limit is one store: the sentence does not claim there is nothing to compare", () => {
@@ -182,15 +182,17 @@ describe("variants that cover more items", () => {
   });
 });
 
-describe("the one total is the plan line of the list", () => {
-  it("says the sum of the items, how many have a known price and how many items there are, with 'ca.' only for an estimate", () => {
+describe("the one total is the plan total, as on the plan line of the list", () => {
+  it("is the number that ranks the variants, with 'ca.' only for an estimate, and the count of items with a known price under it", () => {
     const v = view(SAVES_LITTLE);
     const t = lineTotals(v, new Set([0, 1, 2]));
-    expect(t).toEqual({ total: 3, priced: 3, open: 3, estimated: false });
-    expect(headlineText(t)).toBe("€3.00 for 3 of 3 items");
-    expect(headlineText({ ...t, estimated: true, priced: 2 })).toBe("approx. €3.00 for 2 of 3 items");
+    expect(t).toEqual({ total: v.shown, priced: 3, open: 3, estimated: false });
+    expect(headlineText(t)).toBe("€3.00");
+    expect(headlineCount(t)).toBe("3 of 3 items with a price");
+    expect(headlineText({ ...t, estimated: true })).toBe("approx. €3.00");
     setLanguage("de");
-    expect(headlineText({ ...t, estimated: true, priced: 2 })).toBe("ca. 3,00 € für 2 von 3 Artikeln");
+    expect(headlineText({ ...t, estimated: true })).toBe("ca. 3,00\u00a0€");
+    expect(headlineCount({ ...t, priced: 2 })).toBe("2 von 3 Artikeln mit Preis");
   });
 });
 
@@ -261,9 +263,10 @@ describe("the parts of the full cost add up and each 'of which' is a subset of i
     expect(breakdown(fake({ shown: 10, total: 10, priceSum: 10, travelCost: 2, travelCounted: false })).travel).toBe(0);
   });
 
-  it("on a real plan the items line is the top total", () => {
+  it("on a real plan the plan total is the top number", () => {
     const v = view(SAVES_LITTLE, { minSaving: 0 });
-    const t = lineTotals(v, new Set([0, 1, 2]));
-    expect(breakdown(v).items).toBe(t.total);
+    const b = breakdown(v);
+    expect(b.total).toBe(lineTotals(v, new Set([0, 1, 2])).total);
+    expect(b.items).toBe(v.priceSum);
   });
 });

@@ -1,6 +1,5 @@
 // The line a price sheet is about (#646, #647), for the shopping list by store and the page "Shopping plan": the sheet holds the store and the planner item, and the line is
-// looked up in the plan shown, so the sheet follows a plan that is worked out again. It closes when that plan is replaced (a sync, a changed list or choice, new numbers for the
-// items) and when the line is gone from it. One hook for both pages, so they close it alike.
+// looked up in the plan shown, so the sheet follows a plan that is worked out again. It closes when the items are numbered anew (a changed list, a new plan of the list) and when the line is gone from the plan. One hook for both pages, so they close it alike.
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { LineView, PlanView } from "../shopPlanView";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -9,17 +8,19 @@ export function useSheetLine(
   view: PlanView | null | undefined,
   ref: PriceSheetRef | null,
   set: ((ref: PriceSheetRef | null) => void) | undefined,
+  /** What the item numbers come from (the list's open lines, or the id of the plan the list keeps): when it changes the sheet is about another item. A plan that is worked out again from the same list (a price note written) keeps it. */
+  key: string | number,
 ): { store: string; line: LineView } | null {
   const found = useMemo(() => {
     const st = view?.stores.find((s) => s.name === ref?.store);
     const line = st?.lines.find((l) => l.item === ref?.item);
     return st && line ? { store: st.name, line } : null;
   }, [view, ref]);
-  const planned = useRef(view);
+  const numbered = useRef(key);
   useEffect(() => {
-    if (planned.current !== view && ref) set?.(null);
-    planned.current = view;
-  }, [view]);
+    if (numbered.current !== key && ref) set?.(null);
+    numbered.current = key;
+  }, [key]);
   useEffect(() => {
     if (ref && !found) set?.(null);
   }, [ref, found]);

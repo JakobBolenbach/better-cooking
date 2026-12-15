@@ -282,37 +282,44 @@ function offRouteNotes(view: PlanView): string[] {
   ];
 }
 
-/** What the plan page says besides the plan: state warnings stay in the open (stores without prices, a date that is not valid, a damaged note, a failed search); the detour hints, the stores left out and the notes about the route are folded. A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
-export function Notes({ view, mode, sourced }: { view: PlanView; mode: PlanMode; sourced?: boolean }) {
-  const open = [
+/** The state warnings of the plan (stores without prices, a date that is not valid, a damaged note, a failed search), in one hint box under the recommendation (design guide: one hint box, at the top). A damaged note is named here unless the summary of sources (`sourced`) already says it per chain. */
+export function StateNotes({ view, sourced }: { view: PlanView; sourced?: boolean }) {
+  const lines = [
     view.noPrices.length ? tr("shopPlanNoPrices", { stores: view.noPrices.join(", ") }) : "",
     view.invalidToday ? tr("shopPlanBadToday") : "",
     view.damaged.length && !sourced ? tr("shopPlanDamaged", { stores: view.damaged.join(", ") }) : "",
     view.searchFailed.length ? tr("shopPlanSearchFailed", { stores: view.searchFailed.join(", ") }) : "",
   ].filter(Boolean);
+  if (lines.length === 0) return null;
+  return (
+    <div class="rz-hinweis rz-hinweis-warn rz-sp-zustand" data-sp-state>
+      <ul class="rz-sp-hinweise">
+        {lines.map((t, i) => (
+          <li key={i}>{t}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The detour hints, the stores left out and the notes about the route, folded: the page is a short decision. */
+export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
   const folded = [
     ...view.hints.map((h) => detourText(h, mode)),
     view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
     ...offRouteNotes(view),
   ].filter(Boolean);
-  const list = (lines: string[]) => (
-    <ul class="rz-sp-hinweise">
-      {lines.map((t, i) => (
-        <li key={i} class="rz-hinweis">
-          {t}
-        </li>
-      ))}
-    </ul>
-  );
+  if (folded.length === 0) return null;
   const label = tr("shopFoldNotes", { n: folded.length });
   return (
-    <>
-      {open.length > 0 && list(open)}
-      {folded.length > 0 && (
-        <Disclosure class="rz-sp-hinweis-falte" closedLabel={label} openLabel={label}>
-          {list(folded)}
-        </Disclosure>
-      )}
-    </>
+    <Disclosure class="rz-sp-hinweis-falte" closedLabel={label} openLabel={label}>
+      <ul class="rz-sp-hinweise">
+        {folded.map((t, i) => (
+          <li key={i} class="rz-hinweis">
+            {t}
+          </li>
+        ))}
+      </ul>
+    </Disclosure>
   );
 }

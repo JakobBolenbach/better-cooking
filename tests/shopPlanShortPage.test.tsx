@@ -14,6 +14,8 @@ import { IDLE, type PricesApi } from "../src/fetchProgress";
 import type { LocalStore } from "../src/localStore";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import type { PriceCatalog, RegularRow } from "../src/priceCatalog";
+import { Breakdown } from "../src/ui/shopPlanTotal";
+import type { PlanView } from "../src/shopPlanView";
 import { useAppKeyboard, type AppKeyboard } from "../src/ui/appKeyboard";
 import { useGuide } from "./setupHarness";
 
@@ -73,11 +75,11 @@ function Plan(p: {
   catalogs?: Record<string, string>;
   minSaving?: number;
   storeCost?: number;
-  /** Rendered again with this key: the page keeps its state. */
+  page?: "shopPlan" | "shopping";
 }) {
   const ui = useShoppingUi(p.sortStore);
   return h(SubPage, {
-    page: "shopPlan",
+    page: p.page ?? "shopPlan",
     shopping: p.list ?? LIST,
     stores: p.stores ?? STORES,
     catalogs: p.catalogs,
@@ -123,7 +125,8 @@ describe("the top of the page", () => {
     mount();
     // the pick of the minimum saving (1 EUR per extra store) is one store: the second saves only 0,50
     expect(q(".rz-sp-satz")?.textContent).toBe("1 store is enough: 2 stores save only €0.50.");
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€3.00 for 3 of 3 items");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€3.00");
+    expect(q(".rz-sp-anzahl")?.textContent).toBe("3 of 3 items with a price");
     expect(g.root.querySelectorAll(".rz-sp-gesamt-summe")).toHaveLength(1);
   });
 
@@ -146,7 +149,24 @@ describe("the top of the page", () => {
     expect(d.open).toBe(false);
     const items = [...d.querySelectorAll(".rz-sp-aufschluss li")].map((li) => li.textContent);
     expect(items).toEqual(["Items in the plan €2.50", "Extra stores €0.20", "Plan total €2.70"]);
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€2.50 for 3 of 3 items");
+    // the top number is the plan total (rule 3 of ADR 0016), the last line of the breakdown
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€2.70");
+  });
+});
+
+describe("one number on the plan page, the pressed variant and the list", () => {
+  it("is the plan total with its extra store cost: the top, the pressed button and the plan line of the list agree", async () => {
+    // 2 stores at 2,50 and 0,20 for the extra store: the number that ranks the variants is 2,70
+    mount({ minSaving: 0, storeCost: 0.2 });
+    const top = q(".rz-sp-gesamt-summe")?.textContent;
+    const pressed = q(".rz-sp-variante[aria-pressed=true] .rz-sp-variante-kopf")?.textContent;
+    expect(top).toBe("€2.70");
+    expect(pressed).toBe("2 stores: €2.70");
+    const count = q(".rz-sp-anzahl")?.textContent;
+    expect(count).toBe("3 of 3 items with a price");
+    void act(() => render(null, g.root));
+    mount({ minSaving: 0, storeCost: 0.2, page: "shopping" });
+    expect(q(".rz-ek-planzeile")?.textContent).toBe("Plan: Penny + Kaufland · €2.70 · 3 of 3 with a price");
   });
 });
 
@@ -212,7 +232,7 @@ describe("the variants one level deeper", () => {
     expect(q(".rz-sp-satz")?.textContent).toBe(
       '1 store would be enough: 2 stores save only €0.50. Change it under "Other options".',
     );
-    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€2.50 for 3 of 3 items");
+    expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("€2.50");
   });
 
   it("the mode 'Only these stores' says which stores the user decided on", async () => {
@@ -304,6 +324,77 @@ describe("the sheet of a row and Esc", () => {
       root.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(closed).toEqual([null]);
+  });
+});
+
+describe("the sheet stays when only a note changes", () => {
+  it("a price note written during the automatic fetch (new notes, same list) does not close it", async () => {
+    const sortStore = fake();
+    const { api } = prices();
+    const pages: string[] = [];
+    await act(() => render(h(Plan, { pages, sortStore, api, shopMax: 1, catalogs: {} }), g.root));
+    await click(q("[data-sp-row]"));
+    expect(q(".rz-preis-blatt")).not.toBeNull();
+    await act(() => render(h(Plan, { pages, sortStore, api, shopMax: 1, catalogs: {} }), g.root));
+    expect(q(".rz-preis-blatt")).not.toBeNull();
+  });
+});
+
+describe("state warnings", () => {
+  it("are one hint box with a list, right under the recommendation, not at the bottom", () => {
+    mount({ stores: STORES.replace("## Penny\n", "## Penny\n\n## Lidl\n") });
+    const box = q("[data-sp-state]")!;
+    expect(box.classList.contains("rz-hinweis")).toBe(true);
+    expect(box.querySelectorAll("li").length).toBeGreaterThan(0);
+    expect(box.textContent).toContain("Lidl");
+    expect(q(".rz-sp-rat")?.nextElementSibling).toBe(box);
+  });
+});
+
+describe("the estimate in the breakdown", () => {
+  const view = (over: Partial<PlanView>): PlanView =>
+    ({
+      priceSum: 3,
+      total: 3,
+      shown: 3.99,
+      estimated: 0.99,
+      boughtEstimated: 0,
+      elsewhere: 0,
+      storeCost: 0,
+      travelCost: 0,
+      travelCounted: true,
+      missingLeftOut: 0,
+      variants: [],
+      noDistance: [],
+      withDistance: 0,
+      ...over,
+    }) as PlanView;
+  const lines = (v: PlanView) => {
+    void act(() => render(h(Breakdown, { view: v }), g.root));
+    return [...g.root.querySelectorAll(".rz-sp-aufschluss li")].map((li) => li.textContent);
+  };
+  it("stays visible where the rest is 'not bought' (the line does not say it is an estimate)", () => {
+    expect(lines(view({}))).toEqual([
+      "Items in the plan €3.00",
+      "Not bought €0.99",
+      "of which estimated €0.99",
+      "Plan total €3.99",
+    ]);
+  });
+  it("is left out where the price not known is an estimate by its nature and the whole of the line", () => {
+    expect(lines(view({ fullRange: true }))).toEqual([
+      "Items in the plan €3.00",
+      "Price unknown €0.99",
+      "Plan total €3.99",
+    ]);
+  });
+  it("names a real price of another store beside the estimate", () => {
+    expect(lines(view({ shown: 5.99, elsewhere: 2, fullRange: true }))).toEqual([
+      "Items in the plan €3.00",
+      "Price unknown €2.99",
+      "of which not in this plan €2.00, of which estimated €0.99",
+      "Plan total €5.99",
+    ]);
   });
 });
 
