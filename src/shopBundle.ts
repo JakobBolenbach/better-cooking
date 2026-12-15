@@ -173,8 +173,21 @@ export function bundle(rows: ShopItem[]): ShopItem[] {
       ...(c.estimated && c.amount !== undefined ? { convertedPart: c.amount } : {}),
     });
   }
+  adopt(rows, out);
   mergePieces(out);
   return [...out.values()].map(rounded);
+}
+
+/** A row that gave way (no amount next to one with an amount, a herb sprig next to grams) is part of the item that took its place: the first one of its own group (tinned or loose). */
+function adopt(rows: ShopItem[], out: Map<string, ShopItem>): void {
+  const items = [...out.values()];
+  const covered = new Set(items.flatMap((i) => i.from ?? []));
+  for (const r of rows)
+    for (const n of r.from ?? []) {
+      if (covered.has(n)) continue;
+      const home = items.find((i) => !!i.packOnly === !!r.packOnly) ?? items[0];
+      if (home) home.from = [...(home.from ?? []), n];
+    }
 }
 
 /**

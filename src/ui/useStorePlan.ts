@@ -1,6 +1,6 @@
 // The plan wiring of the shopping list page (#646): the plan, the sort that is really used, the rows by store, the line of the open price sheet and the product
 // choices. Split from src/ui/shoppingPage.tsx; the page only draws.
-import { useEffect, useMemo } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { ShoppingView } from "../shoppingEdit";
 import { effectiveSort } from "../shoppingSort";
 import { groupByStore } from "../shoppingByStore";
@@ -38,6 +38,12 @@ export function useStorePlan(p: {
     const line = st?.lines.find((l) => l.item === ref?.item);
     return st && line ? { store: st.name, line } : null;
   }, [plan, ref]);
+  // The sheet is about the plan it was opened from: a new plan (sync, a refresh, a changed list) numbers its items anew, so the sheet closes.
+  const planId = useRef(plan?.id);
+  useEffect(() => {
+    if (planId.current !== plan?.id && ui.sheet) ui.setSheet(null);
+    planId.current = plan?.id;
+  }, [plan?.id]);
   // A plan that is worked out again without the line (a choice was written, the list changed) takes the sheet with it.
   useEffect(() => {
     if (ref && !sheet) ui.setSheet(null);

@@ -3799,7 +3799,7 @@ settings:
 .rz-ek-preis.alt small {
   color: var(--k-warn-tinte);
 }
-/* The bar after "Not this product" stays in sight while the list is long. */
+/* The bar after "Not this product" stays in sight while the list is long. 76px = the floating navigation bar of Obsidian mobile (64 px, dev/mobil-nachbau.css) and a gap; there is no token for it. */
 .rz-ek-rueck {
   position: sticky;
   bottom: calc(76px + var(--rz-unten));

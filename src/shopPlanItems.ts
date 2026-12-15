@@ -88,7 +88,7 @@ function entryOf(read: Item): Entry {
 /**
  * The planner's items of the list text and where each open line went. `lines` are the open lines as written, in order; `itemOf[n]` is the item (its place in `items`,
  * which is the place the plan's lines and missing items name) the n-th open line is part of: `null` for a line the plan leaves out on purpose (water of a recipe,
- * no name), `undefined` for none. A line that gave way inside its item's group (a sprig next to grams) belongs to the first item of its key.
+ * no name), `undefined` for none. A line that gave way inside its group (a sprig next to grams, a line without amount) belongs to the item that took its place.
  */
 export interface ListItems {
   items: ShopItem[];
@@ -122,12 +122,7 @@ export function listItems(text: string): ListItems {
   const bundled = [...byKey.values()].flatMap(bundle);
   const itemOf: ListItems["itemOf"] = lines.map((_, n) => (keys[n] === null ? null : undefined));
   bundled.forEach((it, i) => it.from?.forEach((n) => (itemOf[n] = i)));
-  lines.forEach((_, n) => {
-    if (itemOf[n] === undefined && keys[n] !== null) {
-      const first = bundled.findIndex((it) => it.key === keys[n]);
-      if (first >= 0) itemOf[n] = first;
-    }
-  });
+  // A line that gave way is part of the item that took its place (see `adopt` in src/shopBundle.ts); only a key whose items hold no line at all is left without.
   return { items: bundled.map(({ from: _f, ...rest }) => rest), lines, itemOf };
 }
 

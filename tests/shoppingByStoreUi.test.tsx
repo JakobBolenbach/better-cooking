@@ -96,6 +96,9 @@ function mount(
     appPrices?: boolean;
     /** Edits change the text, like the plugin does. */
     live?: boolean;
+    /** The notes' texts come as a new object on every render, as every read of the notes gives one. */
+    freshCatalogs?: boolean;
+    storeCost?: number;
     api?: PricesApi;
     text?: string;
   } = {},
@@ -115,8 +118,14 @@ function mount(
         ? undefined
         : {
             stores: o.stores ?? STORES,
-            catalogs: o.catalogs,
-            settings: { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0, shopAppPrices: !!o.appPrices },
+            catalogs: o.freshCatalogs ? { ...o.catalogs } : o.catalogs,
+            settings: {
+              ...DEFAULTS,
+              shopMinSaving: 0,
+              shopStoreCost: o.storeCost ?? 0,
+              shopKmCost: 0,
+              shopAppPrices: !!o.appPrices,
+            },
             ui: planUi,
             prices: o.api,
             onEdit: onEdit,
@@ -343,6 +352,62 @@ describe("the plan stays while rows are checked off", () => {
     });
     await click(g.root.querySelector(".rz-ek-neu button[type=submit]"));
     expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 for 2 of 4 items");
+  });
+});
+
+describe("the plan stays while rows are checked off, in the plugin's conditions", () => {
+  const TEXT = "# Shopping list\n\n- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] 1 Brot\n";
+  const price = (store: string, item: string, p: string) =>
+    `| ${store} | ${item} |  | ${p} | ${item === "Mehl" ? "1 kg" : item === "Milch" ? "1 l" : "1"} |  |  |  | manual |`;
+  // Milk is cheap at Aldi, flour and bread at Lidl: with a cost per store the plan uses both. Without the flour, a new plan would buy milk and bread at Aldi alone.
+  const NOTE = `${STORES.split("## Prices")[0]}## Prices\n\n| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n${[
+    price("Aldi", "Milch", "0.50"),
+    price("Lidl", "Milch", "2.00"),
+    price("Lidl", "Mehl", "1.00"),
+    price("Aldi", "Mehl", "3.00"),
+    price("Aldi", "Brot", "1.10"),
+    price("Lidl", "Brot", "1.00"),
+  ].join("\n")}\n`;
+  it("keeps sections and prices after a tick although the notes arrive as a new, equal object and a new plan would differ", async () => {
+    mount({ live: true, freshCatalogs: true, stores: NOTE, text: TEXT, storeCost: 1 });
+    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+    const sections = () =>
+      [...g.root.querySelectorAll(".rz-ek-gruppe:not(.rz-ek-erledigt)")].map(
+        (s) =>
+          `${s.querySelector("h2")?.textContent}:${[...s.querySelectorAll(".rz-ek-name")].map((n) => n.textContent).join(",")}`,
+      );
+    const before = sections();
+    expect(before.some((s) => s.startsWith("Lidl:") && s.includes("Brot"))).toBe(true);
+    const flour = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Mehl"))!;
+    await click(flour.querySelector("[role=checkbox]"));
+    const after = sections();
+    expect(after.some((s) => s.startsWith("Lidl:") && s.includes("Brot"))).toBe(true);
+    expect(after.some((s) => s.startsWith("Aldi:") && s.includes("Milch"))).toBe(true);
+    expect(planLine()!.textContent).toMatch(/Lidl/);
+  });
+  it("closes the price sheet when the plan it was opened from is replaced", async () => {
+    mount({ live: true, stores: NOTE, text: TEXT, storeCost: 1 });
+    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+    await click(g.root.querySelector(".rz-ek-preis"));
+    expect(g.root.querySelector(".rz-fenster")).not.toBeNull();
+    const input = g.root.querySelector<HTMLInputElement>(".rz-ek-neu input")!;
+    await act(() => {
+      input.value = "1 Salz";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(g.root.querySelector(".rz-ek-neu button[type=submit]"));
+    expect(g.root.querySelector(".rz-fenster")).toBeNull();
+  });
+  it("says approx. in the plan line when a price in it is an estimate", async () => {
+    mount({ stores: STORES, text: "# Shopping list\n\n- [ ] 1 l Milch\n- [ ] 1 Zwiebel\n" });
+    expect(planLine()!.textContent).not.toMatch(/approx\./);
+    render(null, g.root);
+    mount({
+      stores: FETCHED_STORES,
+      catalogs: { "aldi-nord": CATALOG.replace("| Vollmilch 3,5% | 0.95 | 1 l |", "| Zwiebeln | 1.49 | 1 kg |") },
+      text: "# Shopping list\n\n- [ ] 2 Zwiebeln\n",
+    });
+    expect(planLine()!.textContent).toMatch(/^Plan: Aldi Nord · approx\. /);
   });
 });
 

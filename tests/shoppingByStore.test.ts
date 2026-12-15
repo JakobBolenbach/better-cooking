@@ -57,6 +57,12 @@ describe("listItems", () => {
     expect(l.itemOf[2]).toBeNull();
     expect(l.itemOf[4]).toBe(l.itemOf[3]);
   });
+  it("lets a line that gave way join the item that took its place, not the first item of its key", () => {
+    const l = listItems("- [ ] 1 Dose Tomaten (400 g)\n- [ ] 500 g Tomaten\n- [ ] Tomaten\n");
+    expect(l.items.map((i) => !!i.packOnly)).toEqual([true, false]);
+    // "Tomaten" without an amount gives way to the loose goods, not to the can.
+    expect(l.itemOf).toEqual([0, 1, 1]);
+  });
   it("is the list the planner gets", () => {
     const text = "- [ ] 1 l Milch\n- [ ] 3 Eier\n";
     expect(listItems(text).items).toEqual(planInput(text, HEAD + ROWS).items);

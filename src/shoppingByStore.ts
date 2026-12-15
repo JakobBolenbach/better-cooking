@@ -118,6 +118,8 @@ export interface PlanSummary {
   total: number;
   priced: number;
   open: number;
+  /** A line the sum holds is an estimate: the line says "ca." */
+  estimated: boolean;
 }
 
 export function planSummary(all: ByStore): PlanSummary {
@@ -126,6 +128,7 @@ export function planSummary(all: ByStore): PlanSummary {
     total: cents(all.sections.reduce((t, s) => t + s.sum, 0)),
     priced: all.priced,
     open: all.open,
+    estimated: all.sections.some((s) => s.items.some((i) => !i.included && isEstimate(i.line))),
   };
 }
 

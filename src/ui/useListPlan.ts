@@ -10,6 +10,7 @@ import type { StoresEdit } from "../storesEdit";
 import { nothingPriced, type PlanView } from "../shopPlanView";
 import { listItems, shopSettingsOf } from "../shopPlanItems";
 import { resolveSettings } from "../shopPrices";
+import { reuseTexts } from "../reuseTexts";
 import { snapshotOf, stillValid, type PlanSnapshot } from "../listPlanSnapshot";
 import { groupByStore, planSummary, rowItems, type ByStore, type PlanSummary, type RowItems } from "../shoppingByStore";
 import type { ShoppingRow } from "../shoppingEdit";
@@ -33,6 +34,8 @@ export interface ListPlanKit {
 }
 
 export interface ListPlan {
+  /** Counts the plans made: the sheet of a price is about one of them and closes when it is replaced (the item numbers change). */
+  id: number;
   view: PlanView;
   /** Which planner item each open row of the plan's list is part of. */
   items: RowItems;
@@ -62,20 +65,25 @@ export function useListPlan(kit: ListPlanKit | undefined, text: string, open: re
   const today = todayIso();
   const list = useMemo(() => listItems(text), [text]);
   const on = !!kit?.stores?.trim() && list.lines.length > 0;
-  const kept = useRef<{ key: string; catalogs: unknown; snap: PlanSnapshot } | null>(null);
+  const kept = useRef<{ key: string; catalogs: Record<string, string>; snap: PlanSnapshot; id: number } | null>(null);
+  const made = useRef(0);
   if (!on || !kit) kept.current = null;
   else {
     const key = inputsKey(kit, today);
     const k = kept.current;
-    if (!k || k.key !== key || k.catalogs !== kit.catalogs || !stillValid(k.snap, list))
-      kept.current = { key, catalogs: kit.catalogs, snap: snapshotOf(list) };
+    const now = kit.catalogs ?? NONE;
+    // The same texts in a new object (every read of the notes makes one) are the same notes: the kept object stays, so the plan's memos hold too.
+    const catalogs = k ? reuseTexts(k.catalogs, now) : now;
+    if (!k || k.key !== key || catalogs !== k.catalogs || !stillValid(k.snap, list))
+      kept.current = { key, catalogs: now, snap: snapshotOf(list), id: ++made.current };
   }
   const snap = kept.current?.snap;
+  const id = kept.current?.id ?? 0;
   const k = kit;
   const { empty, view } = usePlanData({
     shopping: snap?.text ?? "",
     stores: snap && k ? k.stores : "",
-    catalogs: k?.catalogs ?? NONE,
+    catalogs: kept.current?.catalogs ?? NONE,
     searchRecord: k?.searchRecord,
     today,
     settings: k ? shopSettingsOf(k.settings) : resolveSettings(),
@@ -91,6 +99,6 @@ export function useListPlan(kit: ListPlanKit | undefined, text: string, open: re
     const all = groupByStore(open, view, items);
     const summary = planSummary(all);
     // A plan that buys nothing for these rows (reference prices only, everything checked off) has no store to list.
-    return summary.stores.length === 0 ? null : { view, items, all, summary };
-  }, [snap, items, empty, view, open]);
+    return summary.stores.length === 0 ? null : { id, view, items, all, summary };
+  }, [snap, id, items, empty, view, open]);
 }

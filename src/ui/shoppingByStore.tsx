@@ -11,7 +11,7 @@ import { money, shortDate } from "./shopPlanParts";
 /** "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln" with a chevron; opens the page "Shopping plan". */
 export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   const { summary: s } = p;
-  const line = tr("listPlanLine", {
+  const line = tr(s.estimated ? "listPlanLineEstimate" : "listPlanLine", {
     stores: s.stores.join(" + "),
     sum: money(s.total),
     priced: s.priced,
