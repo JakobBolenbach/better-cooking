@@ -3,12 +3,14 @@
 // does not do. Self-written notes.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
+import { useState } from "preact/hooks";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
+import type { PriceSheetRef } from "../src/ui/shoppingUi";
 import { useGuide } from "./setupHarness";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
@@ -53,8 +55,8 @@ describe("page Shopping plan", () => {
     expect(sections).toHaveLength(2);
     expect(text()).toContain("Buy at Aldi");
     expect(text()).toContain("Buy at Lidl");
-    expect(text()).toContain("Total €2.18");
-    expect(text()).toContain("without 1 item that has no price");
+    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("€2.18");
+    expect(g.root.querySelector(".rz-sp-anzahl")?.textContent).toBe("2 of 3 items with a price");
     expect(g.root.querySelector(".rz-sp-fehlt")?.textContent).toContain("Kaviar: no price yet");
   });
 
@@ -68,7 +70,7 @@ describe("page Shopping plan", () => {
     await click([...boxes].find((b) => b.parentElement?.textContent === "Aldi"));
     expect(text()).not.toContain("Buy at Aldi");
     expect(text()).toContain("Buy at Lidl");
-    expect(text()).toContain("Total €2.59");
+    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("€2.59");
   });
 
   it("names the number of stores in the mode label from the settings", () => {
@@ -189,7 +191,7 @@ describe("page Shopping plan, notes", () => {
   it("says nothing about distances when no store has one", () => {
     mount(LIST, STORES.replace(/- Distance: \d km\n/g, ""));
     expect(text()).not.toContain("No distances");
-    expect(text()).toContain("Total");
+    expect(text()).toContain("2 of 3 items with a price");
   });
 
   it("says which distances are missing, what is cheaper elsewhere and asks for a store when none is picked", async () => {
@@ -276,38 +278,53 @@ describe("page Shopping plan, fetched prices", () => {
 
   const mountFetched = (stores: string, catalogs: Record<string, string>) => {
     const onEdit = vi.fn(async () => "written");
-    const Page = () =>
-      h(ShopPlanPage, {
+    // The App holds the sheet's state (it is a layer for Esc); the test holds it here.
+    const Page = () => {
+      const [sheet, onSheet] = useState<PriceSheetRef | null>(null);
+      return h(ShopPlanPage, {
         shopping: LIST,
         stores,
         catalogs,
         onEdit,
         settings: { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0 },
         ui: useShopPlanUi(),
+        sheet,
+        onSheet,
         onStores: () => undefined,
         onBack: () => undefined,
       });
+    };
     void act(() => render(h(Page, {}), g.root));
     return onEdit;
   };
   const button = (label: string) =>
-    [...g.root.querySelectorAll<HTMLElement>(".rz-sp-wahlzeile button")].find((b) => b.textContent === label);
+    [...g.root.querySelectorAll<HTMLElement>(".rz-preis-blatt .rz-sp-wahlzeile button")].find(
+      (b) => b.textContent === label,
+    );
+  /** A tap on the first row opens the sheet with the line's details and actions. */
+  const openRow = () => click(g.root.querySelector("[data-sp-row]"));
 
-  it("plans from a fetched note alone, names the product and says for how many items prices are known", () => {
+  it("plans from a fetched note alone, names the product in the sheet of a row and says for how many items prices are known", async () => {
     mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
     expect(text()).toContain("Buy at Aldi");
-    expect(g.root.querySelector(".rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
+    // the row is compact: name and price; the product is in the sheet a tap opens
+    expect(g.root.querySelector(".rz-sp-produkt")).toBeNull();
+    await openRow();
+    expect(g.root.querySelector(".rz-preis-blatt .rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
     expect(text()).toContain("Prices known for 2 of 3 items");
     expect(text()).toContain("Kaviar: no price yet");
   });
 
   it("writes 'Not this product' and 'Always this one' to the Stores note", async () => {
     const onEdit = mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
+    await openRow();
     await click(button("Not this product"));
     expect(onEdit).toHaveBeenLastCalledWith({
       kind: "choice",
       edit: { kind: "set", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%", choice: "no" },
     });
+    expect(g.root.querySelector(".rz-preis-blatt")).toBeNull(); // a tap on a choice closes the sheet
+    await openRow();
     await click(button("Always this one"));
     expect(onEdit).toHaveBeenLastCalledWith({
       kind: "choice",
@@ -318,6 +335,7 @@ describe("page Shopping plan, fetched prices", () => {
   it("offers to take a 'Not this product' back, with the product named", async () => {
     const onEdit = mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
     expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
+    await openRow();
     await click(button("Not this product"));
     const bar = g.root.querySelector<HTMLElement>(".rz-plan-rueckgaengig");
     expect(bar?.textContent).toContain("Vollmilch 3,5%");
@@ -333,7 +351,8 @@ describe("page Shopping plan, fetched prices", () => {
     const choices =
       "\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Aldi | Vollmilch 3,5% | yes |\n";
     const onEdit = mountFetched(NO_PRICES + choices, { "aldi-nord": CATALOG });
-    const set = [...g.root.querySelectorAll<HTMLElement>(".rz-sp-wahlzeile button")].find(
+    await openRow();
+    const set = [...g.root.querySelectorAll<HTMLElement>(".rz-preis-blatt .rz-sp-wahlzeile button")].find(
       (b) => b.getAttribute("aria-pressed") === "true",
     );
     expect(set?.textContent).toContain("your choice");
@@ -344,7 +363,7 @@ describe("page Shopping plan, fetched prices", () => {
     });
   });
 
-  it("shows the day a fetched offer was fetched next to its end day", () => {
+  it("shows the day a fetched offer was fetched next to its end day", async () => {
     const day = (n: number): string => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
     const offer = CATALOG.replace("offers: 0", "offers: 1")
       .replace("---\n# Aldi", `fetched: ${day(0)}T10:00\nweek: ${day(-1)}..${day(5)}\n---\n# Aldi`)
@@ -353,6 +372,7 @@ describe("page Shopping plan, fetched prices", () => {
         `| Product | Price | Amount | From | Until | Id |\n| --- | --- | --- | --- | --- | --- |\n| Vollmilch 3,5% | 0.79 | 1 l | ${day(-1)} | ${day(5)} | o1 |\n`,
       );
     mountFetched(NO_PRICES, { "aldi-nord": offer });
+    await openRow();
     expect(text()).toMatch(/offer until [^·]+ · as of \d/); // a regular price keeps "seen"; an offer says when it was fetched
   });
 

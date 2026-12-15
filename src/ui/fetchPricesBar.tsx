@@ -3,7 +3,7 @@
 // one-time notice per device that says which hosts are asked, how much is read and what is sent. A run starts only from a tap here. The notice
 // is an inline panel (no dialog layer), the menu a native `details`. Part of the UI from src/ui/subPages.tsx (Preact). The notices are in
 // src/ui/fetchNotice.tsx, the lines and the menu in src/ui/fetchBarParts.tsx.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { barModel, needsFetch } from "../fetchBar";
 import type { PricesApi } from "../fetchProgress";
 import { tr } from "../i18n";
@@ -38,6 +38,8 @@ export function FetchPricesBar(p: {
   openBack?: number;
   /** The user answered a notice (the device's answer about reference prices may have changed): the page reads it again. */
   onAnswer?: () => void;
+  /** The stores the bar names as without prices while it shows that line (the plan page then leaves them out of its own hint box); an empty list when the bar shows something else. */
+  onMissing?: (stores: string[]) => void;
 }) {
   const { api, visited } = p;
   const state = useFetchState(api);
@@ -64,6 +66,13 @@ export function FetchPricesBar(p: {
   );
   const notice = useNotice(api, p.stores, p.catalogs, visited);
   const large = useAskLarge(api, model, visited);
+  const shown = !state.running && !notice.open && model.withChain !== 0 && !(large.asking && model.large);
+  const named = shown ? model.missing.join("\n") : "";
+  // Before the paint, so the page's state box never names a store twice for a frame; an unmounted bar names none.
+  useLayoutEffect(() => {
+    p.onMissing?.(named ? named.split("\n") : []);
+  }, [named]);
+  useEffect(() => () => p.onMissing?.([]), []);
   useEffect(() => {
     if (!p.openBack) return;
     notice.back();

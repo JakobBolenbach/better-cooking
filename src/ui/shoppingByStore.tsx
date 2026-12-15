@@ -25,9 +25,19 @@ export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   );
 }
 
-/** The small words under a price: an offer, an old price, app only. Quiet, like the plan page's marks. */
-function marks(l: StoreItem["line"]): string {
-  return [l.offer ? tr("shopPlanOffer") : "", l.old ? tr("listPriceOld") : "", l.appOnly ? tr("priceApp") : ""]
+/** "12,40 €", with "ca." for an estimate. */
+export const priceText = (l: StoreItem["line"]): string =>
+  isEstimate(l) ? tr("listPriceEstimate", { price: money(l.price) }) : money(l.price);
+
+/** The small words under a price: an offer, an old price, an earlier price, the AI's "poor match", app only. Quiet, like the plan page's marks. */
+export function marks(l: StoreItem["line"]): string {
+  return [
+    l.offer ? tr("shopPlanOffer") : "",
+    l.old ? tr("listPriceOld") : "",
+    l.earlier ? tr("shopPlanEarlier") : "",
+    l.aiNo ? tr("shopPlanAiNo") : "",
+    l.appOnly ? tr("priceApp") : "",
+  ]
     .filter(Boolean)
     .join(" · ");
 }
@@ -36,7 +46,7 @@ function marks(l: StoreItem["line"]): string {
 function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   const { line, row } = p.item;
   if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
-  const text = isEstimate(line) ? tr("listPriceEstimate", { price: money(line.price) }) : money(line.price);
+  const text = priceText(line);
   const small = marks(line);
   const choosable = !!(line.choice || line.parts?.some((x) => x.choice));
   return (

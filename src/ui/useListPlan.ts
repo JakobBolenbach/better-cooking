@@ -36,6 +36,8 @@ export interface ListPlanKit {
 export interface ListPlan {
   /** Counts the plans made: the sheet of a price is about one of them and closes when it is replaced (the item numbers change). */
   id: number;
+  /** The open lines the plan was made from: what its item numbers come from (the price sheet is about an item of this text). */
+  numbering: string;
   view: PlanView;
   /** Which planner item each open row of the plan's list is part of. */
   items: RowItems;
@@ -97,8 +99,10 @@ export function useListPlan(kit: ListPlanKit | undefined, text: string, open: re
   return useMemo(() => {
     if (!snap || !items || empty || !view || nothingPriced(view)) return null;
     const all = groupByStore(open, view, items);
-    const summary = planSummary(all);
     // A plan that buys nothing for these rows (reference prices only, everything checked off) has no store to list.
-    return summary.stores.length === 0 ? null : { id, view, items, all, summary };
+    if (all.sections.length === 0) return null;
+    // The plan line describes the plan the list keeps (its stores, total and items), so it stays while rows are checked off.
+    const summary = planSummary(view, snap.list.items.length);
+    return { id, numbering: snap.text, view, items, all, summary };
   }, [snap, id, items, empty, view, open]);
 }

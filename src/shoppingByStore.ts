@@ -3,7 +3,7 @@
 // `listItems` in src/shopPlanItems.ts says which item an open line went into), never by the ingredient key alone, because one key can be several items (a can
 // and loose goods). Pure, no Obsidian. Tested in tests/shoppingByStore.test.ts.
 import { groupByAisle } from "./aisles";
-import { cents } from "./money";
+import { EPS, cents } from "./money";
 import type { ListItems } from "./shopPlanItems";
 import type { LineView, PlanView } from "./shopPlanView";
 import type { ShoppingRow } from "./shoppingEdit";
@@ -28,9 +28,11 @@ export interface ByStore {
   sections: StoreGroup[];
   /** The rows no store of the plan prices, in the order of the list. */
   unpriced: ShoppingRow[];
-  /** Rows with a price and the rows that count (water of a recipe, which the plan leaves out on purpose, is neither listed nor counted), for "4 of 12 with price". */
+  /** Items with a price and the items that count (water of a recipe, which the plan leaves out on purpose, is neither listed nor counted), for "4 of 12 items"; one item counts once however many rows it is. */
   priced: number;
   open: number;
+  /** What the plan line says: the same function as the plan page's top total (`lineTotals`). */
+  totals: LineTotals;
 }
 
 /** The price is an estimate (a guess from piece weights, spoons and the like, or a substitute product): shown as "ca.". */
@@ -44,6 +46,37 @@ export const isEstimate = (l: LineView): boolean =>
     l.unchecked ||
     l.parts?.some((p) => p.substitute)
   );
+
+/** A price that is known: a substitute product's price is a guess and does not count as a known price (ADR 0016, A2), the same rule as "Prices known for n of m items". */
+export const isKnownPrice = (l: LineView): boolean =>
+  !(l.substitute || (l.parts && l.parts.length > 0 && l.parts.every((p) => p.substitute)));
+
+/**
+ * The number of a plan and its count, in one definition for the list's plan line and the top of the plan page (#647): the plan total (`PlanView.shown`, the number that ranks the
+ * variants and that "spart" is made of; ADR 0016 rule 3), "ca." when an estimate is in it, how many of the items have a known price (a substitute product's price is a guess,
+ * ADR 0016 A2) and how many items there are. The store sections of the list keep partial sums of their own rows; travel, other stores and the stand-ins of items without a
+ * price belong to no store.
+ */
+export interface LineTotals {
+  total: number;
+  priced: number;
+  open: number;
+  estimated: boolean;
+}
+
+/** `items` are the planner's item numbers that count (the plan page: all of them; the list: those of the open rows shown); `loose` are rows of the list whose item the plan does not know (each is an item that is open and unpriced). */
+export function lineTotals(view: PlanView, items: ReadonlySet<number>, loose = 0): LineTotals {
+  const by = new Map<number, LineView>();
+  for (const st of view.stores)
+    if (!st.nothingToBuy) for (const l of st.lines) if (l.item !== undefined && items.has(l.item)) by.set(l.item, l);
+  return {
+    total: view.shown,
+    priced: [...by.values()].filter(isKnownPrice).length,
+    open: items.size + loose,
+    // One definition of an estimate for the mark of a row and for the total: a guess from piece weights, spoons, a substitute or an unchecked match is "ca.".
+    estimated: view.estimated > EPS || [...new Set(by.values())].some(isEstimate),
+  };
+}
 
 /** Which item each open line went into, by the line as written: a line written twice has its items in order. */
 export type RowItems = ReadonlyMap<string, readonly (number | null | undefined)[]>;
@@ -79,20 +112,20 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
   const seen = new Set<number>();
   const placed = new Map<string, StoreItem[]>();
   const unpriced: ShoppingRow[] = [];
-  let priced = 0;
-  let open = 0;
+  const openItems = new Set<number>();
+  let loose = 0;
   for (const row of rows) {
     const n = taken.get(row.raw) ?? 0;
     taken.set(row.raw, n + 1);
     const item = items.get(row.raw)?.[n];
     if (item === null) continue;
-    open++;
+    if (item === undefined) loose++;
+    else openItems.add(item);
     const slot = item === undefined ? undefined : slots.get(item);
     if (item === undefined || !slot) {
       unpriced.push(row);
       continue;
     }
-    priced++;
     const included = seen.has(item);
     seen.add(item);
     placed.set(slot.store, [...(placed.get(slot.store) ?? []), { row, line: slot.line, included }]);
@@ -103,7 +136,8 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
     const sum = [...new Set(list.map((i) => i.line))].reduce((t, l) => t + l.price, 0);
     return [{ store: st.name, sum: cents(sum), items: inAisleOrder(list) }];
   });
-  return { sections, unpriced, priced, open };
+  const totals = lineTotals(view, openItems, loose);
+  return { sections, unpriced, priced: totals.priced, open: totals.open, totals };
 }
 
 /** The rows of one store in the order of the walk through it; the rows keep their object, so the order of the rest of the list is not touched. */
@@ -112,7 +146,7 @@ function inAisleOrder(items: StoreItem[]): StoreItem[] {
   return groupByAisle(items.map((i) => i.row)).flatMap((g) => g.rows.flatMap((r) => byRow.get(r) ?? []));
 }
 
-/** What the plan line at the top says: the stores the rows are bought at, what these rows cost (the sum of the sections, not the plan page's total with travel) and how many open rows have a price. */
+/** What the plan line at the top says, over the plan the list keeps (the snapshot, #647): the stores of that plan, its total and how many of its items have a known price. It does not shrink while rows are checked off; the plan page plans the open items fresh, so the two agree as long as nothing has been checked off since the plan was made. */
 export interface PlanSummary {
   stores: string[];
   total: number;
@@ -122,20 +156,21 @@ export interface PlanSummary {
   estimated: boolean;
 }
 
-export function planSummary(all: ByStore): PlanSummary {
+export function planSummary(view: PlanView, itemCount: number): PlanSummary {
+  const all = new Set(Array.from({ length: itemCount }, (_, i) => i));
   return {
-    stores: all.sections.map((s) => s.store),
-    total: cents(all.sections.reduce((t, s) => t + s.sum, 0)),
-    priced: all.priced,
-    open: all.open,
-    estimated: all.sections.some((s) => s.items.some((i) => !i.included && isEstimate(i.line))),
+    stores: view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name),
+    ...lineTotals(view, all),
   };
 }
 
-/** The oldest day a price of the store's rows was seen (the date the heading names), also over the parts of a mixed buy. */
-export function oldestSeen(items: readonly StoreItem[]): string | undefined {
-  return items
-    .flatMap((i) => [i.line.seen, ...(i.line.parts ?? []).map((p) => p.seen)])
+/** The oldest day a price of these lines was seen, also over the parts of a mixed buy. */
+export function oldestSeenOf(lines: readonly LineView[]): string | undefined {
+  return lines
+    .flatMap((l) => [l.seen, ...(l.parts ?? []).map((p) => p.seen)])
     .filter((d): d is string => !!d)
     .sort()[0];
 }
+
+/** The oldest day a price of the store's rows was seen (the date the heading names). */
+export const oldestSeen = (items: readonly StoreItem[]): string | undefined => oldestSeenOf(items.map((i) => i.line));

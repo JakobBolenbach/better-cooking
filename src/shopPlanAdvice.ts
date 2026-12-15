@@ -1,0 +1,207 @@
+// The short answer of the page "Shopping plan" (#647, owner decision of 15.12.2026): the one sentence on top ("1 Laden reicht: 2 Läden sparen nur 0,10 €."), the
+// one total (the plan total, the same number and count as the list's plan line, `lineTotals` in src/shoppingByStore.ts) and the parts of the full plan cost, each a clear subset of its line. Pure functions of the
+// plan view, no Obsidian, no network, no clock. The numbers are the ones the page already has (`PlanView`, the ranking of the variants of src/shopVariants.ts);
+// nothing is worked out again. Tested in tests/shopPlanAdvice.test.ts.
+import { EPS } from "./money";
+import { formatEuro } from "./storesView";
+import { locale, tr } from "./i18n";
+import type { LineTotals } from "./shoppingByStore";
+import type { PlanView } from "./shopPlanView";
+import { pickVariant, type VariantView } from "./shopVariants";
+
+export type PlanAdvice =
+  /** Mode "Only these stores": the user decided the stores, nothing is compared. */
+  | { kind: "chosen"; stores: string[] }
+  /** Fewer than two variants are worth showing. `why`: only one store has prices ("one"), the user's limit is one store ("limit"), a second store saves nothing ("nosaving"), or the plan needs several stores and there is no other plan ("plain"). */
+  | { kind: "alone"; stores: string[]; why: "one" | "limit" | "nosaving" | "plain" }
+  /** The variant with the fewest stores is shown and the user's minimum saving makes it the pick: `more` stores (0: none) save only `saving`. */
+  | { kind: "enough"; n: number; more: number; saving: number }
+  /** A variant with more stores is shown, and it is the pick of the user's minimum saving. */
+  | { kind: "saves"; stores: string[]; base: number; saving: number }
+  /** A variant with more stores is shown than the minimum saving would pick (a remembered tap): the pick would do, the shown one saves only `saving` more. */
+  | { kind: "would"; n: number; more: number; saving: number }
+  /** A variant with fewer stores is shown than the minimum saving would pick: `more` stores would save `saving`. */
+  | { kind: "dearer"; n: number; more: number; saving: number }
+  /** The variant shown (or on offer) buys items the variant with the fewest stores cannot. */
+  | { kind: "covers"; stores: string[]; base: number; covers: number };
+
+/** The stores the plan shown buys at, in the plan's order. */
+const storeNames = (view: PlanView): string[] => view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name);
+
+/** What the variant at `index` covers more than the first one: the sum of the steps in between (each is against the variant before it). */
+const coversUpTo = (variants: readonly VariantView[], index: number): number =>
+  variants.slice(1, index + 1).reduce((t, v) => t + (v.covers ?? 0), 0);
+
+const enough = (n: number, more: number, saving: number): PlanAdvice => ({ kind: "enough", n, more, saving });
+
+/** Why a page with fewer than two variants has nothing to compare. */
+function aloneWhy(view: PlanView, stores: string[]): "one" | "limit" | "nosaving" | "plain" {
+  if (view.search.maxStores <= 1) return "limit";
+  if (view.search.counts <= 1) return "one";
+  return stores.length === 1 ? "nosaving" : "plain";
+}
+
+/** The advice for the plan shown: which sentence is true for it. Null without anything to say (no plan). */
+export function planAdvice(view: PlanView, mode: "atMost" | "chosen"): PlanAdvice | null {
+  const stores = storeNames(view);
+  if (stores.length === 0) return null;
+  if (mode === "chosen") return { kind: "chosen", stores };
+  const { variants } = view;
+  if (variants.length < 2) return { kind: "alone", stores, why: aloneWhy(view, stores) };
+  const base = variants[0];
+  const shown = Math.max(
+    0,
+    variants.findIndex((v) => v.selected),
+  );
+  const mine = variants[shown];
+  if (shown > 0 && coversUpTo(variants, shown) > 0)
+    return { kind: "covers", stores, base: base.stores, covers: coversUpTo(variants, shown) };
+  // What the user's minimum saving per extra store would pick (the rule of the first selection, `pickVariant`).
+  const rule = pickVariant(variants, undefined, view.search.minSaving) ?? base;
+  if (shown === 0) {
+    const rest = variants.map((v, i) => ({ v, covers: coversUpTo(variants, i) })).slice(1);
+    const best = rest.reduce((a, b) =>
+      b.covers > a.covers || (b.covers === a.covers && b.v.total < a.v.total) ? b : a,
+    );
+    if (best.covers > 0) return { kind: "covers", stores: [], base: base.stores, covers: best.covers };
+    const saving = Math.round((base.total - best.v.total) * 100) / 100;
+    if (rule.stores === base.stores)
+      return saving <= EPS ? enough(base.stores, 0, 0) : enough(base.stores, best.v.stores, saving);
+    return {
+      kind: "dearer",
+      n: base.stores,
+      more: rule.stores,
+      saving: Math.round((base.total - rule.total) * 100) / 100,
+    };
+  }
+  if (mine.stores === rule.stores)
+    return {
+      kind: "saves",
+      stores,
+      base: base.stores,
+      saving: Math.max(0, Math.round((base.total - mine.total) * 100) / 100),
+    };
+  if (mine.stores > rule.stores)
+    return {
+      kind: "would",
+      n: rule.stores,
+      more: mine.stores,
+      saving: Math.max(0, Math.round((rule.total - mine.total) * 100) / 100),
+    };
+  return {
+    kind: "dearer",
+    n: mine.stores,
+    more: rule.stores,
+    saving: Math.max(0, Math.round((mine.total - rule.total) * 100) / 100),
+  };
+}
+
+const money = (n: number): string => formatEuro(n, locale());
+
+/** "Aldi Süd und Kaufland", "A, B und C" in the language of the interface. */
+export function joinNames(names: readonly string[]): string {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} ${tr("shopAdviceAnd")} ${names[names.length - 1]}`;
+}
+
+const baseText = (n: number): string => (n === 1 ? tr("shopAdviceBaseOne") : tr("shopAdviceBaseMany", { n }));
+const storesText = (n: number): string => (n === 1 ? tr("shopAdviceStoresOne") : tr("shopAdviceStoresMany", { n }));
+const ALONE = {
+  one: "shopAdviceOnlyOne",
+  limit: "shopAdviceLimit",
+  nosaving: "shopAdviceNoSaving",
+  plain: "shopAdvicePlain",
+} as const;
+
+/** "{n} Läden würden reichen / reichen" and the rest of a sentence about the stores that save little. */
+function littleText(head: string, more: number, saving: number): string {
+  return saving <= EPS
+    ? tr("shopAdviceEnoughNone", { head })
+    : tr("shopAdviceEnoughLittle", { head, more: storesText(more), sum: money(saving) });
+}
+
+/** The sentence for an advice, in the language of the interface. */
+export function adviceText(a: PlanAdvice): string {
+  switch (a.kind) {
+    case "chosen":
+      return tr("shopAdviceChosen", { stores: joinNames(a.stores) });
+    case "alone":
+      return tr(ALONE[a.why], { stores: joinNames(a.stores) });
+    case "enough":
+      return littleText(
+        a.n === 1 ? tr("shopAdviceEnoughOne") : tr("shopAdviceEnoughMany", { n: a.n }),
+        a.more,
+        a.saving,
+      );
+    case "would":
+      return `${littleText(a.n === 1 ? tr("shopAdviceWouldOne") : tr("shopAdviceWouldMany", { n: a.n }), a.more, a.saving)} ${tr("shopAdviceSwitch")}`;
+    case "dearer":
+      return `${tr("shopAdviceDearer", { base: storesText(a.n), more: storesText(a.more), sum: money(a.saving) })} ${tr("shopAdviceSwitch")}`;
+    case "saves":
+      return tr("shopAdviceSaves", { stores: joinNames(a.stores), sum: money(a.saving), base: baseText(a.base) });
+    case "covers":
+      if (a.stores.length)
+        return tr(a.covers === 1 ? "shopAdviceCoversOne" : "shopAdviceCovers", {
+          stores: joinNames(a.stores),
+          n: a.covers,
+          base: baseText(a.base),
+        });
+      return tr(a.covers === 1 ? "shopAdviceCoversMoreOne" : "shopAdviceCoversMore", { n: a.covers });
+  }
+}
+
+/** "ca. 11,36 €": the plan total (the number that ranks the variants), "ca." only when an estimate is in it; the same as the list's plan line. */
+export const headlineText = (t: LineTotals): string =>
+  tr(t.estimated ? "shopHeadlineApprox" : "shopHeadline", { sum: money(t.total) });
+
+/** "5 von 6 Artikeln mit Preis": the count under the total, items with a known price (like "Prices known for n of m items"). */
+export const headlineCount = (t: LineTotals): string => tr("shopHeadlineCount", { priced: t.priced, of: t.open });
+
+/**
+ * The full cost of the plan in parts, each a subset of its line, in integer cents (rounded once per number, then only added and subtracted). The top total is `total`: the items
+ * the plan buys (`items`) plus what it does not buy at a price of its own (counted at a price not known, or at a real price of another store), the extra stores and the travel. Of the items some can be an estimate (`itemsEstimated`); of the rest some is an estimate (`restEstimated`) and some a real price of a store outside this plan
+ * (`restElsewhere`). Before, "of which estimated" held both kinds and could be larger than the rest it sat beside.
+ */
+export interface Breakdown {
+  total: number;
+  items: number;
+  itemsEstimated: number;
+  /** What the total holds for the items the plan does not buy; "unknown" in a plan with a full-range store (their price is not known), else "not bought". */
+  rest: number;
+  restKind: "unknown" | "notBought";
+  restEstimated: number;
+  restElsewhere: number;
+  stores: number;
+  travel: number;
+}
+
+const cents = (n: number): number => Math.round(n * 100);
+
+export function breakdown(view: PlanView): Breakdown {
+  const rest = cents(view.shown) - cents(view.total);
+  const itemsEstimated = cents(view.boughtEstimated);
+  const restEstimated = cents(view.estimated) - itemsEstimated;
+  const out = {
+    total: cents(view.shown),
+    items: cents(view.priceSum),
+    itemsEstimated,
+    rest,
+    restKind: view.fullRange ? ("unknown" as const) : ("notBought" as const),
+    restEstimated,
+    restElsewhere: cents(view.elsewhere),
+    stores: view.storeCost > 0 ? cents(view.storeCost) : 0,
+    travel: view.travelCounted && view.travelCost > 0 ? cents(view.travelCost) : 0,
+  };
+  const n = (c: number) => c / 100;
+  return {
+    total: n(out.total),
+    items: n(out.items),
+    itemsEstimated: n(out.itemsEstimated),
+    rest: n(out.rest),
+    restKind: out.restKind,
+    restEstimated: n(out.restEstimated),
+    restElsewhere: n(out.restElsewhere),
+    stores: n(out.stores),
+    travel: n(out.travel),
+  };
+}

@@ -204,8 +204,19 @@ async function openVideoHelp({ page, shot, view }) {
   await shot("video-help-bottom");
 }
 
-/** The variants above the plan (ADR 0016), when the example list has more than one: a shot, a tap on the first one, a shot (the number is kept in this vault's local storage only). */
+/** Opens the disclosure "Other options" (the variants and the mode of the plan sit one level deeper since #647). */
+async function openOptions({ page, view }) {
+  const d = page.locator(`${view} .rz-sp-optionen`);
+  if ((await d.count()) === 0) return;
+  if (!(await d.evaluate((el) => el.open))) {
+    await d.locator("summary").click();
+    await page.waitForTimeout(300);
+  }
+}
+
+/** The variants inside "Other options" (ADR 0016), when the example list has more than one: a shot, a tap on the first one, a shot (the number is kept in this vault's local storage only). */
 async function shootVariants({ page, shot, view }) {
+  await openOptions({ page, view });
   const buttons = page.locator(`${view} .rz-sp-variante`);
   if ((await buttons.count()) < 2) return;
   await buttons.first().scrollIntoViewIfNeeded();
@@ -224,28 +235,55 @@ async function shootVariants({ page, shot, view }) {
   }
 }
 
-/** The mix of two pack sizes ("1 x 500 g + 1 x 250 g") of the example list: its parts with their prices, in the real Obsidian. */
-async function shootMix({ page, shot, view }) {
-  await shootVariants({ page, shot, view });
-  const parts = page.locator(`${view} .rz-sp-teile`).first();
-  // The mix is bought in one store; which variant is shown first depends on the prices (ADR 0016, P4 and P1 of 07.12.2026, and a product rejected in an
-  // earlier mode), so the variants are tapped until one shows it.
-  const buttons = page.locator(`${view} .rz-sp-variante`);
-  for (let i = 0; i < (await buttons.count()) && !(await parts.isVisible()); i++) {
-    await buttons.nth(i).click();
-    await page.waitForTimeout(400);
-  }
-  await parts.waitFor({ timeout: 5000 });
-  await parts.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  await shot("shopping-plan-mix");
-  await page.locator(`${view} .rz-sp-wahlzeile button`).first().scrollIntoViewIfNeeded();
+/** The sheet of the first row that is a mixed buy (the row carries `data-parts`, so the shot opens that line on purpose, #647); false when the plan shown has none. */
+async function openMixSheet({ page, view }) {
+  const row = page.locator(`${view} [data-sp-row][data-parts]`).first();
+  if ((await row.count()) === 0) return false;
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  await page.locator(".rz-preis-blatt .rz-sp-teile").waitFor({ timeout: 5000 });
+  return true;
 }
 
-/** A tap on "Not this product": the product is written as rejected and a bar offers to take it back (the throwaway vault only). */
+/** The mix of two pack sizes ("1 x 500 g + 1 x 250 g") of the example list: its parts with their prices in the sheet of a row, in the real Obsidian. */
+async function shootMix({ page, shot, view }) {
+  await shootVariants({ page, shot, view });
+  // The mix is bought in one store; which variant is shown first depends on the prices (ADR 0016, P4 and P1 of 07.12.2026, and a product rejected in an
+  // earlier mode), so the variants are tapped until the plan shown has a mixed buy.
+  const buttons = page.locator(`${view} .rz-sp-variante`);
+  let found = await openMixSheet({ page, view });
+  for (let i = 0; i < (await buttons.count()) && !found; i++) {
+    await buttons.nth(i).click();
+    await page.waitForTimeout(400);
+    found = await openMixSheet({ page, view });
+  }
+  if (!found) throw new Error("no variant has a mixed buy");
+  await page.waitForTimeout(300);
+  await shot("shopping-plan-mix");
+}
+
+/** The sheet of the first plain line (no mix) that has a product choice: the one the shot rejects, so the mix stays for the next round of shots. */
+async function openChoiceSheet({ page, view }) {
+  const rows = page.locator(`${view} [data-sp-row]:not([data-parts])`);
+  const sheet = page.locator(".rz-preis-blatt");
+  for (let i = 0; i < (await rows.count()); i++) {
+    await rows.nth(i).scrollIntoViewIfNeeded();
+    await rows.nth(i).click();
+    await sheet.waitFor({ timeout: 5000 });
+    if ((await sheet.locator(".rz-sp-wahlzeile button").count()) > 0) return;
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+  }
+  throw new Error("no plain line has a product choice");
+}
+
+/** A tap on "Not this product" in the sheet: the product is written as rejected, the sheet closes and a bar offers to take it back (the throwaway vault only). */
 async function rejectFirstProduct({ page, shot, view }) {
   await shootMix({ page, shot, view });
-  await page.locator(`${view} .rz-sp-wahlzeile button`).first().click();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await openChoiceSheet({ page, view });
+  await page.locator(".rz-preis-blatt .rz-sp-wahlzeile button").first().click();
   await page.locator(`${view} .rz-plan-rueckgaengig`).waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("shopping-plan-rejected");

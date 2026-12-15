@@ -26,6 +26,8 @@ import { aisleDe } from "./strings/aisleDe";
 import { aisleEn } from "./strings/aisleEn";
 import { listPlanDe } from "./strings/listPlanDe";
 import { listPlanEn } from "./strings/listPlanEn";
+import { planShortDe } from "./strings/planShortDe";
+import { planShortEn } from "./strings/planShortEn";
 import { storesDe } from "./strings/storesDe";
 import { storesEn } from "./strings/storesEn";
 import { shopPlanDe } from "./strings/shopPlanDe";
@@ -69,6 +71,7 @@ const de = {
   ...aiPickDe,
   ...aisleDe,
   ...listPlanDe,
+  ...planShortDe,
   ...storesDe,
   ...shopPlanDe,
   ...settingsPageDe,
@@ -97,6 +100,7 @@ const en: Record<Key, string> = {
   ...aiPickEn,
   ...aisleEn,
   ...listPlanEn,
+  ...planShortEn,
   ...storesEn,
   ...shopPlanEn,
   ...settingsPageEn,
@@ -126,6 +130,7 @@ export type Key =
   | keyof typeof aiPickDe
   | keyof typeof aisleDe
   | keyof typeof listPlanDe
+  | keyof typeof planShortDe
   | keyof typeof storesDe
   | keyof typeof shopPlanDe
   | keyof typeof settingsPageDe

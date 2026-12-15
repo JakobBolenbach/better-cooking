@@ -493,6 +493,7 @@ settings:
     .rz-kk-voll-knopf,
     .rz-near-chip,
     .rz-sp-variante,
+    .rz-sp-reihe,
     .rz-vl-bon,
     .rz-art-zeile,
     .rz-art-kauf
@@ -4814,19 +4815,115 @@ settings:
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.rz-sp-gesamt {
-  margin: 0 0 20px;
+/* The short plan page (#647): a neutral card with the sentence, the one total and the primary action; the parts of the total sit behind a tap. */
+.rz-sp-rat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
   padding: 14px;
-  border-radius: 14px;
-  background: var(--k-akzent-zart);
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-m);
+  background: var(--k-flaeche);
 }
-.rz-sp-gesamt p {
+.rz-sp-rat p {
   margin: 0;
 }
+.rz-sp-satz {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
 .rz-sp-gesamt-summe {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  color: var(--k-tinte);
+}
+.rz-sp-rat .rz-sp-anzahl {
+  margin-top: -6px;
+  font-size: 13px;
+}
+.rz-sp-zustand {
+  margin: 0 0 16px;
+}
+.rz-sp-zustand .rz-sp-hinweise {
+  gap: 4px;
+}
+.rz-root .rz-sp-zur-liste {
+  align-self: stretch;
+  min-height: 44px;
+  margin-top: 4px;
+}
+.rz-sp-gesamt {
+  margin: 6px 0 0;
+}
+.rz-sp-gesamt p {
+  margin: 6px 0 0;
+}
+.rz-sp-aufschluss {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.rz-sp-aufschluss li {
+  padding: 3px 0;
+}
+.rz-sp-aufschluss .rz-sp-davon {
+  padding-left: 16px;
+  font-size: 13px;
+}
+.rz-sp-aufschluss .rz-sp-aufschluss-summe {
+  margin-top: 4px;
+  border-top: 1px solid var(--k-linie);
+  font-weight: 600;
+}
+.rz-sp-optionen,
+.rz-sp-fehlt,
+.rz-sp-hinweis-falte {
+  margin: 0 0 16px;
+}
+/* A compact row of a store section: the name at the left, the price and its small marks at the right; the whole row is the button that opens the price sheet. */
+.rz-sp-reihe-zeile {
+  padding: 0;
+}
+.rz-root .rz-sp-reihe {
+  --rz-pad: 10px 4px;
+  --rz-bg: transparent;
+  background: var(--rz-bg);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+  color: var(--k-tinte);
+  font-size: 15px;
+}
+span.rz-sp-reihe {
+  --rz-pad: 10px 4px;
+}
+.rz-sp-reihe .rz-sp-name {
+  flex: 1;
+  min-width: 0;
+}
+.rz-sp-reihe .rz-sp-preis {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.rz-sp-reihe .rz-sp-preis small {
+  font-size: 12px;
+  color: var(--k-leise);
+}
+.rz-sp-reihe .rz-sp-preis small.angebot {
+  color: var(--k-kraut-tinte);
+}
+.rz-sp-reihe .rz-sp-alt small {
+  color: var(--k-warn-tinte);
 }
 .rz-sp-hinweise {
   display: flex;

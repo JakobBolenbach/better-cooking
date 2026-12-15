@@ -1,10 +1,11 @@
 // The plan wiring of the shopping list page (#646): the plan, the sort that is really used, the rows by store, the line of the open price sheet and the product
 // choices. Split from src/ui/shoppingPage.tsx; the page only draws.
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 import type { ShoppingView } from "../shoppingEdit";
 import { effectiveSort } from "../shoppingSort";
 import { groupByStore } from "../shoppingByStore";
 import { useChoice } from "./useChoice";
+import { useSheetLine } from "./useSheetLine";
 import { useListPlan, type ListPlanKit } from "./useListPlan";
 import type { ShoppingUi } from "./shoppingUi";
 
@@ -32,21 +33,6 @@ export function useStorePlan(p: {
     [plan, sort, shown, filter],
   );
   const choice = useChoice(kit?.onEdit);
-  const ref = ui.sheet;
-  const sheet = useMemo(() => {
-    const st = plan?.view.stores.find((s) => s.name === ref?.store);
-    const line = st?.lines.find((l) => l.item === ref?.item);
-    return st && line ? { store: st.name, line } : null;
-  }, [plan, ref]);
-  // The sheet is about the plan it was opened from: a new plan (sync, a refresh, a changed list) numbers its items anew, so the sheet closes.
-  const planId = useRef(plan?.id);
-  useEffect(() => {
-    if (planId.current !== plan?.id && ui.sheet) ui.setSheet(null);
-    planId.current = plan?.id;
-  }, [plan?.id]);
-  // A plan that is worked out again without the line (a choice was written, the list changed) takes the sheet with it.
-  useEffect(() => {
-    if (ref && !sheet) ui.setSheet(null);
-  }, [ref, sheet]);
+  const sheet = useSheetLine(plan?.view, ui.sheet, ui.setSheet, plan?.numbering ?? "");
   return { plan, sort, byStore, sheet, ...choice };
 }

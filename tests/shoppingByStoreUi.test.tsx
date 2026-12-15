@@ -170,7 +170,7 @@ describe("the sort option and the plan line", () => {
   it("shows one plan line with stores, total and rows with a price, which replaces the Plan button and opens the plan page", async () => {
     const onPlan = vi.fn();
     mount({ onPlan });
-    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 for 2 of 3 items");
+    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 · 2 of 3 with a price");
     expect(planButton()).toBeUndefined();
     await click(planLine());
     expect(onPlan).toHaveBeenCalledTimes(1);
@@ -332,14 +332,15 @@ describe("dates and marks", () => {
 });
 
 describe("the plan stays while rows are checked off", () => {
-  it("keeps the stores and prices of the rows left, drops the store that has none and counts only the open rows", async () => {
+  it("keeps the stores and prices of the rows left, drops the store that has none from the sections; the plan line keeps the plan's stores, total and count", async () => {
     mount({ live: true });
     await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
-    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 for 2 of 3 items");
+    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 · 2 of 3 with a price");
     const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
     await click(milk.querySelector("[role=checkbox]"));
     expect([...g.root.querySelectorAll(".rz-ek-laden-titel")].map((e) => e.textContent)).toEqual(["Lidl", "No price"]);
-    expect(planLine()!.textContent).toBe("Plan: Lidl · €1.19 for 1 of 2 items");
+    // the line describes the plan the list keeps (the snapshot), not the open rows: it does not shrink while rows are ticked off
+    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 · 2 of 3 with a price");
     expect(g.root.querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
   });
   it("works out a new plan when a row is added", async () => {
@@ -351,7 +352,7 @@ describe("the plan stays while rows are checked off", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click(g.root.querySelector(".rz-ek-neu button[type=submit]"));
-    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 for 2 of 4 items");
+    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 · 2 of 4 with a price");
   });
 });
 

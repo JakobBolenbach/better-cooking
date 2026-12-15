@@ -92,7 +92,7 @@ describe("groupByStore", () => {
     expect(part.sections[0].sum).toBe(0.99);
   });
 
-  it("counts only what costs something in the plan line, also with travel in the plan page's total", () => {
+  it("the plan line holds the plan total with its travel and stores; the sections stay partial sums of their rows", () => {
     const input = planInput(list, HEAD + ROWS);
     const req = {
       today: "2026-12-01",
@@ -102,16 +102,22 @@ describe("groupByStore", () => {
     };
     const costly = planView(runPlan(input, req), input, req)!;
     const g = groupByStore(rowsOf(list), costly, list);
-    const s = planSummary(g);
-    expect(costly.shown).toBeGreaterThan(s.total);
-    expect(s.total).toBeCloseTo(
-      g.sections.reduce((t, x) => t + x.items.reduce((u, i) => u + (i.included ? 0 : i.line.price), 0), 0),
-      2,
-    );
+    const s = planSummary(costly, 3);
+    // one number on both pages: the plan total, the one that ranks the variants (ADR 0016 rule 3)
+    expect(s.total).toBe(costly.shown);
+    const rows = g.sections.reduce((t, x) => t + x.sum, 0);
+    expect(costly.shown).toBeGreaterThan(rows);
+    expect(costly.priceSum).toBeCloseTo(rows, 2);
   });
 
   it("gives an empty list nothing", () => {
-    expect(group([], v, rowItems(listItems("")))).toEqual({ sections: [], unpriced: [], priced: 0, open: 0 });
+    expect(group([], v, rowItems(listItems("")))).toEqual({
+      sections: [],
+      unpriced: [],
+      priced: 0,
+      open: 0,
+      totals: { total: v.shown, priced: 0, open: 0, estimated: v.estimated > 0 },
+    });
   });
 
   it("matches robustly: several rows of one item share its line, the first carries the price", () => {
@@ -121,7 +127,8 @@ describe("groupByStore", () => {
     expect(milk.map((i) => i.included)).toEqual([false, true]);
     expect(milk[0].line).toBe(milk[1].line);
     expect(g.unpriced).toEqual([]);
-    expect([g.priced, g.open]).toEqual([3, 3]);
+    // three rows, two items: one item counts once however many rows it is (the plan page counts items too)
+    expect([g.priced, g.open]).toEqual([2, 2]);
   });
 
   it("matches a row the plan merged under another name (parts of eggs)", () => {
@@ -192,10 +199,17 @@ describe("planSummary, oldestSeen and isEstimate", () => {
   const v = plan(list);
   const g = groupByStore(rowsOf(list), v, list);
   it("names the stores of the sections, what their rows cost and how many open rows have a price", () => {
-    const s = planSummary(g);
+    const s = planSummary(v, 3);
     expect(s.stores).toEqual(g.sections.map((x) => x.store));
     expect(s.total).toBeCloseTo(2.18, 2);
     expect([s.priced, s.open]).toEqual([2, 3]);
+  });
+  it("says 'ca.' for any estimate the rows mark, an unchecked match too (one definition for the mark and the total)", () => {
+    const line = v.stores[0].lines[0];
+    const withLine = (l: typeof line): PlanView => ({ ...v, estimated: 0, stores: [{ ...v.stores[0], lines: [l] }] });
+    expect(planSummary(withLine(line), 3).estimated).toBe(false);
+    expect(planSummary(withLine({ ...line, unchecked: true }), 3).estimated).toBe(true);
+    expect(planSummary(withLine({ ...line, substitute: true }), 3).estimated).toBe(true);
   });
   it("gives the oldest day a price of the store was seen", () => {
     const lidl = g.sections.find((s) => s.store === "Lidl")!;

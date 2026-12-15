@@ -7,7 +7,7 @@ import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart, PlanStore, ShopPlan, ShopResult } from "./shopPlan";
 import { cents } from "./money";
-import { estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
+import { boughtEstimates, estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
 import { isSubstitutePrice, priceUsable, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
@@ -128,6 +128,8 @@ export interface PlanView {
   shown: number;
   /** The part of `shown` that is an estimate ("davon geschätzt"): a reference price, or a substitute product's price whether the plan buys the item or only counts it; never a real price. The total names it, and the button of each variant names its own. */
   estimated: number;
+  /** The part of `estimated` that the plan buys at an estimated price (inside `priceSum`); the rest of `estimated` is inside what `shown` holds for the items the plan does not buy (#647: "of which estimated" is no longer one number over two lines). */
+  boughtEstimated: number;
   /** The part of `shown` that is a real price of a store outside this plan ("davon nicht in diesem Plan"): only beside variant buttons (without them such an item stays out of `shown`), else 0. */
   elsewhere: number;
   /** How many items the plan does not buy that `shown` leaves out, listed or not (a real price of another store without buttons, or no price at all). */
@@ -144,6 +146,8 @@ export interface PlanView {
   /** What was searched per chain and the hint for reference prices, once above "Not in this plan"; only when an item has no price anywhere. */
   sources?: SourcesView;
   hints: HintView[];
+  /** What the search tried (#647): the number of store counts it made a plan for (fewer than `maxStores` means there are no more stores to add), the user's limit and the minimum saving per extra store, so the page can say why there is nothing to compare. */
+  search: { counts: number; maxStores: number; minSaving: number };
   /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
   variants: VariantView[];
   leftOut: string[];
@@ -324,7 +328,7 @@ function totalsOf(
   missing: MissingView[],
   refCount: number,
   buttons: boolean,
-): Pick<PlanView, "total" | "shown" | "estimated" | "elsewhere" | "missingLeftOut" | "fullRange"> {
+): Pick<PlanView, "total" | "shown" | "estimated" | "boughtEstimated" | "elsewhere" | "missingLeftOut" | "fullRange"> {
   const standIn = standIns(plan);
   const counted =
     refCount + missing.filter((m) => m.usual !== undefined || (buttons && m.elsewhere) || m.substitute).length;
@@ -332,6 +336,7 @@ function totalsOf(
     total: plan.total,
     shown: buttons ? plan.ranking : cents(plan.total + standIn.estimated - standIn.convertedElsewhere),
     estimated: cents(estimatedIn(plan) - (buttons ? 0 : standIn.convertedElsewhere)),
+    boughtEstimated: boughtEstimates(plan),
     elsewhere: buttons ? standIn.elsewhere : 0,
     missingLeftOut: missing.length + refCount - counted,
     ...(plan.fullRange ? { fullRange: true as const } : {}),
@@ -385,6 +390,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, prices)),
     variants,
+    search: { counts: result.byStoreCount.length, maxStores: s.maxStores, minSaving: s.minSaving },
     leftOut: result.leftOut,
     noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),

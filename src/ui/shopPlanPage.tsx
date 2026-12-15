@@ -1,11 +1,12 @@
-// The page "Shopping plan" (#238, ADR 0012): a cheap plan for the open items of the shopping list from the Stores note's prices, per store
-// with a subtotal, the total and notes. Display only: it takes the two notes' texts and the settings and has no way to change a note.
+// The page "Shopping plan" (#238, ADR 0012), a short decision since #647 (ADR 0016, amendment of 15.12.2026): the sentence, the one total and the button "Zur Liste nach Laden",
+// "Andere Varianten", the route, a compact row per item and store (a tap opens the price sheet), the folded missing items and notes. A cheap plan for the open items of the
+// shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`).
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useMemo } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
-import { shopSettingsOf } from "../shopPlanItems";
+import { listItems, shopSettingsOf } from "../shopPlanItems";
 import { lacking as lackingOf, nothingPriced, type PlanEmpty } from "../shopPlanView";
 import { tr } from "../i18n";
 import type { PricesApi } from "../fetchProgress";
@@ -16,17 +17,27 @@ import { NeedsInputHint } from "./needsInputHint";
 import { MigrateBanner } from "./migrateBanner";
 import { PageTitle } from "./pageTitle";
 import { Icon } from "./icons";
-import { Missing, Notes, StoreSections, Total } from "./shopPlanParts";
+import { Missing, Notes, StateNotes } from "./shopPlanParts";
+import { StoreSections } from "./shopPlanStores";
+import { Recommendation } from "./shopPlanTotal";
+import { PlanOptions } from "./shopPlanOptions";
+import { PriceSheet } from "./priceSheet";
+import type { PriceSheetRef } from "./shoppingUi";
+import { useSheetLine } from "./useSheetLine";
+import { useOtherPrimary } from "./useOtherPrimary";
+import { lineTotals } from "../shoppingByStore";
 import { RejectedBar } from "./rejectedBar";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
 import { useChoice } from "./useChoice";
 import { usePlanData } from "./usePlanData";
-import { PlanVariants } from "./shopPlanVariants";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
-import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
+import type { ShopPlanUi } from "./shopPlanUi";
 import { ownValue } from "../ownKeys";
+
+/** No fetched-prices notes: one object, so the plan is not worked out again at every drawing (the sheet of a row closes when the plan is replaced). */
+const NO_CATALOGS: Record<string, string> = {};
 
 /** The text of the first missing thing, as a hint above a plan that holds reference prices only (D9). */
 function Lacking({ why, place }: { why: "noStores" | "noPrices"; place: boolean }) {
@@ -70,50 +81,6 @@ function Damaged({ names }: { names: string[] }) {
   );
 }
 
-function Controls(p: {
-  mode: PlanMode;
-  onMode: (m: PlanMode) => void;
-  max: number;
-  stores: { id: string; name: string }[];
-  chosen: string[];
-  onToggle: (id: string) => void;
-}) {
-  const modes: [PlanMode, string][] = [
-    ["atMost", tr("shopPlanModeBest", { n: p.max })],
-    ["chosen", tr("shopPlanModeChosen")],
-  ];
-  return (
-    <div class="rz-sp-steuer">
-      <div class="rz-segment rz-sp-modi" role="radiogroup" aria-label={tr("shopPlanModes")}>
-        {modes.map(([m, label]) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={p.mode === m}
-            class={p.mode === m ? "an" : ""}
-            onClick={() => p.onMode(m)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {p.mode === "chosen" && (
-        <fieldset class="rz-sp-laeden">
-          <legend class="rz-leise">{tr("shopPlanPick")}</legend>
-          {p.stores.map((s) => (
-            <label key={s.id} class="rz-haken-zeile rz-sp-wahl">
-              <input type="checkbox" checked={p.chosen.includes(s.id)} onChange={() => p.onToggle(s.id)} />
-              {s.name}
-            </label>
-          ))}
-          {p.chosen.length === 0 && <p class="rz-leise">{tr("shopPlanPickNone")}</p>}
-        </fieldset>
-      )}
-    </div>
-  );
-}
-
 export function ShopPlanPage(p: {
   /** Text of the shopping list note and of the Stores note ("" without a note). */
   shopping: string;
@@ -132,6 +99,11 @@ export function ShopPlanPage(p: {
   routeKit?: RouteKit;
   /** What the last radius search answered per chain (src/searchState.ts). */
   searchRecord?: unknown;
+  /** The price sheet of a row (the same sheet as on the list by store); the state lives in the App (Esc closes it). Unset: rows are not tappable. */
+  sheet?: PriceSheetRef | null;
+  onSheet?: (ref: PriceSheetRef | null) => void;
+  /** "Go to the list by store": sets the sort and opens the shopping list. Unset: no button. */
+  onList?: () => void;
   onStores: () => void;
   /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
   onNear?: () => void;
@@ -150,7 +122,7 @@ export function ShopPlanPage(p: {
   const { input, chosen, empty, view, visited } = usePlanData({
     shopping: p.shopping,
     stores: p.stores,
-    catalogs: p.catalogs ?? {},
+    catalogs: p.catalogs ?? NO_CATALOGS,
     searchRecord: p.searchRecord,
     today,
     settings,
@@ -166,9 +138,22 @@ export function ShopPlanPage(p: {
   const missing = lackingOf(input);
   const damaged = input.stores.filter((st) => ownValue(input.fetched, st.id)?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
+  const open = p.onSheet ? (store: string, item: number) => p.onSheet?.({ store, item }) : undefined;
+  // The item numbers come from the list: the sheet closes when the list changes, not when a note is written (the automatic fetch writes price notes).
+  const listKey = useMemo(() => listItems(p.shopping).lines.join("\n"), [p.shopping]);
+  const sheet = useSheetLine(view, p.sheet ?? null, p.onSheet, listKey);
+  // The one total is the list's plan line: the same function over every item of the plan (src/shoppingByStore.ts).
+  const totals = useMemo(
+    () => (view ? lineTotals(view, new Set(input.items.map((_, i) => i))) : null),
+    [view, input.items.length],
+  );
+  const root = useRef<HTMLDivElement>(null);
+  const loud = !useOtherPrimary(root);
+  const [barMissing, setBarMissing] = useState<string[]>([]);
+  const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
-    <div class="rz-uebersicht rz-seite-schmal rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel">
+    <div class="rz-uebersicht rz-seite-schmal rz-einkauf rz-sp" role="region" aria-labelledby="rz-titel" ref={root}>
       <PageTitle title={tr("shopPlanTitle")} onBack={p.onBack} backAlways backLabel={p.backLabel} />
       {p.conflict}
       {p.settings.moveUnfinished && <p class="rz-leise">{tr("moveUnfinishedHint")}</p>}
@@ -182,6 +167,7 @@ export function ShopPlanPage(p: {
           onPlace={p.onNear ?? p.onStores}
           openBack={sources.bar.openBack}
           onAnswer={sources.bar.onAnswer}
+          onMissing={(names) => setBarMissing((old) => (old.join("\n") === names.join("\n") ? old : names))}
         />
       )}
       {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
@@ -193,14 +179,26 @@ export function ShopPlanPage(p: {
         </>
       ) : (
         <>
-          <Controls
+          {view && totals && !why && (
+            <>
+              {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
+              {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
+              <Recommendation view={view} mode={mode} totals={totals} onList={p.onList} loud={loud} />
+              <StateNotes view={view} sourced={!!sources.note} named={barMissing} />
+            </>
+          )}
+          <PlanOptions
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
             stores={input.stores}
             chosen={chosen}
             onToggle={toggle}
+            variants={view?.variants ?? []}
+            onPick={p.ui.setStoreCount}
+            startOpen={!!why || none}
           />
+          {none && <p class="rz-leise">{tr("shopPlanPickNone")}</p>}
           {why && (
             <>
               <Empty why={why} onStores={p.onStores} place={!!input.home} />
@@ -210,17 +208,16 @@ export function ShopPlanPage(p: {
           )}
           {view && !why && (
             <>
-              {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
-              {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
-              <PlanVariants variants={view.variants} onPick={p.ui.setStoreCount} />
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
-              <StoreSections stores={view.stores} onChoice={choose} />
+              <StoreSections stores={view.stores} onOpen={open} />
               {view.reference && <ReferenceSection reference={view.reference} />}
-              <Total view={view} />
               {sources.note}
               <Missing items={view.missing} fullRange={view.fullRange} />
-              <Notes view={view} mode={mode} sourced={!!sources.note} />
+              <Notes view={view} mode={mode} />
             </>
+          )}
+          {sheet && (
+            <PriceSheet store={sheet.store} line={sheet.line} onChoice={choose} onClose={() => p.onSheet?.(null)} />
           )}
         </>
       )}
