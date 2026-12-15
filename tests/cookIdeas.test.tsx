@@ -247,13 +247,15 @@ describe("ideas from your AI", () => {
     expect(save).toHaveBeenCalledTimes(1);
     await act(async () => done({ ok: true, path: "Recipes/New.md" }));
   });
-  it("has a link by the results count that takes the focus to the section", async () => {
+  it("has a link beside the AI status line that takes the focus to the section", async () => {
     await mount({}, [withCream]);
     await type("cream");
     expect(g.root.querySelector(".rz-da-sprung")).toBeNull();
     await g.click("Suggest recipes");
     const jump = g.root.querySelector<HTMLButtonElement>(".rz-da-sprung")!;
-    expect(jump.textContent).toBe("Ideas from your AI");
+    expect(jump.textContent).toBe("Go to the ideas");
+    expect(jump.closest("[role=status]")).toBeNull();
+    expect(jump.previousElementSibling?.getAttribute("role")).toBe("status");
     await act(() => jump.click());
     expect(document.activeElement?.id).toBe("rz-da-ideen-titel");
   });

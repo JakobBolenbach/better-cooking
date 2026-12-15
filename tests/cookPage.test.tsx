@@ -44,7 +44,7 @@ describe("What can I cook?", () => {
   it("lists the recipes that use what is there, with the count and what is missing", async () => {
     await mount();
     await type("tomatoes, onions, eggs");
-    expect(g.root.querySelector('[role="status"]')?.textContent).toBe("2 recipes fit");
+    expect(g.root.querySelector('[role="status"]')?.textContent).toBe("2 of your recipes match");
     expect(cards().map((c) => c.querySelector(".rz-da-titel")?.textContent)).toEqual(["Tomato soup", "Omelette"]);
     expect(cards()[0].textContent).toContain("2 of 2 ingredients there");
     expect(cards()[0].textContent).toContain("All there");
@@ -113,7 +113,7 @@ describe("counts", () => {
     await mount({ recipes: many });
     await type("eggs");
     expect(cards()).toHaveLength(30);
-    expect(g.root.querySelector(".rz-da-zahl")?.textContent).toBe("32 recipes fit, the first 30 are shown");
+    expect(g.root.querySelector(".rz-da-zahl")?.textContent).toBe("32 of your recipes match, here are the first 30");
     expect(cards()[0].textContent).toContain("1 of 1 ingredient there");
   });
 });
