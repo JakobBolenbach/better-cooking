@@ -63,6 +63,32 @@ ${markets.map((m, n) => box(m, n + 1)).join("\n")}
 </ul></body></html>`;
 }
 
+/**
+ * One result in the shape of 15.12.2026: no link to the market page; the offer link (no trailing slash) and the marker sit in a detail part about 20 KB
+ * after the start of the result, behind the `select-as-favorite` element. `padding` is the filler between them.
+ */
+export function newShapeBox(m: FxMarket, n: number, padding = 20_000): string {
+  const track = json(["select_market", { market_name: m.name, market_gln: `431000000000${n}` }]);
+  const uid = `00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`;
+  const pad = `<div class="filler">${"<span>Ö</span>".repeat(Math.ceil(padding / 14))}</div>`;
+  const link = m.offers ? `<a href="/maerkte/${m.id}/angebote" class="x"><span>Angebote</span></a>` : "";
+  const marker = m.lat ? `<map-marker lat="${m.lat}" lng="${m.lng}" class="hidden"></map-marker>` : "";
+  return `<li id="results-${uid}" class="theme-white">
+<disclosure-panel data-tracking-event="${track}">
+<button aria-expanded="false"><span><span>${esc(m.name)}</span><address class="a">${esc(m.address)}</address></span></button>
+<div role="region">${pad}<select-as-favorite id="favorite-market-${uid}"></select-as-favorite>${link}${marker}</div>
+</disclosure-panel>
+</li>`;
+}
+
+export function newShapePage(markets: FxMarket[], padding?: number): string {
+  return `<!DOCTYPE html><html lang="de"><body>
+<span>Anzahl der Suchergebnisse: ${markets.length}</span>
+<ul id="search-results-markets-list" phx-update="stream">
+${markets.map((m, n) => newShapeBox(m, n + 1, padding)).join("\n")}
+</ul></body></html>`;
+}
+
 export interface FxOffer {
   id?: string;
   title: string;
