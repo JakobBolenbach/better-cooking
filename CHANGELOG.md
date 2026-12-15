@@ -29,6 +29,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **The EDEKA market search finds markets again (#641).** EDEKA changed its search result page, so every market was reported as "without offer page", even when it has one. The market id is now read from the link to the offer page.
 - **A store row named "Constructor" or an amount like "1 constructor" no longer breaks the app (#635).** A used store row of an unknown chain with that name made the shopping plan fail to open when a prices note existed, and a unit word such as "toString" or "constructor" in a price, a prices note or a receipt line could break the plan, the Stores page or the purchase history. Such a word is now an ordinary name or an unknown unit.
 - **"What can I cook?" no longer reads an item as there that you said is missing or gone (#621).** After "Was fehlt", "Was ich brauche", "Was alle ist", "What I need" or "What's gone", the names that follow are not there, also in a list with commas and "und" ("Was mir fehlt, sind Eier, Milch und Butter"). A name with "auch" or "too" follows the statement before it ("Die Eier sind alle, die Milch auch", "The eggs are gone, the milk too"). What you say is still there stays there ("Ich muss einkaufen, Reis und Nudeln sind noch übrig", "Ich habe Eier, Milch auch").
 

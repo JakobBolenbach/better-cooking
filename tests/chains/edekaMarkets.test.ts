@@ -3,7 +3,7 @@ import { edeka } from "../../src/chains/edeka";
 import { searchPath, searchTerm } from "../../src/chains/edekaData";
 import { findEdekaMarkets, parseMarketSearch } from "../../src/chains/edekaMarkets";
 import { FetchFailure, PageChanged } from "../../src/chains/types";
-import { MARKETS, searchPage } from "./edekaFixtures";
+import { MARKETS, newShapePage, searchPage } from "./edekaFixtures";
 import { fakeGet } from "./fakeGet";
 
 const ORIGIN = "https://www.edeka.de";
@@ -65,6 +65,59 @@ describe("EDEKA market search page", () => {
   it("accepts only digits as an id, so nothing else reaches an address", () => {
     const html = searchPage([{ ...MARKETS[0], id: "70010x" }, MARKETS[1]]);
     expect(parseMarketSearch(html)!.markets.map((m) => m.id)).toEqual(["700102"]);
+  });
+});
+
+describe("EDEKA market search page, shape of 15.12.2026 (offer link only, far behind the start of the result)", () => {
+  const shop = {
+    id: "810001",
+    name: "EDEKA Musterladen",
+    address: "Beispielweg 1, 12345 Musterstadt",
+    lat: "51.1",
+    lng: "10.2",
+    offers: true,
+  };
+  const other = {
+    id: "810002",
+    name: "Probeladen",
+    address: "Testgasse 2, 12346 Musterstadt",
+    lat: "51.2",
+    lng: "10.3",
+    offers: true,
+  };
+  it("reads id, name, address and position of each result from its own part, with the offer link 20 KB behind the start", () => {
+    const html = newShapePage([shop, other]);
+    expect(html).not.toContain('/maerkte/810001/"');
+    const { markets, skipped } = parseMarketSearch(html)!;
+    expect(skipped).toBe(0);
+    expect(markets).toEqual([
+      {
+        chain: "edeka",
+        id: "810001",
+        label: "EDEKA Musterladen, Beispielweg 1, 12345 Musterstadt",
+        name: "EDEKA Musterladen",
+        street: "Beispielweg 1",
+        zip: "12345",
+        town: "Musterstadt",
+        lat: 51.1,
+        lon: 10.2,
+      },
+      expect.objectContaining({ id: "810002", name: "Probeladen", lat: 51.2, lon: 10.3 }),
+    ]);
+  });
+  it("counts a result without an offer link as skipped and takes an id once; also with a trailing slash on the link", () => {
+    const html = newShapePage([shop, { ...other, offers: false }, shop]);
+    expect(parseMarketSearch(html)).toMatchObject({ skipped: 1 });
+    expect(parseMarketSearch(html)!.markets.map((m) => m.id)).toEqual(["810001"]);
+    const slash = newShapePage([shop]).replace('/angebote"', '/angebote/"');
+    expect(parseMarketSearch(slash)!.markets.map((m) => m.id)).toEqual(["810001"]);
+  });
+  it("does not read the offer link of a link that is not one (other digits count, other ending)", () => {
+    const bad = newShapePage([shop]).replace("/maerkte/810001/angebote", "/maerkte/810001/angebotex");
+    expect(parseMarketSearch(bad)).toEqual({ markets: [], skipped: 1 });
+  });
+  it("stays bounded: a part far longer than the bound is cut, its late link is not found", () => {
+    expect(parseMarketSearch(newShapePage([shop], 100_000))).toEqual({ markets: [], skipped: 1 });
   });
 });
 
