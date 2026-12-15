@@ -194,10 +194,9 @@ try {
         head: t(s.querySelector(".rz-sp-kopf")),
         stop: t(s.querySelector(".rz-sp-halt")),
         lines: [...s.querySelectorAll(".rz-sp-zeile")].map(
-          (li) =>
-            `${t(li.querySelector(".rz-sp-name"))} | ${t(li.querySelector(".rz-sp-fakten"))} | ${t(li.querySelector(".rz-sp-preis"))}`,
+          (li) => `${t(li.querySelector(".rz-sp-name"))} | ${t(li.querySelector(".rz-sp-preis"))}`,
         ),
-        sum: t(s.querySelector(".rz-sp-summe")),
+        sum: t(s.querySelector(".rz-ek-laden-summe")),
       }));
       const ref = [...root.querySelectorAll("[data-reference] .rz-sp-zeile")].map((li) => ({
         name: t(li.querySelector(".rz-sp-name")),
@@ -210,7 +209,7 @@ try {
         link: a?.getAttribute("href") ?? null,
         sections,
         reference: ref,
-        total: t(root.querySelector(".rz-sp-gesamt")),
+        total: `${t(root.querySelector(".rz-sp-rat"))}`,
         missing: [...root.querySelectorAll(".rz-sp-fehlt .rz-sp-zeile")].map(t),
         notes: [...root.querySelectorAll(".rz-sp-hinweise .rz-hinweis")].map(t),
         overflow: document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth,
