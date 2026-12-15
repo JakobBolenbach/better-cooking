@@ -78,6 +78,10 @@ describe("the query of a market search", () => {
   it("EDEKA without a postcode is asked with the town only: no street, no place of interest, no state", () => {
     // The town saved with the place wins; a text is used only when it is one plain name (older notes).
     expect(marketQuery({ id: "edeka" }, { text: "Dom, Domplatz 1, Köln", town: "Köln" })).toEqual({ town: "Köln" });
+    // A saved town that the text no longer names is not sent.
+    expect(marketQuery({ id: "edeka" }, { text: "Hamm", town: "Köln" })).toEqual({ town: "Hamm" });
+    expect(marketQuery({ id: "edeka" }, { text: "Hamm, Nordrhein-Westfalen", town: "Köln" })).toBeUndefined();
+    expect(marketQuery({ id: "edeka" }, { text: "Dom, KÖLN", town: "Köln" })).toEqual({ town: "Köln" });
     expect(townOfPlace("Köln")).toBe("Köln");
     expect(townOfPlace("Hamm, Nordrhein-Westfalen")).toBeUndefined();
     expect(townOfPlace("Hauptbahnhof, Bahnhofsplatz 1, Köln")).toBeUndefined();

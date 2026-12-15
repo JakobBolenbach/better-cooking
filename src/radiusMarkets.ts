@@ -31,7 +31,7 @@ export function townOfPlace(text: string | undefined): string | undefined {
 
 /**
  * The query a chain's market search takes for the place, or undefined when it cannot be asked: REWE takes only a five digit postcode; EDEKA a postcode, else the place text
- * (the town saved with the place, else a plain place text: `townOfPlace`).
+ * (the town saved with the place while the place text names it, else a plain place text: `townOfPlace`).
  */
 export function marketQuery(
   chain: Pick<ChainSource, "id">,
@@ -40,7 +40,10 @@ export function marketQuery(
   const zip = zipOfPlace(place);
   if (zip) return { zip };
   if (chain.id === "rewe") return undefined;
-  const town = place.town ?? townOfPlace(place.text);
+  // The saved town counts only while the place text still names it (the text is what the user sees; a text changed by hand must not send an old town).
+  const saved =
+    place.town && (place.text ?? "").toLowerCase().includes(place.town.toLowerCase()) ? place.town : undefined;
+  const town = saved ?? townOfPlace(place.text);
   return town ? { town } : undefined;
 }
 
