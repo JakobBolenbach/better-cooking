@@ -258,6 +258,30 @@ async function shootRecipeNameStates({ page, shot, view }) {
   await page.locator(`${view} .rz-ek-frage-knoepfe button`).last().click();
 }
 
+/**
+ * The shopping list by store (#646): the sort "By store" next to the plan line, the sections with prices, and the sheet of a price (closed with Esc). The sort is
+ * remembered per device, so it is set back to the categories at the end and the other shots of the list are not affected.
+ */
+async function shootByStore({ page, shot, view }) {
+  const chip = (name) =>
+    page.locator(`${view} .rz-ek-sortschalter button`).filter({ hasText: new RegExp(`^(${name})$`) });
+  await page.locator(`${view} .rz-ek-planzeile`).waitFor({ timeout: 10000 });
+  await chip("By store|Nach Laden").click();
+  await page.locator(`${view} .rz-ek-laden-kopf`).first().waitFor({ timeout: 5000 });
+  await page.waitForTimeout(400);
+  await shot("shopping-by-store");
+  const price = page.locator(`${view} .rz-ek-preis`).first();
+  await price.click();
+  await page.locator(`${view} .rz-fenster`).waitFor({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  await shot("shopping-by-store-sheet");
+  await page.keyboard.press("Escape");
+  await page.locator(`${view} .rz-fenster`).waitFor({ state: "detached", timeout: 5000 });
+  if (!(await page.locator(`${view} .rz-ek-planzeile`).isVisible())) throw new Error("Esc closed more than the sheet");
+  await chip("By category|Nach Kategorie").click();
+  await page.waitForTimeout(300);
+}
+
 /** An invented REWE bon (nothing real): pasted into the page "Receipts", read, checked in the review and saved; the note must exist in the vault with the marker. */
 const BON = [
   "REWE Markt GmbH",
@@ -518,6 +542,7 @@ export function pagesFor(lang) {
     { name: "recipe", start: { recipe: r.plain } },
     { name: "recipe-groups", start: { recipe: r.groups }, after: scrollToIngredients },
     { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
+    { name: "shopping-by-store", start: { page: "shopping" }, after: shootByStore },
     { name: "cards", start: { page: "cards" }, after: readQrPicture },
     { name: "receipts", start: { page: "receipts" }, after: readReceiptText },
     { name: "receipt-history", start: { page: "receiptHistory" }, after: checkReceiptHistory },
