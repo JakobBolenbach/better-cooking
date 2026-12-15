@@ -129,8 +129,7 @@ describe("EDEKA market search page, shape of 15.12.2026 (offer link only, far be
   });
   it("lists a market whose id an earlier skipped result (old market link, no offer link) also had", () => {
     const old = '<li id="results-x"><disclosure-panel><a href="/maerkte/810001/">Seite</a></disclosure-panel></li>';
-    const html = newShapePage([shop]).replace("<ul ", `<ul `).replace("</ul>", `${old}</ul>`);
-    const swapped = html.replace(old, "").replace('<li id="results-0', old + '<li id="results-0');
+    const swapped = newShapePage([shop]).replace('<li id="results-', old + '<li id="results-');
     expect(parseMarketSearch(swapped)).toMatchObject({ skipped: 1 });
     expect(parseMarketSearch(swapped)!.markets.map((m) => m.id)).toEqual(["810001"]);
   });

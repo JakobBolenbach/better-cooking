@@ -1,9 +1,10 @@
 // EDEKA, the market search (ADR 0012 "Amended 05.12.2026: EDEKA offers (owner decision)"): GET /maerkte/suche/?suchbegriff=<postcode or place> is the page the
 // site's own search form leads to, server-rendered HTML. One result is a part that starts at `<li id="results-<uuid>">` and ends at its own panel (the first `</disclosure-panel>`; else at the next result, at most `MAX_BOX` characters), so the last result takes no link from what follows the list. It has the market's
 // name (in the tracking attribute of the box) and its address (`<address>`: "Street 1, 12345 Town"). Shape of 15.12.2026: the link to the market's page
-// `/maerkte/<id>/` is gone; the id is only in the link to the offer page, `href="/maerkte/<id>/angebote"` (no trailing slash), which sits in the detail part of the
-// same result (after its `<select-as-favorite id="favorite-market-<uuid>">`, about 20 to 25 KB after the start of the part), followed by the `<map-marker lat lng>`.
-// The id is read from the offer link (with or without a trailing slash); the old market link is no longer needed. A result without an offer link has no id that
+// `/maerkte/<id>/` is missing in some results (where it is present it sits in the detail part, also in a result without an offer link) and is not used; only the link to the
+// offer page counts, `href="/maerkte/<id>/angebote"` (no trailing slash), which sits in the detail part of the same result (after its
+// `<select-as-favorite id="favorite-market-<uuid>">`, about 20 to 25 KB after the start of the part), followed by the `<map-marker lat lng>`.
+// The id is read from the offer link (with or without a trailing slash). A result without an offer link has no id that
 // is known to have offers to read (unverified): it is not offered but counted (`skipped`), so the user is told how many were left out and does not take it for
 // "not found". Only the id, name, address and the place are kept (no opening hours, no images, no phone numbers). The query
 // is the postcode or place the user typed, and only on the user's tap. Pure parser; the fetch is the injected `get`. Tests: tests/chains/edekaMarkets.test.ts.
@@ -44,7 +45,7 @@ export function parseMarketSearch(html: string): { markets: Market[]; skipped: n
   for (const part of html.split('<li id="results-').slice(1, MAX_RESULTS + 1)) {
     const cut = part.indexOf("</disclosure-panel>");
     const box = part.slice(0, cut >= 0 ? Math.min(cut, MAX_BOX) : MAX_BOX);
-    // The id comes from the offer link; the market link `/maerkte/<id>/` of the earlier shape is still accepted for the id, but without an offer link the result is skipped.
+    // The id comes from the offer link only; a result without one is skipped.
     // Only listed markets are remembered, so a skipped result never swallows a later one with the same id.
     const offerId = /href="\/maerkte\/(\d{4,8})\/angebote(?=["/])/.exec(box)?.[1];
     if (!offerId || !MARKET_ID.test(offerId)) {
