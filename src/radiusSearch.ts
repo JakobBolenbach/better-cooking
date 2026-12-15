@@ -98,7 +98,17 @@ export function foundStop(m: Market & { lat: number; lon: number }, chainName: s
 }
 
 /** Why a chain's search failed. */
-export type FailReason = "blocked" | "changed" | "offline" | "server" | "timeout" | "limit" | "cancelled" | "error";
+export type FailReason =
+  | "blocked"
+  | "changed"
+  | "offline"
+  | "server"
+  | "timeout"
+  | "limit"
+  | "cancelled"
+  | "error"
+  /** REWE and EDEKA ask their market search with the postcode (EDEKA: or the place text) of the place, and the place has none (#645). */
+  | "noPostcode";
 
 export function failReason(e: unknown): FailReason {
   if (e instanceof PageChanged) return "changed";
@@ -112,7 +122,7 @@ export function failReason(e: unknown): FailReason {
   return "error";
 }
 
-/** Chains the search never reads, with the one-line reason (ADR 0012 D5, owner input 8). EDEKA and REWE are not here: their market is picked on its own (ADR 0012 "Amended 05.12.2026", ADR 0018). */
+/** Chains the search never reads, with the one-line reason (ADR 0012 D5, owner input 8). EDEKA and REWE are not here: the search asks their market search (owner decision 15.12.2026, #645). */
 export type NotSearchableWhy = "terms" | "bot" | "noPrices";
 export const NOT_SEARCHABLE: readonly { id: string; name: string; why: NotSearchableWhy }[] = [
   { id: "netto", name: "Netto", why: "bot" },
@@ -137,7 +147,9 @@ export type Hint =
   /** Kaufland, Lidl, Globus: a list of the town index could not be read (the reason is on the report), so towns may be missing from it. */
   | "indexGaps"
   /** Aldi Süd: the stores come from OpenStreetMap through one Overpass query, best effort ("best effort, OpenStreetMap"). Its result is always `incomplete`. */
-  | "bestEffort";
+  | "bestEffort"
+  /** REWE, EDEKA: only the markets the chain's search names for the postcode were read (about 20, about 10), so a market inside the radius may be missing (#645). */
+  | "postcodeOnly";
 
 export type ReportStatus = "found" | "none" | "failed" | "notSearchable";
 
@@ -207,14 +219,17 @@ const NAME = new Map<string, string>(CHAINS.map((c) => [c.id, c.name]));
 
 /**
  * Whether a chain's result may remove the rows an earlier search wrote (`searched` of the merge). Only a reading that looked at everything it
- * meant to: not cut, not capped (more towns or files than were read), and not a `none` that is incomplete ("none found", not "none there").
+ * meant to: not cut, not capped (more towns or files than were read), not read from a postcode search (REWE, EDEKA: `postcodeOnly`), and not a `none` that is incomplete ("none found", not "none there").
  * A `found` result through towns only may remove stale rows: what it found is there, and the rest of the chain's rows were looked for.
  */
 function removesRows(read: ChainRead, hints: readonly Hint[], status: ReportStatus, incomplete: boolean): boolean {
-  return !read.cut && !hints.includes("capped") && !(status === "none" && incomplete);
+  // REWE and EDEKA name only the markets around the postcode: a market that is not named is not gone, so such a reading never removes rows (#645, Engineer choice).
+  return (
+    !read.cut && !hints.includes("capped") && !hints.includes("postcodeOnly") && !(status === "none" && incomplete)
+  );
 }
 
-const INCOMPLETE_HINTS: readonly Hint[] = ["townsOnly", "pinsMissing", "indexGaps", "bestEffort"];
+const INCOMPLETE_HINTS: readonly Hint[] = ["townsOnly", "pinsMissing", "indexGaps", "bestEffort", "postcodeOnly"];
 
 function failedReport(id: string, name: string, noCoordinates: number, reason: FailReason): ChainReport {
   return { id, name, status: "failed", inRadius: 0, kept: 0, reason, hints: [], noCoordinates, incomplete: false };
@@ -272,7 +287,8 @@ export function buildOutcome(
   const failed: string[] = [];
   const searched: string[] = [];
   const absent: Record<string, string[]> = {};
-  for (const id of RADIUS_CHAINS.map((c) => c.id).filter((c) => ticked.includes(c))) {
+  for (const chain of RADIUS_CHAINS.filter((c) => ticked.includes(c.id))) {
+    const id = chain.id;
     const read = reads.get(id);
     if (!read) continue;
     const { report, stops, removes } = chainReport(id, NAME.get(id) ?? id, read, home, radiusKm);
@@ -280,7 +296,12 @@ export function buildOutcome(
     found.push(...stops);
     if (!read.error) {
       const wanted = new Set(unplacedRows(known, id).map((r) => r.id));
-      for (const m of read.markets) if (placed(m) && wanted.has(m.id)) fill.push(foundStop(m, NAME.get(id) ?? id));
+      // REWE and EDEKA name only the markets around the postcode: a row is filled by one inside the radius only (`searchFill` says "inside", #645).
+      const near = chain?.byPostcode
+        ? new Set(inRadius(read.markets, home, radiusKm).map((h) => h.market.id))
+        : undefined;
+      for (const m of read.markets)
+        if (placed(m) && wanted.has(m.id) && (!near || near.has(m.id))) fill.push(foundStop(m, NAME.get(id) ?? id));
     }
     if (!read.error) absent[id] = read.cut ? [] : (read.absent ?? []);
     if (report.status === "failed") failed.push(id);

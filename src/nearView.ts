@@ -202,6 +202,7 @@ const FAIL: Record<FailReason, Key> = {
   limit: "nearFailLimit",
   cancelled: "nearFailCancelled",
   error: "nearFailError",
+  noPostcode: "nearFailNoPostcode",
 };
 export const failKey = (r: FailReason): Key => FAIL[r];
 
@@ -222,6 +223,7 @@ const HINT: Partial<Record<Hint, Key>> = {
   cut: "nearHintCut",
   indexGaps: "nearHintIndexGaps",
   bestEffort: "nearHintBestEffort",
+  postcodeOnly: "nearHintPostcodeOnly",
 };
 
 /** The result of one chain in words: one headline and the notes that go with it. `suedHere` is the headline of an Aldi Nord without a store. */

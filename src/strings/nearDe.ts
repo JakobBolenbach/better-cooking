@@ -24,6 +24,9 @@ export const nearDe = {
   nearRadius: "Umkreis",
   nearRadiusChip: "{km} km",
   nearRadiusNote: "Luftlinie. Die Fahrzeit rechnet mit dem 1,3-fachen der Strecke.",
+  nearOwnConfirmYes: "Verstanden, ankreuzen",
+  nearOwnZipMissing:
+    "REWE ist angekreuzt, aber dein Ort hat keine PLZ. Gib die PLZ in die Ortszeile ein und tippe auf „Ort suchen“.",
   nearChains: "Ketten, die durchsucht werden",
   nearNotSearched: "Nicht durchsuchbar",
   nearWhyTerms: "Die Nutzungsbedingungen verbieten das automatische Lesen.",
@@ -41,7 +44,17 @@ export const nearDe = {
     "Die Suche lädt die Filiallisten der angekreuzten Ketten. Für Kaufland, Lidl und Globus liest sie außerdem die Listen von Penny, Aldi Nord und Fristo als Ortsindex, auch wenn du diese nicht angekreuzt hast. Welche Läden in deinem Umkreis liegen, rechnet dein Gerät. Sie startet nur, wenn du auf „Läden in der Nähe suchen“ tippst.",
   nearNoticeHosts: "Diese Server werden gefragt:",
   nearNoticeSent:
-    "Dein Ort geht nicht an die Ketten, aber die folgenden Abrufe hängen von ihm ab: Kaufland sieht, welche Dateien von Orten in deiner Nähe gelesen werden, Lidl die Namen von bis zu drei Orten. Photon bekommt die Adressen der Globus-Märkte im Umkreis, Overpass (für Aldi Süd) deinen Ort auf 2 Dezimalen und den Umkreis, beide mit deiner IP-Adresse.",
+    "Deine Koordinaten gehen an keine Kette, aber die folgenden Abrufe hängen von ihnen ab: Kaufland sieht, welche Dateien von Orten in deiner Nähe gelesen werden, Lidl die Namen von bis zu drei Orten. Photon bekommt die Adressen der Globus-Märkte im Umkreis, Overpass (für Aldi Süd) deinen Ort auf 2 Dezimalen und den Umkreis, beide mit deiner IP-Adresse.",
+  nearNoticePostcode:
+    "REWE und EDEKA haben keine Liste ihrer Märkte. Ist eine der beiden angekreuzt, fragt die Suche deren Marktsuche mit deiner PLZ und deiner IP-Adresse, bei EDEKA ohne PLZ mit dem Namen deines Ortes, eine Anfrage je Kette und Suche.",
+  nearOwnSentRewe:
+    "Beim Suchen gehen deine PLZ und deine IP-Adresse an www.rewe.de, eine Anfrage je Suche, nur solange REWE angekreuzt ist.",
+  nearOwnPricesRewe:
+    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: dann gehen die Nummer des Marktes und der Name jeder Zutat deiner Liste an www.rewe.de.",
+  nearOwnPricesEdeka:
+    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: dann liest er die Angebotsseite des Marktes anhand seiner Nummer von www.edeka.de.",
+  nearOwnSentEdeka:
+    "Beim Suchen gehen deine PLZ (ohne PLZ der Name deines Ortes) und deine IP-Adresse an www.edeka.de, eine Anfrage je Suche, nur solange EDEKA angekreuzt ist.",
   nearNoticeSize:
     "Gelesen werden bis zu etwa 10 MB (Penny etwa 4 MB, Aldi Nord etwa 1,8 MB, Fristo etwa 140 KB), mit mindestens einer Sekunde Pause je Server. Gefundene Läden stehen danach in deiner Läden-Notiz, die Listen selbst werden nicht gespeichert.",
   nearNoticeYes: "Verstanden, Läden suchen",
@@ -63,6 +76,8 @@ export const nearDe = {
   nearFailTimeout: "Zeitüberschreitung.",
   nearFailLimit: "Die Anfragegrenze der Suche ist erreicht.",
   nearFailCancelled: "Abgebrochen.",
+  nearFailNoPostcode:
+    "Es fehlt die PLZ deines Ortes. Gib sie in die Ortszeile ein, tippe auf „Ort suchen“ und such noch einmal.",
   nearFailError: "Etwas ist schiefgelaufen.",
   nearHintTownsOnly: "Nur Orte mit bekannter Position wurden durchsucht, es können Läden fehlen.",
   nearHintCapped: "Nicht alle Orte wurden gelesen (Obergrenze), die nächsten zuerst.",
@@ -70,6 +85,8 @@ export const nearDe = {
   nearHintCut: "Die Suche wurde vorzeitig beendet, es können Läden fehlen.",
   nearHintIndexGaps: "Eine Ortsliste fehlte, es können Orte fehlen.",
   nearHintBestEffort: "Nach bestem Wissen aus OpenStreetMap, es können Läden fehlen.",
+  nearHintPostcodeOnly:
+    "Gelesen wurden nur die Märkte, die die Kette zu deiner PLZ nennt, es können Märkte im Umkreis fehlen.",
   nearHintPinsMissing: "{n} Märkte ohne Position, sie fehlen in der Liste.",
   nearMerge: "Neu: {added}, entfernt: {removed}, behalten: {kept}.",
   nearMergeFilled: "{n} Zeilen um Position oder Adresse ergänzt.",
@@ -98,14 +115,11 @@ export const nearDe = {
   nearNotOnRoute: "nicht auf der Route",
   nearReasonWholeChain: "Gilt für die ganze Kette. Die Fahrt dorthin wird nicht gezählt.",
   nearReasonNoIdMarket: "Ohne Marktnummer holt der Abruf keine Preise. „{search}“ legt Filialen mit Nummer an.",
-  nearReasonNoIdPick: "Ohne Marktnummer holt der Abruf keine Preise. Wähle den Markt im Block „{block}“.",
   nearReasonNoIdAuto: "Zählt erst, wenn du die Zeile auf „ja“ stellst.",
   nearReasonNeedPlace: "Setz zuerst deinen Ort. Dann kann „{search}“ sie holen, wenn die Kette angehakt ist.",
   nearReasonNeedPlaceInside:
     "Setz zuerst deinen Ort. Dann kann „{search}“ sie nur holen, wenn die Kette angehakt ist und der Laden in deinem Umkreis liegt.",
   nearReasonNoPosition: "Position fehlt. Trage die Filiale neu ein oder entferne die Zeile in der Notiz.",
-  nearReasonPickAgain:
-    "Position fehlt. Entferne die Zeile in der Notiz und wähle den Markt im Block „{block}“ neu. Die Fahrt dorthin wird nicht gezählt.",
   nearReasonOsmChain:
     "Position fehlt. Die Suche füllt diese Zeile nicht, gefundene Aldi-Süd-Läden kommen als eigene Zeilen dazu.",
   nearReasonNotFound:
@@ -127,52 +141,12 @@ export const nearDe = {
   nearNeeded:
     "Für den Einkaufsplan fehlt noch dein Ort oder ein Laden. Gib eine PLZ oder einen Ort und einen Umkreis an, dann nehmen wir alle passenden Läden in der Nähe, oder wähle Läden aus.",
   nearNeededButton: "Ort und Umkreis angeben",
-  edekaTitle: "EDEKA",
-  edekaIntro:
-    "EDEKA hat keine Liste aller Märkte. Gib deine PLZ oder deinen Ort ein, Better Cooking fragt die Marktsuche von edeka.de, und du wählst einen Markt. Von ihm werden dann die Angebote geholt.",
   edekaInfo:
     "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Wenn du EDEKA hier einschaltest, rufst du die Angebotsseite deines Marktes auf eigene Verantwortung ab.",
   edekaNoticeInfo:
     "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Mit Bestätigen rufst du die Angebotsseite deines EDEKA-Marktes auf eigene Verantwortung ab.",
-  edekaLabel: "PLZ oder Ort für EDEKA",
-  edekaSent:
-    "Gesendet werden dein Text und deine IP-Adresse an www.edeka.de, eine Anfrage, nur wenn du auf „EDEKA-Märkte suchen“ tippst.",
-  edekaSearch: "EDEKA-Märkte suchen",
-  edekaSearching: "Suche bei EDEKA …",
-  edekaNeedText: "Gib eine PLZ oder einen Ort ein.",
-  edekaPick: "Wähle deinen EDEKA-Markt:",
-  edekaChooseLabel: "{name} wählen",
-  edekaAdded: "✓",
-  edekaAddedLabel: "{name}, eingetragen",
-  edekaSkippedOne: "Nicht aufgeführt: 1 Treffer ohne Angebotsseite.",
-  edekaSkippedMany: "Nicht aufgeführt: {n} Treffer ohne Angebotsseite.",
-  edekaNoneSkippedOne: "EDEKA nennt hier 1 Treffer, aber keinen mit Angebotsseite. Versuche eine andere PLZ.",
-  edekaNoneSkippedMany: "EDEKA nennt hier {n} Treffer, aber keinen mit Angebotsseite. Versuche eine andere PLZ.",
-  edekaNone: "EDEKA nennt hier keinen Markt mit Angebotsseite. Prüfe die Schreibweise oder versuche eine andere PLZ.",
-  edekaDone: "{name} eingetragen.",
-  reweTitle: "REWE",
-  reweIntro:
-    "REWE hat keine Liste aller Märkte. Gib deine PLZ ein, Better Cooking fragt die Marktauswahl von rewe.de nach Märkten mit Abholservice, und du wählst einen Markt. Von ihm werden dann die Regalpreise für deine Einkaufsliste geholt.",
   reweInfo:
     "In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Wenn du REWE hier einschaltest, fragst du die Produktsuche deines Marktes auf eigene Verantwortung ab.",
   reweNoticeInfo:
     "In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Mit Bestätigen fragst du die Produktsuche deines REWE-Marktes auf eigene Verantwortung ab: Die Nummer des Marktes und der Name jeder Zutat deiner Einkaufsliste gehen an REWE, eine Anfrage je Zutat.",
-  reweLabel: "PLZ für REWE",
-  reweSent:
-    "Gesendet werden deine PLZ und deine IP-Adresse an www.rewe.de, eine Anfrage, nur wenn du auf „REWE-Märkte suchen“ tippst. Beim Preise holen gehen die Nummer des Marktes und der Name jeder Zutat deiner Liste an REWE.",
-  reweSearch: "REWE-Märkte suchen",
-  reweSearching: "Suche bei REWE …",
-  reweNeedText: "Gib eine PLZ ein.",
-  reweNeedZip: "Die Marktauswahl von REWE nimmt nur eine fünfstellige PLZ. Gib deine PLZ ein.",
-  rewePick: "Wähle deinen REWE-Markt:",
-  reweChooseLabel: "{name} wählen",
-  reweAdded: "✓",
-  reweAddedLabel: "{name}, eingetragen",
-  reweSkippedOne: "Nicht aufgeführt: 1 Eintrag ohne Markt-Nummer.",
-  reweSkippedMany: "Nicht aufgeführt: {n} Einträge ohne Markt-Nummer.",
-  reweNoneSkippedOne: "REWE nennt hier 1 Eintrag, aber keinen mit Markt-Nummer. Versuche eine andere PLZ.",
-  reweNoneSkippedMany: "REWE nennt hier {n} Einträge, aber keinen mit Markt-Nummer. Versuche eine andere PLZ.",
-  reweNone:
-    "REWE nennt hier keinen Markt mit Abholservice. Nur Märkte mit Abholservice werden gefunden. Versuche eine andere PLZ.",
-  reweDone: "{name} eingetragen.",
 } as const;
