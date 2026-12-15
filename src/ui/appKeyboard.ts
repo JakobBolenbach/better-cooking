@@ -65,6 +65,7 @@ export function useAppKeyboard(k: AppKeyboard) {
       timers: [k.timers.open, k.timers.close],
       cooking: [!!(cooking.state && cooking.recipe), cooking.close],
       recipe: [k.recipe.open, k.recipe.close],
+      priceSheet: [page === "shopping" && !!shoppingUi.sheet, () => shoppingUi.setSheet(null)],
       ask: [page === "shopping" && !!shoppingUi.ask, () => shoppingUi.setAsk(null)],
       details: [page === "shopping" && k.openRowShown, () => shoppingUi.setOpenRow(null)],
       planDialog: [!!planUi.dialog && page === "plan", () => planUi.setDialog(null)],

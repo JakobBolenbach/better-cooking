@@ -24,6 +24,7 @@ export const AISLE_LABEL = {
 
 const SORT_LABEL = {
   aisle: "shoppingSortAisle",
+  store: "shoppingSortStore",
   az: "shoppingSortAz",
   za: "shoppingSortZa",
 } as const satisfies Record<ShoppingSort, Parameters<typeof tr>[0]>;
@@ -31,18 +32,19 @@ const SORT_LABEL = {
 /** The spelled-out names for screen readers; the chips show "A–Z" and "Z–A". */
 const SORT_NAME = {
   aisle: "shoppingSortAisle",
+  store: "shoppingSortStoreName",
   az: "shoppingSortAzName",
   za: "shoppingSortZaName",
 } as const satisfies Record<ShoppingSort, Parameters<typeof tr>[0]>;
 
-/** One group of three chips; the pressed one is the order of the open rows. */
-export function SortSwitch(p: { sort: ShoppingSort; onChange: (sort: ShoppingSort) => void }) {
+/** One group of three chips (four where a plan can be shown: "by store"); the pressed one is the order of the open rows. */
+export function SortSwitch(p: { sort: ShoppingSort; onChange: (sort: ShoppingSort) => void; withStore?: boolean }) {
   return (
     <div class="rz-ek-sortschalter" role="group" aria-label={tr("shoppingSort")}>
       <span class="rz-ek-fuer" aria-hidden="true">
         {tr("shoppingSortLabel")}
       </span>
-      {SHOPPING_SORTS.map((s) => (
+      {SHOPPING_SORTS.filter((s) => s !== "store" || p.withStore).map((s) => (
         <button
           key={s}
           type="button"

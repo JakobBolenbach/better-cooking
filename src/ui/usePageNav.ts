@@ -4,6 +4,7 @@ import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   CLOSED_BY_PAGE_CHANGE,
+  type PageClosed,
   backTarget,
   canonicalPage,
   enterPage,
@@ -13,7 +14,6 @@ import {
   type Page,
 } from "./pages";
 import { pageAllowed } from "../priceSwitch";
-import type { EscapeLayer } from "./keyboard";
 import { tr } from "../i18n";
 
 export function usePageNav(o: {
@@ -28,7 +28,7 @@ export function usePageNav(o: {
   /** Open a recipe (the host asked for it together with a page). */
   openRecipe?: (path: string) => void;
   /** How each layer closes. */
-  close: Partial<Record<EscapeLayer, () => void>>;
+  close: Record<PageClosed, () => void>;
 }) {
   const [chosen, setPage] = useState<Page>(canonicalPage(o.initial));
   // Also a saved or requested page, and a switch turned off while the page is open, fall back to the shopping list.
@@ -52,7 +52,7 @@ export function usePageNav(o: {
     if (!o2?.back) origins.current = enterPage(origins.current, shown.current, pg);
     shown.current = canonicalPage(pg);
     setPage(canonicalPage(pg));
-    for (const layer of CLOSED_BY_PAGE_CHANGE) o.close[layer]?.();
+    for (const layer of CLOSED_BY_PAGE_CHANGE) o.close[layer]();
     return true;
   };
 

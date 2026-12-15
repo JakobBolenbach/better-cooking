@@ -1,5 +1,6 @@
 // The Better Cooking view in Obsidian: reads the recipe folder, renders the Preact UI and
 // writes status, rating and attempts into existing recipe notes (docs/architecture.md).
+import { reuseTexts } from "./reuseTexts";
 import { ItemView, Notice, Scope, debounce, type WorkspaceLeaf } from "obsidian";
 import { h, render } from "preact";
 import type BetterCookingPlugin from "./main";
@@ -229,7 +230,7 @@ export class BetterCookingView extends ItemView {
     const catalogs = await this.plugin.priceCatalogs.readTexts();
     if (storesCurrent()) {
       this.stores = stores;
-      this.catalogs = catalogs;
+      this.catalogs = reuseTexts(this.catalogs, catalogs);
     }
     if (shoppingCurrent()) this.shopping = shopping;
     if (planCurrent()) this.plan = plan;

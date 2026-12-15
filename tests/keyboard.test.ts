@@ -65,6 +65,7 @@ describe("keyboard", () => {
       settingsBack: false,
       receiptsBack: false,
       ask: false,
+      priceSheet: false,
       details: false,
     };
     it("does nothing when nothing is open", () => {
@@ -81,6 +82,7 @@ describe("keyboard", () => {
         cooking: true,
         recipe: true,
         ask: true,
+        priceSheet: true,
         details: true,
         planDialog: true,
         undo: true,
@@ -105,6 +107,7 @@ describe("keyboard", () => {
         "timers",
         "cooking",
         "recipe",
+        "priceSheet",
         "ask",
         "details",
         "planDialog",
@@ -133,6 +136,10 @@ describe("keyboard", () => {
       expect(escapeTarget({ ...none, page: true, details: true, ask: true })).toBe("ask");
       expect(escapeTarget({ ...none, page: true, details: true })).toBe("details");
       expect(escapeTarget({ ...none, page: true })).toBe("page");
+    });
+    it("closes the price sheet of the list before the question, the opened item and the page", () => {
+      expect(escapeTarget({ ...none, page: true, details: true, ask: true, priceSheet: true })).toBe("priceSheet");
+      expect(escapeTarget({ ...none, page: true, details: true, priceSheet: true })).toBe("priceSheet");
     });
     it("closes the meal plan dialog right above its page, below the recipe", () => {
       expect(escapeTarget({ ...none, page: true, planDialog: true })).toBe("planDialog");
@@ -165,6 +172,7 @@ describe("keyboard", () => {
       settingsBack: false,
       receiptsBack: false,
       ask: false,
+      priceSheet: false,
       details: false,
     };
     const idle = { fieldChanged: false, inSearch: false, searchHasText: false };
@@ -238,6 +246,7 @@ describe("keyboard", () => {
       settingsBack: false,
       receiptsBack: false,
       ask: false,
+      priceSheet: false,
       details: false,
     };
     it("allows / on a page with its question or opened item open", () => {

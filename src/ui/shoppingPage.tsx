@@ -11,6 +11,11 @@ import { Icon } from "./icons";
 import type { ShoppingUi } from "./shoppingUi";
 import { useShoppingEdits } from "./useShoppingEdits";
 import { language, tr } from "../i18n";
+import { PlanLine } from "./shoppingByStore";
+import { PriceSheet } from "./priceSheet";
+import { RejectedBar } from "./rejectedBar";
+import type { ListPlanKit } from "./useListPlan";
+import { useStorePlan } from "./useStorePlan";
 import type { Contributions } from "../listRecipes";
 
 export function ShoppingPage(p: {
@@ -28,6 +33,8 @@ export function ShoppingPage(p: {
   onStores?: () => void;
   /** Opens the page "Shopping plan"; unset (the price comparison is off, ADR 0020): no button. */
   onPlan?: () => void;
+  /** What shows the plan on the list (sort "by store", the plan line, the price sheet); unset while the price comparison is off (ADR 0020). The list reads only, it never fetches. */
+  plan?: ListPlanKit;
   /** The link to the page Cards (unset: no link). */
   onCards?: () => void;
   /** Opens the purchase history, the way to the receipts; it does not depend on the price comparison (unset: no chip). */
@@ -41,6 +48,15 @@ export function ShoppingPage(p: {
   const titles = p.titles?.();
   const view = useMemo(() => shoppingView(p.text, known, titles), [p.text, known, titles, language()]);
   const { filter, shown } = useRecipeFilter(view, p.ui);
+  // The plan is worked out only while the price comparison is on and the Stores note exists (src/ui/useListPlan.ts).
+  const { plan, sort, byStore, sheet, rejected, undo, choose } = useStorePlan({
+    kit: p.plan,
+    text: p.text,
+    view,
+    shown,
+    filter,
+    ui: p.ui,
+  });
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -65,9 +81,10 @@ export function ShoppingPage(p: {
         onBack={p.onBack}
       />
       {p.conflict}
+      {plan && p.onPlan && <PlanLine summary={plan.summary} onOpen={p.onPlan} />}
       {(p.onPlan || p.onStores || p.onCards || p.onReceipts) && (
         <div class="rz-ek-links">
-          {p.onPlan && (
+          {p.onPlan && !plan && (
             <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.onPlan}>
               <Icon n="regler" large={15} /> {tr("shopPlanButton")}
             </button>
@@ -102,6 +119,10 @@ export function ShoppingPage(p: {
         onRemove={edits.removeRecipe}
       />
       <ShoppingList
+        sort={sort}
+        storeSort={!!plan}
+        byStore={byStore}
+        onPrice={(store, item) => p.ui.setSheet({ store, item: item.line.item ?? -1 })}
         view={shown}
         ui={p.ui}
         filter={filter}
@@ -111,6 +132,14 @@ export function ShoppingPage(p: {
         onRemove={edits.remove}
         onClear={edits.clearDone}
       />
+      {rejected && choose && (
+        <div class="rz-ek-rueck">
+          <RejectedBar choice={rejected} onUndo={undo} />
+        </div>
+      )}
+      {sheet && (
+        <PriceSheet store={sheet.store} line={sheet.line} onChoice={choose} onClose={() => p.ui.setSheet(null)} />
+      )}
     </div>
   );
 }
