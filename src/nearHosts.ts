@@ -1,10 +1,12 @@
 // The servers a store search asks, for the note before the first search (issue #330, ADR 0012 D3 and D5). Derived from what `RadiusReader`
 // reads (src/radiusRead.ts), not from the hosts of the price fetch: the ticked chains, the lists of Penny, Aldi Nord and Fristo that Kaufland,
-// Lidl and Globus read as a town index even when those are not ticked, Overpass only for Aldi Süd and Photon only for Globus. Pure; tested in
+// Lidl and Globus read as a town index even when those are not ticked, Overpass only for Aldi Süd and Photon only for Globus; REWE and EDEKA ask their own market search. Pure; tested in
 // tests/nearHosts.test.ts.
 
 import { CHAINS } from "./chains";
 import { HOST as ALDI_NORD } from "./chains/aldiNordData";
+import { HOST as EDEKA } from "./chains/edekaData";
+import { HOST as REWE } from "./chains/reweData";
 import { HOST as FRISTO } from "./chains/fristoData";
 import { HOST_PRODUKTE, HOST_WWW } from "./chains/globusData";
 import { HOST as KAUFLAND } from "./chains/kauflandData";
@@ -31,6 +33,9 @@ const OWN: Partial<Record<ChainId, string[]>> = {
   kaufland: [KAUFLAND],
   lidl: [LIDL],
   globus: [HOST_WWW, HOST_PRODUKTE],
+  // REWE and EDEKA are asked by postcode (#645): one request each to their market search.
+  edeka: [EDEKA],
+  rewe: [REWE],
 };
 
 /** The servers a search of these ticked chains asks, in the order of the chain list, each host once. */

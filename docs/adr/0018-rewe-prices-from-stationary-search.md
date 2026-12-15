@@ -57,15 +57,15 @@ A fetch of REWE prices starts only from the user's tap on "Plan" after the first
 
 - at most **one try per chain and day**, only when something is due (an item has no fresh REWE price and no remembered miss), the day counts whatever the result;
 - **never at start-up, on a timer or in the background**; nothing is sent while the device is offline; after `blocked` or `changed` no automatic fetch for 7 days, only the button;
-- the market search runs only on a tap on "REWE-Märkte suchen" (one request per tap).
+- the market search runs only on a tap on "REWE-Märkte suchen" (one request per tap). _(Superseded 15.12.2026 (owner decision, #645): the market selection is asked on the tap of "Läden in der Nähe suchen" while REWE is ticked, see "Amended 15.12.2026 (owner decision, #645): REWE is a chain of the radius search" at the end.)_
 
 ### The user is told and decides
 
 - Where the user picks a REWE market, one sentence stands above the field, the button and the list: "REWEs Nutzungsbedingungen konnten nicht geprüft werden, REWE hat nicht zugestimmt. Wenn du REWE hier einschaltest, fragst du die Produktsuche deines Marktes auf eigene Verantwortung ab." (English: "REWE's terms of use could not be checked and REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.") The first-run notice has a sentence of its own when a REWE stop is in use, with "Mit Bestätigen" instead of "Wenn du REWE hier einschaltest". _(The sentence is replaced on 07.12.2026, see "Owner decisions of 07.12.2026" below.)_
 - **This is not the EDEKA sentence word for word.** EDEKA's says that its terms forbid automatic reading, which is a fact quoted from EDEKA's terms. For REWE no clause was read, so the sentence must not claim one. Whether a REWE clause exists is open point 1 (settled on 07.12.2026: none found, see "Owner decisions of 07.12.2026" below). **If a readable text forbids automated reading, the rule of ADR 0012 (~line 439, "Conditions before a parser PR") applies unchanged: REWE is out, the implementing pull request is not merged, and the question goes back to the owner, who decides anew.** The sentence and this ADR then quote the clause with its date; a found clause is not a reason to merely reword the sentence and go on.
 - **How the 403 case is settled (the branch of ADR 0012, ~line 439).** The owner's "Ja" of 06.12.2026 is **not** recorded as the knowing decision that rule asks for: nothing in the record shows that he knew of the 403 of 06.12.2026, 00:35, when he answered. So the unread page is **a condition for the merge of #423, not a task of its pull request**: the implementing pull request does **not** request the page again (no second try). The owner reads "Nutzungsbedingungen" in his own browser and tells the clause or that there is none, with the date; that reading goes into the pull request and, if a clause forbids automated reading, REWE is out as above. Alternatively he may say in the pull request that he decides to go on without having read it, knowing it was unreadable; then that statement, with its date, is the knowing decision of ADR 0012. Either answer is a checkbox of #423. _(Settled on 07.12.2026: the owner read the page and found no clause, see "Owner decisions of 07.12.2026" below.)_
-- **No chain is switched on by itself.** REWE is a chain only when the user picked a market; the radius search never reads REWE. The notice has a new version (the host list grows), so a device that confirmed an older notice is asked again and no automatic fetch runs for it until it confirmed.
-- A user who does not want it picks no REWE market, or removes the stop or sets its use to `no`; nothing of REWE is asked then.
+- **No chain is switched on by itself.** REWE is a chain only when the user picked a market; the radius search never reads REWE. The notice has a new version (the host list grows), so a device that confirmed an older notice is asked again and no automatic fetch runs for it until it confirmed. _(Superseded in part 15.12.2026 (owner decision, #645): the radius search reads REWE when it is ticked and confirmed on that device; the rest stands.)_
+- A user who does not want it picks no REWE market, or removes the stop or sets its use to `no`; nothing of REWE is asked then. _(Superseded 15.12.2026 (owner decision, #645): while the tick is held, each search asks REWE's market selection even when all REWE rows are `no`; prices stop with the rows set to `no` or removed, the search stops with the untick, see "Amended 15.12.2026 (owner decision, #645): REWE is a chain of the radius search" at the end.)_
 
 ### What is fetched, and how much
 
@@ -73,6 +73,8 @@ A fetch of REWE prices starts only from the user's tap on "Plan" after the first
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `GET https://www.rewe.de/shop/api/marketselection/zipcodes/<postcode>/services/pickup`     | the user taps "REWE-Märkte suchen" (one request per tap)                            | the typed postcode; the IP address; no cookie                         |
 | `GET https://www.rewe.de/api/stationary-product-search/products?query=<item>&wwIdent=<id>` | a price fetch the user started under "When", once per due item of the shopping list | **the market id and the name of the item**; the IP address; no cookie |
+
+_(The trigger "the user taps "REWE-Märkte suchen"" of the first row above is superseded 15.12.2026 (owner decision, #645): the request is made on the tap of "Läden in der Nähe suchen" while REWE is ticked, one request per search, with the postcode saved with the place.)_
 
 - **Request budget.** One request per due item. **At most 40 items per run** (Engineer decision, below, lower than ADR 0012's 60 product pages per run and chain). The sample answer was about 4 KB for 12 results, so a run of 40 items reads about 160 KB, far below the 4 MB of the automatic fetch and the 12 MB of the button (ADR 0012, initial values). The market search is about 7 KB. Items beyond the cap are fetched on the next day they are due, items without any known price first; they are not dropped. Time: one request at a time for the host and half a second between requests (ADR 0012, "chains side by side"), so at least about 20 s for 40 items plus the answer times. _(Replaced on 07.12.2026, see "Owner decisions of 07.12.2026" below.)_
 - **Size and time.** The size cap of 8 MB and the timeout of 30 s per request of ADR 0012 hold.
@@ -159,3 +161,27 @@ The open points and the Engineer's choices above were put to the owner on 07.12.
 - **The app interface:** needs a certificate from the app; refused (ADR 0012).
 - **Asking REWE first and building only with its consent:** the research recommended it; the owner decided to build, and no request for consent is sent to REWE (owner rule, which stood before 08.12.2026 and was confirmed by the owner on 08.12.2026). _(Replaced on 08.12.2026: the earlier wording said the owner decided to ask later.)_
 - **Receipts and hand prices only (status quo):** works without REWE, but leaves the regular prices of a large chain empty.
+
+## Amended 15.12.2026 (owner decision, #645): REWE is a chain of the radius search
+
+Owner decision of Jakob Bolenbach, 15.12.2026 (issue #645; the same decision is recorded in ADR 0012, "Amended 15.12.2026").
+
+### The owner's decision
+
+REWE no longer has a block of its own on "Stores & prices". It is a tick under "Chains to search", and the radius search "Läden in der Nähe suchen" asks the market selection of the pickup service (`/shop/api/marketselection/zipcodes/<postcode>/services/pickup`, one request per search, only when REWE is ticked) with the five digit postcode saved with the place, and takes the markets inside the radius as stops (nearest first, at most ten, `Use` `auto`). A place without a postcode sends nothing and asks for one. The sentence on own responsibility (as replaced on 07.12.2026: "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.") stands at the tick instead of above the field of the block; the first-run notice of "Fetch prices" keeps its own sentence. Existing REWE rows stay as they are.
+
+### Engineer choices (not part of the owner's decision; to be confirmed by the owner)
+
+- **"No chain is switched on by itself" holds per device.** REWE starts unticked on every device until the user confirmed the tick there once; ticking and unticking are remembered on the device. A REWE row in the note is no consent (rows sync across devices and may be `no` or `hand:`); a user with such rows is asked once when ticking, and the rows keep working for prices as before. The confirmation names the host `www.rewe.de` and what is sent (postcode, IP address, one request per search).
+- **A reading by postcode removes no rows.** The market selection names about 20 markets around the postcode; the reading is `incomplete` (hint `postcodeOnly`), so a result without a market is "none found" and no reading of it removes rows of earlier searches (ADR 0012, "Amended 15.12.2026").
+
+### Unchanged
+
+Only pickup markets are found (choice 5), the prices (the stationary product search of the market the route visits, one request per due item, the general limit of 100 per chain and run), the requests of the price fetch, that a refusal is never worked around, and that the market the prices come from is the stop the route visits with REWE's own id (ADR 0012, #628). `www.rewe.de` gets the postcode and the IP address on the tap of "Läden in der Nähe suchen" when REWE is ticked; before, on the tap of "REWE-Märkte suchen". The README says so, and the notice of the first store search names the host.
+
+### Superseded sentences
+
+1. "Where the user picks a REWE market, one sentence stands above the field, the button and the list" (section "The user is told and decides"): the sentence stands at the tick; there is no field, button or list of its own any more.
+2. "REWE is a chain only when the user picked a market; the radius search never reads REWE" (same section).
+3. "A user who does not want it picks no REWE market, or removes the stop or sets its use to `no`; nothing of REWE is asked then": the search asks REWE on every tap while its tick is held, whatever the rows say; the search stops with the untick, the prices stop with rows set to `no` or removed.
+4. "the market search runs only on a tap on "REWE-Märkte suchen"" and the trigger of the first row of the request table: the tap on "Läden in der Nähe suchen" with REWE ticked.

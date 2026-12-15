@@ -8,7 +8,7 @@
 
 import { asRecord, cleanText } from "./chains/common";
 import type { Get, Market } from "./chains/types";
-import { parseQuery } from "./findStores";
+import { postcodeOf } from "./chainCandidates";
 import { haversineKm } from "./geo";
 import { cutText, plainLine } from "./lineEscape";
 import { GERMANY, inGermany, roundTo, type LatLng } from "./stopGeo";
@@ -139,8 +139,7 @@ export async function geocode(text: string, get: Get, decimals = 2): Promise<Geo
  * the postcode's own point and a postcode with a town with the stations and museums of that postcode; otherwise the typed text itself.
  */
 export function placeQuery(typed: string): string {
-  const zip = parseQuery(typed).zip;
-  return zip && ZIP.test(zip) ? zip : queryText(typed);
+  return postcodeOf(typed) ?? queryText(typed);
 }
 
 /**
@@ -181,6 +180,16 @@ const median = (xs: number[]): number => {
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
+
+/**
+ * The town of a picked hit, saved with the place for EDEKA (#645): the hit's city, else, for a hit of the kind `place` (a town or village), the first part of its label. Never for an
+ * address, a postcode or any other hit without a city (a street or a place of interest would be no town). undefined when there is none or it holds a digit.
+ */
+export function townOfCandidate(c: Pick<GeoCandidate, "city" | "kind" | "label">): string | undefined {
+  const t = c.city ?? (c.kind === "place" ? c.label.split(",")[0] : undefined);
+  const town = t?.replace(/\s+/g, " ").trim();
+  return town && town.length <= 60 && !/[\d,]/.test(town) ? town : undefined;
+}
 
 /** The centroids of the postcodes (and of their first three digits) of the stores of the lists that have coordinates: the median of the points. */
 export interface Centroids {

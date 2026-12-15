@@ -10,7 +10,6 @@ import type { RegionsByChain } from "../searchState";
 import { headersOf } from "../fetchMerge";
 import { chainStopRow, lidlRegionHint, stopGroups } from "../nearView";
 import type { StoresEdit } from "../storesEdit";
-import { EdekaPick, RewePick } from "./chainPick";
 import { NearBlock } from "./nearBlock";
 import { NearResult } from "./nearResult";
 import { NearStops } from "./nearStops";
@@ -46,7 +45,6 @@ export function NearSection(p: {
   // The one source for "something else is on": whoever holds the gate (a fetch, a search of a panel that is gone) switches the buttons off and
   // names the reason (#300).
   const holder = useGate(p.api.requests);
-  const held = holder !== null;
   const groups = useMemo(() => stopGroups(p.text, place.coords, place.radius), [p.text, place.coords, place.radius]);
   const lidlRegion = useMemo(
     () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl, p.foundRegions?.(p.text)),
@@ -84,20 +82,6 @@ export function NearSection(p: {
       <NearBlock place={place} near={near} holder={holder} onCancel={() => p.api.cancel()}>
         {near.result && <NearResult result={near.result} groups={groups} busy={edit.busy} onAdd={addAnyway} />}
       </NearBlock>
-      <EdekaPick
-        api={p.api}
-        text={p.text}
-        placeText={place.text}
-        edit={edit}
-        locked={near.searching || near.looking || held}
-      />
-      <RewePick
-        api={p.api}
-        text={p.text}
-        placeText={place.text}
-        edit={edit}
-        locked={near.searching || near.looking || held}
-      />
       {edit.said && (
         <p key={edit.times} class="rz-hinweis rz-hinweis-warn" role="alert" data-near-edit-said>
           {tr(edit.said)}

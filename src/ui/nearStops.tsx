@@ -21,17 +21,6 @@ import { StoreMap } from "./storeMap";
 import type { NearEdit } from "./useNearEdit";
 
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
-/** The title of the block that picks a market of a chain without a store list. */
-const BLOCK_TITLE = new Map<string, Key>([
-  ["rewe", "reweTitle"],
-  ["edeka", "edekaTitle"],
-]);
-/** The title of the block that picks a market, only for the lines that name it; "" else. */
-const blockTitle = (reason: string, chainId: string | undefined): string => {
-  const key =
-    reason === "nearReasonPickAgain" || reason === "nearReasonNoIdPick" ? BLOCK_TITLE.get(chainId ?? "") : undefined;
-  return key ? tr(key) : "";
-};
 /** The map here shows the stores only; the route belongs to the shopping plan. */
 const NO_ROUTE: readonly string[] = [];
 const USES: StopUse[] = ["yes", "auto", "no"];
@@ -89,10 +78,7 @@ function StopRow(p: {
         </span>
         {reason && (
           <span class="rz-leise" data-stop-reason={reason}>
-            {tr(reason, {
-              search: tr("nearSearch"),
-              block: blockTitle(reason, item.chainId),
-            })}
+            {tr(reason, { search: tr("nearSearch") })}
           </span>
         )}
       </div>

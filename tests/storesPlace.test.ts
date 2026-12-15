@@ -134,6 +134,76 @@ describe("writing", () => {
   });
 });
 
+describe("the postcode of the place (#645)", () => {
+  it("is read from both languages, as text or as a number with its leading zero, and from nowhere else", () => {
+    expect(readPlace({ "place-postcode": "50667" }).postcode).toBe("50667");
+    expect(readPlace({ "ort-plz": "01067" }).postcode).toBe("01067");
+    expect(readPlace({ "ort-plz": 1067 }).postcode).toBe("01067");
+    expect(readPlace({ "ort-plz": " 50667 " }).postcode).toBe("50667");
+    expect(readPlace({ place: "50667 Köln" }).postcode).toBeUndefined();
+    expect(readPlace(undefined).postcode).toBeUndefined();
+  });
+  it("does not use a value that is no five digit postcode and reports the field, not repaired", () => {
+    for (const bad of ["5066", "506677", "Köln", "50667 Köln", 123456, -50667, 5066.5, ["50667"]]) {
+      const r = readPlace({ "ort-plz": bad });
+      expect(r.postcode).toBeUndefined();
+      expect(r.invalid).toEqual(["postcode"]);
+    }
+    expect(readPlace({ "ort-plz": "", "place-postcode": null }).invalid).toEqual([]);
+  });
+  it("is written in the key of the note language, or in the key the note has, and read back", () => {
+    const de: Record<string, unknown> = {};
+    expect(applyPlace(de, "de", { text: "50667 Köln", postcode: "50667" })).toBeUndefined();
+    expect(de).toEqual({ ort: "50667 Köln", "ort-plz": "50667" });
+    const en: Record<string, unknown> = {};
+    applyPlace(en, "en", { postcode: "01067" });
+    expect(en).toEqual({ "place-postcode": "01067" });
+    const own: Record<string, unknown> = { "place-postcode": "10115" };
+    applyPlace(own, "de", { postcode: "50667" });
+    expect(own).toEqual({ "place-postcode": "50667" });
+    expect(readPlace(own).postcode).toBe("50667");
+  });
+  it("null removes it in both languages; a change without it leaves it alone", () => {
+    const fm: Record<string, unknown> = { "place-postcode": "10115", "ort-plz": "50667", radius: 10 };
+    applyPlace(fm, "en", { radius: 20 });
+    expect(fm).toEqual({ "place-postcode": "10115", "ort-plz": "50667", radius: 20 });
+    applyPlace(fm, "en", { postcode: null });
+    expect(fm).toEqual({ radius: 20 });
+  });
+  it("writes nothing for anything but five digits, and names the field", () => {
+    for (const bad of ["5066", "506677", "Köln", "50667 Köln", "", " 50667", 50667 as unknown as string]) {
+      const fm: Record<string, unknown> = { place: "keep" };
+      expect(applyPlace(fm, "en", { text: "x", postcode: bad })).toBe("postcode");
+      expect(fm).toEqual({ place: "keep" });
+    }
+  });
+  it("has a key in each language that is not one of the other fields", () => {
+    expect([PLACE_KEYS.en.postcode, PLACE_KEYS.de.postcode]).toEqual(["place-postcode", "ort-plz"]);
+  });
+});
+
+describe("the town of the place (#645)", () => {
+  it("is read and written like the other fields, both languages, and removed with null", () => {
+    expect(readPlace({ "ort-stadt": "Köln" }).town).toBe("Köln");
+    expect(readPlace({ "place-town": "Hamm" }).town).toBe("Hamm");
+    const fm: Record<string, unknown> = {};
+    expect(applyPlace(fm, "de", { town: "Köln" })).toBeUndefined();
+    expect(fm).toEqual({ "ort-stadt": "Köln" });
+    applyPlace(fm, "de", { town: null });
+    expect(fm).toEqual({});
+    expect([PLACE_KEYS.en.town, PLACE_KEYS.de.town]).toEqual(["place-town", "ort-stadt"]);
+  });
+  it("is one plain name: a street, a postcode or a list of parts is not used, reported, and not written", () => {
+    for (const bad of ["Hauptstr. 1", "50667 Köln", "Köln, NRW", 5, ["Köln"]]) {
+      expect(readPlace({ "ort-stadt": bad }).town).toBeUndefined();
+      expect(readPlace({ "ort-stadt": bad }).invalid).toEqual(["town"]);
+    }
+    const fm: Record<string, unknown> = {};
+    expect(applyPlace(fm, "en", { town: "Hauptstr. 1" })).toBe("town");
+    expect(fm).toEqual({});
+  });
+});
+
 describe("frontMatterOf (the fallback reader)", () => {
   const read = (...fm: string[]) => frontMatterOf(["---", ...fm, "---", "# Stores"]);
   it("reads single quotes, with '' as one apostrophe", () => {

@@ -5,8 +5,7 @@
 // reason, failed, best effort). ?nahe=leer: empty note, ?nahe=ort: place set, ?nahe=liste: place and stops, ?nahe=bestaetigt: the notice of the
 // first search is confirmed already.
 import { buildOutcome, type ChainRead } from "../src/radiusSearch";
-import { edeka } from "../src/chains/edeka";
-import { rewe } from "../src/chains/rewe";
+import type { OwnState } from "../src/nearOwn";
 import type { Market } from "../src/chains/types";
 import { frontMatterOf, applyPlace, type PlaceChange } from "../src/storesPlace";
 import { mergeStopsText } from "../src/stopsWrite";
@@ -84,12 +83,15 @@ function reads(): Map<string, ChainRead> {
   out.set("globus", { markets: [], error: "blocked" });
   out.set("fristo", { markets: [] });
   out.set("lidl", { markets: markets("lidl", "Lidl", [2.8, 6.6, 8.1], (n) => `DE${90100 + n}`) });
+  const byZip = postcodeMarkets();
+  for (const id of ["edeka", "rewe"] as const)
+    out.set(id, { markets: byZip.filter((m) => m.chain === id), hints: ["postcodeOnly"] });
   return out;
 }
 
-/** Made-up EDEKA markets of the market search (invented names and addresses). */
-function edekaMarkets(): Market[] {
-  return [
+/** Made-up EDEKA and REWE markets of their market searches (invented names and addresses), 3 each around the place. */
+function postcodeMarkets(): Market[] {
+  const edekaRows = [
     { name: "EDEKA Beispiel", street: "Musterweg 1", id: "300101" },
     { name: "EDEKA Probe", street: "Testallee 22", id: "300102" },
     { name: "Marktkauf Muster", street: "Erfundener Platz 3", id: "300103" },
@@ -101,14 +103,10 @@ function edekaMarkets(): Market[] {
     street: m.street,
     zip: "50667",
     town: "Köln",
-    lat: 50.94 + n * 0.01,
-    lon: 6.96 + n * 0.01,
+    lat: 50.94 + (n + 1) * 0.012,
+    lon: 6.96 + (n + 1) * 0.014,
   }));
-}
-
-/** Made-up REWE pickup markets of the market selection (invented names and addresses). */
-function reweMarkets(): Market[] {
-  return [
+  const reweRows = [
     { street: "Musterweg 2", id: "4300101", town: "Köln / Mitte" },
     { street: "Testallee 33", id: "4300102", town: "Köln / Nord" },
     { street: "Erfundener Platz 4", id: "4300103", town: "Köln / Süd" },
@@ -120,9 +118,10 @@ function reweMarkets(): Market[] {
     street: m.street,
     zip: "50667",
     town: m.town,
-    lat: 50.94 + n * 0.01,
-    lon: 6.96 + n * 0.01,
+    lat: 50.94 - (n + 1) * 0.011,
+    lon: 6.96 - (n + 1) * 0.013,
   }));
+  return [...edekaRows, ...reweRows];
 }
 
 const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
@@ -134,9 +133,12 @@ export function previewNear(o: {
   set: (text: string) => void;
   render: () => void;
   confirmed: boolean;
+  /** The chains with a note on own responsibility that the pretend device confirmed (?nahe=...: REWE and EDEKA are ticked from the start). */
+  own?: OwnState;
 }): NearApi {
   let cancelled = false;
   let confirmed = o.confirmed;
+  let own: OwnState = o.own ?? {};
   return {
     geocode: async (typed) => {
       await wait(350);
@@ -174,18 +176,8 @@ export function previewNear(o: {
       };
     },
     cancel: () => void (cancelled = true),
-    findEdeka: async (typed) => {
-      await wait(350);
-      const t = typed.trim().toLowerCase();
-      const status = t === "nirgendwo" ? "none" : t === "fehler" ? "offline" : "found";
-      return { chain: edeka, status, markets: status === "found" ? edekaMarkets() : [] };
-    },
-    findRewe: async (typed) => {
-      await wait(350);
-      const t = typed.trim().toLowerCase();
-      const status = !/\d{5}/.test(t) ? "ambiguous" : t === "00000" ? "none" : t === "99999" ? "offline" : "found";
-      return { chain: rewe, status, markets: status === "found" ? reweMarkets() : [] };
-    },
+    ownState: () => own,
+    setOwn: (id, on) => void (own = { ...own, [id]: on }),
     setPlace: (change: PlaceChange) => {
       o.set(withPlace(o.text(), o.lang, change));
       o.render();

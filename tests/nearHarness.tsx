@@ -9,10 +9,7 @@ import { StoresPage } from "../src/ui/storesPage";
 import { useStoresUi, type StoresResult } from "../src/ui/storesUi";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
-import { edeka } from "../src/chains/edeka";
-import { rewe } from "../src/chains/rewe";
-import type { Market } from "../src/chains/types";
-import type { ChainSearch } from "../src/findStores";
+import type { OwnState } from "../src/nearOwn";
 import type { NearApi } from "../src/nearApi";
 import type { GeocodeResult, RadiusResult } from "../src/radiusService";
 import type { ChainReport } from "../src/radiusSearch";
@@ -22,30 +19,6 @@ import { setLanguage } from "../src/i18n";
 import { useGuide } from "./setupHarness";
 
 export const g = useGuide();
-/** An invented EDEKA market, as the market search gives it. */
-export const EDEKA_MARKET: Market = {
-  chain: "edeka",
-  id: "123456",
-  label: "EDEKA Beispiel, Musterweg 1, 50667 Köln",
-  name: "EDEKA Beispiel",
-  street: "Musterweg 1",
-  zip: "50667",
-  town: "Köln",
-  lat: 50.94,
-  lon: 6.96,
-};
-/** An invented REWE market, as the market selection gives it. */
-export const REWE_MARKET: Market = {
-  chain: "rewe",
-  id: "1234567",
-  label: "REWE Markt, Musterweg 2, 50667 Köln / Mitte",
-  name: "REWE Markt",
-  street: "Musterweg 2",
-  zip: "50667",
-  town: "Köln / Mitte",
-  lat: 50.94,
-  lon: 6.96,
-};
 export const FOUND: GeocodeResult = {
   status: "found",
   candidates: [
@@ -80,10 +53,8 @@ export const st: {
   startAtField: boolean;
   /** When set, a search waits for it (the search is "on" meanwhile). */
   searchGate: Promise<void> | undefined;
-  /** What the search of EDEKA's markets answers. */
-  edekaAnswer: ChainSearch;
-  /** What the search of REWE's markets answers. */
-  reweAnswer: ChainSearch;
+  /** The chains with a note on own responsibility whose tick this device confirmed (REWE, EDEKA, #645): confirmed here, and ticked or not. */
+  own: OwnState;
   /** The text of the prices notes per chain id that the page gets (what the plugin reads from the vault). */
   catalogs: Record<string, string> | undefined;
 } = {
@@ -96,8 +67,7 @@ export const st: {
   searchAnswer: undefined,
   startAtField: false,
   searchGate: undefined,
-  edekaAnswer: { chain: edeka, status: "found", markets: [EDEKA_MARKET] },
-  reweAnswer: { chain: rewe, status: "found", markets: [REWE_MARKET] },
+  own: {},
   catalogs: undefined,
 };
 /** The gate as the price fetcher holds it while `fetching` is set (the pages follow the gate, #300). */
@@ -107,8 +77,6 @@ export const calls = {
   search: [] as unknown[],
   setPlace: [] as PlaceChange[],
   tiles: 0,
-  edeka: [] as string[],
-  rewe: [] as string[],
 };
 
 /** The fake plugin: the same note functions as the plugin, so what the page shows is what the note holds. */
@@ -148,14 +116,8 @@ const api: NearApi = {
     return Promise.resolve(result);
   },
   cancel: () => undefined,
-  findEdeka: (typed) => {
-    calls.edeka.push(typed);
-    return Promise.resolve(st.edekaAnswer);
-  },
-  findRewe: (typed) => {
-    calls.rewe.push(typed);
-    return Promise.resolve(st.reweAnswer);
-  },
+  ownState: () => st.own,
+  setOwn: (id, on) => void (st.own = { ...st.own, [id]: on }),
   setPlace: (change) => {
     calls.setPlace.push(change);
     const lines = st.text.split("\n");
@@ -270,10 +232,9 @@ afterEach(() => {
   st.searchAnswer = undefined;
   st.startAtField = false;
   st.searchGate = undefined;
-  st.edekaAnswer = { chain: edeka, status: "found", markets: [EDEKA_MARKET] };
-  st.reweAnswer = { chain: rewe, status: "found", markets: [REWE_MARKET] };
+  st.own = {};
   st.catalogs = undefined;
-  calls.geocode.length = calls.search.length = calls.setPlace.length = calls.edeka.length = calls.rewe.length = 0;
+  calls.geocode.length = calls.search.length = calls.setPlace.length = 0;
   calls.tiles = 0;
   edits.length = 0;
   setLanguage("en");

@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { FetchFailure, type Market } from "../src/chains/types";
 import type { Stop } from "../src/stops";
-import { CACHE_MS, RadiusCache, RadiusReader, type ReadContext } from "../src/radiusRead";
+import { CACHE_MS, RadiusCache } from "../src/radiusCache";
+import { RadiusReader, type ReadContext } from "../src/radiusRead";
 import { TOTAL_BYTES } from "../src/radiusSearch";
 import { chainGet } from "../src/fetchChainRun";
 import { createGeoGet } from "../src/geoGet";
@@ -51,6 +52,7 @@ function ctx(over: Partial<ReadContext> & { bytes?: () => number } = {}) {
     home: HOME,
     radius: 15,
     ticked: ["penny"],
+    place: { postcode: "50667", text: "50667 Köln" },
     known: [],
     rows: [],
     getFor: (id) => {

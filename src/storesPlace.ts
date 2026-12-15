@@ -1,8 +1,9 @@
 // Place and radius in the front matter of the Stores note (issue #322, ADR 0012 D2): the place as typed and confirmed (postcode and/or town),
-// its coordinates rounded to 2 decimals (about 1 km, never a street address) and the radius in km. Keys follow the bilingual pattern of the
+// its coordinates rounded to 2 decimals (about 1 km, never a street address), the postcode and the town of the place where the lookup or the typed text gave them (nothing finer, #645: REWE and
+// EDEKA are asked by postcode) and the radius in km. Keys follow the bilingual pattern of the
 // plugin: both languages are read, a key the note already has is written, otherwise the key of the note language. Everything in front matter
 // is untrusted (a sync, the user, another tool): a value that does not pass is not used and reported, never repaired. Reading takes the
-// front matter as an object, writing changes exactly the three keys of the field it is given (the caller runs it inside `processFrontMatter`).
+// front matter as an object, writing changes exactly the keys of the field it is given (the caller runs it inside `processFrontMatter`).
 // Pure, no Obsidian. Tested in tests/storesPlace.test.ts.
 
 import { cutText, plainLine } from "./lineEscape";
@@ -17,12 +18,18 @@ export const DEFAULT_RADIUS = 15;
 /** The longest place text kept. */
 const PLACE_MAX = 80;
 
-export type PlaceField = "text" | "coordinates" | "radius";
+export type PlaceField = "text" | "coordinates" | "radius" | "postcode" | "town";
 
 /** The front matter key of each field, per note language. */
 export const PLACE_KEYS: Record<NoteLang, Record<PlaceField, string>> = {
-  en: { text: "place", coordinates: "place-coordinates", radius: "radius" },
-  de: { text: "ort", coordinates: "ort-koordinaten", radius: "umkreis" },
+  en: {
+    text: "place",
+    coordinates: "place-coordinates",
+    radius: "radius",
+    postcode: "place-postcode",
+    town: "place-town",
+  },
+  de: { text: "ort", coordinates: "ort-koordinaten", radius: "umkreis", postcode: "ort-plz", town: "ort-stadt" },
 };
 
 /** Where a field is looked for, in this order (reading and writing agree, so what is written is what is read). */
@@ -33,6 +40,10 @@ export interface Place {
   text?: string;
   /** Rounded to 2 decimals, inside Germany; undefined when the note has none or its value is not usable. */
   coords?: LatLng;
+  /** The five digit postcode of the place, as saved with it (the lookup's, or a typed one); undefined when the note has none or its value is not usable. */
+  postcode?: string;
+  /** The town of the place (the lookup's city, as coarse as the place itself, never a street or a place of interest): what EDEKA is asked with when the place has no postcode (#645). */
+  town?: string;
   /** One of `RADII`; `DEFAULT_RADIUS` when the note has none or its value is not usable. */
   radius: number;
   /** Fields that have a value in the note that cannot be used (so the page can say it, "not repaired"). */
@@ -60,6 +71,18 @@ function coordsOf(v: unknown): LatLng | undefined {
   const lat = roundTo(pair.lat, 2);
   const lng = roundTo(pair.lng, 2);
   return inGermany(lat, lng) ? { lat, lng } : undefined;
+}
+
+/** A postcode from a five digit text or a whole number (YAML drops a leading zero); undefined for anything else. */
+function postcodeOf(v: unknown): string | undefined {
+  if (typeof v === "number") return Number.isInteger(v) && v > 0 && v < 100000 ? String(v).padStart(5, "0") : undefined;
+  return typeof v === "string" && /^\d{5}$/.test(v.trim()) ? v.trim() : undefined;
+}
+
+/** A town: one plain line of at most 60 characters without a digit or a comma (so no street, no postcode and no list of parts); undefined for anything else. */
+function townOf(v: unknown): string | undefined {
+  const t = typeof v === "string" ? cutText(plainLine(v), 60).trim() : "";
+  return t && !/[\d,]/.test(t) ? t : undefined;
 }
 
 /** A radius from a number or a text ("15", "15 km"); only the values of `RADII` pass. */
@@ -142,12 +165,16 @@ export function readPlace(fm: Record<string, unknown> | undefined): Place {
   const text = pick(f, "text", textOf);
   const coords = pick(f, "coordinates", coordsOf);
   const radius = pick(f, "radius", radiusOf);
-  const invalid = (["text", "coordinates", "radius"] as const).filter(
-    (k) => ({ text, coordinates: coords, radius })[k].bad,
+  const postcode = pick(f, "postcode", postcodeOf);
+  const town = pick(f, "town", townOf);
+  const invalid = (["text", "coordinates", "radius", "postcode", "town"] as const).filter(
+    (k) => ({ text, coordinates: coords, radius, postcode, town })[k].bad,
   );
   return {
     ...(text.value !== undefined ? { text: text.value } : {}),
     ...(coords.value ? { coords: coords.value } : {}),
+    ...(postcode.value ? { postcode: postcode.value } : {}),
+    ...(town.value ? { town: town.value } : {}),
     radius: radius.value ?? DEFAULT_RADIUS,
     invalid,
   };
@@ -158,6 +185,10 @@ export interface PlaceChange {
   text?: string | null;
   coords?: LatLng | null;
   radius?: number;
+  /** Five digits; `null` removes it. */
+  postcode?: string | null;
+  /** The town of the place; `null` removes it. */
+  town?: string | null;
 }
 
 export type PlaceCheck = { ok: true; change: PlaceChange } | { ok: false; field: PlaceField };
@@ -182,6 +213,22 @@ export function checkPlaceChange(change: PlaceChange): PlaceCheck {
     if (radiusOf(change.radius) === undefined) return { ok: false, field: "radius" };
     out.radius = change.radius;
   }
+  if (change.town !== undefined) {
+    if (change.town === null) out.town = null;
+    else {
+      const town = townOf(change.town);
+      if (!town) return { ok: false, field: "town" };
+      out.town = town;
+    }
+  }
+  if (change.postcode !== undefined) {
+    if (change.postcode === null) out.postcode = null;
+    else {
+      const zip = typeof change.postcode === "string" && /^\d{5}$/.test(change.postcode) ? change.postcode : undefined;
+      if (!zip) return { ok: false, field: "postcode" };
+      out.postcode = zip;
+    }
+  }
   return { ok: true, change: out };
 }
 
@@ -205,5 +252,7 @@ export function applyPlace(fm: Record<string, unknown>, lang: NoteLang, change: 
   if (c.text !== undefined) set("text", c.text);
   if (c.coords !== undefined) set("coordinates", c.coords && [c.coords.lat, c.coords.lng]);
   if (c.radius !== undefined) set("radius", c.radius);
+  if (c.postcode !== undefined) set("postcode", c.postcode);
+  if (c.town !== undefined) set("town", c.town);
   return undefined;
 }

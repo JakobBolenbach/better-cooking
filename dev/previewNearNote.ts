@@ -28,7 +28,7 @@ const EN_USE: Record<string, string> = { ja: "yes", nein: "no", auto: "auto" };
 /** The preview's Stores note for a mode: `leer` (empty), `ort` (place only), `liste` (place and stops); the example note otherwise. */
 export function nearNote(lang: NoteLang, mode: string | null, base: string): string {
   const de = lang === "de";
-  const front = `---\n${de ? "ort" : "place"}: "50667 Köln, Nordrhein-Westfalen"\n${de ? "ort-koordinaten" : "place-coordinates"}: [50.94, 6.96]\n${de ? "umkreis" : "radius"}: 15\n---\n`;
+  const front = `---\n${de ? "ort" : "place"}: "50667 Köln, Nordrhein-Westfalen"\n${de ? "ort-koordinaten" : "place-coordinates"}: [50.94, 6.96]\n${de ? "ort-plz" : "place-postcode"}: "50667"\n${de ? "umkreis" : "radius"}: 15\n---\n`;
   const title = de ? "# Läden\n" : "# Stores\n";
   if (mode === "leer") return "";
   if (mode === "ort") return `${front}${title}`;

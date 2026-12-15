@@ -3,13 +3,14 @@
 // this hook only runs the taps. Nothing is sent before a tap: `lookup` and `search` are called by buttons, `search` first shows the notice once per
 // device. Part of the UI from src/ui/nearBlock.tsx (Preact).
 import { useRef, useState } from "preact/hooks";
-import { RADIUS_CHAINS } from "../chains";
 import type { ChainId } from "../chains/types";
-import type { GeoCandidate } from "../geocode";
+import { townOfCandidate, type GeoCandidate } from "../geocode";
 import type { Key } from "../i18n";
 import type { NearApi } from "../nearApi";
+import { holdsWithoutAsking, needsConfirm, startTicked } from "../nearOwn";
 import type { FailReason } from "../radiusSearch";
 import type { RadiusResult } from "../radiusService";
+import { postcodeOf } from "../chainCandidates";
 import type { Place } from "../storesPlace";
 
 /** A message under the place field or the search button: a string key and, for a failure, why. */
@@ -49,7 +50,14 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
 
   const pick = async (c: GeoCandidate) => {
     if (busy.current) return;
-    const r = await api.setPlace({ text: c.label, coords: { lat: c.lat, lng: c.lng } });
+    // The postcode is saved with the place (#645): the hit's own, else a five digit one the user typed; none removes an older one. Nothing finer.
+    const zip = c.postcode ?? postcodeOf(typed);
+    const r = await api.setPlace({
+      text: c.label,
+      coords: { lat: c.lat, lng: c.lng },
+      postcode: zip ?? null,
+      town: townOfCandidate(c) ?? null,
+    });
     if (!r.written) return setSays({ key: "nearPlaceSaveFailed" });
     setCandidates([]);
     setOffline(false);
@@ -72,7 +80,10 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
 
 /** The search: the ticked chains, the notice of the first one, the run with its progress and result. */
 function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onStart: () => void) {
-  const [ticked, setTicked] = useState<ChainId[]>(RADIUS_CHAINS.map((c) => c.id));
+  // REWE and EDEKA start ticked only where this device left them ticked (src/nearOwn.ts).
+  const [ticked, setTicked] = useState<ChainId[]>(() => startTicked(api.ownState()));
+  /** A chain with a note on own responsibility that was ticked and waits for the confirmation (#645). */
+  const [pending, setPending] = useState<ChainId | null>(null);
   const [asking, setAsking] = useState<ChainId | "">("");
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<RadiusResult | null>(null);
@@ -90,7 +101,19 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onSta
     setResult(null);
     setSays(null);
     try {
-      const r = await api.search({ home: place.coords, radius: place.radius, chains: ticked }, setAsking);
+      const r = await api.search(
+        {
+          home: place.coords,
+          radius: place.radius,
+          chains: ticked,
+          place: {
+            ...(place.postcode ? { postcode: place.postcode } : {}),
+            ...(place.town ? { town: place.town } : {}),
+            ...(place.text ? { text: place.text } : {}),
+          },
+        },
+        setAsking,
+      );
       setResult(r);
       if (r.status === "busy") setSays({ key: "nearStatusBusy" });
       else if (r.status === "cancelled") setSays({ key: "nearStatusCancelled" });
@@ -105,7 +128,7 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onSta
 
   /** The tap on "Search stores nearby": checks the input, asks for the notice once per device, then searches. */
   const search = async () => {
-    if (busy.current || notice) return;
+    if (busy.current || notice || pending) return;
     if (!place.coords) return setSays({ key: "nearNeedPlace" });
     if (!ticked.length) return setSays({ key: "nearNeedChain" });
     setSays(null);
@@ -119,10 +142,30 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onSta
     await run();
   };
 
-  const toggle = (id: ChainId) => setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id]));
+  /** A tick on a chain with a note first asks (once per device); an untick never does. */
+  const toggle = (id: ChainId) => {
+    if (ticked.includes(id)) {
+      if (needsConfirm(id)) api.setOwn(id, false);
+      return setTicked((t) => t.filter((x) => x !== id));
+    }
+    if (holdsWithoutAsking(id, api.ownState())) {
+      if (needsConfirm(id)) api.setOwn(id, true);
+      return setTicked((t) => [...t, id]);
+    }
+    setPending(id);
+  };
+  const confirmPending = () => {
+    if (!pending) return;
+    api.setOwn(pending, true);
+    setTicked((t) => (t.includes(pending) ? t : [...t, pending]));
+    setPending(null);
+  };
   return {
     ticked,
     toggle,
+    pending,
+    confirmPending,
+    cancelPending: () => setPending(null),
     asking,
     searching,
     runs,

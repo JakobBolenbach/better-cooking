@@ -26,6 +26,7 @@ describe("search", () => {
         home: { lat: 50.94, lng: 6.96 },
         radius: 15,
         chains: ["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo", "lidl"],
+        place: { text: "50667 Köln" },
       },
     ]);
     expect(g.root.querySelector("[data-near-notice]")).toBeNull();
@@ -62,7 +63,9 @@ describe("search", () => {
           .click(),
       );
     await click("[data-near-search]");
-    expect(calls.search).toEqual([{ home: { lat: 50.94, lng: 6.96 }, radius: 15, chains: ["penny"] }]);
+    expect(calls.search).toEqual([
+      { home: { lat: 50.94, lng: 6.96 }, radius: 15, chains: ["penny"], place: { text: "50667 Köln" } },
+    ]);
   });
   it("is off while prices are being fetched", async () => {
     st.fetching = true;
