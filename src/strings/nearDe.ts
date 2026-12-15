@@ -44,9 +44,13 @@ export const nearDe = {
     "Die Suche lädt die Filiallisten der angekreuzten Ketten. Für Kaufland, Lidl und Globus liest sie außerdem die Listen von Penny, Aldi Nord und Fristo als Ortsindex, auch wenn du diese nicht angekreuzt hast. Welche Läden in deinem Umkreis liegen, rechnet dein Gerät. Sie startet nur, wenn du auf „Läden in der Nähe suchen“ tippst.",
   nearNoticeHosts: "Diese Server werden gefragt:",
   nearNoticeSent:
-    "Deine Koordinaten gehen an keine Kette, aber die folgenden Abrufe hängen von ihm ab: Kaufland sieht, welche Dateien von Orten in deiner Nähe gelesen werden, Lidl die Namen von bis zu drei Orten. Photon bekommt die Adressen der Globus-Märkte im Umkreis, Overpass (für Aldi Süd) deinen Ort auf 2 Dezimalen und den Umkreis, beide mit deiner IP-Adresse.",
+    "Deine Koordinaten gehen an keine Kette, aber die folgenden Abrufe hängen von ihnen ab: Kaufland sieht, welche Dateien von Orten in deiner Nähe gelesen werden, Lidl die Namen von bis zu drei Orten. Photon bekommt die Adressen der Globus-Märkte im Umkreis, Overpass (für Aldi Süd) deinen Ort auf 2 Dezimalen und den Umkreis, beide mit deiner IP-Adresse.",
   nearNoticePostcode:
-    "REWE und EDEKA haben keine Liste ihrer Märkte. Sind sie angekreuzt, bekommt jede ihre Marktsuche mit deiner PLZ und deiner IP-Adresse gefragt, EDEKA ohne PLZ mit dem Namen deines Ortes, eine Anfrage je Suche.",
+    "REWE und EDEKA haben keine Liste ihrer Märkte. Ist eine der beiden angekreuzt, fragt die Suche deren Marktsuche mit deiner PLZ und deiner IP-Adresse, bei EDEKA ohne PLZ mit dem Namen deines Ortes, eine Anfrage je Kette und Suche.",
+  nearOwnSentRewe:
+    "Beim Suchen gehen deine PLZ und deine IP-Adresse an www.rewe.de, eine Anfrage je Suche, nur solange REWE angekreuzt ist.",
+  nearOwnSentEdeka:
+    "Beim Suchen gehen deine PLZ (ohne PLZ der Name deines Ortes) und deine IP-Adresse an www.edeka.de, eine Anfrage je Suche, nur solange EDEKA angekreuzt ist.",
   nearNoticeSize:
     "Gelesen werden bis zu etwa 10 MB (Penny etwa 4 MB, Aldi Nord etwa 1,8 MB, Fristo etwa 140 KB), mit mindestens einer Sekunde Pause je Server. Gefundene Läden stehen danach in deiner Läden-Notiz, die Listen selbst werden nicht gespeichert.",
   nearNoticeYes: "Verstanden, Läden suchen",

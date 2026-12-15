@@ -8,7 +8,6 @@ import { CHAINS } from "../chains";
 import type { NearApi } from "../nearApi";
 import type { RegionsByChain } from "../searchState";
 import { headersOf } from "../fetchMerge";
-import { planStops } from "../stopsPlan";
 import { chainStopRow, lidlRegionHint, stopGroups } from "../nearView";
 import type { StoresEdit } from "../storesEdit";
 import { NearBlock } from "./nearBlock";
@@ -41,12 +40,7 @@ export function NearSection(p: {
   announce: (text: string) => void;
 }) {
   const place = useMemo(() => placeOfText(p.text), [p.text]);
-  // REWE and EDEKA start ticked only for a user who has a row of them (src/nearOwn.ts); the rows are read once, when the page opens.
-  const near = useNear(
-    p.api,
-    place,
-    useMemo(() => planStops(p.text).stops.map((s) => s.stop.chainId), []),
-  );
+  const near = useNear(p.api, place);
   const root = useRef<HTMLDivElement>(null);
   // The one source for "something else is on": whoever holds the gate (a fetch, a search of a panel that is gone) switches the buttons off and
   // names the reason (#300).

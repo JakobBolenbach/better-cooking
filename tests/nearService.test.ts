@@ -38,17 +38,16 @@ describe("nearApi", () => {
     expect(searcher.cancel).toHaveBeenCalledTimes(1);
     expect(stores.setPlace).toHaveBeenCalledWith({ radius: 10 });
   });
-  it("keeps the chains whose note on own responsibility was confirmed, on this device, each once", () => {
+  it("keeps per chain with a note whether it is ticked, on this device, both a tick and an untick", () => {
     let stored: unknown;
     const api = nearApi(host({ ownChains: { load: () => stored, save: (v: unknown) => void (stored = v) } }).h);
-    expect(api.ownConfirmed()).toEqual([]);
-    api.confirmOwn("rewe");
-    api.confirmOwn("rewe");
-    expect(api.ownConfirmed()).toEqual(["rewe"]);
-    api.confirmOwn("edeka");
-    api.confirmOwn("penny");
-    expect(api.ownConfirmed()).toEqual(["edeka", "rewe"]);
-    expect(stored).toEqual(["edeka", "rewe"]);
+    expect(api.ownState()).toEqual({});
+    api.setOwn("rewe", true);
+    api.setOwn("edeka", true);
+    api.setOwn("rewe", false);
+    api.setOwn("penny", true);
+    expect(api.ownState()).toEqual({ edeka: true, rewe: false });
+    expect(stored).toEqual({ edeka: true, rewe: false });
   });
   it("treats a broken or missing store of the confirmed chains as none and never throws", () => {
     const broken = {
@@ -59,10 +58,10 @@ describe("nearApi", () => {
         throw new Error("blocked");
       },
     };
-    for (const own of [broken, undefined, { load: () => "rewe", save: () => undefined }]) {
+    for (const own of [broken, undefined, { load: () => ["rewe"], save: () => undefined }]) {
       const api = nearApi(host({ ownChains: own }).h);
-      expect(api.ownConfirmed()).toEqual([]);
-      expect(() => api.confirmOwn("rewe")).not.toThrow();
+      expect(api.ownState()).toEqual({});
+      expect(() => api.setOwn("rewe", true)).not.toThrow();
     }
   });
   it("shows the notice until it was confirmed on this device", () => {

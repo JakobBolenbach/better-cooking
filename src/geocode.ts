@@ -8,7 +8,7 @@
 
 import { asRecord, cleanText } from "./chains/common";
 import type { Get, Market } from "./chains/types";
-import { parseQuery } from "./findStores";
+import { postcodeOf } from "./chainCandidates";
 import { haversineKm } from "./geo";
 import { cutText, plainLine } from "./lineEscape";
 import { GERMANY, inGermany, roundTo, type LatLng } from "./stopGeo";
@@ -139,8 +139,7 @@ export async function geocode(text: string, get: Get, decimals = 2): Promise<Geo
  * the postcode's own point and a postcode with a town with the stations and museums of that postcode; otherwise the typed text itself.
  */
 export function placeQuery(typed: string): string {
-  const zip = parseQuery(typed).zip;
-  return zip && ZIP.test(zip) ? zip : queryText(typed);
+  return postcodeOf(typed) ?? queryText(typed);
 }
 
 /**

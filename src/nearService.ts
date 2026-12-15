@@ -19,7 +19,7 @@ export interface NearHost {
   /** The request gate shared with the price fetch (`NearApi.requests`). */
   gate?: GateView;
   confirmation: LocalStore;
-  /** The chains with a note on own responsibility (REWE, EDEKA) whose tick was confirmed (a JSON list of chain ids). Unset: never kept, the question comes every time. */
+  /** The chains with a note on own responsibility (REWE, EDEKA) whose tick was confirmed (a JSON object, chain id to ticked). Unset: never kept, the question comes every time. */
   ownChains?: LocalStore;
   /** The price comparison is on (ADR 0020, `priceComparisonOn`): while it is not, the map's tiles are not asked for either. */
   enabled: () => boolean;
@@ -34,16 +34,16 @@ export function nearApi(host: NearHost): NearApi {
     geocode: (typed) => host.searcher.geocode(typed),
     search: (req, onStep) => host.searcher.search(req, onStep),
     cancel: () => host.searcher.cancel(),
-    ownConfirmed: () => {
+    ownState: () => {
       try {
         return storedOwn(host.ownChains?.load());
       } catch {
-        return [];
+        return {};
       }
     },
-    confirmOwn: (id) => {
+    setOwn: (id, on) => {
       try {
-        host.ownChains?.save(withOwn(storedOwn(host.ownChains.load()), id));
+        host.ownChains?.save(withOwn(storedOwn(host.ownChains.load()), id, on));
       } catch {
         /* the question is asked again next time */
       }

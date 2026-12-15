@@ -13,7 +13,7 @@ import { chainGet } from "./fetchChainRun";
 import { foundRegionsOf } from "./foundRegion";
 import { tr } from "./i18n";
 import type { PriceCatalogs } from "./priceCatalogService";
-import { parseQuery } from "./findStores";
+import { postcodeOf } from "./chainCandidates";
 import { geocodePlace, postcodeCentroid, type GeoCandidate } from "./geocode";
 import { createGeoGet } from "./geoGet";
 import { obsidianGeoTransport } from "./geoTransport";
@@ -124,7 +124,7 @@ export class RadiusSearcher {
       release();
     }
     if (reason !== "cancelled") {
-      const zip = parseQuery(typed).zip ?? "";
+      const zip = postcodeOf(typed) ?? "";
       const centroid = postcodeCentroid(zip, this.cache.allLists().flat());
       if (centroid) return { status: "found", candidates: [centroid], offline: true, reason };
     }

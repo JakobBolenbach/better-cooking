@@ -6,7 +6,7 @@ vi.mock("obsidian", () => import("./stubs/obsidianFake"));
 
 import { CHAINS, RADIUS_CHAINS } from "../src/chains";
 import type { FetchResponse } from "../src/chains/types";
-import { marketQuery, readMarkets, zipOfPlace } from "../src/radiusMarkets";
+import { marketQuery, readMarkets, townOfPlace, zipOfPlace } from "../src/radiusMarkets";
 import { RadiusSearcher, type RadiusHost } from "../src/radiusService";
 import { buildOutcome } from "../src/radiusSearch";
 import { RequestGate } from "../src/requestGate";
@@ -22,7 +22,9 @@ const REWE_URL = "https://www.rewe.de/shop/api/marketselection/zipcodes/50667/se
 const EDEKA_URL = "https://www.edeka.de/maerkte/suche/?suchbegriff=50667";
 const refuse = (status: number): FetchResponse => ({ status, text: "", headers: {}, bytes: 0 });
 
-function setup(over: { table?: Record<string, string | FetchResponse | Error>; known?: Stop[] } = {}) {
+function setup(
+  over: { table?: Record<string, string | FetchResponse | Error>; known?: Stop[]; written?: string[] } = {},
+) {
   const chains = recorder({ ...pages(), ...over.table });
   const merges: Omit<MergeInput, "written">[] = [];
   const host: RadiusHost = {
@@ -40,7 +42,7 @@ function setup(over: { table?: Record<string, string | FetchResponse | Error>; k
       mergeSearch: async (input) => {
         merges.push(input);
         const existing = (over.known ?? []).map((stop, i) => ({ stop, raw: "", nth: 0, index: i + 1 }));
-        return { result: mergeStops(existing, { ...input, written: [] }), reason: "written" };
+        return { result: mergeStops(existing, { ...input, written: over.written ?? [] }), reason: "written" };
       },
     },
   };
@@ -66,6 +68,22 @@ describe("the query of a market search", () => {
     expect(zipOfPlace({ postcode: "5066", text: "Köln" })).toBeUndefined();
     expect(zipOfPlace({ text: "Köln" })).toBeUndefined();
     expect(zipOfPlace({})).toBeUndefined();
+  });
+  it("a postcode in the place text, which the user sees, wins over a saved one that differs", () => {
+    expect(zipOfPlace({ postcode: "10115", text: "50667 Köln" })).toBe("50667");
+    expect(zipOfPlace({ postcode: "10115", text: "Köln" })).toBe("10115");
+    expect(zipOfPlace({ text: "Hauptstr. 1, 50667 Köln" })).toBe("50667");
+    expect(zipOfPlace({ text: "Hauptstr. 1 50667 Köln" })).toBe("50667");
+  });
+  it("EDEKA without a postcode is asked with the town only: no street, no place of interest, no state", () => {
+    expect(townOfPlace("Hamm, Nordrhein-Westfalen")).toBe("Hamm");
+    expect(townOfPlace("Hauptstr. 1, Köln, Nordrhein-Westfalen")).toBeUndefined();
+    expect(townOfPlace("Dom, Domplatz 1, 50667 Köln, Nordrhein-Westfalen")).toBe("Köln");
+    expect(townOfPlace("Köln")).toBe("Köln");
+    expect(townOfPlace("Hauptstr. 1")).toBeUndefined();
+    expect(townOfPlace("")).toBeUndefined();
+    expect(marketQuery({ id: "edeka" }, { text: "Hamm, Nordrhein-Westfalen" })).toEqual({ town: "Hamm" });
+    expect(marketQuery({ id: "edeka" }, { text: "Hauptstr. 1" })).toBeUndefined();
   });
   it("REWE needs the postcode, EDEKA takes the town of the place text without it", () => {
     expect(marketQuery({ id: "rewe" }, ZIP)).toEqual({ zip: "50667" });
@@ -109,7 +127,7 @@ describe("REWE and EDEKA are chains of the search", () => {
     const rows = r.merge!.result.rows.map((x) => x.stop);
     expect(rows.map((x) => x.id)).toEqual(["4300103", "4300102", "4300101"]);
     expect(rows.every((x) => x.chainId === "rewe" && x.use === "auto" && x.lat !== undefined)).toBe(true);
-    expect(merges[0].searched).toEqual(["rewe"]);
+    expect(merges[0].searched).toEqual([]);
   });
   it("keeps only the markets inside the radius, and at most ten per chain", () => {
     const many = Array.from({ length: 14 }, (_, n) => ({
@@ -129,6 +147,14 @@ describe("REWE and EDEKA are chains of the search", () => {
     expect(rep.inRadius).toBe(11);
     expect(rep.kept).toBe(10);
     expect(o.found.map((f) => f.id)).toEqual(many.slice(0, 10).map((m) => m.id));
+  });
+  it("fewer markets found than rows an earlier search wrote: nothing is removed", async () => {
+    const written = [row("rewe", "REWE", "4300199", "auto", 50.95), row("rewe", "REWE", "4300101", "auto", 50.91)];
+    const { s, merges } = setup({ known: written, written: ["4300199", "4300101"] });
+    const r = await s.search({ home: HOME, radius: 15, chains: ["rewe"], place: ZIP });
+    expect(merges[0].searched).toEqual([]);
+    expect(r.merge!.result.rows.map((x) => x.stop.id)).toContain("4300199");
+    expect(r.merge!.result.counts.removed).toBe(0);
   });
   it("a search that finds no market is `none found`, never `none there`: rows of earlier searches stay", async () => {
     const { s, merges } = setup({ table: { [REWE_URL]: "[]" } });

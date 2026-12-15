@@ -219,11 +219,14 @@ const NAME = new Map<string, string>(CHAINS.map((c) => [c.id, c.name]));
 
 /**
  * Whether a chain's result may remove the rows an earlier search wrote (`searched` of the merge). Only a reading that looked at everything it
- * meant to: not cut, not capped (more towns or files than were read), and not a `none` that is incomplete ("none found", not "none there").
+ * meant to: not cut, not capped (more towns or files than were read), not read from a postcode search (REWE, EDEKA: `postcodeOnly`), and not a `none` that is incomplete ("none found", not "none there").
  * A `found` result through towns only may remove stale rows: what it found is there, and the rest of the chain's rows were looked for.
  */
 function removesRows(read: ChainRead, hints: readonly Hint[], status: ReportStatus, incomplete: boolean): boolean {
-  return !read.cut && !hints.includes("capped") && !(status === "none" && incomplete);
+  // REWE and EDEKA name only the markets around the postcode: a market that is not named is not gone, so such a reading never removes rows (#645, Engineer choice).
+  return (
+    !read.cut && !hints.includes("capped") && !hints.includes("postcodeOnly") && !(status === "none" && incomplete)
+  );
 }
 
 const INCOMPLETE_HINTS: readonly Hint[] = ["townsOnly", "pinsMissing", "indexGaps", "bestEffort", "postcodeOnly"];

@@ -9,7 +9,7 @@ import { StoresPage } from "../src/ui/storesPage";
 import { useStoresUi, type StoresResult } from "../src/ui/storesUi";
 import { editStoresNote, type StoresEdit } from "../src/storesEdit";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
-import type { ChainId } from "../src/chains/types";
+import type { OwnState } from "../src/nearOwn";
 import type { NearApi } from "../src/nearApi";
 import type { GeocodeResult, RadiusResult } from "../src/radiusService";
 import type { ChainReport } from "../src/radiusSearch";
@@ -53,8 +53,8 @@ export const st: {
   startAtField: boolean;
   /** When set, a search waits for it (the search is "on" meanwhile). */
   searchGate: Promise<void> | undefined;
-  /** The chains with a note on own responsibility whose tick this device confirmed (REWE, EDEKA, #645). */
-  own: ChainId[];
+  /** The chains with a note on own responsibility whose tick this device confirmed (REWE, EDEKA, #645): confirmed here, and ticked or not. */
+  own: OwnState;
   /** The text of the prices notes per chain id that the page gets (what the plugin reads from the vault). */
   catalogs: Record<string, string> | undefined;
 } = {
@@ -67,7 +67,7 @@ export const st: {
   searchAnswer: undefined,
   startAtField: false,
   searchGate: undefined,
-  own: [],
+  own: {},
   catalogs: undefined,
 };
 /** The gate as the price fetcher holds it while `fetching` is set (the pages follow the gate, #300). */
@@ -116,8 +116,8 @@ const api: NearApi = {
     return Promise.resolve(result);
   },
   cancel: () => undefined,
-  ownConfirmed: () => st.own,
-  confirmOwn: (id) => void (st.own = [...st.own, id]),
+  ownState: () => st.own,
+  setOwn: (id, on) => void (st.own = { ...st.own, [id]: on }),
   setPlace: (change) => {
     calls.setPlace.push(change);
     const lines = st.text.split("\n");
@@ -232,7 +232,7 @@ afterEach(() => {
   st.searchAnswer = undefined;
   st.startAtField = false;
   st.searchGate = undefined;
-  st.own = [];
+  st.own = {};
   st.catalogs = undefined;
   calls.geocode.length = calls.search.length = calls.setPlace.length = 0;
   calls.tiles = 0;

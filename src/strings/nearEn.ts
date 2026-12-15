@@ -46,9 +46,13 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
     "The search loads the store lists of the ticked chains. For Kaufland, Lidl and Globus it also reads the lists of Penny, Aldi Nord and Fristo as a town index, even if you did not tick those. Your device works out which stores lie within your radius. It starts only when you tap “Search stores nearby”.",
   nearNoticeHosts: "These servers are asked:",
   nearNoticeSent:
-    "Your coordinates are not sent to any chain, but the requests that follow depend on it: Kaufland can see which files of towns near you are read, Lidl the names of up to three towns. Photon gets the addresses of the Globus stores in the radius, Overpass (for Aldi Süd) your place to 2 decimals and the radius, both with your IP address.",
+    "Your coordinates are not sent to any chain, but the requests that follow depend on them: Kaufland can see which files of towns near you are read, Lidl the names of up to three towns. Photon gets the addresses of the Globus stores in the radius, Overpass (for Aldi Süd) your place to 2 decimals and the radius, both with your IP address.",
   nearNoticePostcode:
-    "REWE and EDEKA have no list of their markets. When they are ticked, each one gets its market search asked with your postcode and your IP address, EDEKA without a postcode with the name of your place, one request per search.",
+    "REWE and EDEKA have no list of their markets. When one of them is ticked, the search asks its market search with your postcode and your IP address, for EDEKA without a postcode with the name of your place, one request per chain and search.",
+  nearOwnSentRewe:
+    "When you search, your postcode and your IP address go to www.rewe.de, one request per search, only while REWE is ticked.",
+  nearOwnSentEdeka:
+    "When you search, your postcode (without one, the name of your place) and your IP address go to www.edeka.de, one request per search, only while EDEKA is ticked.",
   nearNoticeSize:
     "Up to about 10 MB are read (Penny about 4 MB, Aldi Nord about 1.8 MB, Fristo about 140 KB), with at least one second between requests to a server. Stores found are written to your Stores note afterwards; the lists themselves are not stored.",
   nearNoticeYes: "Got it, search stores",

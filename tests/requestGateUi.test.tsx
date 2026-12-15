@@ -51,7 +51,7 @@ const near = (
   const cancel = vi.fn();
   const api = {
     requests: gate,
-    ownConfirmed: () => [],
+    ownState: () => ({}),
     cancel,
     search,
     setPlace,

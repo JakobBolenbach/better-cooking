@@ -5,7 +5,8 @@
 // reason, failed, best effort). ?nahe=leer: empty note, ?nahe=ort: place set, ?nahe=liste: place and stops, ?nahe=bestaetigt: the notice of the
 // first search is confirmed already.
 import { buildOutcome, type ChainRead } from "../src/radiusSearch";
-import type { ChainId, Market } from "../src/chains/types";
+import type { OwnState } from "../src/nearOwn";
+import type { Market } from "../src/chains/types";
 import { frontMatterOf, applyPlace, type PlaceChange } from "../src/storesPlace";
 import { mergeStopsText } from "../src/stopsWrite";
 import { noteLangOf } from "./previewNearNote";
@@ -133,11 +134,11 @@ export function previewNear(o: {
   render: () => void;
   confirmed: boolean;
   /** The chains with a note on own responsibility that the pretend device confirmed (?nahe=...: REWE and EDEKA are ticked from the start). */
-  own?: ChainId[];
+  own?: OwnState;
 }): NearApi {
   let cancelled = false;
   let confirmed = o.confirmed;
-  let own: ChainId[] = o.own ?? [];
+  let own: OwnState = o.own ?? {};
   return {
     geocode: async (typed) => {
       await wait(350);
@@ -175,8 +176,8 @@ export function previewNear(o: {
       };
     },
     cancel: () => void (cancelled = true),
-    ownConfirmed: () => own,
-    confirmOwn: (id) => void (own = [...own, id]),
+    ownState: () => own,
+    setOwn: (id, on) => void (own = { ...own, [id]: on }),
     setPlace: (change: PlaceChange) => {
       o.set(withPlace(o.text(), o.lang, change));
       o.render();

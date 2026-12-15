@@ -6,8 +6,8 @@ import { PLACE, calls, click, g, lookup, mount, st } from "./nearHarness";
 
 const ZIP_PLACE =
   '---\nplace: "Köln"\nplace-coordinates: [50.94, 6.96]\nplace-postcode: "50667"\nradius: 15\n---\n# Stores\n';
-const REWE_ROW =
-  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| REWE | REWE Test | | | 4300101 | yes |\n";
+const ROWS = (...rows: string[]) =>
+  `# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n${rows.join("\n")}\n`;
 
 const tick = (id: string) => g.root.querySelector<HTMLInputElement>(`[data-tick="${id}"]`)!;
 const note = (id: string) => g.root.querySelector(`[data-own-info="${id}"]`);
@@ -34,14 +34,38 @@ describe("ticks of REWE and EDEKA", () => {
     await click("[data-own-no]");
     expect(g.root.querySelector("[data-own-note]")).toBeNull();
     expect(tick("rewe").checked).toBe(false);
-    expect(st.own).toEqual([]);
+    expect(st.own).toEqual({});
     await click('[data-tick="rewe"]');
     await click('[data-own-yes="rewe"]');
     expect(tick("rewe").checked).toBe(true);
-    expect(st.own).toEqual(["rewe"]);
-    // The note stays beside the tick while it is ticked, without the buttons.
-    expect(note("rewe")).not.toBeNull();
+    expect(st.own).toEqual({ rewe: true });
+    // Once ticked the note is one quiet line under the tick: no buttons, no hint box on the page.
+    expect(note("rewe")?.className).toContain("rz-leise");
     expect(g.root.querySelector("[data-own-yes]")).toBeNull();
+    expect(g.root.querySelectorAll(".rz-near-ketten ~ .rz-hinweis, .rz-near-ketten .rz-hinweis")).toHaveLength(0);
+  });
+  it("says at the tick what the search sends and to which host, also when the notice of the first search was confirmed long ago", async () => {
+    st.confirmed = true;
+    await mount(ZIP_PLACE);
+    await click('[data-tick="rewe"]');
+    expect(tick("rewe").checked).toBe(false);
+    const sent = g.root.querySelector('[data-own-sent="rewe"]')!.textContent;
+    expect(sent).toContain("www.rewe.de");
+    expect(sent).toContain("postcode");
+    expect(sent).toContain("IP address");
+    await click('[data-tick="edeka"]');
+    expect(g.root.querySelector('[data-own-sent="rewe"]')).toBeNull();
+    expect(g.root.querySelector('[data-own-sent="edeka"]')!.textContent).toContain("www.edeka.de");
+  });
+  it("the search button waits while a confirmation is open, and sends nothing", async () => {
+    st.confirmed = true;
+    await mount(ZIP_PLACE);
+    await click('[data-tick="rewe"]');
+    expect(g.root.querySelector("[data-near-search]")!.getAttribute("aria-disabled")).toBe("true");
+    await click("[data-near-search]");
+    expect(calls.search).toEqual([]);
+    await click("[data-own-no]");
+    expect(g.root.querySelector("[data-near-search]")!.getAttribute("aria-disabled")).toBe("false");
   });
   it("EDEKA asks the same way with its own note on its terms of use", async () => {
     await mount(PLACE);
@@ -50,26 +74,38 @@ describe("ticks of REWE and EDEKA", () => {
     expect(note("rewe")).toBeNull();
     await click('[data-own-yes="edeka"]');
     expect(tick("edeka").checked).toBe(true);
-    expect(st.own).toEqual(["edeka"]);
+    expect(st.own).toEqual({ edeka: true });
   });
-  it("a chain confirmed on this device holds at once, an untick never asks, and the note goes with the tick", async () => {
-    st.own = ["rewe"];
+  it("a chain this device left ticked starts ticked and holds at once; an untick is remembered and survives reopening the page", async () => {
+    st.own = { rewe: true };
     await mount(PLACE);
     expect(tick("rewe").checked).toBe(true);
     expect(note("rewe")).not.toBeNull();
     await click('[data-tick="rewe"]');
     expect(tick("rewe").checked).toBe(false);
+    expect(st.own).toEqual({ rewe: false });
     expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    await mount(PLACE);
+    expect(tick("rewe").checked).toBe(false);
     await click('[data-tick="rewe"]');
     expect(tick("rewe").checked).toBe(true);
     expect(g.root.querySelector("[data-own-yes]")).toBeNull();
+    expect(st.own).toEqual({ rewe: true });
   });
-  it("a user with a row of REWE keeps it ticked, EDEKA is not, and nothing is written at load", async () => {
-    await mount(REWE_ROW);
-    expect(tick("rewe").checked).toBe(true);
+  it("a row of the note is no consent: a yes row, a no row and a hand row of REWE or EDEKA do not tick them, and nothing is written at load", async () => {
+    await mount(
+      ROWS(
+        "| REWE | REWE Test | | | 4300101 | yes |",
+        "| REWE | REWE Aus | | | 4300102 | no |",
+        "| EDEKA | EDEKA Hand | | | hand:0123abcd | yes |",
+      ),
+    );
+    expect(tick("rewe").checked).toBe(false);
     expect(tick("edeka").checked).toBe(false);
-    expect(note("rewe")).not.toBeNull();
-    expect(st.own).toEqual([]);
+    expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    expect(st.own).toEqual({});
+    await click('[data-tick="rewe"]');
+    expect(g.root.querySelector("[data-own-yes]")).not.toBeNull();
   });
   it("the search is asked for the ticked chains only, with the postcode and the text of the place", async () => {
     st.confirmed = true;
@@ -95,19 +131,19 @@ describe("ticks of REWE and EDEKA", () => {
 
 describe("the postcode of the place", () => {
   it("asks for it in the place line while REWE is ticked and the place has none", async () => {
-    st.own = ["rewe"];
+    st.own = { rewe: true };
     await mount(PLACE.replace('"50667 Köln"', '"Köln"'));
     expect(g.root.querySelector("[data-zip-missing]")?.textContent).toContain("place line");
     await click('[data-tick="rewe"]');
     expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
   });
   it("does not ask when the note has it, or the place text has it, or REWE is not ticked", async () => {
-    st.own = ["rewe"];
+    st.own = { rewe: true };
     await mount(ZIP_PLACE);
     expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
     await mount(PLACE);
     expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
-    st.own = [];
+    st.own = {};
     await mount(PLACE.replace('"50667 Köln"', '"Köln"'));
     expect(g.root.querySelector("[data-zip-missing]")).toBeNull();
   });

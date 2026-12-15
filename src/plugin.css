@@ -5144,7 +5144,16 @@ settings:
   margin: 2px 0 10px;
 }
 .rz-near-kette-info .rz-hinweis {
+  flex-direction: column;
+  gap: 6px;
   margin: 0;
+}
+.rz-near-kette-info .rz-hinweis p {
+  margin: 0;
+}
+p.rz-near-kette-info {
+  margin: 0 0 8px;
+  font-size: 13px;
 }
 .rz-near-nicht-kopf {
   font-weight: 600;

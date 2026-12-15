@@ -211,7 +211,7 @@ export function NearBlock(p: {
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
-          aria-disabled={near.searching || near.looking || p.holder != null || near.notice}
+          aria-disabled={near.searching || near.looking || p.holder != null || near.notice || near.pending !== null}
           onClick={() => {
             if (!p.holder) void near.search();
           }}

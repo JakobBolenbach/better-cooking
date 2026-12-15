@@ -14,13 +14,24 @@ export interface PlaceQuery {
   text?: string;
 }
 
-/** The postcode of a place: the saved one, else a five digit postcode in the place text ("50667 Köln"); undefined when there is none. */
+/** The postcode of a place: a five digit postcode in the place text ("50667 Köln", what the user sees) wins over the saved one; undefined when there is none. */
 export const zipOfPlace = (place: PlaceQuery): string | undefined =>
-  place.postcode && /^\d{5}$/.test(place.postcode) ? place.postcode : postcodeOf(place.text);
+  postcodeOf(place.text) ?? (place.postcode && /^\d{5}$/.test(place.postcode) ? place.postcode : undefined);
+
+/**
+ * The town of a place text, for EDEKA without a postcode: the town after a postcode ("Hauptstr. 1, 50667 Köln" gives "Köln"), else the first part before a comma when it has no
+ * digit ("Hamm, Nordrhein-Westfalen" gives "Hamm"). Never the whole text: no street, no place of interest and no state is sent. undefined when there is none.
+ */
+export function townOfPlace(text: string | undefined): string | undefined {
+  const parts = (text ?? "").split(",").map((x) => x.trim());
+  const after = parts.map((x) => /^\d{5}\s+(.+)$/.exec(x)?.[1]).find(Boolean);
+  const town = after ?? (parts[0] && !/\d/.test(parts[0]) ? parts[0] : undefined);
+  return town?.replace(/\s+/g, " ").slice(0, 60) || undefined;
+}
 
 /**
  * The query a chain's market search takes for the place, or undefined when it cannot be asked: REWE takes only a five digit postcode; EDEKA a postcode, else the place text
- * (the town part of it, without digits).
+ * (its town only, `townOfPlace`).
  */
 export function marketQuery(
   chain: Pick<ChainSource, "id">,
@@ -29,7 +40,7 @@ export function marketQuery(
   const zip = zipOfPlace(place);
   if (zip) return { zip };
   if (chain.id === "rewe") return undefined;
-  const town = (place.text ?? "").replace(/\d/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  const town = townOfPlace(place.text);
   return town ? { town } : undefined;
 }
 

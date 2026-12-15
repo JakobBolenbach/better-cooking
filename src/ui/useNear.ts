@@ -7,10 +7,10 @@ import type { ChainId } from "../chains/types";
 import type { GeoCandidate } from "../geocode";
 import type { Key } from "../i18n";
 import type { NearApi } from "../nearApi";
-import { holdsWithoutAsking, startTicked } from "../nearOwn";
+import { holdsWithoutAsking, needsConfirm, startTicked } from "../nearOwn";
 import type { FailReason } from "../radiusSearch";
 import type { RadiusResult } from "../radiusService";
-import { parseQuery } from "../findStores";
+import { postcodeOf } from "../chainCandidates";
 import type { Place } from "../storesPlace";
 
 /** A message under the place field or the search button: a string key and, for a failure, why. */
@@ -51,11 +51,11 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
   const pick = async (c: GeoCandidate) => {
     if (busy.current) return;
     // The postcode is saved with the place (#645): the hit's own, else a five digit one the user typed; none removes an older one. Nothing finer.
-    const zip = c.postcode ?? parseQuery(typed).zip;
+    const zip = c.postcode ?? postcodeOf(typed);
     const r = await api.setPlace({
       text: c.label,
       coords: { lat: c.lat, lng: c.lng },
-      postcode: zip && /^\d{5}$/.test(zip) ? zip : null,
+      postcode: zip ?? null,
     });
     if (!r.written) return setSays({ key: "nearPlaceSaveFailed" });
     setCandidates([]);
@@ -78,15 +78,9 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
 }
 
 /** The search: the ticked chains, the notice of the first one, the run with its progress and result. */
-function useSearch(
-  api: NearApi,
-  place: Place,
-  busy: { current: boolean },
-  onStart: () => void,
-  /** The chains that have a row in the stops table: REWE and EDEKA start ticked only with one (or once confirmed). */
-  rowChains: readonly (string | undefined)[],
-) {
-  const [ticked, setTicked] = useState<ChainId[]>(() => startTicked(api.ownConfirmed(), rowChains));
+function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onStart: () => void) {
+  // REWE and EDEKA start ticked only where this device left them ticked (src/nearOwn.ts).
+  const [ticked, setTicked] = useState<ChainId[]>(() => startTicked(api.ownState()));
   /** A chain with a note on own responsibility that was ticked and waits for the confirmation (#645). */
   const [pending, setPending] = useState<ChainId | null>(null);
   const [asking, setAsking] = useState<ChainId | "">("");
@@ -132,7 +126,7 @@ function useSearch(
 
   /** The tap on "Search stores nearby": checks the input, asks for the notice once per device, then searches. */
   const search = async () => {
-    if (busy.current || notice) return;
+    if (busy.current || notice || pending) return;
     if (!place.coords) return setSays({ key: "nearNeedPlace" });
     if (!ticked.length) return setSays({ key: "nearNeedChain" });
     setSays(null);
@@ -148,13 +142,19 @@ function useSearch(
 
   /** A tick on a chain with a note first asks (once per device); an untick never does. */
   const toggle = (id: ChainId) => {
-    if (ticked.includes(id)) return setTicked((t) => t.filter((x) => x !== id));
-    if (holdsWithoutAsking(id, api.ownConfirmed(), rowChains)) return setTicked((t) => [...t, id]);
+    if (ticked.includes(id)) {
+      if (needsConfirm(id)) api.setOwn(id, false);
+      return setTicked((t) => t.filter((x) => x !== id));
+    }
+    if (holdsWithoutAsking(id, api.ownState())) {
+      if (needsConfirm(id)) api.setOwn(id, true);
+      return setTicked((t) => [...t, id]);
+    }
     setPending(id);
   };
   const confirmPending = () => {
     if (!pending) return;
-    api.confirmOwn(pending);
+    api.setOwn(pending, true);
     setTicked((t) => (t.includes(pending) ? t : [...t, pending]));
     setPending(null);
   };
@@ -176,9 +176,9 @@ function useSearch(
   };
 }
 
-export function useNear(api: NearApi, place: Place, rowChains: readonly (string | undefined)[] = []) {
+export function useNear(api: NearApi, place: Place) {
   const busy = useRef(false);
   const placeState = usePlace(api, place, busy);
-  return { ...placeState, ...useSearch(api, place, busy, placeState.forget, rowChains) };
+  return { ...placeState, ...useSearch(api, place, busy, placeState.forget) };
 }
 export type Near = ReturnType<typeof useNear>;
