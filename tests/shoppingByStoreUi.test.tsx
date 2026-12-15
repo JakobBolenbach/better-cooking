@@ -4,10 +4,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
+import { useState } from "preact/hooks";
+import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
 import { ShoppingPage } from "../src/ui/shoppingPage";
 import { useShoppingUi } from "../src/ui/shoppingUi";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import type { ListPlanKit } from "../src/ui/useListPlan";
+import { addDays } from "../src/mealPlan";
+import { todayIso } from "../src/parse";
 import { DEFAULTS } from "../src/settings";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import type { LocalStore } from "../src/localStore";
@@ -89,6 +93,9 @@ function mount(
     sortStore?: LocalStore;
     onPlan?: () => void;
     onEdit?: () => Promise<unknown>;
+    appPrices?: boolean;
+    /** Edits change the text, like the plugin does. */
+    live?: boolean;
     api?: PricesApi;
     text?: string;
   } = {},
@@ -96,6 +103,11 @@ function mount(
   const onEdit = o.onEdit ?? vi.fn(async () => "written");
   const shoppingEdit = vi.fn(async () => true);
   const Page = () => {
+    const [note, setNote] = useState(o.text ?? LIST);
+    const live = (e: ShoppingEdit) => {
+      setNote((t) => applyShoppingEdit(t, e, "Shopping list", [], "en"));
+      return Promise.resolve(true);
+    };
     const ui = useShoppingUi(o.sortStore);
     const planUi = useShopPlanUi();
     const plan: ListPlanKit | undefined =
@@ -104,16 +116,16 @@ function mount(
         : {
             stores: o.stores ?? STORES,
             catalogs: o.catalogs,
-            settings: { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0 },
+            settings: { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0, shopAppPrices: !!o.appPrices },
             ui: planUi,
             prices: o.api,
             onEdit: onEdit,
           };
     return h(ShoppingPage, {
-      text: o.text ?? LIST,
+      text: note,
       ui,
       plan,
-      onEdit: shoppingEdit as never,
+      onEdit: (o.live ? live : shoppingEdit) as never,
       onOpenNote: () => undefined,
       onPlan: plan ? (o.onPlan ?? (() => undefined)) : undefined,
       onStores: plan ? () => undefined : undefined,
@@ -149,7 +161,7 @@ describe("the sort option and the plan line", () => {
   it("shows one plan line with stores, total and rows with a price, which replaces the Plan button and opens the plan page", async () => {
     const onPlan = vi.fn();
     mount({ onPlan });
-    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · approx. €2.18 · 2 of 3 with price");
+    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 for 2 of 3 items");
     expect(planButton()).toBeUndefined();
     await click(planLine());
     expect(onPlan).toHaveBeenCalledTimes(1);
@@ -215,6 +227,8 @@ describe("the price sheet", () => {
     expect(sheet.getAttribute("role")).toBe("dialog");
     expect(sheet.textContent).toContain("Price at Aldi");
     expect(sheet.textContent).toContain("Vollmilch 3,5%");
+    expect(sheet.querySelectorAll(".rz-fenster-kopf button")).toHaveLength(1);
+    expect(sheet.textContent).not.toContain("Done");
     expect(sheet.querySelector(".rz-sp-fakten")?.textContent).toContain("as of 1 Dec");
     expect(sheetButton("Not this product")).toBeDefined();
     expect(sheetButton("Always this one")).toBeDefined();
@@ -237,10 +251,98 @@ describe("the price sheet", () => {
     });
   });
 
-  it("closes with Done", async () => {
+  it("closes with its one close button", async () => {
     await open();
-    await click(sheetButton("Done"));
+    await click(g.root.querySelector(".rz-fenster-kopf button"));
     expect(g.root.querySelector(".rz-fenster")).toBeNull();
+  });
+});
+
+describe("one key, a can and loose goods", () => {
+  const LIST2 = "# Shopping list\n\n- [ ] 2 Dosen Tomaten (400 g)\n- [ ] 500 g Tomaten\n";
+  // The can has a hand price (no product, no choice), the loose goods a fetched product: two items of one key in one store.
+  const STORES2 = `${FETCHED_STORES}\n## Prices\n\n| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Tomaten |  | 3.99 | 400 g |  |  | 2026-12-10 | manual |\n`;
+  const TOMATOES = CATALOG.replace(
+    "| Vollmilch 3,5% | 0.95 | 1 l | 2026-12-01 | regular | m1 |",
+    "| Tomaten | 2.49 | 1 kg | 2026-12-01 | regular | t2 |",
+  );
+  it("opens the sheet of the row that was tapped and writes the choice for its own product", async () => {
+    const { onEdit } = mount({ stores: STORES2, catalogs: { "aldi-nord": TOMATOES }, text: LIST2 });
+    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+    const prices = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-preis")];
+    if (prices.length !== 2) throw new Error(text());
+    const names = prices.map((b) => b.closest("li")!.querySelector(".rz-ek-name")?.textContent);
+    const loose = prices[names.indexOf("Tomaten")];
+    const can = prices[names.indexOf("Tomaten (400 g)")];
+    await click(can);
+    expect(g.root.querySelector(".rz-fenster .rz-sp-wahlzeile")).toBeNull();
+    await click(g.root.querySelector(".rz-fenster-kopf button"));
+    await click(loose);
+    expect(g.root.querySelector(".rz-fenster .rz-sp-produkt")?.textContent).toBe("Tomaten");
+    await click(
+      [...g.root.querySelectorAll<HTMLElement>(".rz-fenster button")].find((b) => b.textContent === "Not this product"),
+    );
+    expect(onEdit).toHaveBeenLastCalledWith({
+      kind: "choice",
+      edit: { kind: "set", item: "Tomaten", store: "Aldi Nord", product: "Tomaten", choice: "no" },
+    });
+  });
+});
+
+describe("dates and marks", () => {
+  const OLD = STORES.replace("| Lidl | Milch |  | 1.40 | 1 l |  |  |  | manual |\n", "")
+    .replace(
+      "| Aldi | Milch |  | 0.99 | 1 l |  |  |  | manual |",
+      "| Aldi | Milch |  | 0.99 | 1 l |  |  | 2026-01-05 | flyer (app) |",
+    )
+    .replace(
+      "| Lidl | Mehl |  | 1.19 | 1 kg |  |  |  | manual |",
+      `| Lidl | Mehl |  | 1.19 | 1 kg | ${addDays(todayIso(), -2)} | ${addDays(todayIso(), 3)} | ${addDays(todayIso(), -2)} | flyer |\n| Lidl | Mehl |  | 1.49 | 1 kg |  |  |  | manual |`,
+    );
+  const small = () => g.root.querySelector(".rz-ek-preis small")?.textContent;
+  const byStore = () => click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+  it("names the date of the prices in the store heading and marks an offer quietly", async () => {
+    mount({ stores: OLD });
+    await byStore();
+    expect(g.root.querySelector(".rz-ek-laden-stand")?.textContent).toMatch(/^as of /);
+    expect(small()).toBe("offer");
+  });
+  it("marks an old price and an app price quietly, the old one in the quiet warning colour", async () => {
+    mount({
+      stores: STORES.replace(/\| Lidl \|.*\n/g, "").replace(
+        "|  |  |  | manual |",
+        "|  |  | 2026-01-05 | flyer (app) |",
+      ),
+      appPrices: true,
+    });
+    await byStore();
+    expect(small()).toBe("old price · app only");
+    expect(g.root.querySelector(".rz-ek-preis.alt")).not.toBeNull();
+    expect(g.root.querySelector(".rz-ek-laden-stand")?.textContent).toMatch(/^as of 5 Jan/);
+  });
+});
+
+describe("the plan stays while rows are checked off", () => {
+  it("keeps the stores and prices of the rows left, drops the store that has none and counts only the open rows", async () => {
+    mount({ live: true });
+    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 for 2 of 3 items");
+    const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    await click(milk.querySelector("[role=checkbox]"));
+    expect([...g.root.querySelectorAll(".rz-ek-laden-titel")].map((e) => e.textContent)).toEqual(["Lidl", "No price"]);
+    expect(planLine()!.textContent).toBe("Plan: Lidl · €1.19 for 1 of 2 items");
+    expect(g.root.querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
+  });
+  it("works out a new plan when a row is added", async () => {
+    mount({ live: true });
+    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+    const input = g.root.querySelector<HTMLInputElement>(".rz-ek-neu input")!;
+    await act(() => {
+      input.value = "1 Brot";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(g.root.querySelector(".rz-ek-neu button[type=submit]"));
+    expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 for 2 of 4 items");
   });
 });
 
@@ -250,7 +352,7 @@ describe("the list never fetches", () => {
     mount({ api, stores: FETCHED_STORES, catalogs: { "aldi-nord": CATALOG } });
     await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
     await click(g.root.querySelector(".rz-ek-preis"));
-    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "Done"));
+    await click(g.root.querySelector(".rz-fenster-kopf button"));
     await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By category"));
     for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
   });

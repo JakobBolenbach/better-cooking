@@ -1,15 +1,17 @@
 // The plan behind the shopping list (#646): the same plan the page "Shopping plan" shows, from the stored notes only. It uses the plan page's state (mode, ticks,
-// number of stores) and `usePlanData`, so both pages agree. It reads and never fetches: nothing here touches `PricesApi.auto` or a fetch (ADR 0012 "When"), a
-// fetch starts only at the tap on "Plan" or in the bar of the plan page. Without the Stores note, or when the price comparison is off, there is nothing to work out.
-import { useMemo } from "preact/hooks";
+// number of stores) and `usePlanData` (lean: no second reading of the notes), so both pages agree. It reads and never fetches: nothing here touches `PricesApi.auto` or a
+// fetch (ADR 0012 "When"), a fetch starts only at the tap on "Plan" or the plan line, or in the bar of the plan page. While the user checks rows off the plan is kept
+// (src/listPlanSnapshot.ts) instead of being worked out again. Without the Stores note, or when the price comparison is off, there is nothing to work out.
+import { useMemo, useRef } from "preact/hooks";
 import { todayIso } from "../parse";
-import type { StoresEdit } from "../storesEdit";
 import type { PricesApi } from "../fetchProgress";
 import type { Settings } from "../settings";
+import type { StoresEdit } from "../storesEdit";
 import { nothingPriced, type PlanView } from "../shopPlanView";
+import { listItems, shopSettingsOf } from "../shopPlanItems";
 import { resolveSettings } from "../shopPrices";
-import { shopSettingsOf } from "../shopPlanItems";
-import { groupByStore, planSummary, type ByStore, type PlanSummary } from "../shoppingByStore";
+import { snapshotOf, stillValid, type PlanSnapshot } from "../listPlanSnapshot";
+import { groupByStore, planSummary, rowItems, type ByStore, type PlanSummary, type RowItems } from "../shoppingByStore";
 import type { ShoppingRow } from "../shoppingEdit";
 import type { ShopPlanUi } from "./shopPlanUi";
 import { usePlanData } from "./usePlanData";
@@ -32,6 +34,8 @@ export interface ListPlanKit {
 
 export interface ListPlan {
   view: PlanView;
+  /** Which planner item each open row of the plan's list is part of. */
+  items: RowItems;
   /** All open rows of the list in the plan (for the summary line; the page filters for its own sections). */
   all: ByStore;
   summary: PlanSummary;
@@ -39,18 +43,38 @@ export interface ListPlan {
 
 const NONE: Record<string, string> = {};
 
+/** Everything but the list that the plan depends on: when one of these changes the kept plan is dropped. */
+function inputsKey(k: ListPlanKit, today: string): string {
+  const { mode, picked, storeCount } = k.ui;
+  return JSON.stringify([
+    k.stores,
+    shopSettingsOf(k.settings),
+    today,
+    mode,
+    picked,
+    storeCount ?? null,
+    k.searchRecord ?? null,
+  ]);
+}
+
 /** The plan to show on the list, or null when no plan can be shown (no kit, no Stores note, nothing to plan, nothing priced). */
-export function useListPlan(
-  kit: ListPlanKit | undefined,
-  shopping: string,
-  open: readonly ShoppingRow[],
-): ListPlan | null {
-  const on = !!kit?.stores?.trim() && open.length > 0;
+export function useListPlan(kit: ListPlanKit | undefined, text: string, open: readonly ShoppingRow[]): ListPlan | null {
   const today = todayIso();
+  const list = useMemo(() => listItems(text), [text]);
+  const on = !!kit?.stores?.trim() && list.lines.length > 0;
+  const kept = useRef<{ key: string; catalogs: unknown; snap: PlanSnapshot } | null>(null);
+  if (!on || !kit) kept.current = null;
+  else {
+    const key = inputsKey(kit, today);
+    const k = kept.current;
+    if (!k || k.key !== key || k.catalogs !== kit.catalogs || !stillValid(k.snap, list))
+      kept.current = { key, catalogs: kit.catalogs, snap: snapshotOf(list) };
+  }
+  const snap = kept.current?.snap;
   const k = kit;
   const { empty, view } = usePlanData({
-    shopping: on ? shopping : "",
-    stores: on && k ? k.stores : "",
+    shopping: snap?.text ?? "",
+    stores: snap && k ? k.stores : "",
     catalogs: k?.catalogs ?? NONE,
     searchRecord: k?.searchRecord,
     today,
@@ -59,12 +83,14 @@ export function useListPlan(
     picked: k?.ui.picked ?? null,
     storeCount: k?.ui.storeCount,
     reference: k ? referenceFlags({ ...k, today }) : { on: false, declined: false },
+    lean: true,
   });
+  const items = useMemo(() => (snap ? rowItems(snap.list) : null), [snap]);
   return useMemo(() => {
-    if (!on || empty || !view || nothingPriced(view)) return null;
-    const all = groupByStore(open, view);
-    const summary = planSummary(view, all);
-    // A plan that buys nothing at a store (reference prices only) has no store to list.
-    return summary.stores.length === 0 ? null : { view, all, summary };
-  }, [on, empty, view, open]);
+    if (!snap || !items || empty || !view || nothingPriced(view)) return null;
+    const all = groupByStore(open, view, items);
+    const summary = planSummary(all);
+    // A plan that buys nothing for these rows (reference prices only, everything checked off) has no store to list.
+    return summary.stores.length === 0 ? null : { view, items, all, summary };
+  }, [snap, items, empty, view, open]);
 }

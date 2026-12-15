@@ -113,13 +113,14 @@ const oldestSeen = (parts: PricePart[]): string | undefined =>
     .sort()[0];
 
 /** The line of an item at a store. A mixed buy names its brands, products and flags per part, not for the line. */
-export function lineOf(it: ShopItem, p: NeedPrice): PlanLine {
+export function lineOf(it: ShopItem, p: NeedPrice, index?: number): PlanLine {
   const one = p.parts ? undefined : p.row;
   const estimating = p.estimated !== undefined && p.pieces === undefined;
   // A weight turned into pieces keeps its weight: the line names the need in its own unit next to the pieces.
   const weighed = p.estimated !== undefined && p.pieces !== undefined && p.pieceGrams !== undefined;
   return {
     key: it.key,
+    ...(index !== undefined ? { item: index } : {}),
     name: it.name,
     price: p.price,
     brand: one?.brand,
@@ -197,7 +198,7 @@ function addOffersWithoutComparison(
     if (pos < 0) missing.push({ ...missingOf(ctx, ii), noComparison: true });
     else {
       at[ii] = pos;
-      lines[pos].push({ ...lineOf(ctx.items[ii], ctx.offers[ii][subset[pos]] as NeedPrice), noComparison: true });
+      lines[pos].push({ ...lineOf(ctx.items[ii], ctx.offers[ii][subset[pos]] as NeedPrice, ii), noComparison: true });
     }
   });
   missing.sort((a, b) => a.index - b.index);
@@ -234,7 +235,7 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
   const at = assign(ctx, subset);
   at.forEach((pos, ii) => {
     if (pos >= 0) {
-      const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice);
+      const line = lineOf(items[ii], offers[ii][subset[pos]] as NeedPrice, ii);
       lines[pos].push(line);
     } else if (!ctx.noCompare[ii]) missing.push(missingOf(ctx, ii));
   });

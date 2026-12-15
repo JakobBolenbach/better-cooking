@@ -1,7 +1,7 @@
 // Shopping list page (issue #64): the list note shown as a checklist; the note stays the storage.
 // Part of the UI from src/ui/App.tsx (Preact), without Obsidian.
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { shoppingView, type ShoppingEdit } from "../shoppingEdit";
 import { AddField, ShoppingList } from "./shoppingParts";
 import { RecipeBar } from "./recipeBar";
@@ -11,13 +11,11 @@ import { Icon } from "./icons";
 import type { ShoppingUi } from "./shoppingUi";
 import { useShoppingEdits } from "./useShoppingEdits";
 import { language, tr } from "../i18n";
-import { effectiveSort } from "../shoppingSort";
-import { groupByStore } from "../shoppingByStore";
 import { PlanLine } from "./shoppingByStore";
 import { PriceSheet } from "./priceSheet";
 import { RejectedBar } from "./rejectedBar";
-import { useChoice } from "./useChoice";
-import { useListPlan, type ListPlanKit } from "./useListPlan";
+import type { ListPlanKit } from "./useListPlan";
+import { useStorePlan } from "./useStorePlan";
 import type { Contributions } from "../listRecipes";
 
 export function ShoppingPage(p: {
@@ -51,31 +49,14 @@ export function ShoppingPage(p: {
   const view = useMemo(() => shoppingView(p.text, known, titles), [p.text, known, titles, language()]);
   const { filter, shown } = useRecipeFilter(view, p.ui);
   // The plan is worked out only while the price comparison is on and the Stores note exists (src/ui/useListPlan.ts).
-  const open = useMemo(() => view.groups.flatMap((g) => g.rows), [view]);
-  const plan = useListPlan(p.plan, p.text, open);
-  const sort = effectiveSort(p.ui.sort, !!plan);
-  const byStore = useMemo(
-    () =>
-      plan && sort === "store"
-        ? groupByStore(
-            shown.groups.flatMap((g) => g.rows),
-            plan.view,
-            filter !== null,
-          )
-        : null,
-    [plan, sort, shown, filter],
-  );
-  const { rejected, undo, choose } = useChoice(p.plan?.onEdit);
-  const sheetRef = p.ui.sheet;
-  const sheetLine = useMemo(() => {
-    const st = plan?.view.stores.find((s) => s.name === sheetRef?.store);
-    const line = st?.lines.find((l) => l.key === sheetRef?.key);
-    return st && line ? { store: st.name, line } : null;
-  }, [plan, sheetRef]);
-  // A plan that is worked out again without the line (a choice was written, the list changed) takes the sheet with it.
-  useEffect(() => {
-    if (sheetRef && !sheetLine) p.ui.setSheet(null);
-  }, [sheetRef, sheetLine]);
+  const { plan, sort, byStore, sheet, rejected, undo, choose } = useStorePlan({
+    kit: p.plan,
+    text: p.text,
+    view,
+    shown,
+    filter,
+    ui: p.ui,
+  });
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -137,12 +118,11 @@ export function ShoppingPage(p: {
         onAsk={p.ui.setAsk}
         onRemove={edits.removeRecipe}
       />
-      {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
       <ShoppingList
         sort={sort}
         storeSort={!!plan}
         byStore={byStore}
-        onPrice={(store, item) => p.ui.setSheet({ store, key: item.line.key })}
+        onPrice={(store, item) => p.ui.setSheet({ store, item: item.line.item ?? -1 })}
         view={shown}
         ui={p.ui}
         filter={filter}
@@ -152,13 +132,13 @@ export function ShoppingPage(p: {
         onRemove={edits.remove}
         onClear={edits.clearDone}
       />
-      {sheetLine && (
-        <PriceSheet
-          store={sheetLine.store}
-          line={sheetLine.line}
-          onChoice={choose}
-          onClose={() => p.ui.setSheet(null)}
-        />
+      {rejected && choose && (
+        <div class="rz-ek-rueck">
+          <RejectedBar choice={rejected} onUndo={undo} />
+        </div>
+      )}
+      {sheet && (
+        <PriceSheet store={sheet.store} line={sheet.line} onChoice={choose} onClose={() => p.ui.setSheet(null)} />
       )}
     </div>
   );

@@ -24,6 +24,8 @@ export interface ShopItem {
   estimatedPieces?: number;
   /** Part of `amount` (in `unit`) that is converted from spoons, cups, pinches or between g and ml (src/unitConversion.ts): an estimate. */
   convertedPart?: number;
+  /** The open lines of the list (their order among the open lines) this item is made of: the shopping list finds the plan's line of a row with it (src/shoppingByStore.ts). Not read by the planner. */
+  from?: number[];
 }
 /** One stop of a chain the route may go to (ADR 0012 D8, #611): the plan picks among them per set of stores, so the tour of the set is the shortest. */
 export interface StopChoice {
@@ -74,6 +76,8 @@ export interface PlanRequest {
 
 export interface PlanLine {
   key: string;
+  /** The item's place in the list given to the planner (`MissingItem.index` is the same number): the identity of the line for the shopping list, which has several items of one key (a can and loose goods). */
+  item?: number;
   name: string;
   price: number;
   brand?: string;

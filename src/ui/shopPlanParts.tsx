@@ -12,7 +12,7 @@ import type { PlanMode } from "./shopPlanUi";
 export const money = (n: number): string => formatEuro(n, locale());
 
 /** "20.11." or "20 Nov" within this year, the full date otherwise. */
-function shortDate(iso: string): string {
+export function shortDate(iso: string): string {
   const full = formatDate(iso);
   return iso.slice(0, 4) === todayIso().slice(0, 4) ? full.replace(/\s?\d{4}$/, "") : full;
 }

@@ -85,30 +85,54 @@ function entryOf(read: Item): Entry {
   return { item };
 }
 
-/** The key of the planner's item a list line ends up in (`PlanLine.key`), undefined for a line the plan leaves out. Parts of eggs join the item "Eier". */
-export function plannerKeyOf(read: Item): string | undefined {
-  const e = entryOf(read);
-  return !e ? undefined : "item" in e ? e.item.key : ingredientKey("Eier");
+/**
+ * The planner's items of the list text and where each open line went. `lines` are the open lines as written, in order; `itemOf[n]` is the item (its place in `items`,
+ * which is the place the plan's lines and missing items name) the n-th open line is part of: `null` for a line the plan leaves out on purpose (water of a recipe,
+ * no name), `undefined` for none. A line that gave way inside its item's group (a sprig next to grams) belongs to the first item of its key.
+ */
+export interface ListItems {
+  items: ShopItem[];
+  lines: string[];
+  itemOf: (number | null | undefined)[];
 }
 
-/** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */
-export function shopItemsFromList(text: string): ShopItem[] {
+export function listItems(text: string): ListItems {
   const byKey = new Map<string, ShopItem[]>();
+  const lines: string[] = [];
+  const keys: (string | null)[] = [];
   const eggParts: EggPart[] = [];
+  const eggLines: number[] = [];
   const add = (item: ShopItem): void => {
     byKey.set(item.key, [...(byKey.get(item.key) ?? []), item]);
   };
   for (const line of split(text)) {
     const read = readItemLine(line);
     if (!read || read.checked) continue;
+    const n = lines.push(line) - 1;
     const e = entryOf(read);
+    keys[n] = !e ? null : "item" in e ? e.item.key : ingredientKey("Eier");
     if (!e) continue;
-    if ("item" in e) add(e.item);
-    else eggParts.push(e.egg);
+    if ("item" in e) add({ ...e.item, from: [n] });
+    else {
+      eggParts.push(e.egg);
+      eggLines.push(n);
+    }
   }
-  if (eggParts.length) add({ key: ingredientKey("Eier"), name: "Eier", amount: eggsNeeded(eggParts) });
-  return [...byKey.values()].flatMap(bundle);
+  if (eggParts.length) add({ key: ingredientKey("Eier"), name: "Eier", amount: eggsNeeded(eggParts), from: eggLines });
+  const bundled = [...byKey.values()].flatMap(bundle);
+  const itemOf: ListItems["itemOf"] = lines.map((_, n) => (keys[n] === null ? null : undefined));
+  bundled.forEach((it, i) => it.from?.forEach((n) => (itemOf[n] = i)));
+  lines.forEach((_, n) => {
+    if (itemOf[n] === undefined && keys[n] !== null) {
+      const first = bundled.findIndex((it) => it.key === keys[n]);
+      if (first >= 0) itemOf[n] = first;
+    }
+  });
+  return { items: bundled.map(({ from: _f, ...rest }) => rest), lines, itemOf };
 }
+
+/** The open items of the list with their amounts; the key is the one the price book uses (ingredientKey). */
+export const shopItemsFromList = (text: string): ShopItem[] => listItems(text).items;
 
 /** The plan's settings as the plugin stores them (a value that is not valid is the default). */
 export const shopSettingsOf = (s: Settings): ShopSettings =>

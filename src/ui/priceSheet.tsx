@@ -16,16 +16,7 @@ export function PriceSheet(p: {
 }) {
   const choose: OnChoice | undefined = p.onChoice && ((c, what) => (p.onChoice?.(c, what), p.onClose()));
   return (
-    <Modal
-      title={tr("listSheetTitle", { store: p.store })}
-      id="rz-preis-titel"
-      onCloseView={p.onClose}
-      footer={
-        <button type="button" class="rz-knopf" onClick={p.onClose}>
-          {tr("listSheetClose")}
-        </button>
-      }
-    >
+    <Modal title={tr("listSheetTitle", { store: p.store })} id="rz-preis-titel" onCloseView={p.onClose}>
       <div class="rz-preis-blatt">
         <LineBody l={p.line} onChoice={choose} />
       </div>

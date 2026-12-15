@@ -2,13 +2,13 @@
 // the price at the right of a row, and the last section "No price". Display only; the grouping is src/shoppingByStore.ts and the plan is the one of the page
 // "Shopping plan". Part of the UI from src/ui/shoppingPage.tsx (Preact).
 import type { ComponentChildren, JSX } from "preact";
-import { isEstimate, type ByStore, type PlanSummary, type StoreItem } from "../shoppingByStore";
+import { isEstimate, oldestSeen, type ByStore, type PlanSummary, type StoreItem } from "../shoppingByStore";
 import type { ShoppingRow } from "../shoppingEdit";
 import { tr } from "../i18n";
 import { Icon } from "./icons";
-import { money } from "./shopPlanParts";
+import { money, shortDate } from "./shopPlanParts";
 
-/** "Plan: Aldi Süd + Kaufland · ca. 38,72 € · 4 von 12 mit Preis" with a chevron; opens the page "Shopping plan". */
+/** "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln" with a chevron; opens the page "Shopping plan". */
 export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   const { summary: s } = p;
   const line = tr("listPlanLine", {
@@ -25,30 +25,42 @@ export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   );
 }
 
-/** The price of a row: a button that opens the sheet ("ca." for an estimate, the offer marked); a row the plan merged into another line says so instead. */
+/** The small words under a price: an offer, an old price, app only. Quiet, like the plan page's marks. */
+function marks(l: StoreItem["line"]): string {
+  return [l.offer ? tr("shopPlanOffer") : "", l.old ? tr("listPriceOld") : "", l.appOnly ? tr("priceApp") : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The price of a row: a button that opens the sheet ("ca." for an estimate, an old price quiet); a row the plan merged into another line says so instead. */
 function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   const { line, row } = p.item;
   if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
   const text = isEstimate(line) ? tr("listPriceEstimate", { price: money(line.price) }) : money(line.price);
+  const small = marks(line);
+  const choosable = !!(line.choice || line.parts?.some((x) => x.choice));
   return (
     <button
       type="button"
-      class="rz-ek-preis"
-      aria-label={tr("listPriceDetails", { item: row.name, price: text })}
+      class={`rz-ek-preis${line.old ? " alt" : ""}`}
+      aria-label={tr(choosable ? "listPriceDetailsChoose" : "listPriceDetails", { item: row.name, price: text })}
       onClick={p.onOpen}
     >
       <span>{text}</span>
-      {line.offer && <small>{tr("shopPlanOffer")}</small>}
+      {small && <small class={line.offer ? "angebot" : undefined}>{small}</small>}
     </button>
   );
 }
 
-function Heading(p: { children: ComponentChildren; sum?: number }) {
+function Heading(p: { children: ComponentChildren; sum?: number; seen?: string }) {
   return (
-    <div class="rz-ek-laden-kopf">
-      <h2 class="rz-ek-laden-titel">{p.children}</h2>
-      {p.sum !== undefined && <span class="rz-ek-laden-summe">{money(p.sum)}</span>}
-    </div>
+    <>
+      <div class="rz-ek-laden-kopf">
+        <h2 class="rz-ek-laden-titel">{p.children}</h2>
+        {p.sum !== undefined && <span class="rz-ek-laden-summe">{money(p.sum)}</span>}
+      </div>
+      {p.seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(p.seen) })}</p>}
+    </>
   );
 }
 
@@ -62,7 +74,9 @@ export function StoreRows(p: {
     <>
       {p.by.sections.map((s) => (
         <section key={s.store} class="rz-ek-gruppe">
-          <Heading sum={s.sum}>{s.store}</Heading>
+          <Heading sum={s.sum} seen={oldestSeen(s.items)}>
+            {s.store}
+          </Heading>
           <ul class="rz-ek-liste">
             {s.items.map((i) => p.row(i.row, <RowPrice item={i} onOpen={() => p.onPrice(s.store, i)} />))}
           </ul>

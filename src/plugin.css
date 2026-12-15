@@ -3716,9 +3716,10 @@ settings:
 }
 /* The list by store (#646): the plan line at the top, a heading per store with its subtotal, and the price at the right of a row. */
 .rz-root .rz-ek-planzeile {
-  --rz-bg: var(--k-akzent-zart);
+  --rz-bg: var(--k-flaeche);
   --rz-pad: 12px 14px;
   background: var(--rz-bg);
+  border: 1px solid var(--k-linie);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3775,7 +3776,7 @@ settings:
 }
 .rz-ek-preis small {
   font-size: 12px;
-  color: var(--k-kraut-tinte);
+  color: var(--k-leise);
 }
 .rz-ek-preis-drin {
   flex: none;
@@ -3785,8 +3786,29 @@ settings:
   font-size: 12px;
   text-align: right;
 }
-.rz-ek-zeile.erledigt .rz-ek-preis {
-  color: var(--k-leise);
+.rz-ek-laden-stand {
+  margin: -4px 0 8px;
+  font-size: 13px;
+}
+.rz-ek-preis.alt {
+  color: var(--k-warn-tinte);
+}
+.rz-ek-preis small.angebot {
+  color: var(--k-kraut-tinte);
+}
+.rz-ek-preis.alt small {
+  color: var(--k-warn-tinte);
+}
+/* The bar after "Not this product" stays in sight while the list is long. */
+.rz-ek-rueck {
+  position: sticky;
+  bottom: calc(76px + var(--rz-unten));
+  z-index: 2;
+}
+.rz-ek-rueck .rz-plan-rueckgaengig {
+  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
+  background: var(--k-flaeche);
+  border: 1px solid var(--k-linie);
 }
 .rz-preis-blatt .rz-sp-text {
   gap: 2px;

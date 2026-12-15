@@ -109,7 +109,11 @@ function settleHerbs(all: Converted[]): Converted[] {
         : weak;
     const bought = counts.length > 0 || keep.length > 0;
     for (const c of rest) if (!(spoons && !firm && bought && c.spoon)) out.set(c, c);
-    const sum = (list: Converted[]) => ({ ...list[0], amount: list.reduce((n, c) => n + (c.amount ?? 0), 0) });
+    const sum = (list: Converted[]) => ({
+      ...list[0],
+      row: { ...list[0].row, from: list.flatMap((c) => c.row.from ?? []) },
+      amount: list.reduce((n, c) => n + (c.amount ?? 0), 0),
+    });
     // Bunches and pots are two counts of their own: "1 Topf" and "2 Bund" are not "3 Töpfe".
     const units = new Set(counts.map((c) => baseUnit(c.unit)[0]));
     for (const u of units) {
@@ -152,14 +156,19 @@ export function bundle(rows: ShopItem[]): ShopItem[] {
     const k = `${c.kind === "other" ? `other:${baseUnit(c.unit)[0]}` : c.kind}${packOnly ? "!" : ""}${c.row.packet ? "~" : ""}`;
     const cur = out.get(k);
     if (cur) {
-      if (c.amount === undefined) continue;
+      if (c.amount === undefined) {
+        cur.from = [...(cur.from ?? []), ...(c.row.from ?? [])];
+        continue;
+      }
       cur.amount = (cur.amount ?? 0) + c.amount;
+      cur.from = [...(cur.from ?? []), ...(c.row.from ?? [])];
       if (c.estimated) cur.convertedPart = (cur.convertedPart ?? 0) + c.amount;
       continue;
     }
     const item = c.kind === "none" ? withoutAmount(c.row) : c.row;
     out.set(k, {
       ...item,
+      ...(c.row.from ? { from: [...c.row.from] } : {}),
       ...(c.amount !== undefined ? { amount: c.amount, ...(c.unit ? { unit: c.unit } : {}) } : {}),
       ...(c.estimated && c.amount !== undefined ? { convertedPart: c.amount } : {}),
     });
@@ -178,6 +187,7 @@ function mergePieces(out: Map<string, ShopItem>): void {
   const grams = count ? estimatedGrams(count) : undefined;
   // A can ("1 Dose Tomaten (400 g)") is no weight of the fresh item: its pieces stay a separate item.
   if (!weight || !count || grams === undefined) return;
+  weight.from = [...(weight.from ?? []), ...(count.from ?? [])];
   weight.amount = (weight.amount ?? 0) + grams;
   weight.estimatedPart = (weight.estimatedPart ?? 0) + grams;
   weight.estimatedPieces = (weight.estimatedPieces ?? 0) + (count.amount ?? 0);

@@ -16,13 +16,14 @@ export const readShoppingSort = (store?: LocalStore): ShoppingSort => {
 /** The plan line a sheet is about. */
 export interface PriceSheetRef {
   store: string;
-  key: string;
+  /** The place of the planner item (`LineView.item`). */
+  item: number;
 }
 
 export function useShoppingUi(aisleStore?: LocalStore) {
   const [ask, setAsk] = useState<string | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
-  // The price sheet of the list by store (#646): the store and the planner's item key of the line, so the sheet follows the plan when it is worked out again.
+  // The price sheet of the list by store (#646): the store and the planner item of the line, so the sheet follows the plan when it is worked out again.
   const [sheet, setSheet] = useState<PriceSheetRef | null>(null);
   // Show only the lines of this recipe (#248); for this session, not remembered.
   const [filter, setFilter] = useState<string | null>(null);

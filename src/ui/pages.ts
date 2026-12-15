@@ -103,7 +103,7 @@ export interface PlanUndo {
  * the question, opened item and price sheet of the shopping list, the open timer list, the open card and its dialog on the page Cards). "dialog" belongs to the recipe and goes with it. The timers
  * themselves are no layer: they run on and stay in their bubble.
  */
-export const CLOSED_BY_PAGE_CHANGE: readonly EscapeLayer[] = [
+export const CLOSED_BY_PAGE_CHANGE = [
   "attempt",
   "news",
   "view",
@@ -118,7 +118,9 @@ export const CLOSED_BY_PAGE_CHANGE: readonly EscapeLayer[] = [
   "undo",
   "storesForm",
   "cards",
-];
+] as const satisfies readonly EscapeLayer[];
+/** A layer a page change closes; the host (App) must give a closer for each (usePageNav's `close` is a record over these, so a layer without one does not compile). */
+export type PageClosed = (typeof CLOSED_BY_PAGE_CHANGE)[number];
 
 /**
  * Does a dialog stop a page change? Only a dialog that is shown and has text the user typed (a note of an attempt, a link

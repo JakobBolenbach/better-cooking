@@ -28,8 +28,8 @@ import { ownValue } from "./ownKeys";
 export type { HintView, MissingView, MissingWhy, ReferenceHint, SourcesView } from "./shopPlanMissing";
 
 export interface LineView {
-  /** The planner's item this line prices (`PlanLine.key`, the ingredientKey of the list line): how the shopping list finds the line of a row. */
-  key: string;
+  /** The planner's item this line prices (`PlanLine.item`): how the shopping list finds the line of a row. Unset for a reference line. */
+  item?: number;
   /** The list's amount and name, e.g. "250 g red lentils". */
   title: string;
   price: number;
@@ -245,7 +245,7 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
       ? `${packs.count} × ${packs.pack}`
       : "";
   return {
-    key: l.key,
+    ...(l.item !== undefined ? { item: l.item } : {}),
     title: packText ? `${packText} ${l.name}` : `${amount ? `${amount} ` : ""}${l.name}`,
     price: l.price,
     ...(l.brand ? { brand: l.brand } : {}),
