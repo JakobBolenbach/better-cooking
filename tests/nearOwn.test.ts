@@ -1,6 +1,6 @@
-// REWE and EDEKA under "Chains to search" (#645): which chains start ticked, when a tick asks first, and what is kept on the device.
+// REWE and EDEKA under "Chains to search" (#645, #661): which chains start ticked, the note above the search, and what is kept on the device.
 import { describe, expect, it } from "vitest";
-import { holdsWithoutAsking, needsConfirm, OWN_NOTES, OWN_SENT, startTicked, storedOwn, withOwn } from "../src/nearOwn";
+import { remembered, searchNote, startTicked, storedOwn, withOwn } from "../src/nearOwn";
 import { RADIUS_CHAINS } from "../src/chains";
 import { trIn } from "../src/i18n";
 
@@ -8,7 +8,7 @@ const ALL = RADIUS_CHAINS.map((c) => c.id);
 const WITHOUT = ALL.filter((id) => id !== "rewe" && id !== "edeka");
 
 describe("which chains start ticked", () => {
-  it("REWE and EDEKA start unticked on a device that never confirmed them", () => {
+  it("REWE and EDEKA start unticked on a device that never ticked them", () => {
     expect(startTicked({})).toEqual(WITHOUT);
   });
   it("only a chain this device left ticked starts ticked; an untick stays", () => {
@@ -19,39 +19,45 @@ describe("which chains start ticked", () => {
   });
 });
 
-describe("a tick on a chain with a note", () => {
-  it("asks first unless this device confirmed it (ticked or unticked since); chains without a note never ask", () => {
-    expect(holdsWithoutAsking("rewe", {})).toBe(false);
-    expect(holdsWithoutAsking("edeka", { rewe: true })).toBe(false);
-    expect(holdsWithoutAsking("rewe", { rewe: true })).toBe(true);
-    expect(holdsWithoutAsking("rewe", { rewe: false })).toBe(true);
-    expect(holdsWithoutAsking("penny", {})).toBe(true);
-    expect([needsConfirm("rewe"), needsConfirm("edeka"), needsConfirm("lidl")]).toEqual([true, true, false]);
+describe("the note above the search", () => {
+  it("is empty while neither REWE nor EDEKA is ticked", () => {
+    expect(searchNote([])).toEqual([]);
+    expect(searchNote(WITHOUT)).toEqual([]);
   });
-  it("has a note and a line on what is sent, in both languages, without a dash as separator", () => {
-    for (const key of [...Object.values(OWN_NOTES), ...Object.values(OWN_SENT).flat()])
+  it("has one sentence for REWE, and one more on the terms for EDEKA, combined when both are ticked", () => {
+    expect(searchNote(["rewe"])).toEqual(["nearNoteRewe"]);
+    expect(searchNote(["edeka"])).toEqual(["nearNoteEdeka", "nearNoteTermsEdeka"]);
+    expect(searchNote(["edeka", "rewe", "penny"])).toEqual(["nearNoteBoth", "nearNoteTermsEdeka"]);
+  });
+  it("names the hosts, says what is sent and says it is the user's own risk for EDEKA, in both languages without a dash", () => {
+    const keys = ["nearNoteRewe", "nearNoteEdeka", "nearNoteBoth", "nearNoteTermsEdeka"] as const;
+    for (const k of keys)
       for (const lang of ["de", "en"] as const) {
-        const t = trIn(lang, key, {});
-        expect(t).not.toBe(key);
-        expect(t).not.toMatch(/[–—]/);
+        const t = trIn(lang, k, {});
+        expect(t).not.toBe(k);
+        expect(t).not.toMatch(/[\u2013\u2014]/);
+        expect(t.split(/[.!?]\s/).length).toBeLessThanOrEqual(2);
       }
-    for (const k of OWN_SENT.rewe!) expect(trIn("en", k)).toContain("www.rewe.de");
-    for (const k of OWN_SENT.edeka!) expect(trIn("de", k)).toContain("www.edeka.de");
-    expect(OWN_SENT.rewe!.length).toBeLessThanOrEqual(2);
+    expect(trIn("en", "nearNoteRewe")).toContain("rewe.de");
+    expect(trIn("de", "nearNoteEdeka")).toContain("edeka.de");
+    expect(trIn("en", "nearNoteBoth")).toMatch(/rewe\.de and edeka\.de/);
+    expect(trIn("de", "nearNoteTermsEdeka")).toContain("Risiko");
+    expect(trIn("en", "nearNoteTermsEdeka")).toContain("own risk");
   });
 });
 
 describe("what is kept on the device", () => {
-  it("reads only booleans of the chains with a note, from own properties; anything else is an empty state", () => {
+  it("reads only booleans of REWE and EDEKA, from own properties; anything else is an empty state", () => {
     expect(storedOwn({ rewe: true, edeka: false })).toEqual({ rewe: true, edeka: false });
     expect(storedOwn({ rewe: "yes", penny: true, edeka: 1 })).toEqual({});
     expect(storedOwn(Object.create({ rewe: true }))).toEqual({});
     for (const bad of [undefined, null, "rewe", 3, ["rewe"], true]) expect(storedOwn(bad)).toEqual({});
   });
-  it("sets one chain, and only one that has a note", () => {
+  it("sets one chain, and only REWE or EDEKA", () => {
     expect(withOwn({}, "rewe", true)).toEqual({ rewe: true });
     expect(withOwn({ rewe: true }, "rewe", false)).toEqual({ rewe: false });
     expect(withOwn({ rewe: true }, "edeka", true)).toEqual({ edeka: true, rewe: true });
     expect(withOwn({ rewe: true }, "penny", true)).toEqual({ rewe: true });
+    expect([remembered("rewe"), remembered("edeka"), remembered("lidl")]).toEqual([true, true, false]);
   });
 });

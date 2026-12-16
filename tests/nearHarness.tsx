@@ -53,7 +53,7 @@ export const st: {
   startAtField: boolean;
   /** When set, a search waits for it (the search is "on" meanwhile). */
   searchGate: Promise<void> | undefined;
-  /** The chains with a note on own responsibility whose tick this device confirmed (REWE, EDEKA, #645): confirmed here, and ticked or not. */
+  /** The ticks of REWE and EDEKA this device remembers (#645, #661). */
   own: OwnState;
   /** The text of the prices notes per chain id that the page gets (what the plugin reads from the vault). */
   catalogs: Record<string, string> | undefined;

@@ -13,7 +13,7 @@ import { placeFailedSays } from "../nearView";
 import type { GateHolder } from "../requestGate";
 import { RADII, type Place } from "../storesPlace";
 import { Icon } from "./icons";
-import { Chains } from "./nearChains";
+import { Chains, SearchNote } from "./nearChains";
 import { Field } from "./storesFields";
 import type { Message, Near } from "./useNear";
 
@@ -206,12 +206,13 @@ export function NearBlock(p: {
       />
       {near.notice && <Notice near={near} />}
       <HolderHint holder={p.holder} quiet={near.searching || near.looking} />
+      <SearchNote ticked={near.ticked} />
       <div class="rz-la-knoepfe">
         <button
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
-          aria-disabled={near.searching || near.looking || p.holder != null || near.notice || near.pending !== null}
+          aria-disabled={near.searching || near.looking || p.holder != null || near.notice}
           onClick={() => {
             if (!p.holder) void near.search();
           }}

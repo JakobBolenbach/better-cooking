@@ -172,7 +172,7 @@ REWE no longer has a block of its own on "Stores & prices". It is a tick under "
 
 ### Engineer choices (not part of the owner's decision; to be confirmed by the owner)
 
-- **"No chain is switched on by itself" holds per device.** REWE starts unticked on every device until the user confirmed the tick there once; ticking and unticking are remembered on the device. A REWE row in the note is no consent (rows sync across devices and may be `no` or `hand:`); a user with such rows is asked once when ticking, and the rows keep working for prices as before. The confirmation names the host `www.rewe.de` and what is sent (postcode, IP address, one request per search).
+- **"No chain is switched on by itself" holds per device.** REWE starts unticked on every device until the user confirmed the tick there once; ticking and unticking are remembered on the device. A REWE row in the note is no consent (rows sync across devices and may be `no` or `hand:`); a user with such rows is asked once when ticking, and the rows keep working for prices as before. The confirmation names the host `www.rewe.de` and what is sent (postcode, IP address, one request per search). _(Superseded 16.12.2026 (owner decision, #661): there is no confirmation per tick; the tap on "Läden in der Nähe suchen" is the consent, see "Amended 16.12.2026" below.)_
 - **A reading by postcode removes no rows.** The market selection names about 20 markets around the postcode; the reading is `incomplete` (hint `postcodeOnly`), so a result without a market is "none found" and no reading of it removes rows of earlier searches (ADR 0012, "Amended 15.12.2026").
 
 ### Unchanged
@@ -185,3 +185,7 @@ Only pickup markets are found (choice 5), the prices (the stationary product sea
 2. "REWE is a chain only when the user picked a market; the radius search never reads REWE" (same section).
 3. "A user who does not want it picks no REWE market, or removes the stop or sets its use to `no`; nothing of REWE is asked then": the search asks REWE on every tap while its tick is held, whatever the rows say; the search stops with the untick, the prices stop with rows set to `no` or removed.
 4. "the market search runs only on a tap on "REWE-Märkte suchen"" and the trigger of the first row of the request table: the tap on "Läden in der Nähe suchen" with REWE ticked.
+
+## Amended 16.12.2026 (owner decision, #661): the tap on the search is the consent
+
+Owner decision of Jakob Bolenbach, 16.12.2026 (issue #661; the same decision is recorded in ADR 0012, "Amended 16.12.2026"). The confirmation per tick for REWE (and EDEKA) that the Engineer chose for #645 is replaced: REWE is a plain tick like the other chains and can be ticked together with EDEKA. While it is ticked, one short note right above "Läden in der Nähe suchen" says that the postcode and the IP address go to `www.rewe.de`, one request per search, and that the markets found are used by the price fetch. The tap on the search is the consent; nothing is sent before it. The sentence on own responsibility of the 15.12.2026 amendment is no longer shown at the tick; the note names what is sent, and REWE has still not agreed (the README says so). The ticks stay on the device, REWE starts unticked on every device.

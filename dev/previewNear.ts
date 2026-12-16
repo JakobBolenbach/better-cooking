@@ -133,7 +133,7 @@ export function previewNear(o: {
   set: (text: string) => void;
   render: () => void;
   confirmed: boolean;
-  /** The chains with a note on own responsibility that the pretend device confirmed (?nahe=...: REWE and EDEKA are ticked from the start). */
+  /** The ticks of REWE and EDEKA the pretend device remembers (?nahe=...: both are ticked from the start). */
   own?: OwnState;
 }): NearApi {
   let cancelled = false;

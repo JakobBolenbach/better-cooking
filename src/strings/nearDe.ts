@@ -24,9 +24,16 @@ export const nearDe = {
   nearRadius: "Umkreis",
   nearRadiusChip: "{km} km",
   nearRadiusNote: "Luftlinie. Die Fahrzeit rechnet mit dem 1,3-fachen der Strecke.",
-  nearOwnConfirmYes: "Verstanden, ankreuzen",
   nearOwnZipMissing:
     "REWE ist angekreuzt, aber dein Ort hat keine PLZ. Gib die PLZ in die Ortszeile ein und tippe auf „Ort suchen“.",
+  nearNoteRewe:
+    "Die Suche schickt deine PLZ und deine IP-Adresse an rewe.de, eine Anfrage je Suche. Gefundene Märkte nutzt der Preisabruf.",
+  nearNoteEdeka:
+    "Die Suche schickt deine PLZ (ohne PLZ den Ort) und deine IP-Adresse an edeka.de, eine Anfrage je Suche. Gefundene Märkte nutzt der Preisabruf.",
+  nearNoteBoth:
+    "Die Suche schickt deine PLZ (bei EDEKA ohne PLZ den Ort) und deine IP-Adresse an rewe.de und edeka.de, eine Anfrage je Kette und Suche. Gefundene Märkte nutzt der Preisabruf.",
+  nearNoteTermsEdeka:
+    "EDEKAs Nutzungsbedingungen verbieten das automatische Lesen. Mit der Suche tust du es auf eigenes Risiko.",
   nearChains: "Ketten, die durchsucht werden",
   nearNotSearched: "Nicht durchsuchbar",
   nearWhyTerms: "Die Nutzungsbedingungen verbieten das automatische Lesen.",
@@ -47,14 +54,6 @@ export const nearDe = {
     "Deine Koordinaten gehen an keine Kette, aber die folgenden Abrufe hängen von ihnen ab: Kaufland sieht, welche Dateien von Orten in deiner Nähe gelesen werden, Lidl die Namen von bis zu drei Orten. Photon bekommt die Adressen der Globus-Märkte im Umkreis, Overpass (für Aldi Süd) deinen Ort auf 2 Dezimalen und den Umkreis, beide mit deiner IP-Adresse.",
   nearNoticePostcode:
     "REWE und EDEKA haben keine Liste ihrer Märkte. Ist eine der beiden angekreuzt, fragt die Suche deren Marktsuche mit deiner PLZ und deiner IP-Adresse, bei EDEKA ohne PLZ mit dem Namen deines Ortes, eine Anfrage je Kette und Suche.",
-  nearOwnSentRewe:
-    "Beim Suchen gehen deine PLZ und deine IP-Adresse an www.rewe.de, eine Anfrage je Suche, nur solange REWE angekreuzt ist.",
-  nearOwnPricesRewe:
-    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: dann gehen die Nummer des Marktes und der Name jeder Zutat deiner Liste an www.rewe.de.",
-  nearOwnPricesEdeka:
-    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: dann liest er die Angebotsseite des Marktes anhand seiner Nummer von www.edeka.de.",
-  nearOwnSentEdeka:
-    "Beim Suchen gehen deine PLZ (ohne PLZ der Name deines Ortes) und deine IP-Adresse an www.edeka.de, eine Anfrage je Suche, nur solange EDEKA angekreuzt ist.",
   nearNoticeSize:
     "Gelesen werden bis zu etwa 10 MB (Penny etwa 4 MB, Aldi Nord etwa 1,8 MB, Fristo etwa 140 KB), mit mindestens einer Sekunde Pause je Server. Gefundene Läden stehen danach in deiner Läden-Notiz, die Listen selbst werden nicht gespeichert.",
   nearNoticeYes: "Verstanden, Läden suchen",
@@ -141,12 +140,8 @@ export const nearDe = {
   nearNeeded:
     "Für den Einkaufsplan fehlt noch dein Ort oder ein Laden. Gib eine PLZ oder einen Ort und einen Umkreis an, dann nehmen wir alle passenden Läden in der Nähe, oder wähle Läden aus.",
   nearNeededButton: "Ort und Umkreis angeben",
-  edekaInfo:
-    "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Wenn du EDEKA hier einschaltest, rufst du die Angebotsseite deines Marktes auf eigene Verantwortung ab.",
   edekaNoticeInfo:
     "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Mit Bestätigen rufst du die Angebotsseite deines EDEKA-Marktes auf eigene Verantwortung ab.",
-  reweInfo:
-    "In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Wenn du REWE hier einschaltest, fragst du die Produktsuche deines Marktes auf eigene Verantwortung ab.",
   reweNoticeInfo:
     "In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Mit Bestätigen fragst du die Produktsuche deines REWE-Marktes auf eigene Verantwortung ab: Die Nummer des Marktes und der Name jeder Zutat deiner Einkaufsliste gehen an REWE, eine Anfrage je Zutat.",
 } as const;
