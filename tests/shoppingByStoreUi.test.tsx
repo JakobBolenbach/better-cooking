@@ -339,7 +339,8 @@ describe("dates and marks", () => {
     await click(g.root.querySelector(".rz-ek-preis"));
     const sheet = g.root.querySelector(".rz-preis-blatt")?.textContent ?? "";
     expect(sheet).toContain("app only");
-    expect(sheet).toMatch(/old price|Old price|as of/i);
+    // the sheet names the old price by its own words, with the day it was seen
+    expect(sheet).toContain("old price, seen 5 Jan");
     expect(g.root.querySelector(".rz-ek-laden-stand")?.textContent).toMatch(/^as of 5 Jan/);
   });
 });

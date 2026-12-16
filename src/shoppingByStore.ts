@@ -37,14 +37,27 @@ export interface ByStore {
   totals: LineTotals;
 }
 
-/** The price is an estimate (a guess from piece weights, spoons and the like, or a substitute product): shown as "ca.". */
-export const isEstimate = (l: LineView): boolean =>
+/** The fields of a line of the plan or of its view that make a price an estimate (the planner's `PlanLine` and the page's `LineView` have them under the same names). */
+export interface EstimateFields {
+  substitute?: unknown;
+  estimated?: unknown;
+  estimatedNeed?: unknown;
+  estimatedAll?: unknown;
+  estimatedPieces?: unknown;
+  converted?: unknown;
+  unchecked?: unknown;
+  parts?: readonly { substitute?: unknown }[];
+}
+
+/** The price is an estimate (a guess from piece weights, spoons and the like, a substitute product, a pack count that could not be checked): shown as "ca.". The one rule for a row, the buttons of the variants and the plan line. */
+export const isEstimate = (l: EstimateFields): boolean =>
   !!(
     l.substitute ||
     l.estimated ||
     l.estimatedNeed ||
     l.estimatedAll ||
     l.estimatedPieces ||
+    l.converted ||
     l.unchecked ||
     l.parts?.some((p) => p.substitute)
   );

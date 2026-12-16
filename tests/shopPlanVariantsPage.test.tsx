@@ -6,7 +6,10 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
+import { isEstimate } from "../src/shoppingByStore";
 import { headlineText } from "../src/shopPlanAdvice";
+import { variantList } from "../src/shopVariants";
+import type { ShopPlan } from "../src/shopPlanTypes";
 import { variantDetail, variantHead } from "../src/ui/shopPlanVariants";
 import { standInText } from "../src/ui/shopPlanParts";
 import { DEFAULTS } from "../src/settings";
@@ -163,15 +166,16 @@ describe("variants on the page", () => {
     expect(variantDetail({ ...v, estimated: 1, saving: 0.5 })).toBe("saves €0.50");
     expect(variantDetail({ ...v, elsewhere: 2, estimated: 1 })).toBe("of which not in this plan €2.00");
     expect(variantHead({ ...v, total: 32.14 })).toBe("2 stores: €32.14");
-    expect(variantHead({ ...v, total: 32.14, estimated: 1 })).toBe("2 stores: approx. €32.14");
+    expect(variantHead({ ...v, total: 32.14, estimated: 1, approx: true })).toBe("2 stores: approx. €32.14");
     // one rule for "ca." on the button, the top number and the list's plan line (`sumText`)
     for (const estimated of [false, true]) {
       const t = { total: 32.14, priced: 1, open: 1, estimated };
-      expect(variantHead({ ...v, total: 32.14, ...(estimated ? { estimated: 0.5 } : {}) })).toContain(headlineText(t));
+      expect(
+        variantHead({ ...v, total: 32.14, ...(estimated ? { estimated: 0.5, approx: true as const } : {}) }),
+      ).toContain(headlineText(t));
     }
     setLanguage("de");
-    expect(variantHead({ ...v, total: 32.14, estimated: 1 })).toBe("2 Läden: ca. 32,14\u00a0€");
-    setLanguage("de");
+    expect(variantHead({ ...v, total: 32.14, estimated: 1, approx: true })).toBe("2 Läden: ca. 32,14\u00a0€");
     expect(variantDetail({ ...v, covers: 2 })).toBe("deckt 2 Artikel mehr ab");
     setLanguage("en");
   });
@@ -250,5 +254,38 @@ describe("the two parts of a total (ADR 0016, A2)", () => {
     expect(standInText({ estimated: 9.8 })).toBe("davon geschätzt 9,80\u00a0€");
     expect(standInText({ elsewhere: 0, estimated: 0 })).toBe("");
     setLanguage("en");
+  });
+});
+
+describe("one rule for 'ca.' on the button and the plan line (#658)", () => {
+  // a plan whose only estimate is a pack count that could not be checked: no amount of "geschätzt", but the price is a guess
+  const plan = (line: Record<string, unknown>) =>
+    ({
+      stores: [
+        {
+          id: "a",
+          name: "A",
+          nothingToBuy: false,
+          sum: 1,
+          items: [{ key: "x", name: "x", price: 1, offer: false, old: false, ...line }],
+        },
+      ],
+      priceSum: 1,
+      travelCost: 0,
+      storeCost: 0,
+      total: 1,
+      ranking: 1,
+      choice: 1,
+      missing: [],
+    }) as unknown as ShopPlan;
+  it("reads approx. for a line with only 'unchecked', as the plan line of the list does", () => {
+    setLanguage("en");
+    const [plain] = variantList([plan({})]);
+    const [guess] = variantList([plan({ unchecked: true })]);
+    expect(plain.estimated).toBeUndefined();
+    expect(guess.estimated).toBeUndefined();
+    expect(variantHead({ ...plain, selected: true })).toBe("1 store: €1.00");
+    expect(variantHead({ ...guess, selected: true })).toBe("1 store: approx. €1.00");
+    expect(isEstimate({ unchecked: true })).toBe(true);
   });
 });
