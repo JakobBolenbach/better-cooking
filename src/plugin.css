@@ -3755,10 +3755,6 @@ settings:
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.rz-ek-laden-hinweis {
-  margin: -4px 0 8px;
-  font-size: 13px;
-}
 .rz-root .rz-ek-preis {
   --rz-bg: transparent;
   --rz-pad: 8px 16px 8px 8px;
@@ -3791,14 +3787,8 @@ settings:
   margin: -4px 0 8px;
   font-size: 13px;
 }
-.rz-ek-preis.alt {
-  color: var(--k-warn-tinte);
-}
 .rz-ek-preis small.angebot {
   color: var(--k-kraut-tinte);
-}
-.rz-ek-preis.alt small {
-  color: var(--k-warn-tinte);
 }
 /* The bar after "Not this product" stays in sight while the list is long. 76px = the floating navigation bar of Obsidian mobile (64 px, dev/mobil-nachbau.css) and a gap; there is no token for it. */
 .rz-ek-rueck {
@@ -4806,9 +4796,6 @@ settings:
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.rz-sp-alt {
-  color: var(--k-warn-tinte);
-}
 .rz-sp-summe {
   margin: 8px 0 0;
   text-align: right;
@@ -4921,9 +4908,6 @@ span.rz-sp-reihe {
 }
 .rz-sp-reihe .rz-sp-preis small.angebot {
   color: var(--k-kraut-tinte);
-}
-.rz-sp-reihe .rz-sp-alt small {
-  color: var(--k-warn-tinte);
 }
 .rz-sp-hinweise {
   display: flex;

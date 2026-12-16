@@ -38,7 +38,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanDetourSaves: "There the items save {sum}.",
   shopPlanDetourDrop: "Drop it with “Only these stores”.",
   shopPlanLeftOut: "Not tried (more than {n} stores): {stores}.",
-  shopPlanNoPrices: "No prices noted for your items: {stores}.",
   shopPlanOffer: "offer",
   shopPlanFetchedOn: "as of {date}",
   shopPlanOld: "old price, seen {date}",

@@ -1,10 +1,10 @@
 // The store sections of the short page "Shopping plan" (#647): a heading with the subtotal and "Stand <date>", the stop, and one compact row per line (name, price,
-// the small marks of an offer, an old price and app only, as on the shopping list by store). A tap on a row opens the price sheet (src/ui/priceSheet.tsx) with the
+// the small mark "Offer", as on the shopping list by store). A tap on a row opens the price sheet (src/ui/priceSheet.tsx) with the
 // details and "Not this product" / "Always this one". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
 import { oldestSeenOf } from "../shoppingByStore";
 import type { LineView, StoreView } from "../shopPlanView";
-import { marks, priceText } from "./shoppingByStore";
+import { mark, priceText } from "./shoppingByStore";
 import { money, shortDate } from "./shopPlanParts";
 import { legText } from "./shopPlanRoute";
 
@@ -16,13 +16,13 @@ export type OpenLine = (store: string, item: number) => void;
 
 function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: OpenLine }) {
   const text = priceText(line);
-  const small = marks(line);
+  const small = mark(line);
   const body = (
     <>
       <span class="rz-sp-name">{line.title}</span>
-      <span class={`rz-sp-preis${line.old ? " rz-sp-alt" : ""}`}>
+      <span class="rz-sp-preis">
         <span>{text}</span>
-        {small && <small class={line.offer ? "angebot" : undefined}>{small}</small>}
+        {small && <small class="angebot">{small}</small>}
       </span>
     </>
   );

@@ -37,7 +37,6 @@ export const shopPlanDe = {
   shopPlanDetourSaves: "Dort sparst du {sum} bei diesen Artikeln.",
   shopPlanDetourDrop: "Mit „Nur diese Läden“ lässt du ihn weg.",
   shopPlanLeftOut: "Nicht versucht (mehr als {n} Läden): {stores}.",
-  shopPlanNoPrices: "Keine Preise für deine Artikel notiert: {stores}.",
   shopPlanOffer: "Angebot",
   shopPlanFetchedOn: "Stand {date}",
   shopPlanOld: "alter Preis, gesehen {date}",

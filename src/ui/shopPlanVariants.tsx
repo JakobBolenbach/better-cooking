@@ -2,21 +2,22 @@
 // spart 2,10 €, 3,1 km mehr"). A tap shows that variant's plan below. Display only; the choice goes to the page's state (src/ui/shopPlanUi.ts).
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
+import { sumText } from "../shopPlanAdvice";
 import { formatKm } from "./formatKm";
 import type { VariantView } from "../shopVariants";
 import { money, standInText } from "./shopPlanParts";
 
-/** "1 Laden: 34,20 €": the number of stores and the total. */
-export const variantHead = (v: VariantView): string =>
-  v.stores === 1
-    ? tr("shopVariantOne", { sum: money(v.total) })
-    : tr("shopVariantMany", { n: v.stores, sum: money(v.total) });
+/** "1 Laden: 34,20 €": the number of stores and the total; "ca. 32,14 €" when an estimate is part of it (the estimated part itself is in the breakdown of the page). */
+export const variantHead = (v: VariantView): string => {
+  const sum = sumText(v.total, !!v.approx);
+  return v.stores === 1 ? tr("shopVariantOne", { sum }) : tr("shopVariantMany", { n: v.stores, sum });
+};
 
 /** "spart 2,10 €, 3,1 km mehr": against the variant before it; the km only when they are known. */
 export const variantDetail = (v: VariantView): string =>
   [
     v.saving !== undefined ? tr("shopVariantSaves", { sum: money(v.saving) }) : "",
-    standInText(v),
+    standInText({ elsewhere: v.elsewhere }),
     v.covers ? (v.covers === 1 ? tr("shopVariantCoversOne") : tr("shopVariantCovers", { n: v.covers })) : "",
     v.extraKm === undefined
       ? ""

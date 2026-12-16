@@ -294,7 +294,9 @@ describe("reference prices on the page", () => {
     // the whole of the rest is the estimate: the breakdown has no "of which" line that only repeats its parent, the button names it
     expect(q(".rz-sp-gesamt .rz-sp-davon")).toBeNull();
     expect(q(".rz-sp-gesamt")?.textContent).toContain("Price unknown €0.99");
-    expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).toContain("of which estimated €0.99");
+    // the variant's sum reads "approx." and no longer says how much of it is estimated (#658)
+    expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).toContain("approx. €");
+    expect(q(".rz-sp-variante[aria-pressed=true]")?.textContent).not.toContain("of which estimated");
     expect(ref.textContent).not.toContain("of which estimated");
     // the intro under the section agrees with the big total: the estimate is in it
     expect(ref.textContent).toContain("part of the big total");
@@ -362,7 +364,8 @@ describe("German", () => {
     expect(text()).toContain("(Luftlinie × 1,3)");
     expect(text()).toContain("1. Kaufen bei Penny");
     expect(text()).toContain("Richtpreis (Aldi Nord)");
-    expect(text()).toContain("davon geschätzt");
+    expect(text()).toContain("Läden: ca. ");
+    expect(text()).not.toContain("davon geschätzt");
     expect(text()).toContain("Karte zeigen");
   });
 });

@@ -120,6 +120,8 @@ export interface StoreView {
   lines: LineView[];
   sum: number;
   nothingToBuy: boolean;
+  /** The store is of a full-range chain (it sells the usual items, ADR 0016 P4): where an item without a price is most likely to be found. */
+  fullRange?: true;
 }
 export interface PlanView {
   stores: StoreView[];
@@ -153,7 +155,6 @@ export interface PlanView {
   /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
   variants: VariantView[];
   leftOut: string[];
-  noPrices: string[];
   invalidToday: boolean;
   /** Stores whose fetched-prices note is damaged (ignored until the next fetch). That the offers are from a past week is the fetch bar's line. */
   damaged: string[];
@@ -372,6 +373,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
       lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
+      ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
     })),
     route,
     offRoute: result.offRoute,
@@ -396,7 +398,6 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     variants,
     search: { counts: result.byStoreCount.length, maxStores: s.maxStores, minSaving: s.minSaving },
     leftOut: result.leftOut,
-    noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),
     damaged: storesWith(input, (f) => f.state === "damaged"),
     searchFailed: input.searchFailed ?? [],

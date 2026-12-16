@@ -55,7 +55,7 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
 const better = (a: Built, b: Built | null): boolean => planBetter(a.plan, b?.plan ?? null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
-function atMostCandidates(all: ShopStore[], counts: number[], sums: number[], hasPrice: boolean[]) {
+function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
   const priced = all.map((_, i) => i).filter((i) => counts[i] > 0);
   const yes = (i: number) => (all[i].ja ? 1 : 0);
   // The strongest by coverage, then the cheaper by the sum of its own prices (a lower sum for the same items), then the earlier.
@@ -65,8 +65,6 @@ function atMostCandidates(all: ShopStore[], counts: number[], sums: number[], ha
   const keep = new Set(ranked.slice(0, MAX_CANDIDATES));
   return {
     picked: priced.filter((i) => keep.has(i)),
-    // "Without prices" is about the note: a store with only offers that have no comparison price has prices, it only takes no candidate place.
-    noPrices: all.filter((_, i) => !hasPrice[i]).map((st) => st.name),
     leftOut: priced.filter((i) => !keep.has(i)).map((i) => all[i].name),
   };
 }
@@ -201,13 +199,12 @@ const normalValues = (
     return price === undefined ? undefined : { price, kind: "estimate" };
   });
 
-/** Per store, the items it prices that take part in choosing the stores (`counts`, their `sums`), and whether it has any price in the note at all (`hasPrice`). */
+/** Per store, the items it prices that take part in choosing the stores (`counts`) and their `sums`. */
 function storeCounts(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCompare: boolean[]) {
   const taking = perItem.filter((_, ii) => !noCompare[ii]);
   return {
     counts: all.map((st) => taking.filter((m) => m.has(st.id)).length),
     sums: all.map((st) => taking.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0)),
-    hasPrice: all.map((st) => perItem.some((m) => m.has(st.id))),
   };
 }
 
@@ -226,17 +223,16 @@ export function planShopping(
   // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
   const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
   const regular = middleRegular(items, prices, all, s, req.today);
-  const { counts, sums, hasPrice } = storeCounts(all, perItem, noCompare);
+  const { counts, sums } = storeCounts(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],
-    noPrices: string[] = [],
     leftOut: string[] = [];
   if (req.mode === "chosen") {
     const ids = req.chosen ?? [];
     picked = all.map((_, i) => i).filter((i) => ids.includes(all[i].id));
     const unknown = ids.filter((id) => !seen.has(id));
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
-  } else ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums, hasPrice));
+  } else ({ picked, leftOut } = atMostCandidates(all, counts, sums));
   const stores = picked.map((i) => all[i]);
   const tour =
     req.home && isLatLng(req.home)
@@ -254,7 +250,6 @@ export function planShopping(
     offRoute: [],
     noDistance,
     withDistance: tour ? stores.filter((st) => st.at).length : stores.length - noDistance.length,
-    noPrices,
     leftOut,
     warnings,
     hints: [],

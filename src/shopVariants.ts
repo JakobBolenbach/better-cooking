@@ -12,6 +12,7 @@ import { EPS, cents } from "./money";
 import { roadKmShown } from "./geoRoute";
 import { MAX_STORES } from "./shopPrices";
 import type { ShopPlan } from "./shopPlanTypes";
+import { isEstimate } from "./shoppingByStore";
 
 export interface PlanVariant {
   /** The number of stores of the plan. */
@@ -23,6 +24,8 @@ export interface PlanVariant {
   elsewhere?: number;
   /** The part of `total` that is an estimate (a reference price, a substitute product's price or a price from a piece weight, a density or a conversion, whether the plan buys the item or only counts it), "davon geschätzt"; absent when nothing. Never a real price. */
   estimated?: number;
+  /** An estimate is part of the number, by the one rule of `isEstimate` (the amount `estimated` alone misses a line such as a pack count that could not be checked): the number reads "ca.". */
+  approx?: true;
   /** What it saves against the variant shown before it (positive only; only when both miss the same number of items; the difference of the two numbers). */
   saving?: number;
   /** How many more of the missing items of the variant shown before it it covers. */
@@ -111,6 +114,7 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
       total: p.ranking,
       ...(elsewhere > EPS ? { elsewhere } : {}),
       ...(estimated > EPS ? { estimated } : {}),
+      ...(estimated > EPS || p.stores.some((st) => st.items.some(isEstimate)) ? { approx: true as const } : {}),
     });
   });
   // Every number is against the variant shown before it, so the gain of each further store can be read (ADR 0016, "spart 0,60 €").
