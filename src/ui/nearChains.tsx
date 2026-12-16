@@ -10,18 +10,16 @@ import { whyKey } from "../nearView";
 import { NOT_SEARCHABLE } from "../radiusSearch";
 import type { Near } from "./useNear";
 
-/** The id of the note, which the search button is described by while the note exists. */
-export const SEARCH_NOTE_ID = "rz-near-suche-info";
-
 /**
  * What goes where while REWE or EDEKA is ticked (what the search sends, what the price fetch then does with the markets found, the risk), one quiet block right above the
  * search button, or inside the first-run notice of the search while that is open; nothing otherwise.
  */
-export function SearchNote(p: { ticked: readonly ChainId[] }) {
+/** `id` is the one the search button is described by (one per block, so two blocks on a page never share it). */
+export function SearchNote(p: { ticked: readonly ChainId[]; id: string }) {
   const keys = searchNote(p.ticked);
   if (!keys.length) return null;
   return (
-    <div id={SEARCH_NOTE_ID} class="rz-leise rz-near-suche-info" data-search-note>
+    <div id={p.id} class="rz-leise rz-near-suche-info" data-search-note>
       {keys.map((k) => (
         <p key={k}>{tr(k)}</p>
       ))}

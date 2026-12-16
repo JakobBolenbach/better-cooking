@@ -149,5 +149,5 @@ export const nearDe = {
   edekaNoticeInfo:
     "EDEKAs Nutzungsbedingungen untersagen das automatische Auslesen und Speichern. Mit Bestätigen rufst du die Angebotsseite deines EDEKA-Marktes auf eigene Verantwortung ab.",
   reweNoticeInfo:
-    "In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Mit Bestätigen fragst du die Produktsuche deines REWE-Marktes auf eigene Verantwortung ab: Die Nummer des Marktes und der Name jeder Zutat deiner Einkaufsliste gehen an REWE, eine Anfrage je Zutat.",
+    "In REWEs Nutzungsbedingungen haben wir keine Regel zum automatischen Auslesen gefunden, REWE hat aber nicht zugestimmt. Mit Bestätigen fragst du die Produktsuche deines REWE-Marktes auf eigene Verantwortung ab: Die Nummer des Marktes und der Name jedes Artikels deiner Einkaufsliste gehen an REWE, eine Anfrage je Artikel.",
 } as const;

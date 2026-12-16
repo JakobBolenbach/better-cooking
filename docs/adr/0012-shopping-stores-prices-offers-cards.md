@@ -819,14 +819,22 @@ What is fetched for prices and offers, the "When" rules, the market the prices c
 
 ## Amended 16.12.2026 (owner decision, #661): the tap on the search is the consent
 
-Owner decision of Jakob Bolenbach, 16.12.2026 (issue #661, after the test of 1.4.1-beta.1). It **replaces the confirmation per tick** that the Engineer chose for #645 ("Amended 15.12.2026", Engineer choices): only one of the two chains could be ticked at a time and each needed its own confirmation.
+Owner decision of Jakob Bolenbach, 16.12.2026 (issue #661, after the test of 1.4.1-beta.1). It **replaces the confirmation per tick** that the Engineer chose for #645 ("Amended 15.12.2026", Engineer choices): each of the two chains needed its own confirmation.
 
 ### The owner's decision
 
 - REWE and EDEKA are plain ticks under "Chains to search", like the other chains, both at once, with no confirmation panel.
-- While REWE or EDEKA is ticked, one short note stands right above "Läden in der Nähe suchen". It says what goes where, and the first-run notice of the price fetch is not shown again, so the note says what that fetch does too. For REWE: the search sends the postcode and the IP address to `www.rewe.de`, one request per search; the markets found are used by the price fetch, the automatic one too, which sends the market number and the name of every item of the list to `www.rewe.de`; REWE has not agreed and the user asks at their own risk. For EDEKA: the search sends the postcode (else the town of the place) and the IP address to `www.edeka.de`, one request per search; the markets found are used by the price fetch, the automatic one too, which reads the offer page of the market from `www.edeka.de`; EDEKA's terms of use forbid automated reading and storing and the user does it at their own risk. With both ticked the common parts are combined. While the first-run notice of the store search is open, the note stands inside it above its buttons, so the risk is read before the consent.
+- While REWE or EDEKA is ticked, one short note stands right above "Läden in der Nähe suchen". It says what goes where (the postcode, or without one the town, and the IP address go to `www.rewe.de` and `www.edeka.de`, one request per search and chain; the markets found are used by the price fetch) and, for EDEKA, that EDEKA's terms of use forbid automated reading and that the user does it at their own risk.
 - **The tap on "Läden in der Nähe suchen" is the consent.** Nothing is sent before it; a tick alone sends nothing, and an untick takes the chain out of the next search. The request stays started by the user's tap, so it is within "When" (ADR 0012, AGENTS.md).
+- The ticks stay on the device (REWE and EDEKA start unticked on every device; ticking and unticking are remembered, not synchronised), and a row of the chain in the Stores note is no tick.
+
+### Engineer choices (not part of the owner's decision; Engineer choice, for the owner to confirm)
+
+- **The note also says what the price fetch then does**, because the first-run notice of the price fetch is not shown again once confirmed: for REWE the automatic fetch too sends the market number and the name of every item of the list to `www.rewe.de`; for EDEKA it reads the offer page of the market from `www.edeka.de`.
+- **The REWE sentence on responsibility moved into the note** ("REWE has not agreed. You ask at your own risk."), so it stays visible although the tick no longer shows it. The wording replaces the sentence of 07.12.2026 ("We found no rule on automated reading in REWE's terms of use, but REWE has not agreed ...", ADR 0018) at the tick; the first-run notice of the price fetch keeps its own sentence.
+- **With both ticked the common parts are combined**, and while the first-run notice of the store search is open the note stands inside it above its buttons, so the risk is read before the consent. The search button is described by the note (`aria-describedby`).
+- The first-run notice of the store search lists the hosts of the chains that are ticked.
 
 ### Unchanged
 
-The ticks stay on the device (REWE and EDEKA start unticked on every device; ticking and unticking are remembered, not synchronised), and a row of the chain in the Stores note is no tick. The first-run notice of the store search lists the hosts of the chains that are ticked. The requests, their number and the merge rules are as amended on 15.12.2026.
+The requests, their number and the merge rules are as amended on 15.12.2026.

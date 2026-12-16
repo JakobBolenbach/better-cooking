@@ -64,6 +64,7 @@ describe("ticks of REWE and EDEKA", () => {
     expect(button().getAttribute("aria-describedby")).toBeNull();
     await click('[data-tick="edeka"]');
     expect(note()!.id).toBeTruthy();
+    expect(g.root.querySelectorAll(`#${CSS.escape(note()!.id)}`)).toHaveLength(1);
     expect(button().getAttribute("aria-describedby")).toBe(note()!.id);
     await click('[data-tick="edeka"]');
     expect(button().getAttribute("aria-describedby")).toBeNull();

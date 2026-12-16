@@ -3,7 +3,7 @@
 // "Search stores nearby". Network only on those two taps. The result and the list of stops are under it (src/ui/nearResult.tsx,
 // src/ui/nearStops.tsx). Part of the UI from src/ui/storesPage.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useId, useRef } from "preact/hooks";
 import { CHAINS } from "../chains";
 import { radiusLabel } from "../geoRoute";
 import { tr } from "../i18n";
@@ -14,7 +14,7 @@ import { placeFailedSays } from "../nearView";
 import type { GateHolder } from "../requestGate";
 import { RADII, type Place } from "../storesPlace";
 import { Icon } from "./icons";
-import { Chains, SearchNote, SEARCH_NOTE_ID } from "./nearChains";
+import { Chains, SearchNote } from "./nearChains";
 import { Field } from "./storesFields";
 import type { Message, Near } from "./useNear";
 
@@ -81,7 +81,7 @@ function Radius(p: { place: Place; locked: boolean; onRadius: (km: number) => vo
 }
 
 /** The note of the first search: the servers asked, what depends on the place, the sizes. Shown once per device, before the first search. */
-function Notice(p: { near: Near }) {
+function Notice(p: { near: Near; noteId: string }) {
   const yes = useRef<HTMLButtonElement>(null);
   // The note appears above the button that was tapped, so it is brought into view and its button is focused (like the note of the price fetch).
   useEffect(() => {
@@ -105,7 +105,7 @@ function Notice(p: { near: Near }) {
         ))}
       </ul>
       <p>{tr("nearNoticeSent")}</p>
-      <SearchNote ticked={p.near.ticked} />
+      <SearchNote ticked={p.near.ticked} id={p.noteId} />
       <p>{tr("nearNoticeSize")}</p>
       <div class="rz-holen-knoepfe">
         <button
@@ -185,6 +185,7 @@ export function NearBlock(p: {
   children?: ComponentChildren;
 }) {
   const { near, place } = p;
+  const noteId = useId();
   // A search that is on but not this block's own (a panel that is gone, or another block) can still be cancelled: the cancel stops the service.
   const foreignSearch = p.holder === "search" && !near.searching;
   return (
@@ -205,16 +206,16 @@ export function NearBlock(p: {
         placeSet={!!place.coords}
         hasPostcode={!!zipOfPlace({ postcode: place.postcode, text: place.text })}
       />
-      {near.notice && <Notice near={near} />}
+      {near.notice && <Notice near={near} noteId={noteId} />}
       <HolderHint holder={p.holder} quiet={near.searching || near.looking} />
       {/* While the first-run notice is open it holds the note, above its own buttons. */}
-      {!near.notice && <SearchNote ticked={near.ticked} />}
+      {!near.notice && <SearchNote ticked={near.ticked} id={noteId} />}
       <div class="rz-la-knoepfe">
         <button
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
-          aria-describedby={!near.notice && searchNote(near.ticked).length ? SEARCH_NOTE_ID : undefined}
+          aria-describedby={!near.notice && searchNote(near.ticked).length ? noteId : undefined}
           aria-disabled={near.searching || near.looking || p.holder != null || near.notice}
           onClick={() => {
             if (!p.holder) void near.search();

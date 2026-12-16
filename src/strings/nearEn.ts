@@ -145,5 +145,5 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   edekaNoticeInfo:
     "EDEKA's terms of use forbid automatic reading and storing. By confirming, you fetch the offer page of your EDEKA market on your own responsibility.",
   reweNoticeInfo:
-    "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every ingredient of your shopping list go to REWE, one request per ingredient.",
+    "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every item of your shopping list go to REWE, one request per item.",
 };
