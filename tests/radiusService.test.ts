@@ -7,6 +7,7 @@ vi.mock("obsidian", () => import("./stubs/obsidianFake"));
 import type { FetchResponse } from "../src/chains/types";
 import { mergeStops } from "../src/stopsMerge";
 import type { Stop } from "../src/stops";
+import type { ChainId } from "../src/chains/types";
 import { RadiusSearcher, type RadiusHost } from "../src/radiusService";
 import { RequestGate } from "../src/requestGate";
 import { roundedPlace } from "../src/radiusSearch";
@@ -551,9 +552,9 @@ describe("search", () => {
     expect(r.reports.find((x) => x.id === "penny")).toMatchObject({ status: "found" });
     expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "cancelled" });
     expect(merges).toHaveLength(1);
-    expect(merges[0]!.failed).toEqual(["aldi-sued"]);
-    expect(merges[0]!.searched).not.toContain("aldi-sued");
-    expect(merges[0]!.found.length).toBeGreaterThan(0);
+    expect(merges[0].failed).toEqual(["aldi-sued"]);
+    expect(merges[0].searched).not.toContain("aldi-sued");
+    expect(merges[0].found.length).toBeGreaterThan(0);
   });
 
   it("unloading the plugin during the Aldi Süd wait writes nothing", async () => {
@@ -609,7 +610,7 @@ describe("search", () => {
     expect(r.status).toBe("done");
     expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "found" });
     expect(merges).toHaveLength(1);
-    expect(merges[0]!.failed).toEqual([]);
+    expect(merges[0].failed).toEqual([]);
   });
 
   it("a cancel that comes with Aldi Süd as the only chain is a plain cancel", async () => {
