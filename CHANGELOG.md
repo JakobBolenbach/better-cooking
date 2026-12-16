@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
+Several own AIs at once, chosen at each AI action; several receipts in one run, read by your AI with one click; the price of one item over time; "What can I cook?" with one AI button and without chips; and, in the experimental price comparison, stops chosen together for one trip, a cost per km of 0.30 EUR and stores that say why they are not on the route.
+
 ### Added
 
 - **The shopping list by store (#646, part of #516).** With the experimental price comparison on and a plan to show, the sort of the shopping list has **By store**: the open items under the stores of your shopping plan, each store with the sum of its items and the date of its prices, the items in the order of the walk with the price at the right ("ca." for an estimate, offers, old prices and app-only prices marked quietly), and **No price** last. One line at the top, "Plan: Aldi Nord + REWE · €12.40 · 11 of 16 with a price", opens the Shopping plan and replaces the button **Plan**. A tap on a price opens a sheet with the details and **Not this product** and **Always this one**. While you tick items off, the list keeps its plan. The list only reads your notes and never fetches prices.
