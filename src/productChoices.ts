@@ -46,10 +46,10 @@ export type ChoiceEdit =
   /** Removes every ai-yes and ai-no row (before a new check with the user's AI). */
   | { kind: "clearAi" };
 
-const COLUMNS = ["item", "store", "product", "choice"] as const;
-type Column = (typeof COLUMNS)[number];
+export const COLUMNS = ["item", "store", "product", "choice"] as const;
+export type Column = (typeof COLUMNS)[number];
 
-const HEADERS: Record<NoteLang, Record<Column, string>> = {
+export const HEADERS: Record<NoteLang, Record<Column, string>> = {
   en: { item: "Item", store: "Store", product: "Product", choice: "Choice" },
   de: { item: "Artikel", store: "Laden", product: "Produkt", choice: "Wahl" },
 };
@@ -74,7 +74,7 @@ const isAi = (k: ChoiceKind): boolean => k.startsWith("ai-");
 export const choiceId = (c: Pick<ProductChoice, "item" | "store" | "product">): string =>
   [ingredientKey(c.item), storeId(cleanStoreName(c.store)), foldName(c.product)].join("\n");
 
-interface Table {
+export interface Table {
   header: number;
   first: number;
   last: number;
@@ -84,7 +84,7 @@ interface Table {
   end: number;
 }
 
-interface Located {
+export interface Located {
   lines: string[];
   skip: boolean[];
   /** The section, when there is one. */
@@ -93,7 +93,7 @@ interface Located {
 }
 
 /** The section of the product choices and its table (the first table of the section whose header has all four columns). */
-function locate(lines: string[]): Located {
+export function locate(lines: string[]): Located {
   const skip = fenced(lines);
   const span = sectionsOf(lines, skip).find((s) => CHOICE_HEADINGS.includes(foldName(s.name)));
   if (!span) return { lines, skip };
@@ -111,6 +111,18 @@ function locate(lines: string[]): Located {
     return { lines, skip, section, table: { header: i, first: i + 2, last, cols: cols as Table["cols"], ...section } };
   }
   return { lines, skip, section };
+}
+
+/** The word of a row that pins an item to a store (src/itemStorePins.ts): the product cell is empty, the choice cell says this, read in both languages, written in the note's. */
+export const PIN_WORDS: Record<NoteLang, string> = { en: "buy here", de: "hier kaufen" };
+const isPinWord = (cell: string): boolean => Object.values(PIN_WORDS).includes(readCell(cell).trim().toLowerCase());
+
+/** The cells of a table row as the pin of an item to a store; undefined for any other row. */
+export function readPinRow(cells: string[], cols: Table["cols"]): { item: string; store: string } | undefined {
+  const get = (c: Column) => readCell(cells[cols[c]] ?? "").trim();
+  if (get("product") || !isPinWord(cells[cols.choice] ?? "")) return undefined;
+  const row = { item: get("item"), store: get("store") };
+  return ingredientKey(row.item) && storeId(cleanStoreName(row.store)) ? row : undefined;
 }
 
 /** The cells of a table row as a choice; undefined when item, store, product or choice cannot be read. */
@@ -217,22 +229,24 @@ export const applyChoices = <T extends { title: string }>(
 
 type Lines = string[];
 
-function cellsFor(c: ProductChoice, lang: NoteLang): string[] {
-  return [
-    cellText(oneLine(c.item)),
-    cellText(cleanStoreName(c.store)),
-    cellText(oneLine(c.product)),
-    WORDS[lang][c.choice],
-  ];
-}
+/** The cells of a row in the order of `COLUMNS`; typed text is defused and pipes are escaped. */
+export const rowCells = (c: Pick<ProductChoice, "item" | "store" | "product">, word: string): string[] => [
+  cellText(oneLine(c.item)),
+  cellText(cleanStoreName(c.store)),
+  cellText(oneLine(c.product)),
+  word,
+];
 
-const newTable = (c: ProductChoice, lang: NoteLang): string[] => {
+const cellsFor = (c: ProductChoice, lang: NoteLang): string[] => rowCells(c, WORDS[lang][c.choice]);
+
+/** The table with its header and the one row. */
+export const newTable = (cells: string[], lang: NoteLang): string[] => {
   const head = COLUMNS.map((k) => HEADERS[lang][k]);
-  return [joinRow(head), joinRow(head.map(() => "---")), joinRow(cellsFor(c, lang))];
+  return [joinRow(head), joinRow(head.map(() => "---")), joinRow(cells)];
 };
 
 /** The block after the last non-empty line of the section, which only has a heading and text of the user (no table). */
-function addTable(lines: Lines, at: { start: number; end: number }, block: string[]) {
+export function addTable(lines: Lines, at: { start: number; end: number }, block: string[]) {
   let last = at.end;
   while (last > at.start && !lines[last].trim()) last--;
   const next = lines[last + 1];
@@ -249,12 +263,13 @@ function setChoice(lines: Lines, e: ProductChoice, lang: NoteLang): void {
   const found = locate(lines);
   const c = { ...e, item: oneLine(e.item), product: oneLine(e.product) };
   if (!ingredientKey(c.item) || !storeId(cleanStoreName(c.store)) || !foldName(c.product)) return;
-  if (!found.section) return void insertBlock(lines, [`## ${CHOICE_HEADING[lang]}`, "", ...newTable(c, lang)]);
+  if (!found.section)
+    return void insertBlock(lines, [`## ${CHOICE_HEADING[lang]}`, "", ...newTable(cellsFor(c, lang), lang)]);
   if (!found.table) {
     const { start, end } = found.section;
     // A table of another shape in the section belongs to the user: leave it alone.
     if (lines.some((l, i) => i > start && i <= end && !found.skip[i] && isRow(l))) return;
-    return addTable(lines, found.section, newTable(c, lang));
+    return addTable(lines, found.section, newTable(cellsFor(c, lang), lang));
   }
   const { table } = found;
   const id = choiceId(c);
@@ -272,7 +287,7 @@ function setChoice(lines: Lines, e: ProductChoice, lang: NoteLang): void {
 }
 
 /** The cells of a new row placed under the columns of the table's header. */
-function width(lines: Lines, t: Table, cells: string[]): string[] {
+export function width(lines: Lines, t: Table, cells: string[]): string[] {
   const out = Array.from({ length: splitRow(lines[t.header]).length }, () => "");
   COLUMNS.forEach((c, n) => (out[t.cols[c]] = cells[n]));
   return out;
@@ -300,7 +315,13 @@ export function renameStoreChoices(lines: Lines, fromId: string, to: string): vo
 
 /** Removes the rows of store `id` (the Stores page removed the store), so no orphan rows stay behind. */
 export function removeStoreChoices(lines: Lines, id: string): void {
-  removeChoices(lines, (c) => storeId(cleanStoreName(c.store)) === id);
+  const { table } = locate(lines);
+  if (!table) return;
+  for (let i = table.last; i >= table.first; i--) {
+    const cells = splitRow(lines[i]);
+    const row = readRow(cells, table.cols) ?? readPinRow(cells, table.cols);
+    if (row && storeId(cleanStoreName(row.store)) === id) lines.splice(i, 1);
+  }
 }
 
 /** One change on the lines of the Stores note; `own` is the language the note shows (see `editLines`). */
