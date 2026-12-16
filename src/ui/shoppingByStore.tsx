@@ -8,13 +8,14 @@ import type { LineView } from "../shopPlanView";
 import { tr } from "../i18n";
 import { Icon } from "./icons";
 import { money, shortDate } from "./shopPlanParts";
+import { sumText } from "../shopPlanAdvice";
 
 /** "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln" with a chevron; opens the page "Shopping plan". */
 export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   const { summary: s } = p;
-  const line = tr(s.estimated ? "listPlanLineEstimate" : "listPlanLine", {
+  const line = tr("listPlanLine", {
     stores: s.stores.join(" + "),
-    sum: money(s.total),
+    sum: sumText(s.total, s.estimated),
     priced: s.priced,
     open: s.open,
   });
@@ -44,7 +45,7 @@ function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   return (
     <button
       type="button"
-      class={`rz-ek-preis${line.old ? " alt" : ""}`}
+      class="rz-ek-preis"
       aria-label={tr(choosable ? "listPriceDetailsChoose" : "listPriceDetails", { item: row.name, price: text })}
       onClick={p.onOpen}
     >

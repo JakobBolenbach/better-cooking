@@ -3,7 +3,6 @@ export const listPlanDe = {
   shoppingSortStore: "Nach Laden",
   shoppingSortStoreName: "Nach Laden und Preis",
   listPlanLine: "Plan: {stores} · {sum} · {priced} von {open} mit Preis",
-  listPlanLineEstimate: "Plan: {stores} · ca. {sum} · {priced} von {open} mit Preis",
   listPlanLineLabel: "Einkaufsplan öffnen. {line}",
   listPriceEstimate: "ca. {price}",
   listPriceIncluded: "im Preis enthalten",

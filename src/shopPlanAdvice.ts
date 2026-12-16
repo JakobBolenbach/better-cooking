@@ -150,9 +150,12 @@ export function adviceText(a: PlanAdvice): string {
   }
 }
 
+/** A sum of a plan, "ca. 32,14 €" when an estimate is part of it: the one rule of the top number, the buttons of the variants and the list's plan line. */
+export const sumText = (sum: number, estimated: boolean): string =>
+  tr(estimated ? "shopHeadlineApprox" : "shopHeadline", { sum: money(sum) });
+
 /** "ca. 11,36 €": the plan total (the number that ranks the variants), "ca." only when an estimate is in it; the same as the list's plan line. */
-export const headlineText = (t: LineTotals): string =>
-  tr(t.estimated ? "shopHeadlineApprox" : "shopHeadline", { sum: money(t.total) });
+export const headlineText = (t: LineTotals): string => sumText(t.total, t.estimated);
 
 /** "5 von 6 Artikeln mit Preis": the count under the total, items with a known price (like "Prices known for n of m items"). */
 export const headlineCount = (t: LineTotals): string => tr("shopHeadlineCount", { priced: t.priced, of: t.open });

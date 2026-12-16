@@ -20,7 +20,8 @@ export interface StoreItem {
 export interface StoreGroup {
   store: string;
   /** The sum of the lines the rows shown are priced by (each line once): what these rows cost, not the plan's own subtotal (a row checked off no longer counts). */
-  sum: number;
+  /** Unset where no row is priced: the heading then shows no sum, not "0,00 €". */
+  sum?: number;
   items: StoreItem[];
 }
 
@@ -103,13 +104,15 @@ function slotsByItem(view: PlanView): Map<number, Slot> {
 }
 
 /**
- * The store an item without a price is bought at (#658): the stop where the plan buys the most items, the first stop on the route when several tie; unset when the plan has no stop.
+ * The store an item without a price is bought at (#658): a stop of a full-range chain first (it sells the usual items, so a drinks store with more items does not win), then the stop
+ * where the plan buys the most items, the first stop on the route when several tie; unset when the plan has no stop.
  * One place for the rule, so that a store chosen by hand for an item (#659) can take over in `groupByStore`'s `storeFor` without touching the rest.
  */
 export function mainStore(view: PlanView): string | undefined {
+  const stops = view.stores.filter((st) => !st.nothingToBuy);
+  const wide = stops.filter((st) => st.fullRange);
   let best: { name: string; n: number } | undefined;
-  for (const st of view.stores) {
-    if (st.nothingToBuy) continue;
+  for (const st of wide.length ? wide : stops) {
     const n = st.lines.filter((l) => l.item !== undefined).length;
     if (!best || n > best.n) best = { name: st.name, n };
   }
@@ -163,7 +166,7 @@ export function groupByStore(
     if (!list) return [];
     const lines = new Set(list.flatMap((i) => (i.line ? [i.line] : [])));
     const sum = [...lines].reduce((t, l) => t + l.price, 0);
-    return [{ store: st.name, sum: cents(sum), items: inAisleOrder(list) }];
+    return [{ store: st.name, ...(lines.size ? { sum: cents(sum) } : {}), items: inAisleOrder(list) }];
   });
   const totals = lineTotals(view, openItems, loose);
   return { sections, unpriced, priced: totals.priced, open: totals.open, totals };

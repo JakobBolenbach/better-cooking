@@ -333,6 +333,8 @@ describe("dates and marks", () => {
     });
     await byStore();
     expect(small()).toBeUndefined();
+    // an old price has no warning colour in a row; only the sheet names it
+    expect(g.root.querySelector(".rz-ek-preis.alt")).toBeNull();
     expect(g.root.querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
     await click(g.root.querySelector(".rz-ek-preis"));
     const sheet = g.root.querySelector(".rz-preis-blatt")?.textContent ?? "";
