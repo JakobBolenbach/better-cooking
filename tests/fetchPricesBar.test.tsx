@@ -145,7 +145,7 @@ describe("the Fetch prices bar", () => {
     expect(info).toContain(
       "By confirming, you query the product search of your REWE market on your own responsibility",
     );
-    expect(info).toContain("one request per ingredient.");
+    expect(info).toContain("one request per item.");
     expect(info).not.toContain("at most 40");
     expect(info).not.toMatch(/forbid/);
     expect(g.root.textContent).toContain(
