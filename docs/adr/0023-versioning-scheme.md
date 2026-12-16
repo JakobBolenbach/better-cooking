@@ -20,6 +20,10 @@ Versions follow [semantic versioning](https://semver.org) in the form `x.y.z`, w
 6. **Changelog:** a fault that existed only in a beta and was fixed before the release does not appear in the changelog of the finished version; the changelog describes the change from the previous published version.
 7. **Who publishes:** unchanged. A beta (pre-release) may be published without a separate OK; a regular version (minor or patch) only with the owner's explicit OK.
 
+## Exception: 1.4.1
+
+_Owner decision of 16.12.2026, in the test of 1.4.1-beta.1._ The rebuild of the shopping list, the plan page and the store search (#516, #645, #646, #647) and its follow-ups ship as 1.4.1, although they bring new features, a new note field and a changed request (REWE and EDEKA through the store search), which rule 3 keeps out of a patch version. The owner had placed the rebuild as 1.4.1 before this ADR was accepted (15.12.2026), and 1.4.1-beta.1 is already out. The exception is for 1.4.1 only: from 1.4.2 on, rule 3 applies.
+
 ## Consequences
 
 - The release steps in the developer guide stay as they are; the guide points here for when to use which number.
