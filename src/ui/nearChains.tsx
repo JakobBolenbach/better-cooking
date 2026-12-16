@@ -1,57 +1,28 @@
-// "Chains to search" under "Where do you shop?" (issue #330, owner decision 15.12.2026, #645): one tick per chain of the radius search, REWE and EDEKA among them, and the list of the
-// chains that cannot be searched. A chain with a note on the user's own responsibility (EDEKA's terms forbid automated reading, REWE has not agreed) shows its note under its tick
-// (a quiet line once ticked; the hint box with what is sent while the tick waits), and a tick on it waits for a confirmation before it holds (src/nearOwn.ts). REWE needs a postcode: while it is ticked and the place has none, a line says what helps.
+// "Chains to search" under "Where do you shop?" (issue #330, owner decisions 15.12.2026 and 16.12.2026, #645, #661): one tick per chain of the radius search, REWE and EDEKA among them,
+// all plain ticks that can be set at once, and the list of the chains that cannot be searched. The tap on the search is the consent: while REWE or EDEKA is ticked, `SearchNote` says
+// right above the button what goes where (src/nearOwn.ts). REWE needs a postcode: while it is ticked and the place has none, a line says what helps.
 // Part of the UI from src/ui/nearBlock.tsx (Preact).
-import { useEffect, useRef } from "preact/hooks";
 import { RADIUS_CHAINS } from "../chains";
+import type { ChainId } from "../chains/types";
 import { tr } from "../i18n";
-import { OWN_NOTES, OWN_SENT } from "../nearOwn";
+import { searchNote } from "../nearOwn";
 import { whyKey } from "../nearView";
 import { NOT_SEARCHABLE } from "../radiusSearch";
 import type { Near } from "./useNear";
 
 /**
- * The note of a chain with a note. While the tick waits (`asking`): the note and what the search sends to the chain's host, the one hint box of the screen, with the
- * confirmation; the confirm button has the focus. Once the chain is ticked: the note as one quiet line under the tick.
+ * What goes where while REWE or EDEKA is ticked (what the search sends, what the price fetch then does with the markets found, the risk), one quiet block right above the
+ * search button, or inside the first-run notice of the search while that is open; nothing otherwise.
  */
-function OwnNote(p: { id: string; asking: boolean; near: Near }) {
-  const yes = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!p.asking) return;
-    yes.current?.scrollIntoView({ block: "center" });
-    yes.current?.focus({ preventScroll: true });
-  }, [p.asking]);
-  const key = OWN_NOTES[p.id as keyof typeof OWN_NOTES]!;
-  if (!p.asking)
-    return (
-      <p class="rz-leise rz-near-kette-info" data-own-note={p.id} data-own-info={p.id}>
-        {tr(key)}
-      </p>
-    );
+/** `id` is the one the search button is described by (one per block, so two blocks on a page never share it). */
+export function SearchNote(p: { ticked: readonly ChainId[]; id: string }) {
+  const keys = searchNote(p.ticked);
+  if (!keys.length) return null;
   return (
-    <div class="rz-near-kette-info" data-own-note={p.id}>
-      <div class="rz-hinweis" data-own-info={p.id}>
-        <p>{tr(key)}</p>
-        {OWN_SENT[p.id as keyof typeof OWN_SENT]!.map((k) => (
-          <p key={k} data-own-sent={p.id}>
-            {tr(k)}
-          </p>
-        ))}
-      </div>
-      <div class="rz-la-knoepfe">
-        <button
-          type="button"
-          class="rz-knopf rz-knopf-haupt"
-          data-own-yes={p.id}
-          ref={yes}
-          onClick={p.near.confirmPending}
-        >
-          {tr("nearOwnConfirmYes")}
-        </button>
-        <button type="button" class="rz-knopf" data-own-no={p.id} onClick={p.near.cancelPending}>
-          {tr("nearCancel")}
-        </button>
-      </div>
+    <div id={p.id} class="rz-leise rz-near-suche-info" data-search-note>
+      {keys.map((k) => (
+        <p key={k}>{tr(k)}</p>
+      ))}
     </div>
   );
 }
@@ -69,23 +40,19 @@ export function Chains(p: {
     <>
       <fieldset class="rz-sp-laeden rz-near-ketten">
         <legend class="rz-feld-name">{tr("nearChains")}</legend>
-        {RADIUS_CHAINS.flatMap((c) => {
-          const note = c.id in OWN_NOTES && (near.ticked.includes(c.id) || near.pending === c.id);
-          return [
-            <label key={c.id} class="rz-haken-zeile rz-sp-wahl">
-              <input
-                type="checkbox"
-                checked={near.ticked.includes(c.id)}
-                data-tick={c.id}
-                onChange={() => near.toggle(c.id)}
-              />
-              {c.name}
-            </label>,
-            ...(note ? [<OwnNote key={`${c.id}-note`} id={c.id} asking={near.pending === c.id} near={near} />] : []),
-          ];
-        })}
+        {RADIUS_CHAINS.map((c) => (
+          <label key={c.id} class="rz-haken-zeile rz-sp-wahl">
+            <input
+              type="checkbox"
+              checked={near.ticked.includes(c.id)}
+              data-tick={c.id}
+              onChange={() => near.toggle(c.id)}
+            />
+            {c.name}
+          </label>
+        ))}
       </fieldset>
-      {rewe && p.placeSet && !p.hasPostcode && near.pending === null && (
+      {rewe && p.placeSet && !p.hasPostcode && (
         <p class="rz-hinweis rz-hinweis-warn" role="status" data-zip-missing>
           {tr("nearOwnZipMissing")}
         </p>
