@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// REWE and EDEKA as ticks under "Chains to search" (owner decision 15.12.2026, #645): the notes on own responsibility with the confirmation, what starts ticked, the postcode of the
+// REWE and EDEKA as ticks under "Chains to search" (owner decisions 15.12.2026 and 16.12.2026, #645, #661): the note above the search instead of a confirmation (#661), what starts ticked, the postcode of the
 // place and what the search is given. The blocks of the two chains are gone.
 import { describe, expect, it } from "vitest";
 import { PLACE, calls, click, g, lookup, mount, st } from "./nearHarness";
@@ -10,7 +10,7 @@ const ROWS = (...rows: string[]) =>
   `# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n${rows.join("\n")}\n`;
 
 const tick = (id: string) => g.root.querySelector<HTMLInputElement>(`[data-tick="${id}"]`)!;
-const note = (id: string) => g.root.querySelector(`[data-own-info="${id}"]`);
+const note = () => g.root.querySelector("[data-search-note]");
 const searchedChains = () => (calls.search[0] as { chains: string[] }).chains;
 
 describe("ticks of REWE and EDEKA", () => {
@@ -19,85 +19,91 @@ describe("ticks of REWE and EDEKA", () => {
     expect(tick("rewe").checked).toBe(false);
     expect(tick("edeka").checked).toBe(false);
     expect(tick("penny").checked).toBe(true);
-    expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    expect(note()).toBeNull();
     for (const old of ["#rz-rewe", "#rz-edeka", "[data-rewe-search]", "[data-edeka-search]"])
       expect(g.root.querySelector(old), old).toBeNull();
     expect(g.root.textContent).not.toContain("PLZ für REWE");
   });
-  it("a tick waits for the confirmation: the note and its two buttons show, the box stays empty until it is given", async () => {
+  it("hold at once and both at the same time, with no confirmation panel (#661)", async () => {
     await mount(PLACE);
     await click('[data-tick="rewe"]');
-    expect(tick("rewe").checked).toBe(false);
-    expect(note("rewe")?.textContent).toContain("REWE");
-    expect(note("rewe")?.textContent).toContain("own responsibility");
-    expect(g.root.querySelector("[data-own-yes]")).not.toBeNull();
-    await click("[data-own-no]");
-    expect(g.root.querySelector("[data-own-note]")).toBeNull();
-    expect(tick("rewe").checked).toBe(false);
-    expect(st.own).toEqual({});
-    await click('[data-tick="rewe"]');
-    await click('[data-own-yes="rewe"]');
     expect(tick("rewe").checked).toBe(true);
-    expect(st.own).toEqual({ rewe: true });
-    // Once ticked the note is one quiet line under the tick: no buttons, no hint box on the page.
-    expect(note("rewe")?.className).toContain("rz-leise");
-    expect(g.root.querySelector("[data-own-yes]")).toBeNull();
-    expect(g.root.querySelectorAll(".rz-near-ketten ~ .rz-hinweis, .rz-near-ketten .rz-hinweis")).toHaveLength(0);
-  });
-  it("says at the tick what the search sends and to which host, also when the notice of the first search was confirmed long ago", async () => {
-    st.confirmed = true;
-    await mount(ZIP_PLACE);
-    await click('[data-tick="rewe"]');
-    expect(tick("rewe").checked).toBe(false);
-    const all = [...g.root.querySelectorAll('[data-own-sent="rewe"]')].map((x) => x.textContent ?? "");
-    expect(all).toHaveLength(2);
-    // The price fetch uses the markets found, also the automatic one: said before the tick holds.
-    expect(all[1]).toContain("price fetch");
-    expect(all[1]).toContain("name of every ingredient");
-    const sent = all[0];
-    expect(sent).toContain("www.rewe.de");
-    expect(sent).toContain("postcode");
-    expect(sent).toContain("IP address");
     await click('[data-tick="edeka"]');
-    expect(g.root.querySelector('[data-own-sent="rewe"]')).toBeNull();
-    const edeka = [...g.root.querySelectorAll('[data-own-sent="edeka"]')].map((x) => x.textContent ?? "");
-    expect(edeka).toHaveLength(2);
-    expect(edeka.join(" ")).toContain("offer page of the market by its number");
-    expect(edeka.join(" ")).toContain("www.edeka.de");
-  });
-  it("the search button waits while a confirmation is open, and sends nothing", async () => {
-    st.confirmed = true;
-    await mount(ZIP_PLACE);
-    await click('[data-tick="rewe"]');
-    expect(g.root.querySelector("[data-near-search]")!.getAttribute("aria-disabled")).toBe("true");
-    await click("[data-near-search]");
-    expect(calls.search).toEqual([]);
-    await click("[data-own-no]");
-    expect(g.root.querySelector("[data-near-search]")!.getAttribute("aria-disabled")).toBe("false");
-  });
-  it("EDEKA asks the same way with its own note on its terms of use", async () => {
-    await mount(PLACE);
-    await click('[data-tick="edeka"]');
-    expect(note("edeka")?.textContent).toContain("terms of use");
-    expect(note("rewe")).toBeNull();
-    await click('[data-own-yes="edeka"]');
     expect(tick("edeka").checked).toBe(true);
-    expect(st.own).toEqual({ edeka: true });
+    expect(tick("rewe").checked).toBe(true);
+    expect(st.own).toEqual({ edeka: true, rewe: true });
+    expect(g.root.querySelector("[data-own-yes], [data-own-no], [data-own-note]")).toBeNull();
+  });
+  it("show one note right above the search button while one of them is ticked, and send nothing", async () => {
+    st.confirmed = true;
+    await mount(ZIP_PLACE);
+    expect(note()).toBeNull();
+    await click('[data-tick="rewe"]');
+    expect(note()?.textContent).toContain("www.rewe.de");
+    expect(note()?.textContent).toContain("IP address");
+    expect(note()?.textContent).toContain("name of every item");
+    expect(note()?.textContent).toContain("REWE has not agreed");
+    expect(note()?.textContent).not.toContain("edeka.de");
+    expect(note()!.nextElementSibling?.querySelector("[data-near-search]")).not.toBeNull();
+    await click('[data-tick="edeka"]');
+    expect(note()?.textContent).toContain("www.rewe.de and www.edeka.de");
+    expect(note()?.textContent).toContain("offer page of the market from www.edeka.de");
+    expect(note()?.textContent).toContain("terms of use forbid automated reading and storing");
+    expect(note()?.querySelectorAll("p")).toHaveLength(3);
+    await click('[data-tick="rewe"]');
+    expect(note()?.textContent).toContain("www.edeka.de");
+    expect(note()?.textContent).not.toContain("rewe.de");
+    await click('[data-tick="edeka"]');
+    expect(note()).toBeNull();
+    expect(calls.search).toEqual([]);
+  });
+  it("is what the search button is described by while the note exists, and by nothing after", async () => {
+    st.confirmed = true;
+    await mount(ZIP_PLACE);
+    const button = () => g.root.querySelector("[data-near-search]")!;
+    expect(button().getAttribute("aria-describedby")).toBeNull();
+    await click('[data-tick="edeka"]');
+    expect(note()!.id).toBeTruthy();
+    expect(g.root.querySelectorAll(`#${CSS.escape(note()!.id)}`)).toHaveLength(1);
+    expect(button().getAttribute("aria-describedby")).toBe(note()!.id);
+    await click('[data-tick="edeka"]');
+    expect(button().getAttribute("aria-describedby")).toBeNull();
+  });
+  it("is inside the first-run notice, before its buttons, while that is open, and not twice on the page", async () => {
+    await mount(ZIP_PLACE);
+    await click('[data-tick="edeka"]');
+    await click("[data-near-search]");
+    const notice = g.root.querySelector("[data-near-notice]")!;
+    const n = notice.querySelector("[data-search-note]")!;
+    expect(n.textContent).toContain("terms of use forbid automated reading and storing");
+    const yes = notice.querySelector("[data-near-yes]")!;
+    expect(n.compareDocumentPosition(yes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(g.root.querySelectorAll("[data-search-note]")).toHaveLength(1);
+    expect(g.root.querySelector("[data-near-search]")!.getAttribute("aria-describedby")).toBeNull();
+  });
+  it("the tap on the search is the consent: the button works with both ticked and searches both", async () => {
+    st.confirmed = true;
+    await mount(ZIP_PLACE);
+    await click('[data-tick="rewe"]');
+    await click('[data-tick="edeka"]');
+    expect(g.root.querySelector("[data-near-search]")!.getAttribute("aria-disabled")).toBe("false");
+    expect(calls.search).toEqual([]);
+    await click("[data-near-search]");
+    expect(searchedChains()).toEqual(expect.arrayContaining(["rewe", "edeka"]));
   });
   it("a chain this device left ticked starts ticked and holds at once; an untick is remembered and survives reopening the page", async () => {
     st.own = { rewe: true };
     await mount(PLACE);
     expect(tick("rewe").checked).toBe(true);
-    expect(note("rewe")).not.toBeNull();
+    expect(note()).not.toBeNull();
     await click('[data-tick="rewe"]');
     expect(tick("rewe").checked).toBe(false);
     expect(st.own).toEqual({ rewe: false });
-    expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    expect(note()).toBeNull();
     await mount(PLACE);
     expect(tick("rewe").checked).toBe(false);
     await click('[data-tick="rewe"]');
     expect(tick("rewe").checked).toBe(true);
-    expect(g.root.querySelector("[data-own-yes]")).toBeNull();
     expect(st.own).toEqual({ rewe: true });
   });
   it("a row of the note is no consent: a yes row, a no row and a hand row of REWE or EDEKA do not tick them, and nothing is written at load", async () => {
@@ -110,16 +116,13 @@ describe("ticks of REWE and EDEKA", () => {
     );
     expect(tick("rewe").checked).toBe(false);
     expect(tick("edeka").checked).toBe(false);
-    expect(g.root.querySelector("[data-own-note]")).toBeNull();
+    expect(note()).toBeNull();
     expect(st.own).toEqual({});
-    await click('[data-tick="rewe"]');
-    expect(g.root.querySelector("[data-own-yes]")).not.toBeNull();
   });
   it("the search is asked for the ticked chains only, with the postcode and the text of the place", async () => {
     st.confirmed = true;
     await mount(ZIP_PLACE);
     await click('[data-tick="edeka"]');
-    await click('[data-own-yes="edeka"]');
     await click("[data-near-search]");
     expect(searchedChains()).toContain("edeka");
     expect(searchedChains()).not.toContain("rewe");
@@ -128,7 +131,6 @@ describe("ticks of REWE and EDEKA", () => {
   it("names the chain's host in the note of the first search, with what is sent", async () => {
     await mount(ZIP_PLACE);
     await click('[data-tick="rewe"]');
-    await click('[data-own-yes="rewe"]');
     await click("[data-near-search]");
     const n = g.root.querySelector("[data-near-notice]")!.textContent;
     expect(n).toContain("www.rewe.de");

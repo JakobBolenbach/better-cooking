@@ -513,7 +513,7 @@ const near: NearApi = previewNear({
   set: (t) => storesNote.set(t),
   render: () => renderPreview(),
   confirmed: q.get("nahe") === "bestaetigt" || q.get("bestaetigt") === "1",
-  // ?eigen=1: REWE and EDEKA were confirmed on this pretend device (ticked from the start); else their tick asks first (#645).
+  // ?eigen=1: REWE and EDEKA were ticked on this pretend device and left ticked; else they start unticked (#645, #661).
   own: q.get("eigen") === "1" ? { edeka: true, rewe: true } : {},
 });
 // The search buttons follow the same gate as the bar (?holen=sucht holds it, #300).

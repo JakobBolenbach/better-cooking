@@ -8,7 +8,6 @@ export const settingsPageEn: Record<keyof typeof settingsPageDe, string> = {
   settingsGuidedHint: "Tap an item to change only that. Nothing is saved until you save.",
   settingsTabHint: "All settings are also in the Better Cooking view (menu “Settings”).",
   setInvalid: "This value is not valid, so it was not saved.",
-  setOpenOnStartupDesc: "Opens the Better Cooking view every time Obsidian starts.",
   catAi: "AI and import",
   catAiDesc: "How recipes from links, text and posts come in, and which AI helps.",
   catRecipes: "Recipe folder and notes",
