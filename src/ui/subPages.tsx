@@ -207,6 +207,10 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           p.storesUi.setNearFocus(true);
           p.onPage("stores");
         }}
+        onFixStore={(chain) => {
+          p.storesUi.setStopFocus(chain);
+          p.onPage("stores");
+        }}
         onSettings={p.setup && p.settings ? p.onSettings : undefined}
         onBack={p.onLeave}
         backLabel={backLabel}

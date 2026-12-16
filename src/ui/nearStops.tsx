@@ -67,7 +67,13 @@ function StopRow(p: {
   const reason =
     item.row && item.notOnRoute ? stopReason(item, { notFound: p.notFound, placeKnown: p.placeKnown }) : undefined;
   return (
-    <li class="rz-near-stop" data-stop-use={item.use}>
+    <li
+      class="rz-near-stop"
+      data-stop-use={item.use}
+      data-stop-chain={item.chainId}
+      data-not-on-route={item.notOnRoute ? "" : undefined}
+      tabIndex={-1}
+    >
       <div class="rz-near-stop-text">
         <span class="rz-near-stop-name">{item.name || item.chain}</span>
         {item.address && <span class="rz-leise">{item.address}</span>}
@@ -159,7 +165,7 @@ export function NearStops(p: {
   const onMapStops = groups.some((g) => g.items.some((i) => i.mapId));
   const osm = hasOsmStops(groups);
   return (
-    <section class="rz-near-stops" aria-labelledby="rz-near-stops-t" data-near-stops>
+    <section class="rz-near-stops" aria-labelledby="rz-near-stops-t" data-near-stops tabIndex={-1}>
       <h2 id="rz-near-stops-t" class="rz-setup-unter">
         {tr("nearStopsTitle")}
       </h2>
@@ -170,7 +176,7 @@ export function NearStops(p: {
       )}
       {invalid > 0 && <p class="rz-hinweis rz-hinweis-warn">{tr("nearStopsInvalid", { n: invalid })}</p>}
       {groups.map((g) => (
-        <section key={g.chainId} class="rz-near-kette" aria-label={g.chain}>
+        <section key={g.chainId} class="rz-near-kette" aria-label={g.chain} data-stop-group={g.chainId} tabIndex={-1}>
           <h3 class="rz-near-unter">{g.chain}</h3>
           {p.lidlRegion && g.chainId === "lidl" && (
             <p class="rz-hinweis" data-lidl-region>

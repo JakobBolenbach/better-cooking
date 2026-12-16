@@ -21,6 +21,19 @@ import { useGate } from "./useGate";
 import { useSearchVersion, type SearchWatch } from "./useSearchVersion";
 import { tr } from "../i18n";
 
+/**
+ * Where "Fix it" of a store that is not on the route leads: the first row of the chain that is not on the route and that the user did not set to no (it has the help
+ * line of #633), else such a row set to no, else the chain's group. `exact` is false when none of them is there (the note is not read yet, or the chain has no row).
+ */
+export function rowToFix(root: ParentNode | null, chain: string): { el: HTMLElement | null; exact: boolean } {
+  if (!root) return { el: null, exact: false };
+  const q = (sel: string) => root.querySelector<HTMLElement>(sel);
+  const id = CSS.escape(chain);
+  const off = `[data-stop-chain="${id}"][data-not-on-route]`;
+  const el = q(`${off}:not([data-stop-use="no"])`) ?? q(off) ?? q(`[data-stop-group="${id}"]`);
+  return el ? { el, exact: true } : { el: q("[data-near-stops]"), exact: false };
+}
+
 export function NearSection(p: {
   api: NearApi;
   /** Text of the Stores note ("" without a note). */
@@ -37,6 +50,9 @@ export function NearSection(p: {
   /** The plan page's hint button asked to start here: the place field is focused once. */
   focus: boolean;
   onFocused: () => void;
+  /** The plan's "Fix it" asked for the row of a chain ("": the list of stops): scrolled to once (#660). Null: nothing asked. */
+  focusChain?: string | null;
+  onChainFocused?: () => void;
   announce: (text: string) => void;
 }) {
   const place = useMemo(() => placeOfText(p.text), [p.text]);
@@ -68,6 +84,15 @@ export function NearSection(p: {
     goHere();
     p.onFocused();
   }, [p.focus]);
+  useEffect(() => {
+    if (p.focusChain == null) return;
+    const { el, exact } = rowToFix(root.current, p.focusChain);
+    // The request is used up once its row is there, or once the note is read and the chain has none (then the list of stops); until then it waits for the note (#660).
+    if (!exact && !p.text.trim()) return;
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
+    p.onChainFocused?.();
+  }, [p.focusChain, p.text]);
   /** "Add chain anyway": a row of the chain without position that is there but not `yes` is set to `yes`; else the row is added (ADR D5). */
   const addAnyway = (chain: string) => {
     const name = CHAINS.find((c) => c.id === chain)?.name ?? chain;

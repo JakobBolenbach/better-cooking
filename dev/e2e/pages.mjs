@@ -228,6 +228,69 @@ async function shootVariants({ page, shot, view }) {
   }
 }
 
+/**
+ * A plan with one store that is not on the route (#660): the throwaway Stores note gets a place and one REWE stop with a position (the plan then plans a trip),
+ * Aldi Nord stays without one. The mark "Not on the route" has its button, which opens Stores & prices at the row of that chain. The note is put back afterwards.
+ */
+async function shootOffRoute({ page, shot, view }) {
+  // No request to REWE can start from this step: the market number is invalid on purpose, the step only opens the plan page (no tap on "Plan"), and it refuses to
+  // run on a device that confirmed the price fetch or switched the automatic fetch on (the throwaway vault of this run has neither).
+  const armed = await page.evaluate(
+    () =>
+      !!app.loadLocalStorage("better-cooking-fetch-confirmed") || !!app.loadLocalStorage("better-cooking-fetch-auto"),
+  );
+  if (armed)
+    throw new Error("the price fetch is confirmed or automatic on this device: the off-route step would not be safe");
+  const before = await storesNote(page);
+  const de = /^## (Filialen|Preise)/m.test(before.text);
+  const keys = de ? ["ort", "ort-koordinaten", "umkreis"] : ["place", "place-coordinates", "radius"];
+  const yes = de ? "ja" : "yes";
+  const branches = `## ${de ? "Filialen" : "Branches"}\n\n| ${de ? "Kette | Filiale | Adresse | Koordinaten | Id | Nutzen" : "Chain | Store | Address | Coordinates | Id | Use"} |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi |  |  |  | ${yes} |\n| REWE | REWE Teststadt | Weg 1, 50667 Köln | 50.94000, 6.96000 | 0000000 | ${yes} |\n\n`;
+  const front = `---\n${keys[0]}: Köln\n${keys[1]}: [50.94, 6.96]\n${keys[2]}: 15\n---\n`;
+  await page.evaluate(
+    async ([path, text]) => {
+      const f = app.vault.getAbstractFileByPath(path);
+      await app.vault.process(f, () => text);
+    },
+    [
+      before.path,
+      front +
+        before.text
+          // The note's own table of stops is replaced by two: Aldi Nord without a position, REWE with one.
+          .replace(/^## (Branches|Filialen)\n[\s\S]*?(?=^## )/m, "")
+          .replace(/^## (Prices|Preise)\n/m, (h) => branches + h)
+          // REWE is far cheaper for what it sells, so the plan goes there and to Aldi Nord.
+          .replace(/^(\| Rewe \| [^|]+\|[^|]*\| )[\d.]+( \|)/gm, "$10.01$2"),
+    ],
+  );
+  try {
+    // Which plan comes first depends on the prices and the trip, so the variants are tapped until the plan shown has a store that is not on the route.
+    await openOptions({ page, view });
+    const buttons = page.locator(`${view} .rz-sp-variante`);
+    const fix = page.locator(`${view} [data-sp-fix]`).first();
+    for (let i = 0; (await fix.count()) === 0 && i < (await buttons.count()); i++) {
+      await buttons.nth(i).click();
+      await page.waitForTimeout(400);
+    }
+    await fix.waitFor({ state: "attached", timeout: 5000 });
+    await fix.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    await shot("shopping-plan-off-route");
+    await fix.click();
+    await page.locator(`${view} [data-near-stops]`).waitFor({ state: "attached", timeout: 8000 });
+    await page.waitForTimeout(400);
+    await shot("shopping-plan-off-route-fixed");
+  } finally {
+    await page.evaluate(
+      async ([path, text]) => {
+        const f = app.vault.getAbstractFileByPath(path);
+        await app.vault.process(f, () => text);
+      },
+      [before.path, before.text],
+    );
+  }
+}
+
 /** The sheet of the first row that is a mixed buy (the row carries `data-parts`, so the shot opens that line on purpose, #647); false when the plan shown has none. */
 async function openMixSheet({ page, view }) {
   const row = page.locator(`${view} [data-sp-row][data-parts]`).first();
@@ -595,6 +658,7 @@ export function pagesFor(lang) {
     { name: "what-to-cook", start: { page: "cook" }, after: checkCookText },
     { name: "stores", start: { page: "stores" }, after: scrollToEdeka },
     { name: "shopping-plan", start: { page: "shopPlan" }, after: rejectFirstProduct },
+    { name: "shopping-plan-off-route", start: { page: "shopPlan" }, after: shootOffRoute },
     { name: "whats-new", start: { whatsNew: true } },
     { name: "setup", start: { setup: true }, after: shootSetupSteps },
     { name: "import-dialog", start: { importRecipe: true } }, // job list in the dialog

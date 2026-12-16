@@ -245,7 +245,7 @@ const storesNote = previewStores(
 );
 // ?route=1 (with ?einkaufsplan=1): a place, stops with positions and hand prices, so the plan shows its route; with ?preise=1 the reference prices too.
 if (q.get("route") === "1") storesNote.set(routeStores(noteLang, todayIso()));
-// ?varianten=3|2|ohneweg|luecke|ersatz (with ?einkaufsplan=1): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"; light: the line "Light Feta" priced by a full-fat Feta), see dev/previewVariants.ts.
+// ?varianten=3|2|ohneweg|luecke|ersatz|aus (with ?einkaufsplan=1; aus: Aldi Süd set to yes without a position, so the plan marks it "not on the route" with its button): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"; light: the line "Light Feta" priced by a full-fat Feta), see dev/previewVariants.ts.
 // ?produkte=1 (with ?einkauf=1&sort=store and ?preise=1, or on the plan page): the plan buys from the fetched-prices note of Aldi alone, so its lines name products with "Not this product" and "Always this one".
 if (q.get("produkte") === "1") storesNote.set(productsStores(noteLang));
 const variantsDemo = variantsPreview(noteLang, todayIso(), q.get("varianten"));

@@ -86,6 +86,8 @@ export function StoresPage(p: {
   const groups = useMemo(() => groupPrices(note.prices, today, locale()), [note, today, language()]);
   const root = useRef<HTMLDivElement>(null);
   const { ui } = p;
+  // A request of the plan's "Fix it" that is still open when the page is left is dropped: it must not move the focus on a later visit (#660).
+  useEffect(() => () => ui.setStopFocus(null), []);
   const edits = useStoresEdits({ ui, onEdit: p.onEdit, root });
   const forms = formsFor({ note, ui, edits });
   const [nearSaid, setNearSaid] = useState("");
@@ -153,6 +155,8 @@ export function StoresPage(p: {
           onEdit={p.onEdit}
           focus={ui.nearFocus}
           onFocused={() => ui.setNearFocus(false)}
+          focusChain={ui.stopFocus}
+          onChainFocused={() => ui.setStopFocus(null)}
           announce={setNearSaid}
         />
       )}

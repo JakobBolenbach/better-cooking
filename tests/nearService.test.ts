@@ -7,7 +7,7 @@ const host = (over: Partial<Parameters<typeof nearApi>[0]> = {}) => {
   const searcher = {
     geocode: vi.fn(() => Promise.resolve({ status: "none" as const, candidates: [] })),
     search: vi.fn(() => Promise.resolve({ status: "done" as const, reports: [], requests: 0, bytes: 0 })),
-    cancel: vi.fn(),
+    cancelByUser: vi.fn(),
   };
   const stores = { setPlace: vi.fn(() => Promise.resolve({ written: true })) };
   return {
@@ -35,7 +35,7 @@ describe("nearApi", () => {
     await api.setPlace({ radius: 10 });
     expect(searcher.geocode).toHaveBeenCalledWith("50667 Köln");
     expect(searcher.search).toHaveBeenCalledTimes(1);
-    expect(searcher.cancel).toHaveBeenCalledTimes(1);
+    expect(searcher.cancelByUser).toHaveBeenCalledTimes(1);
     expect(stores.setPlace).toHaveBeenCalledWith({ radius: 10 });
   });
   it("keeps per chain with a note whether it is ticked, on this device, both a tick and an untick", () => {

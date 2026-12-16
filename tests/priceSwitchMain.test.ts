@@ -61,7 +61,7 @@ describe("the plugin's switch", () => {
     const plugin = new BetterCookingPlugin(app as never, { version: "1.3.0" } as never);
     expect(await plugin.priceFetch.largeSize("lidl")).toEqual({ kind: "none" });
     expect((await plugin.radius.geocode("50667 Köln")).status).toBe("failed");
-    const stop = [vi.spyOn(plugin.priceFetch, "cancel"), vi.spyOn(plugin.near, "cancel")];
+    const stop = [vi.spyOn(plugin.priceFetch, "cancel"), vi.spyOn(plugin.radius, "cancel")];
     vi.spyOn(plugin.lists, "pinBeside").mockImplementation((c) => c);
     vi.spyOn(plugin.settingsSync, "write").mockResolvedValue(undefined);
     vi.spyOn(plugin.settingsViews, "refresh").mockImplementation(() => undefined);

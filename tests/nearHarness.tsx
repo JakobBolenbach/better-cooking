@@ -51,6 +51,8 @@ export const st: {
   searchAnswer: RadiusResult | undefined;
   /** The plan page's hint asked to start at the place field. */
   startAtField: boolean;
+  /** The plan's "Fix it" asked for the row of this chain ("": the list of stops, #660). */
+  startAtChain: string | null;
   /** When set, a search waits for it (the search is "on" meanwhile). */
   searchGate: Promise<void> | undefined;
   /** The ticks of REWE and EDEKA this device remembers (#645, #661). */
@@ -66,6 +68,7 @@ export const st: {
   editAnswer: undefined,
   searchAnswer: undefined,
   startAtField: false,
+  startAtChain: null,
   searchGate: undefined,
   own: {},
   catalogs: undefined,
@@ -158,8 +161,11 @@ export const edits: StoresEdit[] = [];
 function Page() {
   const [t, setT] = useState(st.text);
   const ui = useStoresUi();
+  /** The page is shown; Back leaves it (the state of the page, `ui`, stays), the button "reopen" comes back. */
+  const [shown, setShown] = useState(true);
   useEffect(() => {
     if (st.startAtField) ui.setNearFocus(true);
+    if (st.startAtChain !== null) ui.setStopFocus(st.startAtChain);
   }, []);
   // The fake plugin changes `text` outside of Preact: the page reads it again after every call, as the view does after a vault change.
   const again = () => setT(st.text);
@@ -178,6 +184,18 @@ function Page() {
       return r;
     },
   };
+  if (!shown)
+    return h(
+      "button",
+      {
+        "data-reopen": "",
+        onClick: () => {
+          setT(st.text);
+          setShown(true);
+        },
+      },
+      "reopen",
+    );
   return h(StoresPage, {
     text: t,
     ui,
@@ -195,7 +213,7 @@ function Page() {
       return Promise.resolve(r.reason);
     },
     onOpenNote: () => undefined,
-    onBack: () => undefined,
+    onBack: () => setShown(false),
   });
 }
 export const mount = (t: string) => {
@@ -231,6 +249,7 @@ afterEach(() => {
   st.editAnswer = undefined;
   st.searchAnswer = undefined;
   st.startAtField = false;
+  st.startAtChain = null;
   st.searchGate = undefined;
   st.own = {};
   st.catalogs = undefined;

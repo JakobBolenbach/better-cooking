@@ -19,6 +19,7 @@ export const routeEn: Record<keyof typeof routeDe, string> = {
   shopPlanSearchFailed:
     '{stores}: search failed, not planned here. Search again under "Stores & prices" or add a branch.',
   shopRouteOffMark: "Not on the route",
+  shopRouteOffFix: "Fix it in Stores & prices",
   shopPlanBuyAtN: "{n}. Buy at {store}",
   shopRouteMapOpen: "Close map",
   shopRouteMapHint: "Tapping a store jumps to its list. The route follows the order of the plan (straight lines).",
