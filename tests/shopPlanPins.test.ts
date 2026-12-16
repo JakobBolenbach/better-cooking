@@ -203,6 +203,27 @@ describe("from the Stores note to the view", () => {
   });
 });
 
+describe("a pinned item without a price counts as the planner counts it", () => {
+  it("keeps its substitute product in the view, so the breakdown does not call it an item without a price", () => {
+    const baker: ShopStore = { id: "baker", name: "Baker", km: 1 };
+    const market: ShopStore = { id: "market", name: "Market", km: 2 };
+    const items = [item("brot", "Baker"), item("milch")];
+    const prices: PriceRow[] = [
+      { item: "brot", store: "market", price: 1.2, substitute: true },
+      price("milch", "market", 1),
+    ];
+    const input = { items, stores: [baker, market], prices, choices: [], fetched: {} } as never;
+    const req = { today: TODAY, mode: "atMost" as const, chosen: [], settings: { minSaving: 0 } };
+    const view = planView(planShopping(items, [baker, market], prices, req), input, req)!;
+    const bread = view.missing.find((m) => m.name === "brot")!;
+    expect(bread.substitute).toEqual({ store: "Market", price: 1.2 });
+    expect(bread.why).toEqual({ kind: "pinned", store: "Baker" });
+    expect(missingTextOf(bread)).toBe("brot: no price at Baker, chosen by you");
+    // counted like any item with a substitute price: not left out of the total
+    expect(view.missingLeftOut).toBe(0);
+  });
+});
+
 describe("the sentence of the page knows the pins", () => {
   const baker: ShopStore = { id: "baker", name: "Baker", km: 1 };
   const farm: ShopStore = { id: "farm", name: "Farm shop", km: 2 };
@@ -268,7 +289,8 @@ describe("the sentence of the page knows the pins", () => {
     expect(result.best?.stores.map((s) => s.name).sort()).toEqual(["Baker", "Farm shop"]);
     const view = planView(result, input, req)!;
     const bread = view.missing.find((m) => m.name === "brot")!;
-    expect(bread.elsewhere).toBeUndefined();
+    // the data stays as the planner counts it (the breakdown and the sources read it); the words say "chosen by you"
+    expect(bread.elsewhere).toBeDefined();
     expect(bread.why).toEqual({ kind: "pinned", store: "Baker" });
     // the pinned text wins over "cheapest elsewhere", also where another store outside the plan has a price
     expect(missingTextOf(bread)).toBe("brot: no price at Baker, chosen by you");

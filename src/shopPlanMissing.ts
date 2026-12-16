@@ -107,20 +107,20 @@ export function missingViews(
     .filter((m) => !priced.has(m.index))
     .map((m) => {
       const it = input.items[m.index] ?? { key: m.key, name: m.key };
-      // An item the user pinned to a store of the plan is bought there, without a price: it says so, and no other store (of the plan or not) is named as the place to buy it (#659).
+      // An item the user pinned to a store of the plan is bought there, without a price: its words say so (#659).
       const home = it.pin ? plan.stores.find((st) => pinMatches(it.pin as string, st)) : undefined;
       const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
       return {
         name: it.name,
         index: m.index,
         ...(m.counted?.middle ? { usual: m.counted.price } : {}),
+        // The data stays as the planner counts it (the breakdown and the summary of sources read it); only the words differ: "chosen by you" comes first (`missingText`).
+        ...(elsewhere ? { elsewhere } : m.substitute ? { substitute: m.substitute } : {}),
         ...(home
           ? { why: { kind: "pinned" as const, store: home.name } }
-          : elsewhere
-            ? { elsewhere }
-            : m.substitute
-              ? { substitute: m.substitute }
-              : { why: whyMissing(it, input, today, s) }),
+          : elsewhere || m.substitute
+            ? {}
+            : { why: whyMissing(it, input, today, s) }),
       };
     });
 }

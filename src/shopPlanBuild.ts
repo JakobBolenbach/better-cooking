@@ -237,6 +237,7 @@ function storesOf(ctx: Context, subset: number[], lines: PlanLine[][], tour: Tou
       items: lines[pos],
       sum: cents(smooth(lines[pos].reduce((t, l) => t + l.price, 0))),
       nothingToBuy: lines[pos].length === 0 && !ctx.required.has(si),
+      ...(ctx.pinOnly.has(si) ? { pinOnly: true as const } : {}),
     };
   });
 }

@@ -199,7 +199,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
       ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
-      ...(req.mode === "chosen" && !(req.chosen ?? []).includes(st.id) ? { pinOnly: true as const } : {}),
+      ...(st.pinOnly ? { pinOnly: true as const } : {}),
     })),
     route,
     offRoute: result.offRoute,

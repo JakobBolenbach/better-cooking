@@ -616,26 +616,25 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     expect((activeDocument.activeElement as HTMLElement).closest("li")?.getAttribute("data-item")).toBe(item);
   });
 
-  it("moves the focus only where closing the sheet leaves it: not out of a field the user is typing in", () => {
+  it("moves the focus only where closing the sheet left it: not out of another row or a field", () => {
     const field = document.createElement("input");
     const root = document.createElement("div");
     root.className = "rz-app";
-    const row = document.createElement("li");
-    row.className = "rz-ek-zeile";
-    const other = document.createElement("button");
-    document.body.append(field, root, row, other);
-    for (const [el, ok] of [
-      [document.body, true],
-      [root, true],
-      [row, true],
-      [field, false],
-      [other, false],
-    ] as const) {
+    const opener = document.createElement("button");
+    const otherRow = document.createElement("button");
+    document.body.append(field, root, opener, otherRow);
+    const focused = (el: HTMLElement) => {
       el.tabIndex = -1;
       el.focus();
-      expect(mayMove(document)).toBe(el === document.body ? true : ok);
-    }
-    for (const el of [field, root, row, other]) el.remove();
+      return mayMove(document, opener);
+    };
+    expect(focused(root)).toBe(true);
+    expect(focused(opener)).toBe(true);
+    expect(focused(field)).toBe(false);
+    expect(focused(otherRow)).toBe(false);
+    otherRow.blur();
+    expect(mayMove(document, opener)).toBe(true);
+    for (const el of [field, root, opener, otherRow]) el.remove();
   });
 
   it("folds the other used stores under 'More stores' when there are many, and opens it for a choice inside", async () => {

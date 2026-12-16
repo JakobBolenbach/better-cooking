@@ -58,7 +58,7 @@ export function ShoppingPage(p: {
     filter,
     ui: p.ui,
   });
-  const remember = useMovedFocus(plan?.view);
+  const remember = useMovedFocus(plan?.view, !!sheet);
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
   const root = useRef<HTMLDivElement>(null);

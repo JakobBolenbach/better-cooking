@@ -167,6 +167,8 @@ export interface PlanStore {
   sum: number;
   /** Mode "chosen" only: nothing to buy here; the store costs nothing. */
   nothingToBuy: boolean;
+  /** Mode "Only these stores": the user did not tick this store, it is visited only for items he pinned to it (#659). */
+  pinOnly?: true;
 }
 /** The tour of a plan (tour mode): the stores that are on the route in visiting order with the straight-line leg that leads to each, and the one back home. */
 export interface PlanRoute {

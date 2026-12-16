@@ -1,4 +1,4 @@
-// "Buy at" in the price sheet (#659): the stores of the plan first, then the other used stores of the Stores note, and "As the plan" for the way back; one choice, so a radio group.
+// "Buy at" in the price sheet (#659): the stores of the plan first, then the other used stores of the Stores note, and "As the plan" for the way back; one pressed button in one group.
 // A tap writes the choice (the pin of the item to the store, src/itemStorePins.ts) and closes the sheet; the plan is worked out again with it and the focus goes to the item's row
 // in its new store (or the heading of that store), not to the root of the app. Part of the UI (Preact); the lists are made by `buyAtOf` from the plan view.
 import { useEffect, useRef } from "preact/hooks";
@@ -33,16 +33,23 @@ export const movedFocus =
     return row?.querySelector<HTMLElement>(".rz-ek-text") ?? head;
   };
 
-/** May the focus be moved? Only while it is where closing the sheet leaves it: nowhere (body), on the root of the app, or on the opener, a button of the lists (which is gone when the plan is drawn again). */
-export const mayMove = (doc: Document): boolean => {
+/** May the focus be moved? Only while it is where closing the sheet left it: nowhere (body), on the root of the app, or on `settled`, what had the focus when the sheet was gone (the opener); never out of another row or a field. */
+export const mayMove = (doc: Document, settled?: Element | null): boolean => {
   const a = doc.activeElement;
-  return !a || a === doc.body || a.matches(".rz-app") || !!a.closest(".rz-ek-zeile, .rz-sp-reihe-zeile, .rz-sp-laden");
+  return !a || a === doc.body || a.matches(".rz-app") || a === settled;
 };
 
-/** Focuses what `find` names as soon as the plan is drawn again (`trigger` changes); gives up when nothing changes within a few seconds (a write that did nothing). */
-export function useMovedFocus(trigger: unknown): (find: FindFocus) => void {
+/**
+ * Focuses what `find` names as soon as the plan is drawn again (`trigger` changes); gives up when nothing changes within a few seconds (a write that did nothing). `sheetOpen` says
+ * whether the price sheet is shown: when it closes the element with the focus is remembered, and only a focus still there (or nowhere) is moved.
+ */
+export function useMovedFocus(trigger: unknown, sheetOpen: boolean): (find: FindFocus) => void {
   const want = useRef<FindFocus | null>(null);
+  const settled = useRef<Element | null>(null);
   const timer = useRef<number>();
+  useEffect(() => {
+    if (!sheetOpen) settled.current = (typeof activeDocument === "undefined" ? document : activeDocument).activeElement;
+  }, [sheetOpen]);
   useEffect(() => {
     const find = want.current;
     if (!find) return;
@@ -50,7 +57,7 @@ export function useMovedFocus(trigger: unknown): (find: FindFocus) => void {
     const el = find(doc);
     if (!el) return;
     want.current = null;
-    if (mayMove(doc)) el.focus();
+    if (mayMove(doc, settled.current)) el.focus();
   }, [trigger]);
   return (find) => {
     want.current = find;
@@ -108,7 +115,7 @@ export function BuyAtChoice({ buy }: { buy: BuyAt }) {
       <span class="rz-sp-name" id="rz-kaufen-titel">
         {tr("shopBuyAt")}
       </span>
-      <span class="rz-sp-wahlzeile" role="group" aria-labelledby="rz-kaufen-titel">
+      <div class="rz-sp-wahlzeile" role="group" aria-labelledby="rz-kaufen-titel">
         {buy.stops.map(store)}
         {!fold && buy.others.map(store)}
         <Choice label={tr("shopBuyAsPlan")} on={buy.current === undefined} pick={() => buy.pick(undefined)} />
@@ -119,10 +126,10 @@ export function BuyAtChoice({ buy }: { buy: BuyAt }) {
             openLabel={tr("shopBuyMore")}
             startOpen={buy.current !== undefined && buy.others.includes(buy.current)}
           >
-            <span class="rz-sp-wahlzeile">{buy.others.map(store)}</span>
+            <div class="rz-sp-wahlzeile">{buy.others.map(store)}</div>
           </Disclosure>
         )}
-      </span>
+      </div>
     </div>
   );
 }

@@ -133,7 +133,7 @@ export function ShopPlanPage(p: {
     reference,
   });
   const { rejected, undo, choose, pin } = useChoice(p.onEdit);
-  const remember = useMovedFocus(view);
+  const remember = useMovedFocus(view, !!p.sheet);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
   const sources = useSourcesNote({ ...p, today, visited }, reference, input, view?.sources, empty);

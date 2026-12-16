@@ -216,7 +216,7 @@ describe("the variants one level deeper", () => {
     expect(d.open).toBe(false);
     expect(d.querySelector("summary")?.textContent).toBe("Other options");
     expect(d.querySelectorAll(".rz-sp-variante")).toHaveLength(2);
-    expect(d.querySelector("[role=group]")).not.toBeNull();
+    expect(d.querySelector("[role=radiogroup]")).not.toBeNull();
     expect(g.root.querySelectorAll(".rz-sp-variante")).toHaveLength(2);
   });
 
