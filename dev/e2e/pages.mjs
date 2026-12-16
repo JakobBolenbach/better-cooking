@@ -270,7 +270,7 @@ async function openChoiceSheet({ page, view }) {
     await rows.nth(i).scrollIntoViewIfNeeded();
     await rows.nth(i).click();
     await sheet.waitFor({ timeout: 5000 });
-    if ((await sheet.locator(".rz-sp-text:not(.rz-preis-kaufen) .rz-sp-wahlzeile button").count()) > 0) return;
+    if ((await sheet.locator(".rz-sp-wahlzeile button:not(.rz-kaufen-wahl)").count()) > 0) return;
     await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
   }
@@ -283,7 +283,7 @@ async function rejectFirstProduct({ page, shot, view }) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   await openChoiceSheet({ page, view });
-  await page.locator(".rz-preis-blatt .rz-sp-text:not(.rz-preis-kaufen) .rz-sp-wahlzeile button").first().click();
+  await page.locator(".rz-preis-blatt .rz-sp-wahlzeile button:not(.rz-kaufen-wahl)").first().click();
   await page.locator(`${view} .rz-plan-rueckgaengig`).waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("shopping-plan-rejected");

@@ -11,10 +11,8 @@ export const listPlanDe = {
   listPriceDetailsChoose: "Preis von {item}: {price}. Details anzeigen und Produkt wählen",
   listAsOf: "Stand {date}",
   listSheetTitle: "Preis bei {store}",
-  listSheetNoPrice: "{item}",
-  listSheetNoPriceText: "Für diesen Artikel ist kein Preis bekannt.",
+  listSheetNoPriceText: "Kein Preis in diesem Plan.",
+  listSheetNoPriceAnywhere: "Für diesen Artikel ist kein Preis bekannt.",
+  listBuyAtHint: "Laden wählen",
   listBuyAtRow: "Laden für {item} wählen",
-  shopBuyAt: "Kaufen bei",
-  shopBuyAsPlan: "Wie der Plan",
-  shopPlanPinnedOnly: "Nur Artikel ohne Preis, die du hier kaufen willst.",
 };

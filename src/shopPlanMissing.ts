@@ -12,6 +12,7 @@ import { dueItems, wantedOf } from "./fetchPlan";
 import type { PlanSources } from "./shopPlanSources";
 import { FETCHED_REFERENCE_ID, REFERENCE_CHAINS } from "./shopReference";
 import type { ShopHint, ShopItem, ShopPlan } from "./shopPlan";
+import { pinMatches } from "./shopPlanPins";
 import {
   isSubstitutePrice,
   priceUsable,
@@ -27,6 +28,8 @@ export type MissingWhy =
   | { kind: "none" }
   | { kind: "expired" }
   | { kind: "appOnly" }
+  /** The user chose this store for the item (#659) and it has no price there: no other store of the plan is named as a place to buy it. */
+  | { kind: "pinned"; store: string }
   | { kind: "unit"; have: string[]; need: string; needText: string };
 export interface MissingView {
   name: string;
@@ -104,16 +107,21 @@ export function missingViews(
     .filter((m) => !priced.has(m.index))
     .map((m) => {
       const it = input.items[m.index] ?? { key: m.key, name: m.key };
-      const elsewhere = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
+      // An item the user pinned to a store of the plan is bought there: another store of the plan is no place "elsewhere" for it (#659).
+      const home = it.pin ? plan.stores.find((st) => pinMatches(it.pin as string, st)) : undefined;
+      const inPlan = (store: string | undefined) => !!home && plan.stores.some((st) => st.name === store);
+      const found = m.store !== undefined && m.price !== undefined ? { store: m.store, price: m.price } : undefined;
+      const elsewhere = found && !inPlan(found.store) ? found : undefined;
+      const substitute = m.substitute && !inPlan(m.substitute.store) ? m.substitute : undefined;
       return {
         name: it.name,
         index: m.index,
         ...(m.counted?.middle ? { usual: m.counted.price } : {}),
         ...(elsewhere
           ? { elsewhere }
-          : m.substitute
-            ? { substitute: m.substitute }
-            : { why: whyMissing(it, input, today, s) }),
+          : substitute
+            ? { substitute }
+            : { why: home ? { kind: "pinned" as const, store: home.name } : whyMissing(it, input, today, s) }),
       };
     });
 }

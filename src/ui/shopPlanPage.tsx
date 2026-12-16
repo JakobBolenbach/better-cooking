@@ -22,7 +22,7 @@ import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
 import { PriceSheet } from "./priceSheet";
-import { buyAtOf } from "./buyAt";
+import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
 import { useSheetLine } from "./useSheetLine";
 import { useOtherPrimary } from "./useOtherPrimary";
@@ -133,6 +133,7 @@ export function ShopPlanPage(p: {
     reference,
   });
   const { rejected, undo, choose, pin } = useChoice(p.onEdit);
+  const remember = useMovedFocus(view);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
   const sources = useSourcesNote({ ...p, today, visited }, reference, input, view?.sources, empty);
@@ -222,8 +223,9 @@ export function ShopPlanPage(p: {
               store={sheet.store}
               line={sheet.line}
               name={view?.itemNames[sheet.item]}
+              note={view ? noPriceNote(view, sheet.item) : undefined}
               onChoice={choose}
-              buy={view ? buyAtOf(view, sheet.item, pin) : undefined}
+              buy={view ? buyAtOf(view, sheet.item, pin, remember) : undefined}
               onClose={() => p.onSheet?.(null)}
             />
           )}

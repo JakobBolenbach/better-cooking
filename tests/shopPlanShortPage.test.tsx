@@ -493,13 +493,23 @@ describe("the store of an item chosen by hand (#659)", () => {
     const onEdit = vi.fn(async () => true);
     mount({ stores: WITH_LIDL + PIN("Lidl"), shopMax: 1, onEdit });
     await click(q(".rz-sp-fehlt button"));
+    // the visible words of the line stay its name; the hint to choose a store is a description, not a new name
+    const line = [...g.root.querySelectorAll<HTMLElement>(".rz-sp-fehlt button")].find((b) =>
+      /Mehl/.test(b.textContent ?? ""),
+    )!;
+    expect(line.hasAttribute("aria-label")).toBe(false);
+    expect(g.root.querySelector(`#${line.getAttribute("aria-describedby")}`)?.textContent).toBe("Choose the store");
+    expect(line.textContent).toContain("Mehl");
     await click(
       [...g.root.querySelectorAll<HTMLElement>(".rz-sp-fehlt button")].find((b) => /Mehl/.test(b.textContent ?? "")),
     );
     const sheet = q(".rz-fenster")!;
     expect(sheet.textContent).toContain("Mehl");
-    const pressed = [...sheet.querySelectorAll("[role=group] button")].filter(
-      (b) => b.getAttribute("aria-pressed") === "true",
+    // Penny and Kaufland price flour: the sheet does not claim that no price is known
+    expect(sheet.textContent).toContain("No price in this plan.");
+    expect(sheet.textContent).not.toContain("No price is known");
+    const pressed = [...sheet.querySelectorAll("[role=radiogroup] button")].filter(
+      (b) => b.getAttribute("aria-checked") === "true",
     );
     expect(pressed.map((b) => b.textContent)).toEqual(["Lidl"]);
     await click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "As the plan"));
@@ -510,7 +520,7 @@ describe("the store of an item chosen by hand (#659)", () => {
   it("is in the sheet of a priced line on the page, with the other stores after the stops", async () => {
     mount({ stores: WITH_LIDL, shopMax: 1 });
     await click(q("[data-sp-row]"));
-    const names = [...q(".rz-fenster [role=group]")!.querySelectorAll("button")].map((b) => b.textContent);
+    const names = [...q(".rz-fenster [role=radiogroup]")!.querySelectorAll("button")].map((b) => b.textContent);
     expect(names[0]).toBe("Penny");
     expect(names.slice(-1)).toEqual(["As the plan"]);
     expect(names).toContain("Lidl");

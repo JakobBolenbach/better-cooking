@@ -13,6 +13,7 @@ import { cleanStoreName } from "./shopping";
 import { editLines, insertBlock, type EditResult } from "./noteEdit";
 import { CHOICE_HEADING, isRow, joinRow, splitRow } from "./storesCells";
 import { storeId } from "./storesNote";
+import { keyerOf } from "./chainKeys";
 import { PIN_WORDS, addTable, locate, newTable, readPinRow, rowCells, width } from "./productChoices";
 
 /** One pinned item: the item as written and the store's name. */
@@ -28,7 +29,15 @@ export type PinEdit =
   | ({ kind: "remove" } & ItemPin);
 
 const sameItem = (a: string, b: string): boolean => ingredientKey(a) === ingredientKey(b);
-const sameStore = (a: string, b: string): boolean => storeId(cleanStoreName(a)) === storeId(cleanStoreName(b));
+/**
+ * Do two store cells name the same store? A branch name, a stop name or a chain's name of the note's own table name the same chain, as the planner reads them (`keyerOf`): the page
+ * writes the name of the plan's store, a hand-written row may say "Aldi" for a store the plan calls "Aldi Nord".
+ */
+function sameStoreIn(lines: string[]): (a: string, b: string) => boolean {
+  const keyer = keyerOf(lines.join("\n"));
+  const id = (name: string): string => storeId(cleanStoreName(keyer.refOf(name)?.name ?? name));
+  return (a, b) => id(a) === id(b);
+}
 
 /** The pins of a Stores note: one per item (the later row wins when a sync merge or a hand edit left two), in the order of the table. */
 export function parseItemPins(text: string): ItemPin[] {
@@ -73,7 +82,8 @@ function setPin(lines: string[], e: ItemPin, lang: NoteLang): void {
   const old = pinRows(lines, pin.item);
   const [last] = old;
   // The same store, once: nothing to write.
-  if (old.length === 1 && sameStore(readPinRow(splitRow(lines[last]), table.cols)?.store ?? "", pin.store)) return;
+  if (old.length === 1 && sameStoreIn(lines)(readPinRow(splitRow(lines[last]), table.cols)?.store ?? "", pin.store))
+    return;
   for (const i of old) lines.splice(i, 1);
   const at = locate(lines).table?.last ?? table.last;
   lines.splice(at + 1, 0, joinRow(width(lines, table, cells)));
@@ -82,9 +92,10 @@ function setPin(lines: string[], e: ItemPin, lang: NoteLang): void {
 function removePin(lines: string[], e: ItemPin): void {
   const { table } = locate(lines);
   if (!table) return;
+  const same = sameStoreIn(lines);
   for (const i of pinRows(lines, e.item)) {
     const pin = readPinRow(splitRow(lines[i]), table.cols);
-    if (pin && sameStore(pin.store, e.store)) lines.splice(i, 1);
+    if (pin && same(pin.store, e.store)) lines.splice(i, 1);
   }
 }
 

@@ -13,6 +13,7 @@ export const planShortDe = {
   shopOptionsStores: "Läden wählen",
   shopBreakdownTotal: "Plan gesamt {sum}",
   shopAdviceChosen: "Du kaufst nur bei {stores} ein.",
+  shopAdvicePinned: "Du hast Artikel bei {stores} gewählt.",
   shopAdviceEnoughOne: "1 Laden reicht",
   shopAdviceEnoughMany: "{n} Läden reichen",
   shopAdviceEnoughNone: "{head}: Mehr Läden sparen nichts.",

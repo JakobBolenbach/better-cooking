@@ -295,11 +295,16 @@ export function width(lines: Lines, t: Table, cells: string[]): string[] {
   return out;
 }
 
-function removeChoices(lines: Lines, match: (c: ProductChoice) => boolean) {
+/** Removes the rows of the table that `read` reads and `match` takes. */
+function removeChoices<R>(
+  lines: Lines,
+  read: (cells: string[], cols: Table["cols"]) => R | undefined,
+  match: (row: R) => boolean,
+) {
   const { table } = locate(lines);
   if (!table) return;
   for (let i = table.last; i >= table.first; i--) {
-    const row = readRow(splitRow(lines[i]), table.cols);
+    const row = read(splitRow(lines[i]), table.cols);
     if (row && match(row)) lines.splice(i, 1);
   }
 }
@@ -317,13 +322,12 @@ export function renameStoreChoices(lines: Lines, fromId: string, to: string): vo
 
 /** Removes the rows of store `id` (the Stores page removed the store), so no orphan rows stay behind. */
 export function removeStoreChoices(lines: Lines, id: string): void {
-  const { table } = locate(lines);
-  if (!table) return;
-  for (let i = table.last; i >= table.first; i--) {
-    const cells = splitRow(lines[i]);
-    const row = readRow(cells, table.cols) ?? readPinRow(cells, table.cols);
-    if (row && storeId(cleanStoreName(row.store)) === id) lines.splice(i, 1);
-  }
+  // A product choice or a pin of an item to the store (src/itemStorePins.ts).
+  removeChoices(
+    lines,
+    (cells, cols) => readRow(cells, cols) ?? readPinRow(cells, cols),
+    (c) => storeId(cleanStoreName(c.store)) === id,
+  );
 }
 
 /** One change on the lines of the Stores note; `own` is the language the note shows (see `editLines`). */
@@ -331,8 +335,8 @@ export function changeChoiceLines(lines: Lines, edit: ChoiceEdit, own: NoteLang)
   if (edit.kind === "set") setChoice(lines, edit, own);
   else if (edit.kind === "remove") {
     const id = choiceId(edit);
-    removeChoices(lines, (c) => choiceId(c) === id);
-  } else removeChoices(lines, (c) => isAi(c.choice));
+    removeChoices(lines, readRow, (c) => choiceId(c) === id);
+  } else removeChoices(lines, readRow, (c) => isAi(c.choice));
 }
 
 /**

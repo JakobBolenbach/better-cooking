@@ -14,6 +14,8 @@ export function PriceSheet(p: {
   line?: LineView;
   /** The item's name, for a sheet without a line. */
   name?: string;
+  /** What a sheet without a line says about the price (no price in this plan, or none anywhere). */
+  note?: string;
   /** Unset where nothing can be written: only the details are shown. */
   onChoice?: OnChoice;
   buy?: BuyAt;
@@ -21,11 +23,15 @@ export function PriceSheet(p: {
 }) {
   const choose: OnChoice | undefined = p.onChoice && ((c, what) => (p.onChoice?.(c, what), p.onClose()));
   const buy: BuyAt | undefined = p.buy && { ...p.buy, pick: (s) => (p.buy?.pick(s), p.onClose()) };
-  const title = p.line ? tr("listSheetTitle", { store: p.store }) : tr("listSheetNoPrice", { item: p.name ?? "" });
+  const title = p.line ? tr("listSheetTitle", { store: p.store }) : (p.name ?? "");
   return (
     <Modal title={title} id="rz-preis-titel" onCloseView={p.onClose}>
       <div class="rz-preis-blatt">
-        {p.line ? <LineBody l={p.line} onChoice={choose} /> : <p class="rz-leise">{tr("listSheetNoPriceText")}</p>}
+        {p.line ? (
+          <LineBody l={p.line} onChoice={choose} />
+        ) : (
+          <p class="rz-leise">{p.note ?? tr("listSheetNoPriceText")}</p>
+        )}
         {buy && <BuyAtChoice buy={buy} />}
       </div>
     </Modal>

@@ -13,7 +13,7 @@ import { useShoppingEdits } from "./useShoppingEdits";
 import { language, tr } from "../i18n";
 import { PlanLine } from "./shoppingByStore";
 import { PriceSheet } from "./priceSheet";
-import { buyAtOf } from "./buyAt";
+import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import { RejectedBar } from "./rejectedBar";
 import type { ListPlanKit } from "./useListPlan";
 import { useStorePlan } from "./useStorePlan";
@@ -58,6 +58,7 @@ export function ShoppingPage(p: {
     filter,
     ui: p.ui,
   });
+  const remember = useMovedFocus(plan?.view);
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -145,8 +146,9 @@ export function ShoppingPage(p: {
           store={sheet.store}
           line={sheet.line}
           name={plan?.view.itemNames[sheet.item]}
+          note={plan ? noPriceNote(plan.view, sheet.item) : undefined}
           onChoice={choose}
-          buy={plan ? buyAtOf(plan.view, sheet.item, pin) : undefined}
+          buy={plan ? buyAtOf(plan.view, sheet.item, pin, remember) : undefined}
           onClose={() => p.ui.setSheet(null)}
         />
       )}

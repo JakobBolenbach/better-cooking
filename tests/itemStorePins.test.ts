@@ -110,3 +110,21 @@ describe("a pin row next to the product choices", () => {
     expect(parseItemPins(gone)).toEqual([]);
   });
 });
+
+describe("a store written as a branch or stop name (#659)", () => {
+  const BRANCHES =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi Markt | | | | yes |\n";
+  const hand = `${BRANCHES}\n## Product choices\n\n${TABLE}| Milk | Aldi Markt |  | buy here |\n`;
+  it("'As the plan' removes a row whose store cell is the branch name, though the page names the chain", () => {
+    expect(parseItemPins(hand)).toEqual([{ item: "Milk", store: "Aldi Markt" }]);
+    const out = editItemPin(hand, { kind: "remove", item: "Milk", store: "Aldi Nord" }, "en");
+    expect(out.reason).toBe("written");
+    expect(parseItemPins(out.text)).toEqual([]);
+  });
+  it("still names the store the page saw: another store does not remove it", () => {
+    expect(editItemPin(hand, { kind: "remove", item: "Milk", store: "Lidl" }, "en").reason).toBe("noop");
+  });
+  it("choosing the chain again writes nothing, the branch name being the same store", () => {
+    expect(editItemPin(hand, { kind: "set", item: "Milk", store: "Aldi Nord" }, "en").reason).toBe("noop");
+  });
+});

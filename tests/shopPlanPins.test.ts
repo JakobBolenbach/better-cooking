@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { planShopping } from "../src/shopPlan";
 import { pinIndexes, pinMatches, pinsOf, otherStoresOf } from "../src/shopPlanPins";
+import { adviceText, planAdvice } from "../src/shopPlanAdvice";
+import { setLanguage } from "../src/i18n";
 import { variantList } from "../src/shopVariants";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
@@ -118,10 +120,10 @@ describe("a pinned item", () => {
     expect(r.best?.missing.map((m) => m.key)).not.toContain("milch");
   });
 
-  it("is ignored in the mode with chosen stores when its store is not one of them", () => {
+  it("wins in the mode with chosen stores: its store is visited though it is not ticked, and the view names the pin", () => {
     const r = planShopping([item("milch", "Markt B"), item("brot")], [A, B, C], rows, chosen(["a"]));
-    expect(r.best?.stores.map((s) => s.name)).toEqual(["Markt A"]);
-    expect(at(r, "milch")).toBe("Markt A");
+    expect(r.best?.stores.map((s) => s.name).sort()).toEqual(["Markt A", "Markt B"]);
+    expect(at(r, "milch")).toBe("Markt B");
   });
 
   it("is bought at its store in the mode with chosen stores, which then is visited", () => {
@@ -171,6 +173,16 @@ describe("from the Stores note to the view", () => {
     expect(view.pins).toEqual({ 0: "Aldi" });
   });
 
+  it("shows the pin in the mode 'Only these stores' too: the pinned store is visited though it is not ticked", () => {
+    const input = planInput("- [ ] 1 l Milch\n", NOTE);
+    const chosenReq = { ...req, mode: "chosen" as const, chosen: ["lidl"] };
+    const view = planView(runPlan(input, chosenReq), input, chosenReq)!;
+    expect(view.pins).toEqual({ 0: "Aldi" });
+    expect(view.stores.map((s) => s.name).sort()).toEqual(["Aldi", "Lidl"]);
+    // every pin of the view is a store of the plan: the sheet never shows a choice the plan ignores
+    for (const store of Object.values(view.pins)) expect(view.stores.map((s) => s.name)).toContain(store);
+  });
+
   it("changes nothing in the items without a pin, and tells the other used stores for the sheet", () => {
     const input = planInput("- [ ] 1 l Milch\n", NOTE.replace(/\| Milch \| aldi .*\n/, ""));
     expect(input.items[0].pin).toBeUndefined();
@@ -178,5 +190,37 @@ describe("from the Stores note to the view", () => {
     expect(view.pins).toEqual({});
     const visited = view.stores.map((s) => s.name);
     expect([...visited, ...view.otherStores].sort()).toEqual(["Aldi", "Lidl"]);
+  });
+});
+
+describe("the sentence of the page knows the pins", () => {
+  const baker: ShopStore = { id: "baker", name: "Baker", km: 1 };
+  const farm: ShopStore = { id: "farm", name: "Farm shop", km: 2 };
+  it("names the stores the user chose items at, where no sentence about how many stores suffice is true (maximum 1, two stores pinned)", () => {
+    const items = [item("milch", "Markt B"), item("brot", "Markt C")];
+    const prices = [price("milch", "b", 1), price("brot", "c", 1)];
+    const input = { items, stores: [A, B, C], prices, choices: [], fetched: {} } as never;
+    const req = { today: TODAY, mode: "atMost" as const, chosen: [], settings: { maxStores: 1, minSaving: 0 } };
+    const result = planShopping(items, [A, B, C], prices, req);
+    const view = planView(result, input, req)!;
+    setLanguage("en");
+    expect(adviceText(planAdvice(view, "atMost")!)).toBe("You chose items at Markt B and Markt C.");
+    setLanguage("de");
+    expect(adviceText(planAdvice(view, "atMost")!)).toBe("Du hast Artikel bei Markt B und Markt C gewählt.");
+    setLanguage("en");
+  });
+
+  it("does not name another store of the plan as the place 'elsewhere' for a pinned item that has no price at its store", () => {
+    const items = [item("brot", "Baker"), item("milch", "Farm shop")];
+    const prices = [price("brot", "farm", 2), price("milch", "farm", 1)];
+    const input = { items, stores: [baker, farm], prices, choices: [], fetched: {} } as never;
+    const req = { today: TODAY, mode: "atMost" as const, chosen: [], settings: { minSaving: 0 } };
+    const result = planShopping(items, [baker, farm], prices, req);
+    expect(result.best?.stores.map((s) => s.name).sort()).toEqual(["Baker", "Farm shop"]);
+    const view = planView(result, input, req)!;
+    const bread = view.missing.find((m) => m.name === "brot")!;
+    expect(bread.elsewhere).toBeUndefined();
+    expect(bread.why).toEqual({ kind: "pinned", store: "Baker" });
+    expect(view.pins).toEqual({ 0: "Baker", 1: "Farm shop" });
   });
 });

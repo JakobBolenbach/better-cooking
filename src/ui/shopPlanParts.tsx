@@ -235,6 +235,7 @@ function missingText(m: MissingView, fullRange?: boolean): string {
   if (m.why?.kind === "unit") return unitText(m.name, m.why);
   if (m.why?.kind === "expired") return tr("shopPlanMissingExpired", { item: m.name });
   if (m.why?.kind === "appOnly") return tr("shopPlanMissingApp", { item: m.name });
+  if (m.why?.kind === "pinned") return tr("shopPlanMissingPinned", { item: m.name, store: m.why.store });
   return tr("shopPlanMissingNone", { item: m.name });
 }
 
@@ -263,10 +264,13 @@ export function Missing({
               <button
                 type="button"
                 class="rz-sp-reihe"
-                aria-label={tr("listBuyAtRow", { item: m.name })}
+                aria-describedby={`rz-kaufen-hinweis-${m.index}`}
                 onClick={() => onOpen(m.index)}
               >
                 <span class="rz-sp-name">{missingText(m, fullRange)}</span>
+                <span class="rz-sr" id={`rz-kaufen-hinweis-${m.index}`}>
+                  {tr("listBuyAtHint")}
+                </span>
               </button>
             ) : (
               missingText(m, fullRange)

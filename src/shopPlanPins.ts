@@ -1,6 +1,6 @@
 // Items bought at a store chosen by hand (#659, ADR 0012, amended 16.12.2026): which of the candidate stores an item is pinned to. A pin names a store as the Stores note
-// writes it (the chain's or the store's name); it is found among the stores the planner may use, and a pin to a store that is not among them (a store set to "no", a store removed,
-// a store the user left out of "Only these stores") is ignored. Pure, no Obsidian. Tested in tests/shopPlanPins.test.ts.
+// writes it (the chain's or the store's name); it is found among the stores the planner may use, and a pin to a store that is not among them (a store set to "no", a store removed)
+// is ignored. A pinned store is part of every plan, also in "Only these stores" where it is not ticked. Pure, no Obsidian. Tested in tests/shopPlanPins.test.ts.
 
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";

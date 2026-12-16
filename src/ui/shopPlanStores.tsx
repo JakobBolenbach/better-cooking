@@ -49,7 +49,12 @@ function StoreSection({ store, onOpen }: { store: StoreView; onOpen?: OpenLine }
   return (
     <section class="rz-sp-laden">
       <div class="rz-ek-laden-kopf">
-        <h2 class="rz-sp-kopf rz-ek-laden-titel" data-sp-laden={store.n || undefined}>
+        <h2
+          class="rz-sp-kopf rz-ek-laden-titel"
+          data-sp-laden={store.n || undefined}
+          data-store={store.name}
+          tabIndex={-1}
+        >
           {store.n
             ? tr("shopPlanBuyAtN", { n: store.n, store: store.name })
             : tr("shopPlanBuyAt", { store: store.name })}

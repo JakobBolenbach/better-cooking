@@ -81,7 +81,8 @@ function atMostCandidates(all: ShopStore[], counts: number[], sums: number[], ha
 
 /** The detours of a plan (see ShopHint): visited stores used for one or two items that cost less there than the store and its trip. */
 function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
-  const visited = [...new Set(at.filter((pos) => pos >= 0))];
+  // The same stores as the plan visits: those that buy something and those the user pinned an item to (their way is part of the tour).
+  const visited = subset.map((_, pos) => pos).filter((pos) => at.includes(pos) || ctx.required.has(subset[pos]));
   if (visited.length < 2) return [];
   const hints: ShopHint[] = [];
   for (const pos of visited) {
@@ -242,21 +243,21 @@ export function planShopping(
   let picked: number[],
     noPrices: string[] = [],
     leftOut: string[] = [];
+  // A store the user pinned an item to is a candidate whatever its prices, and in "Only these stores" it is visited though it is not ticked: the pin wins (#659).
+  const forced = pinnedStores(pinnedAll);
   if (req.mode === "chosen") {
     const ids = req.chosen ?? [];
-    picked = all.map((_, i) => i).filter((i) => ids.includes(all[i].id));
+    picked = all.map((_, i) => i).filter((i) => ids.includes(all[i].id) || forced.includes(i));
     const unknown = ids.filter((id) => !seen.has(id));
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
   } else {
     ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums, hasPrice));
-    // A store the user pinned an item to is a candidate whatever its prices, and the bound of candidates does not push it out (#659).
-    const forced = pinnedStores(pinnedAll);
+    // The bound of candidates does not push a pinned store out.
     picked = [...new Set([...picked, ...forced])].sort((a, b) => a - b);
     leftOut = leftOut.filter((n) => !forced.some((i) => all[i].name === n));
   }
   const stores = picked.map((i) => all[i]);
-  // The pin of an item to a store that is not among the candidates (not ticked in "Only these stores") is ignored.
-  const pin = pinnedAll.map((i) => (i === undefined || !picked.includes(i) ? undefined : picked.indexOf(i)));
+  const pin = pinnedAll.map((i) => (i === undefined ? undefined : picked.indexOf(i)));
   const required = new Set(pinnedStores(pin));
   const tour =
     req.home && isLatLng(req.home)

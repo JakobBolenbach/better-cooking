@@ -171,3 +171,15 @@ describe("the detour hint is the marginal tour", () => {
     expect(r.hints).toEqual([]);
   });
 });
+
+describe("the detour hint counts the stores the user pinned items to (#659)", () => {
+  it("takes a pinned store without a priced line into the tour, as the plan does", () => {
+    // far (25 km) lies on the way to the pinned store (26 km): the extra way of far is nothing, only its per-store cost is left
+    const stores = [store("a", 2), store("far", 25), store("pin", 26)];
+    const items = [item("x"), item("z"), { ...item("w"), pin: "PIN" }];
+    const prices = [price("x", "a", 1), price("z", "far", 0.5), price("w", "a", 1)];
+    const r = planShopping(items, stores, prices, req({ mode: "chosen", chosen: ["a", "far"] }));
+    expect(r.best?.stores.map((s) => s.id)).toContain("pin");
+    expect(r.hints.find((h) => h.store === "FAR")?.costs).toBeCloseTo(2, 0);
+  });
+});
