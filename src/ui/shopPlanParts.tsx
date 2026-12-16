@@ -215,7 +215,8 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
   return `${tr("shopPlanMissingUnit", { item, have, need })} ${fix}`.trim();
 }
 
-function missingText(m: MissingView, fullRange?: boolean): string {
+export function missingText(m: MissingView, fullRange?: boolean): string {
+  if (m.why?.kind === "pinned") return tr("shopPlanMissingPinned", { item: m.name, store: m.why.store });
   if (m.usual !== undefined && fullRange) return tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) });
   if (m.usual !== undefined && m.elsewhere && Math.abs(m.usual - m.elsewhere.price) > EPS)
     return tr("shopPlanMissingElsewhereUsual", {
@@ -235,7 +236,6 @@ function missingText(m: MissingView, fullRange?: boolean): string {
   if (m.why?.kind === "unit") return unitText(m.name, m.why);
   if (m.why?.kind === "expired") return tr("shopPlanMissingExpired", { item: m.name });
   if (m.why?.kind === "appOnly") return tr("shopPlanMissingApp", { item: m.name });
-  if (m.why?.kind === "pinned") return tr("shopPlanMissingPinned", { item: m.name, store: m.why.store });
   return tr("shopPlanMissingNone", { item: m.name });
 }
 

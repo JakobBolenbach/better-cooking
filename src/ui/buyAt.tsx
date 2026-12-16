@@ -21,18 +21,23 @@ export interface BuyAt {
 /** More used stores than this are folded under "More stores" (a phone has no room for a long row of buttons). */
 const FOLD_OVER = 4;
 
-/** The row of an item in the list by store (its name), else the heading of the store; the plan page has headings only. */
+/** The row of an item (by its place in the plan's items) in the list by store, else the heading of its store; the plan page has headings only. */
 export const movedFocus =
-  (name: string, store: string | undefined): FindFocus =>
+  (item: number, store: string | undefined): FindFocus =>
   (doc) => {
     const head = store
       ? ([...doc.querySelectorAll<HTMLElement>("[data-store]")].find((h) => h.dataset.store === store) ?? null)
       : null;
     const scope = head?.closest("section") ?? doc;
-    const rows = [...scope.querySelectorAll<HTMLElement>(".rz-ek-zeile")];
-    const row = rows.find((li) => li.querySelector(".rz-ek-name")?.textContent === name);
+    const row = scope.querySelector<HTMLElement>(`.rz-ek-zeile[data-item="${item}"]`);
     return row?.querySelector<HTMLElement>(".rz-ek-text") ?? head;
   };
+
+/** May the focus be moved? Only while it is where closing the sheet leaves it: nowhere (body), on the root of the app, or on the opener, a button of the lists (which is gone when the plan is drawn again). */
+export const mayMove = (doc: Document): boolean => {
+  const a = doc.activeElement;
+  return !a || a === doc.body || a.matches(".rz-app") || !!a.closest(".rz-ek-zeile, .rz-sp-reihe-zeile, .rz-sp-laden");
+};
 
 /** Focuses what `find` names as soon as the plan is drawn again (`trigger` changes); gives up when nothing changes within a few seconds (a write that did nothing). */
 export function useMovedFocus(trigger: unknown): (find: FindFocus) => void {
@@ -41,10 +46,11 @@ export function useMovedFocus(trigger: unknown): (find: FindFocus) => void {
   useEffect(() => {
     const find = want.current;
     if (!find) return;
-    const el = find(activeDocument);
+    const doc = activeDocument;
+    const el = find(doc);
     if (!el) return;
     want.current = null;
-    el.focus();
+    if (mayMove(doc)) el.focus();
   }, [trigger]);
   return (find) => {
     want.current = find;
@@ -66,7 +72,8 @@ export function buyAtOf(
   view: PlanView,
   item: number,
   write: ((item: string, store: string | null, was?: string) => void) | undefined,
-  remember?: (find: FindFocus) => void,
+  /** Where the focus goes after the plan is drawn again; unset: nowhere. `rows`: the page has rows of items (the list by store), else it has only headings and "As the plan" has no target. */
+  focus?: { remember: (find: FindFocus) => void; rows: boolean },
 ): BuyAt | undefined {
   const name = view.itemNames[item];
   if (!write || name === undefined) return undefined;
@@ -76,7 +83,7 @@ export function buyAtOf(
     others: [...view.stores.filter((s) => s.nothingToBuy).map((s) => s.name), ...view.otherStores],
     ...(current ? { current } : {}),
     pick: (store) => {
-      remember?.(movedFocus(name, store));
+      if (focus && (store !== undefined || focus.rows)) focus.remember(movedFocus(item, store));
       write(name, store ?? null, current);
     },
   };
@@ -84,12 +91,13 @@ export function buyAtOf(
 
 function Choice({ label, on, pick }: { label: string; on: boolean; pick: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={on} class="rz-knopf rz-knopf-klein rz-kaufen-wahl" onClick={pick}>
+    <button type="button" aria-pressed={on} class="rz-knopf rz-knopf-klein rz-kaufen-wahl" onClick={pick}>
       {label}
     </button>
   );
 }
 
+/** One group of buttons, one pressed: the stores of the plan, "As the plan", and the other used stores folded inside the same group when there are many. */
 export function BuyAtChoice({ buy }: { buy: BuyAt }) {
   const fold = buy.others.length > FOLD_OVER;
   const store = (name: string) => (
@@ -100,23 +108,21 @@ export function BuyAtChoice({ buy }: { buy: BuyAt }) {
       <span class="rz-sp-name" id="rz-kaufen-titel">
         {tr("shopBuyAt")}
       </span>
-      <span class="rz-sp-wahlzeile" role="radiogroup" aria-labelledby="rz-kaufen-titel">
+      <span class="rz-sp-wahlzeile" role="group" aria-labelledby="rz-kaufen-titel">
         {buy.stops.map(store)}
         {!fold && buy.others.map(store)}
         <Choice label={tr("shopBuyAsPlan")} on={buy.current === undefined} pick={() => buy.pick(undefined)} />
+        {fold && (
+          <Disclosure
+            class="rz-kaufen-mehr"
+            closedLabel={tr("shopBuyMore")}
+            openLabel={tr("shopBuyMore")}
+            startOpen={buy.current !== undefined && buy.others.includes(buy.current)}
+          >
+            <span class="rz-sp-wahlzeile">{buy.others.map(store)}</span>
+          </Disclosure>
+        )}
       </span>
-      {fold && (
-        <Disclosure
-          class="rz-kaufen-mehr"
-          closedLabel={tr("shopBuyMore")}
-          openLabel={tr("shopBuyMore")}
-          startOpen={buy.current !== undefined && buy.others.includes(buy.current)}
-        >
-          <span class="rz-sp-wahlzeile" role="radiogroup" aria-labelledby="rz-kaufen-titel">
-            {buy.others.map(store)}
-          </span>
-        </Disclosure>
-      )}
     </div>
   );
 }

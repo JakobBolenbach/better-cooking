@@ -148,7 +148,7 @@ export function ShoppingPage(p: {
           name={plan?.view.itemNames[sheet.item]}
           note={plan ? noPriceNote(plan.view, sheet.item) : undefined}
           onChoice={choose}
-          buy={plan ? buyAtOf(plan.view, sheet.item, pin, remember) : undefined}
+          buy={plan ? buyAtOf(plan.view, sheet.item, pin, { remember, rows: true }) : undefined}
           onClose={() => p.ui.setSheet(null)}
         />
       )}

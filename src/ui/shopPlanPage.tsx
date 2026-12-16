@@ -225,7 +225,7 @@ export function ShopPlanPage(p: {
               name={view?.itemNames[sheet.item]}
               note={view ? noPriceNote(view, sheet.item) : undefined}
               onChoice={choose}
-              buy={view ? buyAtOf(view, sheet.item, pin, remember) : undefined}
+              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }) : undefined}
               onClose={() => p.onSheet?.(null)}
             />
           )}

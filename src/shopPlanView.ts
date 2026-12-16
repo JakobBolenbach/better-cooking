@@ -29,6 +29,8 @@ export type { HintView, MissingView, MissingWhy, ReferenceHint, SourcesView } fr
 
 export interface StoreView {
   name: string;
+  /** Mode "Only these stores": the user did not tick this store, it is visited only for the items he chose to buy here by hand (#659). */
+  pinOnly?: true;
   /** Tour mode: the number on the route and the stop to drive to; a store not on the route has neither (`offRoute`). */
   n?: number;
   stop?: { name: string; address?: string };
@@ -197,6 +199,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
       ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
+      ...(req.mode === "chosen" && !(req.chosen ?? []).includes(st.id) ? { pinOnly: true as const } : {}),
     })),
     route,
     offRoute: result.offRoute,

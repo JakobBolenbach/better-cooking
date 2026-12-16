@@ -41,6 +41,8 @@ export interface Context {
   pin: (number | undefined)[];
   /** The stores some item is pinned to: every plan holds them, so they are visited even where the plan buys nothing priced there. */
   required: ReadonlySet<number>;
+  /** Mode "Only these stores": the pinned stores that are not ticked. They are visited for their pinned items alone (`offers` holds no price there for any other item). */
+  pinOnly: ReadonlySet<number>;
   travelCounted: boolean;
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */

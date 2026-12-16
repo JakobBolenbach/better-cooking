@@ -78,7 +78,7 @@ function Heading(p: { children: ComponentChildren; sum?: number; seen?: string; 
 /** The sections of the list by store. `row` draws a row with its price (the page's own row: checking off, details and removing work as in the other sorts). */
 export function StoreRows(p: {
   by: ByStore;
-  row: (r: ShoppingRow, price?: ComponentChildren) => JSX.Element;
+  row: (r: ShoppingRow, price?: ComponentChildren, item?: number) => JSX.Element;
   onPrice: (store: string, item: StoreItem) => void;
 }) {
   return (
@@ -89,7 +89,7 @@ export function StoreRows(p: {
             {s.store}
           </Heading>
           <ul class="rz-ek-liste">
-            {s.items.map((i) => p.row(i.row, <RowPrice item={i} onOpen={() => p.onPrice(s.store, i)} />))}
+            {s.items.map((i) => p.row(i.row, <RowPrice item={i} onOpen={() => p.onPrice(s.store, i)} />, i.item))}
           </ul>
         </section>
       ))}

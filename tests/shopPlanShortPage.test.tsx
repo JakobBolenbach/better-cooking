@@ -216,7 +216,7 @@ describe("the variants one level deeper", () => {
     expect(d.open).toBe(false);
     expect(d.querySelector("summary")?.textContent).toBe("Other options");
     expect(d.querySelectorAll(".rz-sp-variante")).toHaveLength(2);
-    expect(d.querySelector("[role=radiogroup]")).not.toBeNull();
+    expect(d.querySelector("[role=group]")).not.toBeNull();
     expect(g.root.querySelectorAll(".rz-sp-variante")).toHaveLength(2);
   });
 
@@ -508,8 +508,8 @@ describe("the store of an item chosen by hand (#659)", () => {
     // Penny and Kaufland price flour: the sheet does not claim that no price is known
     expect(sheet.textContent).toContain("No price in this plan.");
     expect(sheet.textContent).not.toContain("No price is known");
-    const pressed = [...sheet.querySelectorAll("[role=radiogroup] button")].filter(
-      (b) => b.getAttribute("aria-checked") === "true",
+    const pressed = [...sheet.querySelectorAll("[role=group] button")].filter(
+      (b) => b.getAttribute("aria-pressed") === "true",
     );
     expect(pressed.map((b) => b.textContent)).toEqual(["Lidl"]);
     await click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "As the plan"));
@@ -520,7 +520,7 @@ describe("the store of an item chosen by hand (#659)", () => {
   it("is in the sheet of a priced line on the page, with the other stores after the stops", async () => {
     mount({ stores: WITH_LIDL, shopMax: 1 });
     await click(q("[data-sp-row]"));
-    const names = [...q(".rz-fenster [role=radiogroup]")!.querySelectorAll("button")].map((b) => b.textContent);
+    const names = [...q(".rz-fenster [role=group]")!.querySelectorAll("button")].map((b) => b.textContent);
     expect(names[0]).toBe("Penny");
     expect(names.slice(-1)).toEqual(["As the plan"]);
     expect(names).toContain("Lidl");

@@ -5,6 +5,7 @@ import { planShopping } from "../src/shopPlan";
 import { pinIndexes, pinMatches, pinsOf, otherStoresOf } from "../src/shopPlanPins";
 import { adviceText, planAdvice } from "../src/shopPlanAdvice";
 import { setLanguage } from "../src/i18n";
+import { missingText as missingTextOf } from "../src/ui/shopPlanParts";
 import { variantList } from "../src/shopVariants";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
@@ -126,6 +127,15 @@ describe("a pinned item", () => {
     expect(at(r, "milch")).toBe("Markt B");
   });
 
+  it("visits an unticked pinned store only for its pinned items: unpinned items stay on the ticked stores", () => {
+    // bread is cheapest at C (not ticked, nothing pinned there but milk): it must stay at A
+    const prices = [price("milch", "a", 1), price("milch", "c", 1.5), price("brot", "a", 2), price("brot", "c", 0.5)];
+    const r = planShopping([item("milch", "Markt C"), item("brot")], [A, B, C], prices, chosen(["a"]));
+    expect(at(r, "milch")).toBe("Markt C");
+    expect(at(r, "brot")).toBe("Markt A");
+    expect(r.best?.stores.map((s) => s.name).sort()).toEqual(["Markt A", "Markt C"]);
+  });
+
   it("is bought at its store in the mode with chosen stores, which then is visited", () => {
     const r = planShopping([item("milch", "Markt B"), item("brot")], [A, B, C], rows, chosen(["a", "b"]));
     expect(at(r, "milch")).toBe("Markt B");
@@ -210,17 +220,58 @@ describe("the sentence of the page knows the pins", () => {
     setLanguage("en");
   });
 
+  it("keeps the pinned stores out of 'You shop only at ...' in the mode with chosen stores and names them apart", () => {
+    const items = [item("milch", "Markt B"), item("brot")];
+    const prices = [price("milch", "b", 1), price("brot", "a", 1)];
+    const input = { items, stores: [A, B, C], prices, choices: [], fetched: {} } as never;
+    const req = { today: TODAY, mode: "chosen" as const, chosen: ["a"], settings: { minSaving: 0 } };
+    const view = planView(planShopping(items, [A, B, C], prices, req), input, req)!;
+    expect(view.stores.map((s) => [s.name, !!s.pinOnly])).toEqual([
+      ["Markt A", false],
+      ["Markt B", true],
+    ]);
+    setLanguage("en");
+    expect(adviceText(planAdvice(view, "chosen")!)).toBe(
+      "You shop at Markt A and, for the items you chose, at Markt B.",
+    );
+    setLanguage("de");
+    expect(adviceText(planAdvice(view, "chosen")!)).toBe(
+      "Du kaufst bei Markt A ein und für deine gewählten Artikel bei Markt B.",
+    );
+    setLanguage("en");
+  });
+
+  it("keeps the usual sentences when there are variants (maximum 3, two stores pinned): the variants hold the pinned stores", () => {
+    const items = [item("milch", "Markt A"), item("brot", "Markt B"), item("eier")];
+    const prices = [
+      price("milch", "a", 1),
+      price("brot", "b", 1),
+      price("eier", "a", 3),
+      price("eier", "b", 3),
+      price("eier", "c", 1),
+    ];
+    const input = { items, stores: [A, B, C], prices, choices: [], fetched: {} } as never;
+    const req = { today: TODAY, mode: "atMost" as const, chosen: [], settings: { maxStores: 3, minSaving: 0 } };
+    const view = planView(planShopping(items, [A, B, C], prices, req), input, req)!;
+    expect(view.variants.length).toBeGreaterThanOrEqual(2);
+    expect(planAdvice(view, "atMost")?.kind).not.toBe("pinned");
+    for (const v of view.variants) expect(v.stores).toBeGreaterThanOrEqual(2);
+  });
+
   it("does not name another store of the plan as the place 'elsewhere' for a pinned item that has no price at its store", () => {
     const items = [item("brot", "Baker"), item("milch", "Farm shop")];
-    const prices = [price("brot", "farm", 2), price("milch", "farm", 1)];
-    const input = { items, stores: [baker, farm], prices, choices: [], fetched: {} } as never;
+    const market: ShopStore = { id: "market", name: "Market", km: 3 };
+    const prices = [price("brot", "farm", 2), price("milch", "farm", 1), price("brot", "market", 1.5)];
+    const input = { items, stores: [baker, farm, market], prices, choices: [], fetched: {} } as never;
     const req = { today: TODAY, mode: "atMost" as const, chosen: [], settings: { minSaving: 0 } };
-    const result = planShopping(items, [baker, farm], prices, req);
+    const result = planShopping(items, [baker, farm, market], prices, req);
     expect(result.best?.stores.map((s) => s.name).sort()).toEqual(["Baker", "Farm shop"]);
     const view = planView(result, input, req)!;
     const bread = view.missing.find((m) => m.name === "brot")!;
     expect(bread.elsewhere).toBeUndefined();
     expect(bread.why).toEqual({ kind: "pinned", store: "Baker" });
+    // the pinned text wins over "cheapest elsewhere", also where another store outside the plan has a price
+    expect(missingTextOf(bread)).toBe("brot: no price at Baker, chosen by you");
     expect(view.pins).toEqual({ 0: "Baker", 1: "Farm shop" });
   });
 });

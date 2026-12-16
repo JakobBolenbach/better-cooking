@@ -255,6 +255,9 @@ export function planShopping(
   const stores = picked.map((i) => all[i]);
   const pin = pinnedAll.map((i) => (i === undefined ? undefined : picked.indexOf(i)));
   const required = new Set(pinnedStores(pin));
+  // In "Only these stores" a pinned store that is not ticked is visited only for its pinned items: no other item is bought there.
+  const ticked = new Set(req.mode === "chosen" ? (req.chosen ?? []) : []);
+  const pinOnly = new Set([...required].filter((si) => req.mode === "chosen" && !ticked.has(stores[si].id)));
   const tour =
     req.home && isLatLng(req.home)
       ? { home: req.home, cache: new Map<string, Tour>(), budget: { left: PLAN_EVALUATIONS } }
@@ -287,7 +290,10 @@ export function planShopping(
     travelCounted,
     s,
     ...(tour ? { tour } : {}),
-    offers: perItem.map((m) => stores.map((st) => m.get(st.id))),
+    offers: perItem.map((m, ii) =>
+      stores.map((st, si) => (pinOnly.has(si) && pin[ii] !== si ? undefined : m.get(st.id))),
+    ),
+    pinOnly,
     ...around,
     normal: normalValues(regular, around, req),
     ...(req.estimate ? { estimate: req.estimate } : {}),
