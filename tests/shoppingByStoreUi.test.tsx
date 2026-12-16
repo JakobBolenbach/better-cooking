@@ -6,6 +6,8 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
+import { mark } from "../src/ui/shoppingByStore";
+import type { LineView } from "../src/shopPlanView";
 import { ShoppingPage } from "../src/ui/shoppingPage";
 import { useShoppingUi } from "../src/ui/shoppingUi";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
@@ -192,16 +194,21 @@ describe("the sort option and the plan line", () => {
 });
 
 describe("the list by store", () => {
-  it("has a section per store with its subtotal, prices at the rows and a last section without price", async () => {
+  it("has a section per store with its subtotal and prices at the rows; an item without a price is a row of the main store without a price, no section of its own", async () => {
     mount();
     await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
     const sections = [...g.root.querySelectorAll(".rz-ek-gruppe:not(.rz-ek-erledigt)")];
-    expect(sections.map((s) => s.querySelector("h2")?.textContent)).toEqual(["Lidl", "Aldi", "No price"]);
+    expect(sections.map((s) => s.querySelector("h2")?.textContent)).toEqual(["Lidl", "Aldi"]);
     expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
     expect(sections[1].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€0.99");
     expect(sections[1].querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
-    expect(sections[2].querySelector(".rz-ek-preis")).toBeNull();
-    expect([...sections[2].querySelectorAll(".rz-ek-name")].map((e) => e.textContent)).toEqual(["Kaviar"]);
+    expect(text()).not.toContain("No price");
+    // a tie of one item each: the first stop of the route
+    expect([...sections[0].querySelectorAll(".rz-ek-name")].map((e) => e.textContent)).toContain("Kaviar");
+    const caviar = [...sections[0].querySelectorAll("li")].find((li) => li.textContent?.includes("Kaviar"))!;
+    expect(caviar.querySelector(".rz-ek-preis")).toBeNull();
+    // the subtotal counts priced items only
+    expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
     expect(text()).toContain("Done (1)");
   });
 
@@ -316,7 +323,7 @@ describe("dates and marks", () => {
     expect(g.root.querySelector(".rz-ek-laden-stand")?.textContent).toMatch(/^as of /);
     expect(small()).toBe("offer");
   });
-  it("marks an old price and an app price quietly, the old one in the quiet warning colour", async () => {
+  it("shows no earlier, old or app-only words under a price in the rows; they are in the sheet a tap on the price opens", async () => {
     mount({
       stores: STORES.replace(/\| Lidl \|.*\n/g, "").replace(
         "|  |  |  | manual |",
@@ -325,8 +332,12 @@ describe("dates and marks", () => {
       appPrices: true,
     });
     await byStore();
-    expect(small()).toBe("old price · app only");
-    expect(g.root.querySelector(".rz-ek-preis.alt")).not.toBeNull();
+    expect(small()).toBeUndefined();
+    expect(g.root.querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
+    await click(g.root.querySelector(".rz-ek-preis"));
+    const sheet = g.root.querySelector(".rz-preis-blatt")?.textContent ?? "";
+    expect(sheet).toContain("app only");
+    expect(sheet).toMatch(/old price|Old price|as of/i);
     expect(g.root.querySelector(".rz-ek-laden-stand")?.textContent).toMatch(/^as of 5 Jan/);
   });
 });
@@ -338,7 +349,7 @@ describe("the plan stays while rows are checked off", () => {
     expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 · 2 of 3 with a price");
     const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
     await click(milk.querySelector("[role=checkbox]"));
-    expect([...g.root.querySelectorAll(".rz-ek-laden-titel")].map((e) => e.textContent)).toEqual(["Lidl", "No price"]);
+    expect([...g.root.querySelectorAll(".rz-ek-laden-titel")].map((e) => e.textContent)).toEqual(["Lidl"]);
     // the line describes the plan the list keeps (the snapshot), not the open rows: it does not shrink while rows are ticked off
     expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 · 2 of 3 with a price");
     expect(g.root.querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
@@ -421,5 +432,13 @@ describe("the list never fetches", () => {
     await click(g.root.querySelector(".rz-fenster-kopf button"));
     await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By category"));
     for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("the word under a price in a row (#658)", () => {
+  it("is 'offer' for an offer and nothing for every other detail of a price", () => {
+    const line = { price: 1, offer: true, old: true, earlier: true, aiNo: true, appOnly: true } as LineView;
+    expect(mark(line)).toBe("offer");
+    expect(mark({ ...line, offer: false })).toBe("");
   });
 });

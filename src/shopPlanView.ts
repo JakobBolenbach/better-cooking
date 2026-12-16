@@ -151,7 +151,6 @@ export interface PlanView {
   /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
   variants: VariantView[];
   leftOut: string[];
-  noPrices: string[];
   invalidToday: boolean;
   /** Stores whose fetched-prices note is damaged (ignored until the next fetch). That the offers are from a past week is the fetch bar's line. */
   damaged: string[];
@@ -392,7 +391,6 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     variants,
     search: { counts: result.byStoreCount.length, maxStores: s.maxStores, minSaving: s.minSaving },
     leftOut: result.leftOut,
-    noPrices: result.noPrices,
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),
     damaged: storesWith(input, (f) => f.state === "damaged"),
     searchFailed: input.searchFailed ?? [],

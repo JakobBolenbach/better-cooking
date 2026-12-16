@@ -15,6 +15,7 @@ import type { LocalStore } from "../src/localStore";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import type { PriceCatalog, RegularRow } from "../src/priceCatalog";
 import { Breakdown } from "../src/ui/shopPlanTotal";
+import { StateNotes } from "../src/ui/shopPlanParts";
 import type { PlanView } from "../src/shopPlanView";
 import { useAppKeyboard, type AppKeyboard } from "../src/ui/appKeyboard";
 import { useGuide } from "./setupHarness";
@@ -342,17 +343,29 @@ describe("the sheet stays when only a note changes", () => {
 
 describe("state warnings", () => {
   it("are one hint box with a list, right under the recommendation, not at the bottom", () => {
-    mount({ stores: STORES.replace("## Penny\n", "## Penny\n\n## Lidl\n") });
+    mount();
+    void act(() =>
+      render(
+        h(StateNotes, {
+          view: { invalidToday: true, damaged: ["Lidl"], searchFailed: ["Aldi"] } as unknown as PlanView,
+        }),
+        g.root,
+      ),
+    );
     const box = q("[data-sp-state]")!;
     expect(box.classList.contains("rz-hinweis")).toBe(true);
-    expect(box.querySelectorAll("li").length).toBeGreaterThan(0);
+    expect(box.querySelectorAll("li")).toHaveLength(3);
     expect(box.textContent).toContain("Lidl");
-    expect(q(".rz-sp-rat")?.nextElementSibling).toBe(box);
+  });
+  it("says nothing about a store without prices (#658)", () => {
+    mount({ stores: STORES.replace("## Penny\n", "## Penny\n\n## Lidl\n") });
+    expect(q("[data-sp-state]")).toBeNull();
+    expect(g.root.textContent).not.toMatch(/Keine Preise für deine Artikel|No prices noted for your items/);
   });
 });
 
 describe("state warnings and the fetch bar", () => {
-  it("does not say twice that a store has no prices when the bar already names it", async () => {
+  it("names a store without prices in the bar only, the page's state box does not say it", async () => {
     mount({ stores: STORES.replace("\n## Prices", `${BRANCH}\n## Prices`) });
     await flush();
     expect(q(".rz-holen")?.textContent).toMatch(/Aldi/);

@@ -4,7 +4,14 @@ import { describe, expect, it } from "vitest";
 import { listItems, planInput, runPlan } from "../src/shopPlanItems";
 import { planView, type PlanView } from "../src/shopPlanView";
 import { readShoppingRows } from "../src/shoppingEdit";
-import { groupByStore as group, isEstimate, oldestSeen, planSummary, rowItems } from "../src/shoppingByStore";
+import {
+  groupByStore as group,
+  isEstimate,
+  mainStore,
+  oldestSeen,
+  planSummary,
+  rowItems,
+} from "../src/shoppingByStore";
 
 const HEAD = `# Stores
 
@@ -74,13 +81,15 @@ describe("groupByStore", () => {
   const v = plan(list);
   const by = (text: string, stores = HEAD + ROWS) => groupByStore(rowsOf(text), plan(text, stores), text);
 
-  it("puts a row under the store that sells it with the plan's line, and a row nobody prices last", () => {
+  it("puts a row under the store that sells it with the plan's line, and a row nobody prices in the main store without a price", () => {
     const g = groupByStore(rowsOf(list), v, list);
     expect(g.sections.map((s) => s.store)).toEqual(v.stores.filter((s) => !s.nothingToBuy).map((s) => s.name));
     const milch = g.sections.flatMap((s) => s.items).find((i) => i.row.name === "Milch")!;
-    expect(milch.line.price).toBe(0.99);
+    expect(milch.line!.price).toBe(0.99);
     expect(milch.included).toBe(false);
-    expect(names(g.unpriced)).toEqual(["Kaviar"]);
+    expect(g.unpriced).toEqual([]);
+    const caviar = g.sections.flatMap((s) => s.items).find((i) => i.row.name === "Kaviar")!;
+    expect(caviar.line).toBeUndefined();
     expect([g.priced, g.open]).toEqual([2, 3]);
   });
 
@@ -171,26 +180,82 @@ describe("groupByStore", () => {
       const g = by(text, HEAD + [row("Aldi", "0.99", "400 g"), row("Aldi", "1.80", "per kg")].join("\n"));
       const can = of(g, "Dosen")[0];
       const loose = of(g, "500 g")[0];
-      expect(can.line.item).not.toBe(loose.line.item);
-      expect(can.line.price).toBe(1.98);
-      expect(loose.line.price).toBe(0.9);
+      expect(can.line!.item).not.toBe(loose.line!.item);
+      expect(can.line!.price).toBe(1.98);
+      expect(loose.line!.price).toBe(0.9);
     });
 
     it("sends a row whose item the plan does not price to 'No price', not to the line of the other item", () => {
       const g = by(text, HEAD + row("Lidl", "1.80", "per kg"));
-      expect(of(g, "500 g")[0].line.price).toBe(0.9);
-      expect(of(g, "Dosen")).toEqual([]);
-      expect(g.unpriced.map((r) => r.raw)).toContain("- [ ] 2 Dosen Tomaten (400 g)");
+      expect(of(g, "500 g")[0].line!.price).toBe(0.9);
+      expect(of(g, "Dosen").every((i) => !i.line)).toBe(true);
+      expect(g.unpriced).toEqual([]);
+      const can = g.sections.flatMap((s) => s.items).find((i) => i.row.raw.includes("Dosen"))!;
+      expect(can.line).toBeUndefined();
     });
 
     it("keeps the two items apart over two stores", () => {
       const g = by(text, HEAD + [row("Aldi", "0.99", "400 g"), row("Lidl", "0.50", "per kg")].join("\n"));
-      const can = of(g, "Dosen");
-      const loose = of(g, "500 g");
+      const can = of(g, "Dosen").filter((i) => i.line);
+      const loose = of(g, "500 g").filter((i) => i.line);
       if (can.length && loose.length) expect(can[0].store).not.toBe(loose[0].store);
-      for (const i of [...can, ...loose]) expect(i.line.item).toBeDefined();
-      expect(new Set([...can, ...loose].map((i) => i.line.item)).size).toBe(can.length + loose.length);
+      for (const i of [...can, ...loose]) expect(i.line!.item).toBeDefined();
+      expect(new Set([...can, ...loose].map((i) => i.line!.item)).size).toBe(can.length + loose.length);
     });
+  });
+});
+
+describe("an item without a price (#658)", () => {
+  const list = "- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n- [ ] 10 Eier\n- [ ] Kaviar\n- [ ] Safran\n";
+  const v = plan(list);
+  const of = (g: ReturnType<typeof groupByStore>, store: string) => g.sections.find((s) => s.store === store)!;
+
+  it("names the stop where the plan buys the most items as the main store", () => {
+    const counts = v.stores.filter((s) => !s.nothingToBuy).map((s) => s.lines.length);
+    expect(Math.max(...counts)).toBeGreaterThan(Math.min(...counts));
+    const main = v.stores.find((s) => s.lines.length === Math.max(...counts))!;
+    expect(mainStore(v)).toBe(main.name);
+  });
+
+  it("breaks a tie in favour of the first stop of the route and has none for a plan without a stop", () => {
+    const tie = plan("- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n", HEAD + ROWS.replace("1.40", "9.40"));
+    const stops = tie.stores.filter((s) => !s.nothingToBuy);
+    if (stops.length === 2 && stops[0].lines.length === stops[1].lines.length)
+      expect(mainStore(tie)).toBe(stops[0].name);
+    expect(mainStore({ ...v, stores: [] })).toBeUndefined();
+    expect(mainStore({ ...v, stores: v.stores.map((s) => ({ ...s, nothingToBuy: true })) })).toBeUndefined();
+  });
+
+  it("puts such rows into the main store's section without a price and without a section of their own", () => {
+    const g = groupByStore(rowsOf(list), v, list);
+    expect(g.unpriced).toEqual([]);
+    const main = of(g, mainStore(v)!);
+    const bare = main.items.filter((i) => !i.line).map((i) => i.row.name);
+    expect(bare.sort()).toEqual(["Kaviar", "Safran"]);
+    // the subtotal counts priced rows only
+    expect(main.sum).toBe(v.stores.find((s) => s.name === main.store)!.sum);
+    expect([g.priced, g.open]).toEqual([3, 5]);
+  });
+
+  it("lets a store chosen for the row take over (the seam of #659), and ignores a store that is no stop of the plan", () => {
+    const other = v.stores.filter((s) => !s.nothingToBuy && s.name !== mainStore(v))[0]?.name;
+    const pick = (name: string | undefined) => (r: { name: string }) => (r.name === "Kaviar" ? name : undefined);
+    const rows = rowsOf(list);
+    const items = rowItems(listItems(list));
+    if (other) {
+      const g = group(rows, v, items, pick(other));
+      expect(of(g, other).items.some((i) => i.row.name === "Kaviar")).toBe(true);
+      expect(of(g, mainStore(v)!).items.some((i) => i.row.name === "Kaviar")).toBe(false);
+    }
+    const g = group(rows, v, items, pick("Nowhere"));
+    expect(of(g, mainStore(v)!).items.some((i) => i.row.name === "Kaviar")).toBe(true);
+  });
+
+  it("keeps the plain list when the plan has no stop", () => {
+    const none = plan("- [ ] Kaviar\n- [ ] Safran\n");
+    const g = groupByStore(rowsOf("- [ ] Kaviar\n- [ ] Safran\n"), none, "- [ ] Kaviar\n- [ ] Safran\n");
+    expect(g.sections).toEqual([]);
+    expect(names(g.unpriced)).toEqual(["Kaviar", "Safran"]);
   });
 });
 

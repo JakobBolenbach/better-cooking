@@ -3,7 +3,7 @@
 // shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`).
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useMemo, useRef } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { listItems, shopSettingsOf } from "../shopPlanItems";
@@ -149,7 +149,6 @@ export function ShopPlanPage(p: {
   );
   const root = useRef<HTMLDivElement>(null);
   const loud = !useOtherPrimary(root);
-  const [barMissing, setBarMissing] = useState<string[]>([]);
   const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
@@ -167,7 +166,6 @@ export function ShopPlanPage(p: {
           onPlace={p.onNear ?? p.onStores}
           openBack={sources.bar.openBack}
           onAnswer={sources.bar.onAnswer}
-          onMissing={(names) => setBarMissing((old) => (old.join("\n") === names.join("\n") ? old : names))}
         />
       )}
       {lacking && <NeedsInputHint onNear={p.onNear ?? p.onStores} />}
@@ -184,7 +182,7 @@ export function ShopPlanPage(p: {
               {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
               <Recommendation view={view} mode={mode} totals={totals} onList={p.onList} loud={loud} />
-              <StateNotes view={view} sourced={!!sources.note} named={barMissing} />
+              <StateNotes view={view} sourced={!!sources.note} />
             </>
           )}
           <PlanOptions

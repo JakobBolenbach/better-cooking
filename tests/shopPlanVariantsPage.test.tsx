@@ -6,7 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
-import { variantDetail } from "../src/ui/shopPlanVariants";
+import { variantDetail, variantHead } from "../src/ui/shopPlanVariants";
 import { standInText } from "../src/ui/shopPlanParts";
 import { DEFAULTS } from "../src/settings";
 import { setLanguage } from "../src/i18n";
@@ -158,10 +158,14 @@ describe("variants on the page", () => {
     setLanguage("en");
     expect(variantDetail({ ...v, covers: 1 })).toBe("covers 1 more item");
     expect(variantDetail({ ...v, covers: 2, extraKm: 3 })).toBe("covers 2 more items, 3.0 km more");
-    expect(variantDetail({ ...v, estimated: 1, saving: 0.5 })).toBe("saves €0.50, of which estimated €1.00");
-    expect(variantDetail({ ...v, elsewhere: 2, estimated: 1 })).toBe(
-      "of which not in this plan €2.00, of which estimated €1.00",
-    );
+    // the estimate is no longer said under the sum (#658): the sum reads "approx." and the breakdown names the part
+    expect(variantDetail({ ...v, estimated: 1, saving: 0.5 })).toBe("saves €0.50");
+    expect(variantDetail({ ...v, elsewhere: 2, estimated: 1 })).toBe("of which not in this plan €2.00");
+    expect(variantHead({ ...v, total: 32.14 })).toBe("2 stores: €32.14");
+    expect(variantHead({ ...v, total: 32.14, estimated: 1 })).toBe("2 stores: approx. €32.14");
+    setLanguage("de");
+    expect(variantHead({ ...v, total: 32.14, estimated: 1 })).toBe("2 Läden: ca. 32,14\u00a0€");
+    setLanguage("en");
     setLanguage("de");
     expect(variantDetail({ ...v, covers: 2 })).toBe("deckt 2 Artikel mehr ab");
     setLanguage("en");
