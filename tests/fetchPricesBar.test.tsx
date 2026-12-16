@@ -148,9 +148,7 @@ describe("the Fetch prices bar", () => {
     expect(info).toContain("one request per item.");
     expect(info).not.toContain("at most 40");
     expect(info).not.toMatch(/forbid/);
-    expect(g.root.textContent).toContain(
-      "for REWE the number of your market and the name of an ingredient per request",
-    );
+    expect(g.root.textContent).toContain("for REWE the number of your market and the name of an item per request");
   });
   it("the notice has no reference paragraph when no chain is asked for reference prices only", () => {
     mount(api({ confirmed: false }));
