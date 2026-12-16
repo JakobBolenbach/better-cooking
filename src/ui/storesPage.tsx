@@ -153,6 +153,8 @@ export function StoresPage(p: {
           onEdit={p.onEdit}
           focus={ui.nearFocus}
           onFocused={() => ui.setNearFocus(false)}
+          focusChain={ui.stopFocus}
+          onChainFocused={() => ui.setStopFocus(null)}
           announce={setNearSaid}
         />
       )}

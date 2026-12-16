@@ -8,6 +8,9 @@ import { marks, priceText } from "./shoppingByStore";
 import { money, shortDate } from "./shopPlanParts";
 import { legText } from "./shopPlanRoute";
 
+/** "Fix it" of a store that is not on the route: the Stores page at the row of its chain (`chain` is unset for a store of the note without a chain). */
+export type FixStore = (chain: string | undefined) => void;
+
 /** The plan line a sheet is about (the store and the planner's item). */
 export type OpenLine = (store: string, item: number) => void;
 
@@ -44,7 +47,7 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
   );
 }
 
-function StoreSection({ store, onOpen }: { store: StoreView; onOpen?: OpenLine }) {
+function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: OpenLine; onFix?: FixStore }) {
   const seen = oldestSeenOf(store.lines);
   return (
     <section class="rz-sp-laden">
@@ -65,7 +68,19 @@ function StoreSection({ store, onOpen }: { store: StoreView; onOpen?: OpenLine }
       {store.priceMarket && store.stop && (
         <p class="rz-leise rz-sp-halt">{tr("shopPlanMarketNote", { market: store.priceMarket })}</p>
       )}
-      {store.offRoute && <p class="rz-leise rz-sp-halt">{tr("shopRouteOffMark")}</p>}
+      {store.offRoute && (
+        <p class="rz-leise rz-sp-halt">
+          {tr("shopRouteOffMark")}
+          {onFix && (
+            <>
+              {" "}
+              <button type="button" class="rz-link" data-sp-fix={store.chain ?? ""} onClick={() => onFix(store.chain)}>
+                {tr("shopRouteOffFix")}
+              </button>
+            </>
+          )}
+        </p>
+      )}
       {store.known && (
         <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
       )}
@@ -82,11 +97,11 @@ function StoreSection({ store, onOpen }: { store: StoreView; onOpen?: OpenLine }
   );
 }
 
-export function StoreSections({ stores, onOpen }: { stores: StoreView[]; onOpen?: OpenLine }) {
+export function StoreSections({ stores, onOpen, onFix }: { stores: StoreView[]; onOpen?: OpenLine; onFix?: FixStore }) {
   return (
     <>
       {stores.map((s) => (
-        <StoreSection key={s.name} store={s} onOpen={onOpen} />
+        <StoreSection key={s.name} store={s} onOpen={onOpen} onFix={onFix} />
       ))}
     </>
   );

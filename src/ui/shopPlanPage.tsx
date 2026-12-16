@@ -107,6 +107,8 @@ export function ShopPlanPage(p: {
   onStores: () => void;
   /** The hint's button: to "Where do you shop?" on the Stores page (#330). Unset: it leads to the Stores page. */
   onNear?: () => void;
+  /** "Fix it" at a store that is not on the route: the Stores page at the row of that chain (#660). Unset: no button. */
+  onFixStore?: (chain: string | undefined) => void;
   /** The reference hint's button: opens the setting "Fetch reference prices". Unset: no button. */
   onSettings?: () => void;
   onBack: () => void;
@@ -209,7 +211,7 @@ export function ShopPlanPage(p: {
           {view && !why && (
             <>
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
-              <StoreSections stores={view.stores} onOpen={open} />
+              <StoreSections stores={view.stores} onOpen={open} onFix={p.onFixStore} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               {sources.note}
               <Missing items={view.missing} fullRange={view.fullRange} />

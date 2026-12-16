@@ -111,6 +111,8 @@ export interface StoreView {
   /** The leg from the previous stop (from home for the first). */
   leg?: Leg;
   offRoute?: boolean;
+  /** The chain of a store that is off the route (`chain.id`; unset for a hand-only store): where "Fix it" leads on the Stores page (#660). */
+  chain?: string;
   /** The prices of the chain are those of this other market, the route goes to the stop above. */
   priceMarket?: string;
   /** For how many of the list's items the store has a usable price; only when fetched prices are in use ("prices known for 12 of 30 items"). */
@@ -311,11 +313,13 @@ const marketOf = (st: PlanStore, input: PlanInput, tour: boolean): { priceMarket
 };
 
 /** The number, stop and leg of a store on the route, or the mark of a store that is not on it (tour mode only). */
-function storeStop(st: PlanStore, route: RouteView | null): Partial<StoreView> {
+function storeStop(st: PlanStore, route: RouteView | null, input: PlanInput): Partial<StoreView> {
   if (!route) return {};
   const on = route.stops.find((x) => x.id === st.id);
   if (on) return { n: on.n, stop: { name: on.name, ...(on.address ? { address: on.address } : {}) }, leg: on.leg };
-  return st.nothingToBuy ? {} : { offRoute: true };
+  if (st.nothingToBuy) return {};
+  const chain = input.stores.find((s) => s.id === st.id)?.chain;
+  return { offRoute: true, ...(chain ? { chain } : {}) };
 }
 
 /**
@@ -362,7 +366,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   return {
     stores: plan.stores.map((st) => ({
       name: st.name,
-      ...storeStop(st, route),
+      ...storeStop(st, route, input),
       ...known(st.id, input, prices),
       ...marketOf(st, input, result.tour),
       lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),

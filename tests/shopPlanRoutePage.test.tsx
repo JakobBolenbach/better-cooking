@@ -81,6 +81,7 @@ const mount = (
     catalogs?: Record<string, string>;
     mobile?: boolean;
     noKit?: boolean;
+    onFixStore?: (chain: string | undefined) => void;
   } = {},
 ) => {
   const settings = { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0.3 };
@@ -94,6 +95,7 @@ const mount = (
       ui: useShopPlanUi({ load: () => 2, save: () => undefined }),
       ...(over.noKit ? {} : { routeKit: kit(over.mobile ?? false) }),
       onStores: () => undefined,
+      ...(over.onFixStore ? { onFixStore: over.onFixStore } : {}),
       onBack: () => undefined,
     });
   void act(() => render(h(Page, {}), g.root));
@@ -229,6 +231,35 @@ describe("a store that is not on the route", () => {
     mount({ stores });
     expect(text()).toContain("Lidl: no position known, not on the route");
     expect(text()).toContain("Not on the route");
+  });
+
+  it("has one action right there that leads to the chain's row on the Stores page, and only for that store (#660)", async () => {
+    const stores = STORES.replace("## Prices", "| Lidl | Lidl Alt | | | 777 | ja |\n\n## Prices").replace(
+      "| Penny | Milch",
+      [
+        "| Lidl | Kaviar | | 9,99 | 1 | | | 2026-12-01 | manual |",
+        "| Lidl | Milch | | 9,00 | 1 l | | | 2026-12-01 | manual |",
+        "| Lidl | Mehl | | 9,00 | 1 kg | | | 2026-12-01 | manual |",
+        "| Penny | Kaviar | | 30,00 | 1 | | | 2026-12-01 | manual |",
+        "| Kaufland | Kaviar | | 30,00 | 1 | | | 2026-12-01 | manual |",
+        "| Penny | Milch",
+      ].join("\n"),
+    );
+    const asked: (string | undefined)[] = [];
+    mount({ stores, onFixStore: (c) => asked.push(c) });
+    const fixes = g.root.querySelectorAll<HTMLButtonElement>("[data-sp-fix]");
+    expect(fixes).toHaveLength(1);
+    const fix = fixes[0];
+    expect(fix?.textContent).toBe("Fix it in Stores & prices");
+    expect(fix?.closest("section")?.querySelector(".rz-sp-kopf")?.textContent).toContain("Lidl");
+    await act(() => fix?.click());
+    expect(asked).toEqual(["lidl"]);
+  });
+  it("shows no action while the page has no way to go there, and none for a store on the route", () => {
+    mount({});
+    expect(g.root.querySelector("[data-sp-fix]")).toBeNull();
+    mount({ onFixStore: () => undefined });
+    expect(g.root.querySelector("[data-sp-fix]")).toBeNull();
   });
 });
 

@@ -51,6 +51,8 @@ export const st: {
   searchAnswer: RadiusResult | undefined;
   /** The plan page's hint asked to start at the place field. */
   startAtField: boolean;
+  /** The plan's "Fix it" asked for the row of this chain ("": the list of stops, #660). */
+  startAtChain: string | null;
   /** When set, a search waits for it (the search is "on" meanwhile). */
   searchGate: Promise<void> | undefined;
   /** The chains with a note on own responsibility whose tick this device confirmed (REWE, EDEKA, #645): confirmed here, and ticked or not. */
@@ -66,6 +68,7 @@ export const st: {
   editAnswer: undefined,
   searchAnswer: undefined,
   startAtField: false,
+  startAtChain: null,
   searchGate: undefined,
   own: {},
   catalogs: undefined,
@@ -160,6 +163,7 @@ function Page() {
   const ui = useStoresUi();
   useEffect(() => {
     if (st.startAtField) ui.setNearFocus(true);
+    if (st.startAtChain !== null) ui.setStopFocus(st.startAtChain);
   }, []);
   // The fake plugin changes `text` outside of Preact: the page reads it again after every call, as the view does after a vault change.
   const again = () => setT(st.text);
@@ -231,6 +235,7 @@ afterEach(() => {
   st.editAnswer = undefined;
   st.searchAnswer = undefined;
   st.startAtField = false;
+  st.startAtChain = null;
   st.searchGate = undefined;
   st.own = {};
   st.catalogs = undefined;

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_ELEMENTS,
+  ALDI_SUED_WIKIDATA,
   findAldiSuedStores,
   overpassFailure,
   overpassQuery,
@@ -26,10 +27,24 @@ describe("the query", () => {
   it("sends the rounded place and the radius in metres, for the brand, nodes and ways", () => {
     const q = overpassQuery({ lat: 50.94123, lng: 6.95876 }, 15);
     expect(q).toContain("(around:15000,50.94,6.96)");
-    expect(q).toContain('["brand"~"^ALDI S[ÜüUu]E?D",i]');
     expect(q).toContain("out center tags 200;");
+    expect(q).toContain("[timeout:20]");
     expect(q).toContain("nw[");
     expect(q).not.toMatch(/50\.94123|6\.95876/);
+  });
+  it("looks up exact tags only, as a union: the Wikidata item of Aldi Süd (not Aldi Nord) and the exact brand names, no regex (#660)", () => {
+    const q = overpassQuery(HOME, 15);
+    expect(q).not.toMatch(/~|,i\]|\[name/);
+    expect(ALDI_SUED_WIKIDATA).toBe("Q41171672");
+    expect(q).not.toContain("Q41171373");
+    const clauses = q.match(/nw\[[^;]*;/g)!;
+    expect(clauses.map((c) => c.replace(/\(around:[^)]*\)/, ""))).toEqual([
+      'nw["shop"="supermarket"]["brand:wikidata"="Q41171672"];',
+      'nw["shop"="supermarket"]["brand"="ALDI SÜD"];',
+      'nw["shop"="supermarket"]["brand"="Aldi Süd"];',
+      'nw["shop"="supermarket"]["brand"="ALDI SUED"];',
+    ]);
+    expect(q).toMatch(/^\[out:json\]\[timeout:\d+\];\(.*\);out center tags 200;$/);
   });
   it("clamps the radius and builds an address on the Overpass host only", () => {
     expect(overpassQuery(HOME, 500)).toContain("around:50000,");
