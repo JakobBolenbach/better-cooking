@@ -8,12 +8,13 @@ import { CHAINS } from "../chains";
 import { radiusLabel } from "../geoRoute";
 import { tr } from "../i18n";
 import { searchHosts } from "../nearHosts";
+import { searchNote } from "../nearOwn";
 import { zipOfPlace } from "../radiusMarkets";
 import { placeFailedSays } from "../nearView";
 import type { GateHolder } from "../requestGate";
 import { RADII, type Place } from "../storesPlace";
 import { Icon } from "./icons";
-import { Chains, SearchNote } from "./nearChains";
+import { Chains, SearchNote, SEARCH_NOTE_ID } from "./nearChains";
 import { Field } from "./storesFields";
 import type { Message, Near } from "./useNear";
 
@@ -104,7 +105,7 @@ function Notice(p: { near: Near }) {
         ))}
       </ul>
       <p>{tr("nearNoticeSent")}</p>
-      {(p.near.ticked.includes("rewe") || p.near.ticked.includes("edeka")) && <p>{tr("nearNoticePostcode")}</p>}
+      <SearchNote ticked={p.near.ticked} />
       <p>{tr("nearNoticeSize")}</p>
       <div class="rz-holen-knoepfe">
         <button
@@ -206,12 +207,14 @@ export function NearBlock(p: {
       />
       {near.notice && <Notice near={near} />}
       <HolderHint holder={p.holder} quiet={near.searching || near.looking} />
-      <SearchNote ticked={near.ticked} />
+      {/* While the first-run notice is open it holds the note, above its own buttons. */}
+      {!near.notice && <SearchNote ticked={near.ticked} />}
       <div class="rz-la-knoepfe">
         <button
           type="button"
           class="rz-knopf rz-knopf-haupt"
           data-near-search
+          aria-describedby={!near.notice && searchNote(near.ticked).length ? SEARCH_NOTE_ID : undefined}
           aria-disabled={near.searching || near.looking || p.holder != null || near.notice}
           onClick={() => {
             if (!p.holder) void near.search();

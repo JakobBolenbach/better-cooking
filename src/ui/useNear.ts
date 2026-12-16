@@ -7,7 +7,7 @@ import type { ChainId } from "../chains/types";
 import { townOfCandidate, type GeoCandidate } from "../geocode";
 import type { Key } from "../i18n";
 import type { NearApi } from "../nearApi";
-import { remembered, startTicked } from "../nearOwn";
+import { isMarketSearch, startTicked } from "../nearOwn";
 import type { FailReason } from "../radiusSearch";
 import type { RadiusResult } from "../radiusService";
 import { postcodeOf } from "../chainCandidates";
@@ -143,7 +143,7 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onSta
   /** A tick holds at once; REWE and EDEKA are remembered on this device (the tap on the search is the consent, #661). */
   const toggle = (id: ChainId) => {
     const on = !ticked.includes(id);
-    if (remembered(id)) api.setOwn(id, on);
+    if (isMarketSearch(id)) api.setOwn(id, on);
     setTicked((t) => (on ? [...t, id] : t.filter((x) => x !== id)));
   };
   return {

@@ -210,14 +210,7 @@ describe("reportSays", () => {
     const found = reportSays(report({ id: "edeka", hints: ["postcodeOnly"] }));
     expect(found.notes.map((n) => n.key)).toEqual(["nearHintPostcodeOnly"]);
     for (const lang of ["de", "en"] as const)
-      for (const k of [
-        "nearHintPostcodeOnly",
-        "nearOwnZipMissing",
-        "nearNoticePostcode",
-        "nearNoteBoth",
-        "nearNoteTermsEdeka",
-      ] as const)
-        expect(trIn(lang, k)).not.toMatch(/[–—]/);
+      for (const k of ["nearHintPostcodeOnly", "nearOwnZipMissing"] as const) expect(trIn(lang, k)).not.toMatch(/[–—]/);
   });
   it("gives a chain that is not searched its reason", () => {
     expect(reportSays(report({ status: "notSearchable", why: "bot" })).headline.key).toBe("nearWhyBot");

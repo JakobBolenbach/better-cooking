@@ -28,13 +28,21 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearRadiusNote: "Straight line. The drive time assumes 1.3 times the distance.",
   nearOwnZipMissing:
     "REWE is ticked, but your place has no postcode. Enter the postcode in the place line and tap “Look up place”.",
-  nearNoteRewe:
-    "The search sends your postcode and your IP address to rewe.de, one request per search. The price fetch uses the markets found.",
-  nearNoteEdeka:
-    "The search sends your postcode (without one, your town) and your IP address to edeka.de, one request per search. The price fetch uses the markets found.",
-  nearNoteBoth:
-    "The search sends your postcode (for EDEKA without one, your town) and your IP address to rewe.de and edeka.de, one request per chain and search. The price fetch uses the markets found.",
-  nearNoteTermsEdeka: "EDEKA's terms of use forbid automated reading. By searching you do it at your own risk.",
+  nearNoteSentRewe: "The search sends your postcode and your IP address to www.rewe.de, one request per search.",
+  nearNoteFetchRewe:
+    "Markets found are used by the price fetch, the automatic one too: it sends the market number and the name of every item of your list to www.rewe.de.",
+  nearNoteRiskRewe: "REWE has not agreed. You ask at your own risk.",
+  nearNoteSentEdeka:
+    "The search sends your postcode (else your town) and your IP address to www.edeka.de, one request per search.",
+  nearNoteFetchEdeka:
+    "Markets found are used by the price fetch, the automatic one too: it reads the offer page of the market from www.edeka.de.",
+  nearNoteRiskEdeka: "EDEKA's terms of use forbid automated reading and storing. You do it at your own risk.",
+  nearNoteSentBoth:
+    "The search sends your postcode (for EDEKA else your town) and your IP address to www.rewe.de and www.edeka.de, one request per chain and search.",
+  nearNoteFetchBoth:
+    "Markets found are used by the price fetch, the automatic one too: for REWE it sends the market number and the name of every item of your list to www.rewe.de, for EDEKA it reads the offer page of the market from www.edeka.de.",
+  nearNoteRiskBoth:
+    "REWE has not agreed, and EDEKA's terms of use forbid automated reading and storing. You do it at your own risk.",
   nearChains: "Chains to search",
   nearNotSearched: "Cannot be searched",
   nearWhyTerms: "The terms of use forbid automatic reading.",
@@ -53,8 +61,6 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearNoticeHosts: "These servers are asked:",
   nearNoticeSent:
     "Your coordinates are not sent to any chain, but the requests that follow depend on them: Kaufland can see which files of towns near you are read, Lidl the names of up to three towns. Photon gets the addresses of the Globus stores in the radius, Overpass (for Aldi Süd) your place to 2 decimals and the radius, both with your IP address.",
-  nearNoticePostcode:
-    "REWE and EDEKA have no list of their markets. When one of them is ticked, the search asks its market search with your postcode and your IP address, for EDEKA without a postcode with the name of your place, one request per chain and search.",
   nearNoticeSize:
     "Up to about 10 MB are read (Penny about 4 MB, Aldi Nord about 1.8 MB, Fristo about 140 KB), with at least one second between requests to a server. Stores found are written to your Stores note afterwards; the lists themselves are not stored.",
   nearNoticeYes: "Got it, search stores",

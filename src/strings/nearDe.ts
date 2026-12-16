@@ -26,14 +26,22 @@ export const nearDe = {
   nearRadiusNote: "Luftlinie. Die Fahrzeit rechnet mit dem 1,3-fachen der Strecke.",
   nearOwnZipMissing:
     "REWE ist angekreuzt, aber dein Ort hat keine PLZ. Gib die PLZ in die Ortszeile ein und tippe auf „Ort suchen“.",
-  nearNoteRewe:
-    "Die Suche schickt deine PLZ und deine IP-Adresse an rewe.de, eine Anfrage je Suche. Gefundene Märkte nutzt der Preisabruf.",
-  nearNoteEdeka:
-    "Die Suche schickt deine PLZ (ohne PLZ den Ort) und deine IP-Adresse an edeka.de, eine Anfrage je Suche. Gefundene Märkte nutzt der Preisabruf.",
-  nearNoteBoth:
-    "Die Suche schickt deine PLZ (bei EDEKA ohne PLZ den Ort) und deine IP-Adresse an rewe.de und edeka.de, eine Anfrage je Kette und Suche. Gefundene Märkte nutzt der Preisabruf.",
-  nearNoteTermsEdeka:
-    "EDEKAs Nutzungsbedingungen verbieten das automatische Lesen. Mit der Suche tust du es auf eigenes Risiko.",
+  nearNoteSentRewe: "Die Suche schickt deine PLZ und deine IP-Adresse an www.rewe.de, eine Anfrage je Suche.",
+  nearNoteFetchRewe:
+    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: er schickt die Nummer des Marktes und den Namen jedes Artikels deiner Liste an www.rewe.de.",
+  nearNoteRiskRewe: "REWE hat nicht zugestimmt. Du fragst auf eigenes Risiko.",
+  nearNoteSentEdeka:
+    "Die Suche schickt deine PLZ (sonst deinen Ort) und deine IP-Adresse an www.edeka.de, eine Anfrage je Suche.",
+  nearNoteFetchEdeka:
+    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: er liest die Angebotsseite des Marktes von www.edeka.de.",
+  nearNoteRiskEdeka:
+    "EDEKAs Nutzungsbedingungen verbieten das automatische Lesen und Speichern. Du tust es auf eigenes Risiko.",
+  nearNoteSentBoth:
+    "Die Suche schickt deine PLZ (für EDEKA sonst deinen Ort) und deine IP-Adresse an www.rewe.de und www.edeka.de, eine Anfrage je Kette und Suche.",
+  nearNoteFetchBoth:
+    "Gefundene Märkte nutzt der Preisabruf, auch der automatische: bei REWE schickt er die Nummer des Marktes und den Namen jedes Artikels deiner Liste an www.rewe.de, bei EDEKA liest er die Angebotsseite des Marktes von www.edeka.de.",
+  nearNoteRiskBoth:
+    "REWE hat nicht zugestimmt, und EDEKAs Nutzungsbedingungen verbieten das automatische Lesen und Speichern. Du tust es auf eigenes Risiko.",
   nearChains: "Ketten, die durchsucht werden",
   nearNotSearched: "Nicht durchsuchbar",
   nearWhyTerms: "Die Nutzungsbedingungen verbieten das automatische Lesen.",
@@ -52,8 +60,6 @@ export const nearDe = {
   nearNoticeHosts: "Diese Server werden gefragt:",
   nearNoticeSent:
     "Deine Koordinaten gehen an keine Kette, aber die folgenden Abrufe hängen von ihnen ab: Kaufland sieht, welche Dateien von Orten in deiner Nähe gelesen werden, Lidl die Namen von bis zu drei Orten. Photon bekommt die Adressen der Globus-Märkte im Umkreis, Overpass (für Aldi Süd) deinen Ort auf 2 Dezimalen und den Umkreis, beide mit deiner IP-Adresse.",
-  nearNoticePostcode:
-    "REWE und EDEKA haben keine Liste ihrer Märkte. Ist eine der beiden angekreuzt, fragt die Suche deren Marktsuche mit deiner PLZ und deiner IP-Adresse, bei EDEKA ohne PLZ mit dem Namen deines Ortes, eine Anfrage je Kette und Suche.",
   nearNoticeSize:
     "Gelesen werden bis zu etwa 10 MB (Penny etwa 4 MB, Aldi Nord etwa 1,8 MB, Fristo etwa 140 KB), mit mindestens einer Sekunde Pause je Server. Gefundene Läden stehen danach in deiner Läden-Notiz, die Listen selbst werden nicht gespeichert.",
   nearNoticeYes: "Verstanden, Läden suchen",
