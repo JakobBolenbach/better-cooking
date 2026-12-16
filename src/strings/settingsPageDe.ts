@@ -7,7 +7,6 @@ export const settingsPageDe = {
   settingsGuidedHint: "Tippe auf einen Punkt, um nur ihn zu ändern. Gespeichert wird erst, wenn du speicherst.",
   settingsTabHint: "Alle Einstellungen gibt es auch in der Ansicht von Better Cooking (Menü „Einstellungen“).",
   setInvalid: "Dieser Wert ist nicht gültig, deshalb wurde er nicht gespeichert.",
-  setOpenOnStartupDesc: "Öffnet die Ansicht von Better Cooking bei jedem Start von Obsidian.",
   catAi: "KI und Import",
   catAiDesc: "Wie Rezepte aus Links, Text und Beiträgen hereinkommen und welche KI dabei hilft.",
   catRecipes: "Rezeptordner und Notizen",

@@ -181,11 +181,18 @@ describe("one store with the settings tab", () => {
     expect(group.querySelector("#rz-set-shopKmCost")).not.toBeNull();
   });
 
-  it("shows the short sentence of a number setting once, without a More that repeats it (#657)", async () => {
+  it("shows the short sentence of a setting once: no More block repeats the sentence of its own field (#657)", async () => {
     await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
     const text = g.root.textContent ?? "";
     expect(text.split(tr("briefShopOld")).length - 1).toBe(1);
-    expect(g.root.querySelector(".rz-set-mehr")?.textContent ?? "").not.toContain(tr("briefShopKmCost"));
+    const fields = [...g.root.querySelectorAll<HTMLElement>(".rz-set-feld")];
+    expect(fields.length).toBeGreaterThan(3);
+    for (const f of fields) {
+      const brief = f.querySelector(".rz-setup-hinweis")?.textContent?.trim();
+      for (const more of f.querySelectorAll(".rz-set-mehr")) {
+        if (brief) expect(more.textContent ?? "", brief).not.toContain(brief);
+      }
+    }
   });
 
   it("always shows the cost per km under More, with the default", async () => {

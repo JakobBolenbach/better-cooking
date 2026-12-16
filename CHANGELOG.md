@@ -15,7 +15,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- **The short help text of a number setting showed twice (#657).** In the price comparison settings the sentence under a field (for example how long ago a regular price counts as old) came again under **More**. **More** now only shows an explanation that says more than the sentence above it.
+- **The short help text of a setting showed twice (#657).** In the settings, the sentence under a field came again behind **More** for the number settings of the price comparison (for example how long ago a regular price counts as old), the button that opens Stores & prices, the price comparison switch, the switch that opens Better Cooking at start, and the look setting. **More** now exists only where there is something to add; the settings tab of Obsidian shows the same sentence once.
 
 ## [1.4.0] - 2026-12-16
 

@@ -603,7 +603,6 @@ export const de = {
   extraOwnField: "„{name}“ schreibt Better Cooking selbst.",
   extraDuplicate: "„{name}“ steht mehrfach da, die erste Zeile gilt.",
   // settings
-  setAppearanceDesc: "Hell, dunkel oder automatisch nach dem Obsidian-Theme.",
   setColors: "Farben",
   setColorsDesc:
     "Better Cooking: die eigene Palette des Plugins (Standard), anpassbar mit dem Plugin Style Settings. Ruhig: gedämpftes Salbeigrün auf Off-White, hell oder dunkel nach dem Modus oben. Obsidian: Farben und Schriften deines Themes; hell oder dunkel folgt dann Obsidian.",

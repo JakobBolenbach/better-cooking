@@ -107,14 +107,12 @@ export function settingValue(spec: SettingSpec, st: SettingsStore): SettingValue
   }
 }
 
-/** The explanation under the name. */
-export const settingDesc = (spec: SettingSpec, st: SettingsStore): string => (spec.desc ? spec.desc(st) : "");
+/** The explanation under the name in Obsidian's settings tab: the long explanation, or the short sentence where there is none. */
+export const settingDesc = (spec: SettingSpec, st: SettingsStore): string =>
+  spec.desc ? spec.desc(st) : spec.brief ? tr(spec.brief) : "";
 
-/** What "More" in the view adds: the explanation, unless it only says the short sentence again. */
-export function settingMore(spec: SettingSpec, st: SettingsStore): string {
-  const long = settingDesc(spec, st);
-  return spec.brief && long === tr(spec.brief) ? "" : long;
-}
+/** What "More" adds in the view, below the short sentence: the long explanation, never the short sentence again (a setting with nothing to add has none, #657). */
+export const settingMore = (spec: SettingSpec, st: SettingsStore): string => (spec.desc ? spec.desc(st) : "");
 
 export const settingVisible = (spec: SettingSpec, st: SettingsStore): boolean => !spec.visible || spec.visible(st);
 
