@@ -103,12 +103,15 @@ export class RadiusSearcher {
   private stopped = false;
   /** The run was stopped by the user's own cancel (not by unloading or switching the price comparison off): what the other chains found may be kept. */
   private byUser = false;
+  /** `cancel` was called (unload, switched off): from then on nothing is written, whatever else is called. */
+  private hard = false;
 
   constructor(private host: RadiusHost) {}
 
   /** Ends the run that is on: no further request is sent, nothing is written (unload, the price comparison switched off). */
   cancel(): void {
     this.stopped = true;
+    this.hard = true;
     this.byUser = false;
     for (const g of this.gets) g.cancel();
   }
@@ -118,9 +121,8 @@ export class RadiusSearcher {
    * read already, what the other chains found is kept and merged (#660). Anything else that ends the run (`cancel`) writes nothing.
    */
   cancelByUser(): void {
-    const own = !this.stopped;
     this.stopped = true;
-    this.byUser = own;
+    this.byUser = !this.hard;
     for (const g of this.gets) g.cancel();
   }
 
@@ -203,6 +205,7 @@ export class RadiusSearcher {
     const release = this.host.gate.acquire("search");
     if (!release) return empty("busy");
     this.stopped = false;
+    this.hard = false;
     this.byUser = false;
     const gets = new Map<ChainId, PriceGet>();
     const photon = this.geoGet();
@@ -244,7 +247,8 @@ export class RadiusSearcher {
       const reads = await reader.run();
       // The user's cancel after the last chain was read, or while only Aldi Süd (read last, it may wait a minute for Overpass) is still being read, keeps what the others
       // found: they are merged, and Aldi Süd is reported as cancelled and changes nothing, like a failed chain (#660). Unloading and switching off write nothing.
-      const keep = this.byUser && this.host.enabled();
+      const live = () => this.host.enabled() && !this.hard;
+      const keep = this.byUser && live();
       const finished = req.chains.every((id) => reads.has(id) && reads.get(id)?.error !== "cancelled");
       const partial = keep && !finished && onlyAldiSuedLeft(req.chains, reads);
       if (partial) reads.set("aldi-sued", { markets: [], error: "cancelled" });
@@ -252,12 +256,11 @@ export class RadiusSearcher {
       const { requests, bytes } = stats();
       const cut = (this.stopped && !(keep && finished)) || [...reads.values()].some((r) => r.error === "cancelled");
       if (!partial && cut) return { status: "cancelled", reports: outcome.reports, requests, bytes };
+      // Switched off or unloaded while the search ran: nothing is remembered and nothing is written.
+      if (!live()) return { status: "cancelled", reports: outcome.reports, requests, bytes };
       this.remember(home, req.radius, outcome.reports, [...outcome.found, ...outcome.fill], outcome.absent);
       if (!outcome.found.length && !outcome.fill.length && !outcome.searched.length)
         return { status: "done", reports: outcome.reports, requests, bytes };
-      // Switched off while the search ran (or unloaded): nothing is written.
-      if (!this.host.enabled() || (this.stopped && !this.byUser))
-        return { status: "cancelled", reports: outcome.reports, requests, bytes };
       const merged = await this.host.stores.mergeSearch({
         found: outcome.found,
         fill: outcome.fill,
@@ -266,7 +269,7 @@ export class RadiusSearcher {
         failed: outcome.failed,
         searched: outcome.searched,
       });
-      if (merged) await this.rememberRegions([...outcome.found, ...outcome.fill], merged.result);
+      if (merged && live()) await this.rememberRegions([...outcome.found, ...outcome.fill], merged.result);
       return {
         status: merged ? "done" : "writeFailed",
         reports: outcome.reports,

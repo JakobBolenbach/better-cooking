@@ -586,6 +586,43 @@ describe("search", () => {
     expect(merges).toHaveLength(0);
   });
 
+  it("switching off ends the run with the hard stop: nothing is written even while enabled() still says on, also when the user's cancel comes after it", async () => {
+    const hard = await aldiWait((s) => s.cancel());
+    expect(hard.r.status).toBe("cancelled");
+    expect(hard.merges).toHaveLength(0);
+    const after = await aldiWait((s) => {
+      s.cancel();
+      s.cancelByUser();
+    });
+    expect(after.r.status).toBe("cancelled");
+    expect(after.merges).toHaveLength(0);
+  });
+
+  it("a second tap on the user's cancel stays a user cancel: the other chains are still kept", async () => {
+    const { r, merges } = await aldiWait((s) => {
+      s.cancelByUser();
+      s.cancelByUser();
+    });
+    expect(r.status).toBe("done");
+    expect(merges).toHaveLength(1);
+    expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "cancelled" });
+  });
+
+  it("remembers nothing when it was switched off before the search ended", async () => {
+    const { s } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const saved: unknown[] = [];
+    host.searchState = { load: () => undefined, save: (v: unknown) => void saved.push(v) };
+    const geo = host.geoTransport!;
+    host.geoTransport = async (url) => {
+      if (url.includes("overpass")) host.enabled = () => false;
+      return geo(url);
+    };
+    const r = await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny"] });
+    expect(r.status).toBe("cancelled");
+    expect(saved).toEqual([]);
+  });
+
   it("the user's cancel that lands after every chain was read counts as done: everything is merged, Aldi Süd too (#660)", async () => {
     const { s, merges } = setup();
     const host = (s as unknown as { host: RadiusHost }).host;
