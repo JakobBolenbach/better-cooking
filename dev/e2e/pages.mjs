@@ -33,28 +33,21 @@ async function scrollToIngredients({ page, shot, view }) {
 }
 
 /**
- * REWE and EDEKA are ticks under "Chains to search" (#645): scroll to them, tap each tick (it shows the note on the user's own responsibility and waits for
- * the confirmation, no request) and look at the note; the tap on "Cancel" leaves the tick unticked, so nothing is kept on the device and nothing is asked of REWE or EDEKA.
+ * REWE and EDEKA are plain ticks under "Chains to search" (#645, #661): scroll to them, tick both at once (no confirmation, no request) and look at the one note above
+ * the search button; both are unticked again, so nothing stays ticked on the device and nothing is asked of REWE or EDEKA.
  */
 async function scrollToEdeka({ page, shot, view }) {
-  for (const id of ["rewe", "edeka"]) {
-    const tick = page.locator(`${view} [data-tick="${id}"]`);
-    await tick.scrollIntoViewIfNeeded({ timeout: 5000 });
-    // Both chains start unticked on a new device, whatever rows the note has, and ask; a tick that already holds (kept by the device) is only photographed.
-    const asks = !(await tick.isChecked());
-    if (asks) {
-      await tick.click();
-      await page.locator(`${view} [data-own-yes="${id}"]`).waitFor({ state: "attached", timeout: 5000 });
-    }
-    // The note goes to the middle of the view, not just into it: on a phone the navigation bar would otherwise cover it.
-    await page.locator(`${view} [data-own-note="${id}"]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(300);
-    await shot(`stores-${id}`);
-    if (asks) {
-      await page.locator(`${view} [data-own-no="${id}"]`).click();
-      if (await tick.isChecked()) throw new Error(`the tick of ${id} holds without the confirmation`);
-    }
-  }
+  const ticks = ["rewe", "edeka"].map((id) => page.locator(`${view} [data-tick="${id}"]`));
+  await ticks[0].scrollIntoViewIfNeeded({ timeout: 5000 });
+  for (const tick of ticks) if (!(await tick.isChecked())) await tick.click();
+  for (const tick of ticks) if (!(await tick.isChecked())) throw new Error("a tick of REWE or EDEKA does not hold");
+  if (await page.locator(`${view} [data-own-yes], ${view} [data-own-no]`).count())
+    throw new Error("REWE or EDEKA still asks for a confirmation");
+  // The note goes to the middle of the view, not just into it: on a phone the navigation bar would otherwise cover it.
+  await page.locator(`${view} [data-search-note]`).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(300);
+  await shot("stores-rewe-edeka");
+  for (const tick of ticks) await tick.click();
 }
 
 /**

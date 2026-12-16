@@ -7,7 +7,7 @@ import type { ChainId } from "../chains/types";
 import { townOfCandidate, type GeoCandidate } from "../geocode";
 import type { Key } from "../i18n";
 import type { NearApi } from "../nearApi";
-import { holdsWithoutAsking, needsConfirm, startTicked } from "../nearOwn";
+import { isMarketSearch, startTicked } from "../nearOwn";
 import type { FailReason } from "../radiusSearch";
 import type { RadiusResult } from "../radiusService";
 import { postcodeOf } from "../chainCandidates";
@@ -82,8 +82,6 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
 function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onStart: () => void) {
   // REWE and EDEKA start ticked only where this device left them ticked (src/nearOwn.ts).
   const [ticked, setTicked] = useState<ChainId[]>(() => startTicked(api.ownState()));
-  /** A chain with a note on own responsibility that was ticked and waits for the confirmation (#645). */
-  const [pending, setPending] = useState<ChainId | null>(null);
   const [asking, setAsking] = useState<ChainId | "">("");
   const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<RadiusResult | null>(null);
@@ -128,7 +126,7 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onSta
 
   /** The tap on "Search stores nearby": checks the input, asks for the notice once per device, then searches. */
   const search = async () => {
-    if (busy.current || notice || pending) return;
+    if (busy.current || notice) return;
     if (!place.coords) return setSays({ key: "nearNeedPlace" });
     if (!ticked.length) return setSays({ key: "nearNeedChain" });
     setSays(null);
@@ -142,30 +140,15 @@ function useSearch(api: NearApi, place: Place, busy: { current: boolean }, onSta
     await run();
   };
 
-  /** A tick on a chain with a note first asks (once per device); an untick never does. */
+  /** A tick holds at once; REWE and EDEKA are remembered on this device (the tap on the search is the consent, #661). */
   const toggle = (id: ChainId) => {
-    if (ticked.includes(id)) {
-      if (needsConfirm(id)) api.setOwn(id, false);
-      return setTicked((t) => t.filter((x) => x !== id));
-    }
-    if (holdsWithoutAsking(id, api.ownState())) {
-      if (needsConfirm(id)) api.setOwn(id, true);
-      return setTicked((t) => [...t, id]);
-    }
-    setPending(id);
-  };
-  const confirmPending = () => {
-    if (!pending) return;
-    api.setOwn(pending, true);
-    setTicked((t) => (t.includes(pending) ? t : [...t, pending]));
-    setPending(null);
+    const on = !ticked.includes(id);
+    if (isMarketSearch(id)) api.setOwn(id, on);
+    setTicked((t) => (on ? [...t, id] : t.filter((x) => x !== id)));
   };
   return {
     ticked,
     toggle,
-    pending,
-    confirmPending,
-    cancelPending: () => setPending(null),
     asking,
     searching,
     runs,

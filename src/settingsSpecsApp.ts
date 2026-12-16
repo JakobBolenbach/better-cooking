@@ -62,7 +62,6 @@ export const APP_SPECS: SettingSpec[] = [
     category: "look",
     brief: "briefMode",
     name: "appearance",
-    desc: () => tr("setAppearanceDesc"),
     keys: ["mode"],
     type: "select",
     options: () => [
@@ -161,7 +160,6 @@ export const APP_SPECS: SettingSpec[] = [
     category: "shopping",
     name: "storesPageTitle",
     brief: "briefStoresPage",
-    desc: () => tr("briefStoresPage"),
     keys: [],
     type: "button",
     label: "storesOpenPage",
@@ -197,7 +195,7 @@ export const APP_SPECS: SettingSpec[] = [
     set: (st, v) => st.setVolume(v as TimerVolume),
     extra: { label: "setTimerTest", run: (st) => st.testSound() },
   },
-  toggle("openOnStartup", "advanced", "setOpenOnStartup", "briefOpenOnStartup", "setOpenOnStartupDesc"),
+  toggle("openOnStartup", "advanced", "setOpenOnStartup", "briefOpenOnStartup"),
   toggle("showWhatsNew", "advanced", "setWhatsNew", "briefWhatsNew", "setWhatsNewDesc"),
   {
     id: "whatsNew",

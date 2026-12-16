@@ -26,9 +26,23 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearRadius: "Radius",
   nearRadiusChip: "{km} km",
   nearRadiusNote: "Straight line. The drive time assumes 1.3 times the distance.",
-  nearOwnConfirmYes: "Understood, tick",
   nearOwnZipMissing:
     "REWE is ticked, but your place has no postcode. Enter the postcode in the place line and tap “Look up place”.",
+  nearNoteSentRewe: "The search sends your postcode and your IP address to www.rewe.de, one request per search.",
+  nearNoteFetchRewe:
+    "Markets found are used by the price fetch, the automatic one too: it sends the market number and the name of every item of your list to www.rewe.de.",
+  nearNoteRiskRewe: "REWE has not agreed. You ask at your own risk.",
+  nearNoteSentEdeka:
+    "The search sends your postcode (else your town) and your IP address to www.edeka.de, one request per search.",
+  nearNoteFetchEdeka:
+    "Markets found are used by the price fetch, the automatic one too: it reads the offer page of the market from www.edeka.de.",
+  nearNoteRiskEdeka: "EDEKA's terms of use forbid automated reading and storing. You do it at your own risk.",
+  nearNoteSentBoth:
+    "The search sends your postcode (for EDEKA else your town) and your IP address to www.rewe.de and www.edeka.de, one request per chain and search.",
+  nearNoteFetchBoth:
+    "Markets found are used by the price fetch, the automatic one too: for REWE it sends the market number and the name of every item of your list to www.rewe.de, for EDEKA it reads the offer page of the market from www.edeka.de.",
+  nearNoteRiskBoth:
+    "REWE has not agreed, and EDEKA's terms of use forbid automated reading and storing. You do it at your own risk.",
   nearChains: "Chains to search",
   nearNotSearched: "Cannot be searched",
   nearWhyTerms: "The terms of use forbid automatic reading.",
@@ -47,16 +61,6 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearNoticeHosts: "These servers are asked:",
   nearNoticeSent:
     "Your coordinates are not sent to any chain, but the requests that follow depend on them: Kaufland can see which files of towns near you are read, Lidl the names of up to three towns. Photon gets the addresses of the Globus stores in the radius, Overpass (for Aldi Süd) your place to 2 decimals and the radius, both with your IP address.",
-  nearNoticePostcode:
-    "REWE and EDEKA have no list of their markets. When one of them is ticked, the search asks its market search with your postcode and your IP address, for EDEKA without a postcode with the name of your place, one request per chain and search.",
-  nearOwnSentRewe:
-    "When you search, your postcode and your IP address go to www.rewe.de, one request per search, only while REWE is ticked.",
-  nearOwnPricesRewe:
-    "Markets found are used by the price fetch, the automatic one too: then the number of the market and the name of every ingredient of your list go to www.rewe.de.",
-  nearOwnPricesEdeka:
-    "Markets found are used by the price fetch, the automatic one too: then it reads the offer page of the market by its number from www.edeka.de.",
-  nearOwnSentEdeka:
-    "When you search, your postcode (without one, the name of your place) and your IP address go to www.edeka.de, one request per search, only while EDEKA is ticked.",
   nearNoticeSize:
     "Up to about 10 MB are read (Penny about 4 MB, Aldi Nord about 1.8 MB, Fristo about 140 KB), with at least one second between requests to a server. Stores found are written to your Stores note afterwards; the lists themselves are not stored.",
   nearNoticeYes: "Got it, search stores",
@@ -138,12 +142,8 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearNeeded:
     "The shopping plan still needs your place or a store. Enter a postcode or town and a radius and we take all matching stores nearby, or choose stores.",
   nearNeededButton: "Enter place and radius",
-  edekaInfo:
-    "EDEKA's terms of use forbid automatic reading and storing. If you switch EDEKA on here, you fetch the offer page of your market on your own responsibility.",
   edekaNoticeInfo:
     "EDEKA's terms of use forbid automatic reading and storing. By confirming, you fetch the offer page of your EDEKA market on your own responsibility.",
-  reweInfo:
-    "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. If you switch REWE on here, you query the product search of your market on your own responsibility.",
   reweNoticeInfo:
-    "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every ingredient of your shopping list go to REWE, one request per ingredient.",
+    "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every item of your shopping list go to REWE, one request per item.",
 };

@@ -43,7 +43,6 @@ function numberSpec(
     category: "shopping",
     name,
     brief,
-    desc: () => tr(brief),
     keys: [id],
     ...(p.more ? { more: true } : {}),
     type: "text",
@@ -77,7 +76,7 @@ const FETCH_AUTO: SettingSpec = {
 
 /** The one setting that switches the rest on (ADR 0020): the tab draws all rows again after it, so the plan's settings appear or go. */
 const EXPERIMENTAL: SettingSpec = {
-  ...toggle("shopExperimental", "shopping", "setShopExperimental", "briefShopExperimental", "setShopExperimentalDesc"),
+  ...toggle("shopExperimental", "shopping", "setShopExperimental", "briefShopExperimental"),
   aliases: ["Preisvergleich", "Einkaufsplan", "Price comparison", "Shopping plan", "Preise holen", "Fetch prices"],
   redraw: true,
 };

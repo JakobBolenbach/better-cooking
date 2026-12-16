@@ -11,7 +11,7 @@ import {
   buttonKind,
   commitSetting,
   secretState,
-  settingDesc,
+  settingMore,
   settingValue,
   drawnInView,
   type SettingSpec,
@@ -127,7 +127,7 @@ function Frame(p: {
   children?: ComponentChildren;
 }) {
   const id = idOf(p.spec);
-  const long = settingDesc(p.spec, p.store);
+  const long = settingMore(p.spec, p.store);
   return (
     <>
       {p.children}
