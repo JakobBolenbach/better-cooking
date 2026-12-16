@@ -13,6 +13,10 @@ import { asRecord, cleanText } from "./common";
 import { marketCoords } from "./marketCoords";
 import { FetchFailure, type Get, type Market } from "./types";
 
+/** The server gives up on the query after this many seconds; the client waits longer, so the server's answer (a remark) arrives before the client's own timeout. */
+export const SERVER_TIMEOUT_S = 25;
+/** How long the one Overpass request may take at the client, ms: the public server queues requests when it is busy (38 to 44 s seen), other hosts keep 30 s. */
+export const OVERPASS_CLIENT_TIMEOUT_MS = 60_000;
 /** Most elements read from one answer (the query asks for the same number). */
 export const MAX_ELEMENTS = 200;
 /** The largest radius a query is built for, km (the chips end at 30). */
@@ -34,7 +38,7 @@ export function overpassQuery(home: LatLng, radiusKm: number): string {
   const around = `(around:${m},${roundTo(home.lat, 2).toFixed(2)},${roundTo(home.lng, 2).toFixed(2)})`;
   const exact = [["brand:wikidata", ALDI_SUED_WIKIDATA], ...BRAND_VALUES.map((v) => ["brand", v])];
   return (
-    `[out:json][timeout:20];(` +
+    `[out:json][timeout:${SERVER_TIMEOUT_S}];(` +
     exact.map(([k, v]) => `nw["shop"="supermarket"]["${k}"="${v}"]${around};`).join("") +
     `);out center tags ${MAX_ELEMENTS};`
   );
@@ -103,7 +107,7 @@ export function overpassFailure(text: string): "timeout" | "server" | undefined 
  * and failures of `get` are thrown, so that a busy server is "failed", never "no store".
  */
 export async function findAldiSuedStores(home: LatLng, radiusKm: number, get: Get): Promise<Market[] | null> {
-  const res = await get(overpassUrl(home, radiusKm));
+  const res = await get(overpassUrl(home, radiusKm), { timeoutMs: OVERPASS_CLIENT_TIMEOUT_MS });
   // Any other status (404, 410: a moved endpoint) is the service that changed, never "no store here".
   if (res.status !== 200) return null;
   const failure = overpassFailure(res.text);

@@ -392,9 +392,11 @@ describe("search", () => {
 
   it("a slow Overpass (a timeout) ends only the Aldi Süd search; the Photon pins of Globus still work", async () => {
     const timers: (() => void)[] = [];
+    const waits: number[] = [];
     const clock = {
       ...instantClock(),
-      after: (_ms: number, fn: () => void) => {
+      after: (ms: number, fn: () => void) => {
+        waits.push(ms);
         timers.push(fn);
         return () => undefined;
       },
@@ -415,6 +417,16 @@ describe("search", () => {
     expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "timeout" });
     expect(r.reports.find((x) => x.id === "globus")).toMatchObject({ status: "found", kept: 1 });
     expect(photon.calls).toHaveLength(1);
+    // The one Overpass request may wait a minute (#660); the request to Photon keeps the client's 30 s.
+    expect(waits).toContain(60_000);
+    expect(waits).toContain(30_000);
+  });
+
+  it("Aldi Süd is read last, so a wait for Overpass holds back no other chain (#660)", async () => {
+    const { s } = setup();
+    const steps: string[] = [];
+    await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny", "aldi-nord"] }, (id) => steps.push(id));
+    expect(steps).toEqual(["aldi-nord", "penny", "aldi-sued"]);
   });
 
   it("Globus asks Photon for at most five stores", async () => {
@@ -551,11 +563,11 @@ describe("search", () => {
     expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("writeFailed");
   });
 
-  it("reports each chain's step as it is read, in the order of the chain list", async () => {
+  it("reports each chain's step as it is read, in the order of the chain list, Aldi Süd last", async () => {
     const { s } = setup();
     const steps: string[] = [];
     await s.search({ home: HOME, radius: 15, chains: [...ALL].reverse() }, (id) => steps.push(id));
-    expect(steps).toEqual(["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo", "lidl"]);
+    expect(steps).toEqual(["aldi-nord", "penny", "kaufland", "globus", "fristo", "lidl", "aldi-sued"]);
   });
 
   describe("Lidl", () => {

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_ELEMENTS,
   ALDI_SUED_WIKIDATA,
+  OVERPASS_CLIENT_TIMEOUT_MS,
+  SERVER_TIMEOUT_S,
   findAldiSuedStores,
   overpassFailure,
   overpassQuery,
@@ -28,7 +30,8 @@ describe("the query", () => {
     const q = overpassQuery({ lat: 50.94123, lng: 6.95876 }, 15);
     expect(q).toContain("(around:15000,50.94,6.96)");
     expect(q).toContain("out center tags 200;");
-    expect(q).toContain("[timeout:20]");
+    expect(q).toContain("[timeout:25]");
+    expect(SERVER_TIMEOUT_S).toBeLessThan(OVERPASS_CLIENT_TIMEOUT_MS / 1000);
     expect(q).toContain("nw[");
     expect(q).not.toMatch(/50\.94123|6\.95876/);
   });

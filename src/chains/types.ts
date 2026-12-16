@@ -221,6 +221,8 @@ export interface FetchResponse {
 }
 
 export interface GetOptions {
+  /** The most this one request may take, ms; unset: the client's own limit (30 s). Only a request that is known to be slow asks for more (Overpass, #660). */
+  timeoutMs?: number;
   /** The request is a product page: it counts against the per-run limit of product pages. */
   product?: boolean;
   /**

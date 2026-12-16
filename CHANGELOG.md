@@ -15,7 +15,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- **Aldi Süd is found more often (#660).** The store search asked OpenStreetMap with a case-insensitive text search over the brand and name of every supermarket in your radius, which often ended with "Timeout". It now asks for exact values only (the Wikidata item of Aldi Süd and the exact brand spellings "ALDI SÜD", "Aldi Süd" and "ALDI SUED"), which the server looks up directly. Same host, same data sent (your place to 2 decimals and the radius); what comes back is checked as before.
+- **Aldi Süd is found more often (#660).** The store search asked OpenStreetMap with a case-insensitive text search over the brand and name of every supermarket in your radius, which often ended with "Timeout". It now asks for exact values only (the Wikidata item of Aldi Süd and the exact brand spellings "ALDI SÜD", "Aldi Süd" and "ALDI SUED"), which the server looks up directly. Same host, same data sent (your place to 2 decimals and the radius); what comes back is checked as before. This one request may take up to a minute (the public server queues requests when it is busy; every other request keeps 30 seconds), so a search that includes Aldi Süd can wait that long at its end: the other chains are read first, and **Cancel** works the whole time.
 - **A store "not on the route" has its way out right there (#660).** On the shopping plan page, the mark **Nicht auf der Route** has a button, **In Läden & Preise beheben**: it opens Stores & prices at the row of that chain that has no position, where the help line and the search are. No new request.
 
 ## [1.4.0] - 2026-12-16

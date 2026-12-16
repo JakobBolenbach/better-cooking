@@ -230,6 +230,25 @@ describe("createPriceGet", () => {
     await done;
   });
 
+  it("gives one request its own timeout, and every other request keeps the client's (#660)", async () => {
+    const s = setup(() => new Promise<FetchResponse>(() => undefined), { timeoutMs: 5000 });
+    const slow = expect(s.get("https://www.aldi-nord.de/a", { timeoutMs: 60_000 })).rejects.toMatchObject({
+      kind: "timeout",
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(s.timers.map((t) => t.ms)).toEqual([60_000, 60_000]);
+    s.timers[0].fn();
+    await slow;
+    const other = setup(() => new Promise<FetchResponse>(() => undefined), { timeoutMs: 5000 });
+    const plain = expect(other.get("https://www.aldi-nord.de/b")).rejects.toMatchObject({ kind: "timeout" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(other.timers.map((t) => t.ms)).toEqual([5000, 5000]);
+    other.timers[0].fn();
+    await plain;
+  });
+
   it("cancels the timer when the answer comes in time", async () => {
     const s = setup();
     await s.get("https://www.aldi-nord.de/a");

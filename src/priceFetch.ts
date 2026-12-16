@@ -252,8 +252,9 @@ export function createPriceGet(
     address: string,
     binary: boolean,
     hooks?: BinaryHooks,
+    own?: number,
   ): Promise<FetchResponse & { data?: ArrayBuffer }> {
-    const timeoutMs = binary ? limits.binaryTimeoutMs : limits.timeoutMs;
+    const timeoutMs = binary ? limits.binaryTimeoutMs : (own ?? limits.timeoutMs);
     let started = false;
     try {
       // The binary body is never turned into text by us: only a small body that is no PDF is decoded, so that a challenge page is seen (`binaryHead`).
@@ -339,7 +340,7 @@ export function createPriceGet(
     const sentAt = clock.now();
     let answered = false;
     try {
-      const res = await exchange(url, claim, address, binary, hooks);
+      const res = await exchange(url, claim, address, binary, hooks, options.timeoutMs);
       answered = true;
       return settle(pool, url, address, res, binary);
     } finally {
