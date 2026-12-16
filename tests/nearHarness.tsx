@@ -161,6 +161,8 @@ export const edits: StoresEdit[] = [];
 function Page() {
   const [t, setT] = useState(st.text);
   const ui = useStoresUi();
+  /** The page is shown; Back leaves it (the state of the page, `ui`, stays), the button "reopen" comes back. */
+  const [shown, setShown] = useState(true);
   useEffect(() => {
     if (st.startAtField) ui.setNearFocus(true);
     if (st.startAtChain !== null) ui.setStopFocus(st.startAtChain);
@@ -182,6 +184,18 @@ function Page() {
       return r;
     },
   };
+  if (!shown)
+    return h(
+      "button",
+      {
+        "data-reopen": "",
+        onClick: () => {
+          setT(st.text);
+          setShown(true);
+        },
+      },
+      "reopen",
+    );
   return h(StoresPage, {
     text: t,
     ui,
@@ -199,7 +213,7 @@ function Page() {
       return Promise.resolve(r.reason);
     },
     onOpenNote: () => undefined,
-    onBack: () => undefined,
+    onBack: () => setShown(false),
   });
 }
 export const mount = (t: string) => {

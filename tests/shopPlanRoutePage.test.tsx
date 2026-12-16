@@ -258,9 +258,20 @@ describe("a store that is not on the route", () => {
   it("shows no action for a store that has no chain (a store of the note's own sections)", () => {
     const stores = STORES.replace("## Prices", "## Dorfladen\n- Distance: 3 km\n\n## Prices").replace(
       "| Penny | Milch",
-      ["| Dorfladen | Kaviar | | 1,00 | 1 | | | 2026-12-01 | manual |", "| Penny | Milch"].join("\n"),
+      [
+        "| Dorfladen | Kaviar | | 1,00 | 1 | | | 2026-12-01 | manual |",
+        "| Penny | Kaviar | | 30,00 | 1 | | | 2026-12-01 | manual |",
+        "| Kaufland | Kaviar | | 30,00 | 1 | | | 2026-12-01 | manual |",
+        "| Penny | Milch",
+      ].join("\n"),
     );
     mount({ stores, onFixStore: () => undefined });
+    // The store is there and marked, so the missing button is the rule and not an empty plan.
+    const section = [...g.root.querySelectorAll("section.rz-sp-laden")].find((e) =>
+      e.textContent?.includes("Dorfladen"),
+    );
+    expect(g.root.textContent).toContain("Dorfladen");
+    expect(section?.textContent ?? "").toContain("Not on the route");
     expect(g.root.querySelector("[data-sp-fix]")).toBeNull();
   });
   it("shows no action while the page has no way to go there, and none for a store on the route", () => {

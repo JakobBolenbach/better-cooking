@@ -16,6 +16,7 @@ export interface NearApi {
   geocode(typed: string): Promise<GeocodeResult>;
   /** The radius search; `onStep` names the chain being asked. The stops table is written by the service. */
   search(req: RadiusRequest, onStep: (asking: ChainId) => void): Promise<RadiusResult>;
+  /** The cancel button: ends the search; what the other chains found may be kept (`RadiusSearcher.cancelByUser`). */
   cancel(): void;
   /** What this device remembers of the chains with a note on the user's own responsibility (REWE, EDEKA): confirmed here, and ticked or not (src/nearOwn.ts). */
   ownState(): OwnState;

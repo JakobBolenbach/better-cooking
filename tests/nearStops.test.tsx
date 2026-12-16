@@ -218,6 +218,15 @@ describe("the plan's Fix it at a store that is not on the route (#660)", () => {
     await click("[data-candidate]");
     expect(focused()?.textContent).toContain("Penny Ohne");
   });
+  it("drops a request that is still open when the page is left, so it does not move the focus on a later visit", async () => {
+    st.startAtChain = "penny";
+    await mount("");
+    await click('button[aria-label="Back"]');
+    st.text = ROWS;
+    await click("[data-reopen]");
+    expect(g.root.querySelector('[data-stop-chain="penny"]')).not.toBeNull();
+    expect(focused()).toBe(g.root.ownerDocument.body);
+  });
   it("does not move the focus without being asked", async () => {
     await mount(ROWS);
     expect(focused()).toBe(g.root.ownerDocument.body);

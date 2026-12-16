@@ -13,7 +13,7 @@ import { asRecord, cleanText } from "./common";
 import { marketCoords } from "./marketCoords";
 import { FetchFailure, type Get, type Market } from "./types";
 
-/** The server gives up on the query after this many seconds; the client waits longer, so the server's answer (a remark) arrives before the client's own timeout. */
+/** The server gives up on a query that runs longer than this many seconds (run time only, the time it waits in the server's queue is not counted); the client's 60 s cover queue and run. */
 export const SERVER_TIMEOUT_S = 20;
 /** How long the one Overpass request may take at the client, ms: the public server queues requests when it is busy (38 to 44 s seen), other hosts keep 30 s. */
 export const OVERPASS_CLIENT_TIMEOUT_MS = 60_000;
