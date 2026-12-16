@@ -5333,26 +5333,16 @@ span.rz-sp-reihe {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 0 12px;
 }
-/* The note of REWE or EDEKA under its tick (#645): a row of its own across the grid of ticks. */
-.rz-near-kette-info {
-  grid-column: 1 / -1;
+/* What goes where while REWE or EDEKA is ticked (#661): right above the search button. */
+.rz-near-suche-info {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 2px 0 10px;
-}
-.rz-near-kette-info .rz-hinweis {
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-}
-.rz-near-kette-info .rz-hinweis p {
-  margin: 0;
-}
-p.rz-near-kette-info {
+  gap: 4px;
   margin: 0 0 8px;
   font-size: 13px;
+}
+.rz-near-suche-info p {
+  margin: 0;
 }
 .rz-near-nicht-kopf {
   font-weight: 600;

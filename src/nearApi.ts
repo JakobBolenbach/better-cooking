@@ -18,9 +18,9 @@ export interface NearApi {
   search(req: RadiusRequest, onStep: (asking: ChainId) => void): Promise<RadiusResult>;
   /** The cancel button: ends the search; what the other chains found may be kept (`RadiusSearcher.cancelByUser`). */
   cancel(): void;
-  /** What this device remembers of the chains with a note on the user's own responsibility (REWE, EDEKA): confirmed here, and ticked or not (src/nearOwn.ts). */
+  /** What this device remembers of the ticks of REWE and EDEKA, the chains without a list of their markets (src/nearOwn.ts). */
   ownState(): OwnState;
-  /** The tick on such a chain was confirmed (`on`) or taken away again: kept on this device, so the question is not asked again. */
+  /** The tick on such a chain was set (`on`) or taken away: kept on this device. */
   setOwn(id: ChainId, on: boolean): void;
   /** Writes place text, place coordinates, the postcode of the place or the radius into the front matter of the Stores note (only the fields given). */
   setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField }>;

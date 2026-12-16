@@ -6,6 +6,7 @@ import {
   commitSetting,
   drawnInView,
   settingDesc,
+  settingMore,
   settingValue,
   settingVisible,
   type SettingSpec,
@@ -17,6 +18,31 @@ import { AI_KEY_ID } from "../src/ai";
 import { fakeStore } from "./settingsStoreFake";
 
 const spec = (id: string) => SETTING_SPECS.find((s) => s.id === id)!;
+
+describe("what More adds in the view (#657)", () => {
+  it("never says the short sentence again, for every setting in both languages", () => {
+    const st = fakeStore();
+    for (const lang of ["en", "de"] as const) {
+      setLanguage(lang);
+      for (const s of SETTING_SPECS) {
+        if (!s.brief) continue;
+        const more = settingMore(s, st);
+        expect(more, `${s.id} (${lang})`).not.toBe(tr(s.brief));
+        // A long text that only says the same with other words is no "More" either: it must not contain the short sentence.
+        expect(more.includes(tr(s.brief)), `${s.id} (${lang}) contains its short sentence`).toBe(false);
+      }
+    }
+    setLanguage("en");
+  });
+  it("is empty for a setting without a long explanation, which the settings tab then shows as its short sentence", () => {
+    const st = fakeStore();
+    expect(spec("shopOldDays").desc).toBeUndefined();
+    expect(settingMore(spec("shopOldDays"), st)).toBe("");
+    expect(settingDesc(spec("shopOldDays"), st)).toBe(tr("briefShopOld"));
+    expect(settingMore(spec("shoppingList"), st)).toContain("Shopping list.md");
+    expect(settingDesc(spec("shoppingList"), st)).toContain("Shopping list.md");
+  });
+});
 
 describe("the mapping to categories", () => {
   it("every key of the settings has a category, and every non-internal key is written by a definition of that category", () => {

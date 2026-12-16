@@ -34,7 +34,7 @@ export const LOCAL_KEYS = {
   planStores: "better-cooking-plan-stores",
   /** "Stores near me" (#330): the first-run notice of the store search (hosts, sizes, what is sent) was confirmed on this device. Not a sign of an older version. */
   nearConfirmed: "better-cooking-near-confirmed",
-  /** "Stores near me" (#645): the chains with a note on the user's own responsibility (REWE, EDEKA) whose tick was confirmed on this device, a JSON list of chain ids. Not a sign of an older version. */
+  /** "Stores near me" (#645): the ticks of REWE and EDEKA on this device, a JSON object of chain id to ticked (#661). Not a sign of an older version. */
   nearOwnChains: "better-cooking-near-own-chains",
   /** A new install the vault has not decided a layout for yet (ADR 0015 point 5, src/layoutState.ts): "1" until `Better Cooking/` exists or old notes were found. Not a sign of an older version. */
   newInstallLayout: "better-cooking-new-install-layout",
