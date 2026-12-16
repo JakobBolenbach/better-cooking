@@ -114,7 +114,7 @@ describe("groupByStore", () => {
     const s = planSummary(costly, 3);
     // one number on both pages: the plan total, the one that ranks the variants (ADR 0016 rule 3)
     expect(s.total).toBe(costly.shown);
-    const rows = g.sections.reduce((t, x) => t + x.sum, 0);
+    const rows = g.sections.reduce((t, x) => t + (x.sum ?? 0), 0);
     expect(costly.shown).toBeGreaterThan(rows);
     expect(costly.priceSum).toBeCloseTo(rows, 2);
   });
@@ -194,13 +194,15 @@ describe("groupByStore", () => {
       expect(can.line).toBeUndefined();
     });
 
-    it("keeps the two items apart over two stores", () => {
+    it("never gives the can the line of the loose goods when the plan buys only the loose goods", () => {
       const g = by(text, HEAD + [row("Aldi", "0.99", "400 g"), row("Lidl", "0.50", "per kg")].join("\n"));
-      const can = of(g, "Dosen").filter((i) => i.line);
-      const loose = of(g, "500 g").filter((i) => i.line);
-      if (can.length && loose.length) expect(can[0].store).not.toBe(loose[0].store);
-      for (const i of [...can, ...loose]) expect(i.line!.item).toBeDefined();
-      expect(new Set([...can, ...loose].map((i) => i.line!.item)).size).toBe(can.length + loose.length);
+      const can = of(g, "Dosen");
+      const loose = of(g, "500 g");
+      expect([can.length, loose.length]).toEqual([1, 1]);
+      expect(loose[0].line?.item).toBeDefined();
+      expect(can[0].line).toBeUndefined();
+      // the can has no price in this plan: it stands in the main store, here the store of the loose goods
+      expect(can[0].store).toBe(loose[0].store);
     });
   });
 });
@@ -217,13 +219,33 @@ describe("an item without a price (#658)", () => {
     expect(mainStore(v)).toBe(main.name);
   });
 
+  const store = (name: string, n: number, extra: Partial<PlanView["stores"][number]> = {}) =>
+    ({
+      name,
+      nothingToBuy: false,
+      sum: n,
+      lines: Array.from({ length: n }, (_, i) => ({ item: i, title: "x", price: 1 })),
+      ...extra,
+    }) as PlanView["stores"][number];
+
   it("breaks a tie in favour of the first stop of the route and has none for a plan without a stop", () => {
-    const tie = plan("- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n", HEAD + ROWS.replace("1.40", "9.40"));
-    const stops = tie.stores.filter((s) => !s.nothingToBuy);
-    if (stops.length === 2 && stops[0].lines.length === stops[1].lines.length)
-      expect(mainStore(tie)).toBe(stops[0].name);
+    expect(mainStore({ ...v, stores: [store("A", 2), store("B", 2)] })).toBe("A");
+    expect(mainStore({ ...v, stores: [store("A", 1), store("B", 2)] })).toBe("B");
     expect(mainStore({ ...v, stores: [] })).toBeUndefined();
     expect(mainStore({ ...v, stores: v.stores.map((s) => ({ ...s, nothingToBuy: true })) })).toBeUndefined();
+  });
+
+  it("prefers a stop of a full-range chain: a drinks store with more items does not win over an Aldi", () => {
+    const view = { ...v, stores: [store("Drinks", 3), store("Aldi", 1, { fullRange: true })] };
+    expect(mainStore(view)).toBe("Aldi");
+    // among several full-range stops the one with the most items, then the first
+    expect(mainStore({ ...view, stores: [...view.stores, store("Rewe", 2, { fullRange: true })] })).toBe("Rewe");
+  });
+
+  it("shows no sum for a store whose rows have no price", () => {
+    const view = { ...v, stores: [store("Aldi", 0)] };
+    const g = groupByStore(rowsOf("- [ ] Kaviar\n"), view, "- [ ] Kaviar\n");
+    expect(g.sections.map((s) => [s.store, s.sum])).toEqual([["Aldi", undefined]]);
   });
 
   it("puts such rows into the main store's section without a price and without a section of their own", () => {
@@ -256,7 +278,10 @@ describe("an item without a price (#658)", () => {
       .find((i) => i.row.name === "Milch")!;
     expect([milch.store, milch.line?.price]).toEqual(["Lidl", 1.4]);
     // the subtotal of a store counts the priced rows only
-    expect(of(g, other).sum).toBe(pinned.stores.find((s) => s.name === other)!.sum);
+    expect(of(g, "Lidl").sum).toBe(pinned.stores.find((s) => s.name === "Lidl")!.sum);
+    // a store with only unpriced rows shows no sum
+    expect(of(g, other).items.every((i) => !i.line)).toBe(true);
+    expect(of(g, other).sum).toBeUndefined();
   });
 
   it("ignores a store chosen by hand that is no stop of the plan", () => {

@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { ShopPlanPage } from "../src/ui/shopPlanPage";
 import { useShopPlanUi } from "../src/ui/shopPlanUi";
+import { headlineText } from "../src/shopPlanAdvice";
 import { variantDetail, variantHead } from "../src/ui/shopPlanVariants";
 import { standInText } from "../src/ui/shopPlanParts";
 import { DEFAULTS } from "../src/settings";
@@ -163,9 +164,13 @@ describe("variants on the page", () => {
     expect(variantDetail({ ...v, elsewhere: 2, estimated: 1 })).toBe("of which not in this plan €2.00");
     expect(variantHead({ ...v, total: 32.14 })).toBe("2 stores: €32.14");
     expect(variantHead({ ...v, total: 32.14, estimated: 1 })).toBe("2 stores: approx. €32.14");
+    // one rule for "ca." on the button, the top number and the list's plan line (`sumText`)
+    for (const estimated of [false, true]) {
+      const t = { total: 32.14, priced: 1, open: 1, estimated };
+      expect(variantHead({ ...v, total: 32.14, ...(estimated ? { estimated: 0.5 } : {}) })).toContain(headlineText(t));
+    }
     setLanguage("de");
     expect(variantHead({ ...v, total: 32.14, estimated: 1 })).toBe("2 Läden: ca. 32,14\u00a0€");
-    setLanguage("en");
     setLanguage("de");
     expect(variantDetail({ ...v, covers: 2 })).toBe("deckt 2 Artikel mehr ab");
     setLanguage("en");

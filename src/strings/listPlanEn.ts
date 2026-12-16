@@ -5,7 +5,6 @@ export const listPlanEn: Record<keyof typeof listPlanDe, string> = {
   shoppingSortStore: "By store",
   shoppingSortStoreName: "By store and price",
   listPlanLine: "Plan: {stores} · {sum} · {priced} of {open} with a price",
-  listPlanLineEstimate: "Plan: {stores} · approx. {sum} · {priced} of {open} with a price",
   listPlanLineLabel: "Open shopping plan. {line}",
   listPriceEstimate: "approx. {price}",
   listPriceIncluded: "included in the price",

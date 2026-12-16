@@ -155,7 +155,6 @@ describe("the shown number decides which variants are shown, the offer does not 
     const r = planShopping([item("x"), item("o1"), item("o2"), item("o3")], nine, rows, req());
     expect(r.leftOut).toEqual([]);
     // Z has prices (offers) in the note: it is not "ohne Preise", it only does not pick a candidate place.
-    expect(r.noPrices).toEqual([]);
     expect(r.best?.stores.map((s) => s.id)).toEqual(["s1"]);
   });
 });
@@ -165,13 +164,8 @@ describe("the page says one thing about a store that has only such offers", () =
   const rows = [price("x", "a", 1), offer("y", "b", 0.5)];
   it("is not listed as a store without prices while its offer is named as the cheapest elsewhere", () => {
     const r = planShopping(items, stores, rows, req());
-    expect(r.noPrices).toEqual([]);
     expect(r.leftOut).toEqual([]);
     expect(r.best?.missing).toMatchObject([{ key: "y", store: "B", price: 0.5, noComparison: true }]);
-  });
-  it("a store with no price at all is still listed as without prices", () => {
-    const r = planShopping(items, [...stores, store("c")], rows, req());
-    expect(r.noPrices).toEqual(["C"]);
   });
 });
 

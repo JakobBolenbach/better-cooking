@@ -252,8 +252,6 @@ export interface ShopResult {
   noDistance: string[];
   /** How many of the stores of the plan have a valid distance: the note on missing distances only matters when some do. */
   withDistance: number;
-  /** Mode "atMost": names of stores that have no price for any item of the list and were not tried. */
-  noPrices: string[];
   /** Names of the stores that did not fit into MAX_CANDIDATES and were not tried. */
   leftOut: string[];
   warnings: ShopWarning[];

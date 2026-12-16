@@ -17,7 +17,7 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
   const body = (
     <>
       <span class="rz-sp-name">{line.title}</span>
-      <span class={`rz-sp-preis${line.old ? " rz-sp-alt" : ""}`}>
+      <span class="rz-sp-preis">
         <span>{text}</span>
         {small && <small class="angebot">{small}</small>}
       </span>

@@ -63,7 +63,7 @@ function* subsetsWith(n: number, k: number, required: readonly number[]): Genera
 const better = (a: Built, b: Built | null): boolean => planBetter(a.plan, b?.plan ?? null);
 
 /** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
-function atMostCandidates(all: ShopStore[], counts: number[], sums: number[], hasPrice: boolean[]) {
+function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
   const priced = all.map((_, i) => i).filter((i) => counts[i] > 0);
   const yes = (i: number) => (all[i].ja ? 1 : 0);
   // The strongest by coverage, then the cheaper by the sum of its own prices (a lower sum for the same items), then the earlier.
@@ -73,8 +73,6 @@ function atMostCandidates(all: ShopStore[], counts: number[], sums: number[], ha
   const keep = new Set(ranked.slice(0, MAX_CANDIDATES));
   return {
     picked: priced.filter((i) => keep.has(i)),
-    // "Without prices" is about the note: a store with only offers that have no comparison price has prices, it only takes no candidate place.
-    noPrices: all.filter((_, i) => !hasPrice[i]).map((st) => st.name),
     leftOut: priced.filter((i) => !keep.has(i)).map((i) => all[i].name),
   };
 }
@@ -212,13 +210,12 @@ const normalValues = (
     return price === undefined ? undefined : { price, kind: "estimate" };
   });
 
-/** Per store, the items it prices that take part in choosing the stores (`counts`, their `sums`), and whether it has any price in the note at all (`hasPrice`). */
+/** Per store, the items it prices that take part in choosing the stores (`counts`) and their `sums`. */
 function storeCounts(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCompare: boolean[]) {
   const taking = perItem.filter((_, ii) => !noCompare[ii]);
   return {
     counts: all.map((st) => taking.filter((m) => m.has(st.id)).length),
     sums: all.map((st) => taking.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0)),
-    hasPrice: all.map((st) => perItem.some((m) => m.has(st.id))),
   };
 }
 
@@ -238,10 +235,9 @@ export function planShopping(
   const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
   const regular = middleRegular(items, prices, all, s, req.today);
   const pinnedAll = pinIndexes(items, all);
-  const { counts, sums, hasPrice } = storeCounts(all, perItem, noCompare);
+  const { counts, sums } = storeCounts(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],
-    noPrices: string[] = [],
     leftOut: string[] = [];
   // A store the user pinned an item to is a candidate whatever its prices, and in "Only these stores" it is visited though it is not ticked: the pin wins (#659).
   const forced = pinnedStores(pinnedAll);
@@ -251,7 +247,7 @@ export function planShopping(
     const unknown = ids.filter((id) => !seen.has(id));
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
   } else {
-    ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums, hasPrice));
+    ({ picked, leftOut } = atMostCandidates(all, counts, sums));
     // The bound of candidates does not push a pinned store out.
     picked = [...new Set([...picked, ...forced])].sort((a, b) => a - b);
     leftOut = leftOut.filter((n) => !forced.some((i) => all[i].name === n));
@@ -275,7 +271,6 @@ export function planShopping(
     offRoute: [],
     noDistance,
     withDistance: tour ? stores.filter((st) => st.at).length : stores.length - noDistance.length,
-    noPrices,
     leftOut,
     warnings,
     hints: [],

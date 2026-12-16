@@ -343,7 +343,7 @@ describe("the sheet stays when only a note changes", () => {
 });
 
 describe("state warnings", () => {
-  it("are one hint box with a list, right under the recommendation, not at the bottom", () => {
+  it("are one hint box with a list of the warnings", () => {
     mount();
     void act(() =>
       render(
