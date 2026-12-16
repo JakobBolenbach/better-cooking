@@ -1,19 +1,21 @@
 // The shopping list by store (#646): the plan line at the top, a section per store of the plan with its subtotal and the open rows in the order of the walk,
-// the price at the right of a row, and the last section "No price". Display only; the grouping is src/shoppingByStore.ts and the plan is the one of the page
+// the price at the right of a row (only "Offer" under it). An item without a price is a row of the store where the plan buys most, without a price. Display only; the grouping is src/shoppingByStore.ts and the plan is the one of the page
 // "Shopping plan". Part of the UI from src/ui/shoppingPage.tsx (Preact).
 import type { ComponentChildren, JSX } from "preact";
 import { isEstimate, oldestSeen, type ByStore, type PlanSummary, type StoreItem } from "../shoppingByStore";
 import type { ShoppingRow } from "../shoppingEdit";
+import type { LineView } from "../shopPlanView";
 import { tr } from "../i18n";
 import { Icon } from "./icons";
 import { money, shortDate } from "./shopPlanParts";
+import { sumText } from "../shopPlanAdvice";
 
 /** "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln" with a chevron; opens the page "Shopping plan". */
 export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   const { summary: s } = p;
-  const line = tr(s.estimated ? "listPlanLineEstimate" : "listPlanLine", {
+  const line = tr("listPlanLine", {
     stores: s.stores.join(" + "),
-    sum: money(s.total),
+    sum: sumText(s.total, s.estimated),
     priced: s.priced,
     open: s.open,
   });
@@ -26,38 +28,29 @@ export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
 }
 
 /** "12,40 €", with "ca." for an estimate. */
-export const priceText = (l: StoreItem["line"]): string =>
+export const priceText = (l: LineView): string =>
   isEstimate(l) ? tr("listPriceEstimate", { price: money(l.price) }) : money(l.price);
 
-/** The small words under a price: an offer, an old price, an earlier price, the AI's "poor match", app only. Quiet, like the plan page's marks. */
-export function marks(l: StoreItem["line"]): string {
-  return [
-    l.offer ? tr("shopPlanOffer") : "",
-    l.old ? tr("listPriceOld") : "",
-    l.earlier ? tr("shopPlanEarlier") : "",
-    l.aiNo ? tr("shopPlanAiNo") : "",
-    l.appOnly ? tr("priceApp") : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
+/** The one small word under a price in a row: "Offer". Everything else about a price (earlier price, old price, app only, the AI's doubt) is in the sheet a tap on the price opens. */
+export const mark = (l: LineView): string => (l.offer ? tr("shopPlanOffer") : "");
 
-/** The price of a row: a button that opens the sheet ("ca." for an estimate, an old price quiet); a row the plan merged into another line says so instead. */
+/** The price of a row: a button that opens the sheet ("ca." for an estimate); a row the plan merged into another line says so instead; an item without a price shows none. */
 function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   const { line, row } = p.item;
+  if (!line) return null;
   if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
   const text = priceText(line);
-  const small = marks(line);
+  const small = mark(line);
   const choosable = !!(line.choice || line.parts?.some((x) => x.choice));
   return (
     <button
       type="button"
-      class={`rz-ek-preis${line.old ? " alt" : ""}`}
+      class="rz-ek-preis"
       aria-label={tr(choosable ? "listPriceDetailsChoose" : "listPriceDetails", { item: row.name, price: text })}
       onClick={p.onOpen}
     >
       <span>{text}</span>
-      {small && <small class={line.offer ? "angebot" : undefined}>{small}</small>}
+      {small && <small class="angebot">{small}</small>}
     </button>
   );
 }
@@ -92,13 +85,7 @@ export function StoreRows(p: {
           </ul>
         </section>
       ))}
-      {p.by.unpriced.length > 0 && (
-        <section class="rz-ek-gruppe">
-          <Heading>{tr("listNoPrice")}</Heading>
-          {p.by.sections.length > 0 && <p class="rz-leise rz-ek-laden-hinweis">{tr("listNoPriceHint")}</p>}
-          <ul class="rz-ek-liste">{p.by.unpriced.map((r) => p.row(r))}</ul>
-        </section>
-      )}
+      {p.by.unpriced.length > 0 && <ul class="rz-ek-liste">{p.by.unpriced.map((r) => p.row(r))}</ul>}
     </>
   );
 }

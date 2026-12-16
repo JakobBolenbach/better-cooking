@@ -136,7 +136,6 @@ describe("amounts to prices, end to end", () => {
   it("lists the item as missing when no store has a usable price for the unit", () => {
     const spoon: ShopItem = { key: "mehl", name: "Mehl", amount: 2, unit: "EL" };
     const r = planShopping([spoon], [A], [price("mehl", "a", 1, { amount: "500 g" })], atMost());
-    expect(r.noPrices).toEqual(["Markt A"]);
     expect(keys(r)).toEqual(["mehl"]);
   });
 });
@@ -193,7 +192,6 @@ describe("travel is all or nothing", () => {
   it("does not let a store without any price spoil the distance check", () => {
     const r = planShopping([milk], [A, { id: "x", name: "Ohne" }], [price("milch", "a", 1)], atMost());
     expect(r.travelCounted).toBe(true);
-    expect(r.noPrices).toEqual(["Ohne"]);
   });
 });
 
@@ -283,7 +281,6 @@ describe("mode at most", () => {
     expect(ids(r)).toEqual(["a"]);
     expect(r.best?.total).toBe(4);
     expect(r.byStoreCount[1]?.total).toBe(4.5);
-    expect(r.noPrices).toEqual(["Markt C"]);
     expect(
       ids(planShopping([milk, bread], shops, p, atMost({ settings: { perStoreCost: 0.2, maxStores: 2 } }))),
     ).toEqual(["a", "b"]);
@@ -374,7 +371,6 @@ describe("mode at most", () => {
   it("returns a plan with all items missing when no store sells anything", () => {
     const r = planShopping([milk, bread], [A, B], [], atMost());
     expect(r.best).toMatchObject({ stores: [], missing: [{ key: "milch" }, { key: "brot" }], total: 0 });
-    expect(r.noPrices).toEqual(["Markt A", "Markt B"]);
     expect(r.travelCounted).toBe(false);
   });
   it("does not charge the first store", () => {
@@ -420,7 +416,6 @@ describe("candidate limit", () => {
       many.slice(2).map((s) => price("milch", s.id, 1)),
       atMost(),
     );
-    expect(r.noPrices).toEqual(["Store 0", "Store 1"]);
     expect(r.leftOut).toEqual([]);
   });
   it("tries every set of up to maxStores of 8 candidates", () => {

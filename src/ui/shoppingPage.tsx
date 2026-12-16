@@ -122,7 +122,7 @@ export function ShoppingPage(p: {
         sort={sort}
         storeSort={!!plan}
         byStore={byStore}
-        onPrice={(store, item) => p.ui.setSheet({ store, item: item.line.item ?? -1 })}
+        onPrice={(store, item) => p.ui.setSheet({ store, item: item.line?.item ?? -1 })}
         view={shown}
         ui={p.ui}
         filter={filter}
