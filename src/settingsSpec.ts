@@ -110,6 +110,12 @@ export function settingValue(spec: SettingSpec, st: SettingsStore): SettingValue
 /** The explanation under the name. */
 export const settingDesc = (spec: SettingSpec, st: SettingsStore): string => (spec.desc ? spec.desc(st) : "");
 
+/** What "More" in the view adds: the explanation, unless it only says the short sentence again. */
+export function settingMore(spec: SettingSpec, st: SettingsStore): string {
+  const long = settingDesc(spec, st);
+  return spec.brief && long === tr(spec.brief) ? "" : long;
+}
+
 export const settingVisible = (spec: SettingSpec, st: SettingsStore): boolean => !spec.visible || spec.visible(st);
 
 /** Whether the settings page draws a field for this setting: not a guided one (`viewStep`), visible, and of a type with a field. */

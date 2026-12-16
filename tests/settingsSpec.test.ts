@@ -6,6 +6,7 @@ import {
   commitSetting,
   drawnInView,
   settingDesc,
+  settingMore,
   settingValue,
   settingVisible,
   type SettingSpec,
@@ -17,6 +18,22 @@ import { AI_KEY_ID } from "../src/ai";
 import { fakeStore } from "./settingsStoreFake";
 
 const spec = (id: string) => SETTING_SPECS.find((s) => s.id === id)!;
+
+describe("what More adds in the view (#657)", () => {
+  it("never says the short sentence again, for every setting", () => {
+    const st = fakeStore();
+    for (const s of SETTING_SPECS) {
+      if (!s.brief) continue;
+      expect(settingMore(s, st), s.id).not.toBe(tr(s.brief));
+    }
+  });
+  it("is empty for a number setting whose explanation is its short sentence, and keeps a real explanation", () => {
+    const st = fakeStore();
+    expect(settingDesc(spec("shopOldDays"), st)).toBe(tr("briefShopOld"));
+    expect(settingMore(spec("shopOldDays"), st)).toBe("");
+    expect(settingMore(spec("shoppingList"), st)).toContain("Shopping list.md");
+  });
+});
 
 describe("the mapping to categories", () => {
   it("every key of the settings has a category, and every non-internal key is written by a definition of that category", () => {

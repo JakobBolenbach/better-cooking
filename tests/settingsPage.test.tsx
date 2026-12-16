@@ -181,6 +181,13 @@ describe("one store with the settings tab", () => {
     expect(group.querySelector("#rz-set-shopKmCost")).not.toBeNull();
   });
 
+  it("shows the short sentence of a number setting once, without a More that repeats it (#657)", async () => {
+    await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
+    const text = g.root.textContent ?? "";
+    expect(text.split(tr("briefShopOld")).length - 1).toBe(1);
+    expect(g.root.querySelector(".rz-set-mehr")?.textContent ?? "").not.toContain(tr("briefShopKmCost"));
+  });
+
   it("always shows the cost per km under More, with the default", async () => {
     await mount(fakeStore({ shopExperimental: true }), { page: "settings" }, { settingsStart: "shopping" });
     const sel = ".rz-setup-aendern > details.rz-set-weitere #rz-set-shopKmCost";
