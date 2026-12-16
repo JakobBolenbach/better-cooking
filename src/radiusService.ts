@@ -23,7 +23,14 @@ import type { PlaceQuery } from "./radiusMarkets";
 import { RadiusCache } from "./radiusCache";
 import { RadiusReader } from "./radiusRead";
 import { recordRegions, recordSearch } from "./searchState";
-import { buildOutcome, failReason, roundedPlace, type ChainReport, type FailReason } from "./radiusSearch";
+import {
+  buildOutcome,
+  failReason,
+  roundedPlace,
+  type ChainRead,
+  type ChainReport,
+  type FailReason,
+} from "./radiusSearch";
 import { RequestGate } from "./requestGate";
 import { todayIso } from "./parse";
 import { inGermany, type LatLng } from "./stopGeo";
@@ -79,6 +86,15 @@ export interface RadiusHost {
   clock?: Clock;
   /** Where the answer per chain is kept for the planner (src/searchState.ts): this device, not synchronised. Unset: not kept. */
   searchState?: LocalStore;
+}
+
+/** Did every ticked chain but Aldi Süd finish without a cancel, with Aldi Süd ticked and others besides it? Then a cancel only cost Aldi Süd's answer. */
+function onlyAldiSuedLeft(ticked: readonly ChainId[], reads: ReadonlyMap<string, ChainRead>): boolean {
+  const others = ticked.filter((id) => id !== "aldi-sued");
+  if (!ticked.includes("aldi-sued") || !others.length) return false;
+  const sued = reads.get("aldi-sued");
+  if (sued && sued.error !== "cancelled") return false;
+  return others.every((id) => reads.has(id) && reads.get(id)?.error !== "cancelled");
 }
 
 export class RadiusSearcher {
@@ -211,9 +227,13 @@ export class RadiusSearcher {
         stopped: () => this.stopped,
       });
       const reads = await reader.run();
+      // A cancel while only Aldi Süd (read last, it may wait a minute for Overpass) is still being read keeps what the other chains found: they are merged, and Aldi Süd is
+      // reported as cancelled and changes nothing, like a failed chain (#660).
+      const partial = this.stopped && onlyAldiSuedLeft(req.chains, reads);
+      if (partial) reads.set("aldi-sued", { markets: [], error: "cancelled" });
       const outcome = buildOutcome(home, req.radius, req.chains, reads, rows);
       const { requests, bytes } = stats();
-      if (this.stopped || [...reads.values()].some((r) => r.error === "cancelled"))
+      if (!partial && (this.stopped || [...reads.values()].some((r) => r.error === "cancelled")))
         return { status: "cancelled", reports: outcome.reports, requests, bytes };
       this.remember(home, req.radius, outcome.reports, [...outcome.found, ...outcome.fill], outcome.absent);
       if (!outcome.found.length && !outcome.fill.length && !outcome.searched.length)

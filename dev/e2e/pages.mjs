@@ -240,11 +240,19 @@ async function shootVariants({ page, shot, view }) {
  * Aldi Nord stays without one. The mark "Not on the route" has its button, which opens Stores & prices at the row of that chain. The note is put back afterwards.
  */
 async function shootOffRoute({ page, shot, view }) {
+  // No request to REWE can start from this step: the market number is invalid on purpose, the step only opens the plan page (no tap on "Plan"), and it refuses to
+  // run on a device that confirmed the price fetch or switched the automatic fetch on (the throwaway vault of this run has neither).
+  const armed = await page.evaluate(
+    () =>
+      !!app.loadLocalStorage("better-cooking-fetch-confirmed") || !!app.loadLocalStorage("better-cooking-fetch-auto"),
+  );
+  if (armed)
+    throw new Error("the price fetch is confirmed or automatic on this device: the off-route step would not be safe");
   const before = await storesNote(page);
   const de = /^## (Filialen|Preise)/m.test(before.text);
   const keys = de ? ["ort", "ort-koordinaten", "umkreis"] : ["place", "place-coordinates", "radius"];
   const yes = de ? "ja" : "yes";
-  const branches = `## ${de ? "Filialen" : "Branches"}\n\n| ${de ? "Kette | Filiale | Adresse | Koordinaten | Id | Nutzen" : "Chain | Store | Address | Coordinates | Id | Use"} |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi |  |  |  | ${yes} |\n| REWE | REWE Teststadt | Weg 1, 50667 Köln | 50.94000, 6.96000 | 4300101 | ${yes} |\n\n`;
+  const branches = `## ${de ? "Filialen" : "Branches"}\n\n| ${de ? "Kette | Filiale | Adresse | Koordinaten | Id | Nutzen" : "Chain | Store | Address | Coordinates | Id | Use"} |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi |  |  |  | ${yes} |\n| REWE | REWE Teststadt | Weg 1, 50667 Köln | 50.94000, 6.96000 | 0000000 | ${yes} |\n\n`;
   const front = `---\n${keys[0]}: Köln\n${keys[1]}: [50.94, 6.96]\n${keys[2]}: 15\n---\n`;
   await page.evaluate(
     async ([path, text]) => {

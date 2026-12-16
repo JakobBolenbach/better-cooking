@@ -30,14 +30,14 @@ describe("the query", () => {
     const q = overpassQuery({ lat: 50.94123, lng: 6.95876 }, 15);
     expect(q).toContain("(around:15000,50.94,6.96)");
     expect(q).toContain("out center tags 200;");
-    expect(q).toContain("[timeout:25]");
+    expect(q).toContain("[timeout:20]");
     expect(SERVER_TIMEOUT_S).toBeLessThan(OVERPASS_CLIENT_TIMEOUT_MS / 1000);
     expect(q).toContain("nw[");
     expect(q).not.toMatch(/50\.94123|6\.95876/);
   });
-  it("looks up exact tags only, as a union: the Wikidata item of Aldi Süd (not Aldi Nord) and the exact brand names, no regex (#660)", () => {
+  it("looks up exact tags only, as a union: the Wikidata item of Aldi Süd (not Aldi Nord) the exact brand and name spellings, no regex (#660)", () => {
     const q = overpassQuery(HOME, 15);
-    expect(q).not.toMatch(/~|,i\]|\[name/);
+    expect(q).not.toMatch(/~|,i\]/);
     expect(ALDI_SUED_WIKIDATA).toBe("Q41171672");
     expect(q).not.toContain("Q41171373");
     const clauses = q.match(/nw\[[^;]*;/g)!;
@@ -46,6 +46,9 @@ describe("the query", () => {
       'nw["shop"="supermarket"]["brand"="ALDI SÜD"];',
       'nw["shop"="supermarket"]["brand"="Aldi Süd"];',
       'nw["shop"="supermarket"]["brand"="ALDI SUED"];',
+      'nw["shop"="supermarket"]["name"="ALDI SÜD"];',
+      'nw["shop"="supermarket"]["name"="Aldi Süd"];',
+      'nw["shop"="supermarket"]["name"="ALDI SUED"];',
     ]);
     expect(q).toMatch(/^\[out:json\]\[timeout:\d+\];\(.*\);out center tags 200;$/);
   });
@@ -75,6 +78,18 @@ describe("parseOverpass", () => {
       lon: 6.955,
     });
     expect(stores[1]).toMatchObject({ name: "Aldi Süd", lat: 50.97, lon: 7.01 });
+  });
+  it("takes a store that the query found by the Wikidata item of Aldi Süd alone, and not one of Aldi Nord (#660)", () => {
+    const stores = parseOverpass(
+      answer([
+        node(1, 50.9, 6.9, { "brand:wikidata": "Q41171672", name: "Markt am Ring" }),
+        node(2, 50.9, 6.9, { "brand:wikidata": "Q41171373", brand: "ALDI Nord" }),
+        node(3, 50.9, 6.9, { "brand:wikidata": "Q41171672" }),
+      ]),
+    )!;
+    expect(stores.map((s) => s.id)).toEqual(["osm:node/1", "osm:node/3"]);
+    expect(stores[0].name).toBe("Markt am Ring");
+    expect(stores[1].name).toBe("ALDI SÜD");
   });
   it("takes a store named ALDI SÜD without a brand tag, and the spellings of the name", () => {
     const list = parseOverpass(

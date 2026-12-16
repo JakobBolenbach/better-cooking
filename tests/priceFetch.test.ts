@@ -249,6 +249,18 @@ describe("createPriceGet", () => {
     await plain;
   });
 
+  it("cuts a longer wish for a timeout to 60 seconds", async () => {
+    const s = setup(() => new Promise<FetchResponse>(() => undefined), { timeoutMs: 5000 });
+    const done = expect(s.get("https://www.aldi-nord.de/a", { timeoutMs: 600_000 })).rejects.toMatchObject({
+      kind: "timeout",
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(s.timers.map((t) => t.ms)).toEqual([60_000, 60_000]);
+    s.timers[0].fn();
+    await done;
+  });
+
   it("cancels the timer when the answer comes in time", async () => {
     const s = setup();
     await s.get("https://www.aldi-nord.de/a");

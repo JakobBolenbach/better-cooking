@@ -5,7 +5,7 @@ import { act } from "preact/test-utils";
 import type { RadiusResult } from "../src/radiusService";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { setLanguage } from "../src/i18n";
-import { PLACE, click, edits, flush, g, mount, report, st, calls } from "./nearHarness";
+import { PLACE, click, edits, flush, g, lookup, mount, report, st, calls } from "./nearHarness";
 
 describe("edits that do not write", () => {
   const AUTO_ROW = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Aldi Süd | Aldi Süd | | | | auto |\n`;
@@ -192,15 +192,31 @@ describe("the plan's Fix it at a store that is not on the route (#660)", () => {
     expect(row.textContent).toContain("Penny Ohne");
     expect(focused()).toBe(row);
   });
-  it("falls back to the list of stops for a chain without a row, and for a store without a chain", async () => {
+  it("falls back to the list of stops for a chain without a row once the note is read", async () => {
     st.startAtChain = "lidl";
     await mount(ROWS);
     expect(focused()).toBe(g.root.querySelector("[data-near-stops]"));
   });
-  it("falls back to the list of stops when the store has no chain", async () => {
-    st.startAtChain = "";
-    await mount(ROWS);
-    expect(focused()).toBe(g.root.querySelector("[data-near-stops]"));
+  it("prefers a row of the chain that is not set to no, and takes the one set to no when there is no other", async () => {
+    const withNo = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Aus | Weg 3 | | 1113 | no |\n| Penny | Penny Ohne | Weg 2 | | 1112 | auto |\n`;
+    st.startAtChain = "penny";
+    await mount(withNo);
+    expect(focused()?.textContent).toContain("Penny Ohne");
+  });
+  it("takes a row set to no when it is the only one of the chain", async () => {
+    const onlyNo = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Aus | Weg 3 | | 1113 | no |\n`;
+    st.startAtChain = "penny";
+    await mount(onlyNo);
+    expect(focused()?.textContent).toContain("Penny Aus");
+  });
+  it("waits for the note while it is not read yet, and then goes to the row (the request is used up only when its target is there)", async () => {
+    st.startAtChain = "penny";
+    await mount("");
+    expect(focused()).toBe(g.root.ownerDocument.body);
+    st.text = ROWS;
+    await lookup("50667 Köln");
+    await click("[data-candidate]");
+    expect(focused()?.textContent).toContain("Penny Ohne");
   });
   it("does not move the focus without being asked", async () => {
     await mount(ROWS);

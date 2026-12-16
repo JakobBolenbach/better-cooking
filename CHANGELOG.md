@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Added
 
 - **The shopping list by store (#646, part of #516).** With the experimental price comparison on and a plan to show, the sort of the shopping list has **By store**: the open items under the stores of your shopping plan, each store with the sum of its items and the date of its prices, the items in the order of the walk with the price at the right ("ca." for an estimate, offers, old prices and app-only prices marked quietly), and **No price** last. One line at the top, "Plan: Aldi Nord + REWE · €12.40 · 11 of 16 with a price", opens the Shopping plan and replaces the button **Plan**. A tap on a price opens a sheet with the details and **Not this product** and **Always this one**. While you tick items off, the list keeps its plan. The list only reads your notes and never fetches prices.
+- **A store "not on the route" has its way out right there (#660).** On the shopping plan page, the mark **Not on the route** has a button, **Fix it in Stores & prices**: it opens Stores & prices at the row of that chain that has no position (a row that is not set to **no** first), where the help line and the search are. No new request.
 
 ### Changed
 
@@ -15,8 +16,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
-- **Aldi Süd is found more often (#660).** The store search asked OpenStreetMap with a case-insensitive text search over the brand and name of every supermarket in your radius, which often ended with "Timeout". It now asks for exact values only (the Wikidata item of Aldi Süd and the exact brand spellings "ALDI SÜD", "Aldi Süd" and "ALDI SUED"), which the server looks up directly. Same host, same data sent (your place to 2 decimals and the radius); what comes back is checked as before. This one request may take up to a minute (the public server queues requests when it is busy; every other request keeps 30 seconds), so a search that includes Aldi Süd can wait that long at its end: the other chains are read first, and **Cancel** works the whole time.
-- **A store "not on the route" has its way out right there (#660).** On the shopping plan page, the mark **Nicht auf der Route** has a button, **In Läden & Preise beheben**: it opens Stores & prices at the row of that chain that has no position, where the help line and the search are. No new request.
+- **Aldi Süd is found more often (#660).** The store search asked OpenStreetMap with a case-insensitive text search over the brand and name of every supermarket in your radius, which often ended with "Timeout". It now asks for exact values only (the Wikidata item of Aldi Süd and the exact spellings "ALDI SÜD", "Aldi Süd" and "ALDI SUED" in the brand and in the name), which the server looks up directly. Same host, same data sent (your place to 2 decimals and the radius); what comes back is checked as before. This one request may take up to a minute (the public server queues requests when it is busy; every other request keeps 30 seconds), so Aldi Süd is read last: the other chains are read first, and if you cancel while only Aldi Süd is still waiting, the stores the other chains found are kept and Aldi Süd is reported as cancelled.
 
 ## [1.4.0] - 2026-12-16
 

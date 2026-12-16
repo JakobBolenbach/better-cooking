@@ -208,7 +208,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
           p.onPage("stores");
         }}
         onFixStore={(chain) => {
-          p.storesUi.setStopFocus(chain ?? "");
+          p.storesUi.setStopFocus(chain);
           p.onPage("stores");
         }}
         onSettings={p.setup && p.settings ? p.onSettings : undefined}

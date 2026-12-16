@@ -81,7 +81,7 @@ const mount = (
     catalogs?: Record<string, string>;
     mobile?: boolean;
     noKit?: boolean;
-    onFixStore?: (chain: string | undefined) => void;
+    onFixStore?: (chain: string) => void;
   } = {},
 ) => {
   const settings = { ...DEFAULTS, shopMinSaving: 0, shopStoreCost: 0, shopKmCost: 0.3 };
@@ -245,7 +245,7 @@ describe("a store that is not on the route", () => {
         "| Penny | Milch",
       ].join("\n"),
     );
-    const asked: (string | undefined)[] = [];
+    const asked: string[] = [];
     mount({ stores, onFixStore: (c) => asked.push(c) });
     const fixes = g.root.querySelectorAll<HTMLButtonElement>("[data-sp-fix]");
     expect(fixes).toHaveLength(1);
@@ -254,6 +254,14 @@ describe("a store that is not on the route", () => {
     expect(fix?.closest("section")?.querySelector(".rz-sp-kopf")?.textContent).toContain("Lidl");
     await act(() => fix?.click());
     expect(asked).toEqual(["lidl"]);
+  });
+  it("shows no action for a store that has no chain (a store of the note's own sections)", () => {
+    const stores = STORES.replace("## Prices", "## Dorfladen\n- Distance: 3 km\n\n## Prices").replace(
+      "| Penny | Milch",
+      ["| Dorfladen | Kaviar | | 1,00 | 1 | | | 2026-12-01 | manual |", "| Penny | Milch"].join("\n"),
+    );
+    mount({ stores, onFixStore: () => undefined });
+    expect(g.root.querySelector("[data-sp-fix]")).toBeNull();
   });
   it("shows no action while the page has no way to go there, and none for a store on the route", () => {
     mount({});

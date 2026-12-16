@@ -529,6 +529,38 @@ describe("search", () => {
     expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("done");
   });
 
+  it("a cancel while only Aldi Süd is still read keeps what the other chains found: they are merged, Aldi Süd is reported as cancelled and changes nothing (#660)", async () => {
+    const { s, merges } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const geo = host.geoTransport!;
+    host.geoTransport = async (url) => {
+      if (url.includes("overpass")) s.cancel();
+      return geo(url);
+    };
+    const steps: string[] = [];
+    const r = await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny"] }, (id) => steps.push(id));
+    expect(steps).toEqual(["penny", "aldi-sued"]);
+    expect(r.status).toBe("done");
+    expect(r.reports.find((x) => x.id === "penny")).toMatchObject({ status: "found" });
+    expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "cancelled" });
+    expect(merges).toHaveLength(1);
+    expect(merges[0].failed).toEqual(["aldi-sued"]);
+    expect(merges[0].searched).not.toContain("aldi-sued");
+    expect(merges[0].found.length).toBeGreaterThan(0);
+  });
+
+  it("a cancel that comes with Aldi Süd as the only chain is a plain cancel", async () => {
+    const { s, merges } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const geo = host.geoTransport!;
+    host.geoTransport = async (url) => {
+      s.cancel();
+      return geo(url);
+    };
+    expect((await s.search({ home: HOME, radius: 15, chains: ["aldi-sued"] })).status).toBe("cancelled");
+    expect(merges).toHaveLength(0);
+  });
+
   it("refuses a place outside Germany or a radius that is no number without a request", async () => {
     const { s, chains, geo } = setup();
     for (const req of [

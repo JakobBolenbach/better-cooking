@@ -38,7 +38,7 @@ export function useStoresUi() {
   const [moved, setMoved] = useState(false);
   /** The hint on another page asked to start at "Where do you shop?": the Stores page focuses the place field once (#330). */
   const [nearFocus, setNearFocus] = useState(false);
-  /** "Fix it" at a store of the plan that is not on the route: the Stores page scrolls to the row of this chain once (#660); "" for a store without a chain: the list of stops. */
+  /** "Fix it" at a store of the plan that is not on the route: the Stores page scrolls to the row of this chain once (#660). */
   const [stopFocus, setStopFocus] = useState<string | null>(null);
   const open = (id: string, d: Draft | null) => {
     setFormNow(id);

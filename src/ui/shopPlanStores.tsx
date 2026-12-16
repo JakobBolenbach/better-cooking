@@ -8,8 +8,8 @@ import { marks, priceText } from "./shoppingByStore";
 import { money, shortDate } from "./shopPlanParts";
 import { legText } from "./shopPlanRoute";
 
-/** "Fix it" of a store that is not on the route: the Stores page at the row of its chain (`chain` is unset for a store of the note without a chain). */
-export type FixStore = (chain: string | undefined) => void;
+/** "Fix it" of a store that is not on the route: the Stores page at the row of its chain. */
+export type FixStore = (chain: string) => void;
 
 /** The plan line a sheet is about (the store and the planner's item). */
 export type OpenLine = (store: string, item: number) => void;
@@ -49,6 +49,7 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
 
 function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: OpenLine; onFix?: FixStore }) {
   const seen = oldestSeenOf(store.lines);
+  const chain = store.offRoute ? store.chain : undefined;
   return (
     <section class="rz-sp-laden">
       <div class="rz-ek-laden-kopf">
@@ -71,10 +72,10 @@ function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: Ope
       {store.offRoute && (
         <p class="rz-leise rz-sp-halt">
           {tr("shopRouteOffMark")}
-          {onFix && (
+          {onFix && chain && (
             <>
               {" "}
-              <button type="button" class="rz-link" data-sp-fix={store.chain ?? ""} onClick={() => onFix(store.chain)}>
+              <button type="button" class="rz-link rz-sp-fix" data-sp-fix={chain} onClick={() => onFix(chain)}>
                 {tr("shopRouteOffFix")}
               </button>
             </>
