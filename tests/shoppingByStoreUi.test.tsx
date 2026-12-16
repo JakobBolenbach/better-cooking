@@ -6,7 +6,9 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
+import { applyStoresEdit, type StoresEdit } from "../src/storesEdit";
 import { mark } from "../src/ui/shoppingByStore";
+import { mayMove } from "../src/ui/buyAt";
 import type { LineView } from "../src/shopPlanView";
 import { ShoppingPage } from "../src/ui/shoppingPage";
 import { useShoppingUi } from "../src/ui/shoppingUi";
@@ -87,6 +89,7 @@ const store = (initial: unknown = null) => {
   return { s, api: { load: () => s.value, save: (v: unknown) => void (s.value = v) } as LocalStore };
 };
 
+let storesNow = "";
 function mount(
   o: {
     stores?: string;
@@ -94,7 +97,7 @@ function mount(
     plan?: boolean;
     sortStore?: LocalStore;
     onPlan?: () => void;
-    onEdit?: () => Promise<unknown>;
+    onEdit?: (e: StoresEdit) => Promise<unknown>;
     appPrices?: boolean;
     /** Edits change the text, like the plugin does. */
     live?: boolean;
@@ -103,9 +106,13 @@ function mount(
     storeCost?: number;
     api?: PricesApi;
     text?: string;
+    /** The page cannot write to the Stores note. */
+    readOnly?: boolean;
+    /** Edits of the Stores note change its text, like the plugin does. */
+    liveStores?: boolean;
   } = {},
 ) {
-  const onEdit = o.onEdit ?? vi.fn(async () => "written");
+  const onEdit = o.onEdit ?? vi.fn(async (_e: StoresEdit) => "written");
   const shoppingEdit = vi.fn(async () => true);
   const Page = () => {
     const [note, setNote] = useState(o.text ?? LIST);
@@ -113,13 +120,20 @@ function mount(
       setNote((t) => applyShoppingEdit(t, e, "Shopping list", [], "en"));
       return Promise.resolve(true);
     };
+    const [stores, setStores] = useState(o.stores ?? STORES);
+    storesNow = stores;
+    const edit = (e: StoresEdit) => {
+      void onEdit(e);
+      if (o.liveStores) setStores((t) => applyStoresEdit(t, e, "en"));
+      return Promise.resolve("written");
+    };
     const ui = useShoppingUi(o.sortStore);
     const planUi = useShopPlanUi();
     const plan: ListPlanKit | undefined =
       o.plan === false
         ? undefined
         : {
-            stores: o.stores ?? STORES,
+            stores,
             catalogs: o.freshCatalogs ? { ...o.catalogs } : o.catalogs,
             settings: {
               ...DEFAULTS,
@@ -130,7 +144,7 @@ function mount(
             },
             ui: planUi,
             prices: o.api,
-            onEdit: onEdit,
+            onEdit: o.readOnly ? undefined : edit,
           };
     return h(ShoppingPage, {
       text: note,
@@ -206,7 +220,9 @@ describe("the list by store", () => {
     // a tie of one item each: the first stop of the route
     expect([...sections[0].querySelectorAll(".rz-ek-name")].map((e) => e.textContent)).toContain("Kaviar");
     const caviar = [...sections[0].querySelectorAll("li")].find((li) => li.textContent?.includes("Kaviar"))!;
-    expect(caviar.querySelector(".rz-ek-preis")).toBeNull();
+    // no price: only the small store sign that opens the sheet
+    expect(caviar.querySelector(".rz-ek-preis")?.textContent).toBe("");
+    expect(caviar.querySelector(".rz-ek-preis")?.getAttribute("aria-label")).toBe("Choose the store for Kaviar");
     // the subtotal counts priced items only
     expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
     expect(text()).toContain("Done (1)");
@@ -291,7 +307,9 @@ describe("one key, a can and loose goods", () => {
     const loose = prices[names.indexOf("Tomaten")];
     const can = prices[names.indexOf("Tomaten (400 g)")];
     await click(can);
-    expect(g.root.querySelector(".rz-fenster .rz-sp-wahlzeile")).toBeNull();
+    expect([...g.root.querySelectorAll(".rz-fenster button")].map((b) => b.textContent)).not.toContain(
+      "Not this product",
+    );
     await click(g.root.querySelector(".rz-fenster-kopf button"));
     await click(loose);
     expect(g.root.querySelector(".rz-fenster .rz-sp-produkt")?.textContent).toBe("Tomaten");
@@ -443,5 +461,202 @@ describe("the word under a price in a row (#658)", () => {
     const line = { price: 1, offer: true, old: true, earlier: true, aiNo: true, appOnly: true } as LineView;
     expect(mark(line)).toBe("offer");
     expect(mark({ ...line, offer: false })).toBe("");
+  });
+});
+
+describe("Buy at: the store of an item chosen by hand (#659)", () => {
+  const byStore = () => click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+  const sheetButton = (label: string) =>
+    [...g.root.querySelectorAll<HTMLElement>(".rz-fenster button")].find((b) => b.textContent === label);
+  const group = () => g.root.querySelector<HTMLElement>(".rz-fenster [role=group]");
+
+  it("is in the sheet of a price: the stores of the plan first, then the other stores, and 'As the plan' pressed without a choice", async () => {
+    mount();
+    await byStore();
+    await click(g.root.querySelector(".rz-ek-preis"));
+    expect(group()?.getAttribute("aria-labelledby")).toBe("rz-kaufen-titel");
+    expect(g.root.querySelector("#rz-kaufen-titel")?.textContent).toBe("Buy at");
+    const buttons = [...group()!.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["Lidl", "Aldi", "As the plan"]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+  });
+
+  it("writes the pin of the item to the store through the page's edit and closes the sheet", async () => {
+    const { onEdit } = mount();
+    await byStore();
+    // the row of Milch: Aldi sells it for 0.99, the plan buys it there
+    const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    await click(milk.querySelector(".rz-ek-preis"));
+    await click(sheetButton("Lidl"));
+    expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Milch", store: "Lidl" } });
+    expect(g.root.querySelector(".rz-fenster")).toBeNull();
+  });
+
+  it("is reachable for an item without a price: the row's store sign opens a sheet with only 'Buy at'", async () => {
+    const { onEdit } = mount();
+    await byStore();
+    const caviar = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Kaviar"))!;
+    await click(caviar.querySelector(".rz-ek-preis"));
+    const sheet = g.root.querySelector(".rz-fenster")!;
+    expect(sheet.textContent).toContain("Kaviar");
+    // no store has a price for it at all: the sheet says so; for an item priced elsewhere it says "No price in this plan."
+    expect(sheet.textContent).toContain("No price is known for this item.");
+    expect(sheetButton("Not this product")).toBeUndefined();
+    await click(sheetButton("Aldi"));
+    expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Kaviar", store: "Aldi" } });
+  });
+
+  it("shows the choice made and takes it back with 'As the plan'", async () => {
+    const note = `${STORES}\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Lidl |  | buy here |\n`;
+    const { onEdit } = mount({ stores: note });
+    await byStore();
+    const sections = [...g.root.querySelectorAll(".rz-ek-gruppe")];
+    const lidl = sections.find((x) => x.querySelector("h2")?.textContent === "Lidl")!;
+    // the pinned item is bought at Lidl at Lidl's price, though Aldi is cheaper
+    const milk = [...lidl.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    expect(milk.querySelector(".rz-ek-preis")?.textContent).toBe("€1.40");
+    await click(milk.querySelector(".rz-ek-preis"));
+    const pressed = [...group()!.querySelectorAll("button")].filter((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed.map((b) => b.textContent)).toEqual(["Lidl"]);
+    await click(sheetButton("As the plan"));
+    expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "remove", item: "Milch", store: "Lidl" } });
+  });
+
+  it("plans again with the choice: the row moves to the chosen store with that store's price, and back with 'As the plan'", async () => {
+    mount({ liveStores: true });
+    await byStore();
+    const section = (name: string) =>
+      [...g.root.querySelectorAll(".rz-ek-gruppe")].find((x) => x.querySelector("h2")?.textContent === name);
+    const milkIn = (name: string) =>
+      [...(section(name)?.querySelectorAll("li") ?? [])].find((li) => li.textContent?.includes("Milch"));
+    expect(milkIn("Aldi")?.querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
+    await click(milkIn("Aldi")?.querySelector(".rz-ek-preis"));
+    await click(sheetButton("Lidl"));
+    expect(milkIn("Aldi")).toBeUndefined();
+    expect(milkIn("Lidl")?.querySelector(".rz-ek-preis")?.textContent).toBe("€1.40");
+    await click(milkIn("Lidl")?.querySelector(".rz-ek-preis"));
+    await click(sheetButton("As the plan"));
+    expect(milkIn("Aldi")?.querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
+  });
+
+  it("writes the word of the note's language through the page: 'hier kaufen' into a German note", async () => {
+    const de = `# Läden\n\n## Lidl\n- Distance: 2 km\n\n## Aldi\n- Distance: 3 km\n\n## Preise\n\n| Laden | Artikel | Marke | Preis | Menge | Von | Bis | Gesehen | Quelle |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Aldi | Milch |  | 0.99 | 1 l |  |  |  | manuell |\n| Lidl | Milch |  | 1.40 | 1 l |  |  |  | manuell |\n`;
+    mount({ stores: de, liveStores: true, text: "# Einkaufsliste\n\n- [ ] 1 l Milch\n- [ ] Kaviar\n" });
+    await byStore();
+    const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    await click(milk.querySelector(".rz-ek-preis"));
+    await click(sheetButton("Lidl"));
+    expect(storesNow).toContain("## Produktwahl");
+    expect(storesNow).toContain("| Milch | Lidl |  | hier kaufen |");
+    expect(storesNow).not.toContain("buy here");
+  });
+
+  it("does not show a choice for a store that is set to no: the sheet lists only used stores and 'As the plan' is the choice", async () => {
+    const note = [
+      "# Stores",
+      "",
+      "## Branches",
+      "",
+      "| Chain | Store | Address | Coordinates | Id | Use |",
+      "| --- | --- | --- | --- | --- | --- |",
+      "| Aldi Nord | Aldi | | | | no |",
+      "",
+      "## Lidl",
+      "- Distance: 2 km",
+      "",
+      "## Prices",
+      "",
+      "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+      "| Lidl | Milch |  | 1.40 | 1 l |  |  |  | manual |",
+      "",
+      "## Product choices",
+      "",
+      "| Item | Store | Product | Choice |",
+      "| --- | --- | --- | --- |",
+      "| Milch | Aldi |  | buy here |",
+      "",
+    ].join("\n");
+    mount({ stores: note });
+    await byStore();
+    await click(g.root.querySelector(".rz-ek-preis"));
+    const radios = [...group()!.querySelectorAll("button")];
+    expect(radios.map((b) => b.textContent)).toEqual(["Lidl", "As the plan"]);
+    expect(radios.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent)).toEqual([
+      "As the plan",
+    ]);
+  });
+
+  it("puts the focus on the row of the item in its new store after the plan is drawn again", async () => {
+    mount({ liveStores: true });
+    await byStore();
+    const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    await click(milk.querySelector(".rz-ek-preis"));
+    await click(sheetButton("Lidl"));
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    const active = activeDocument.activeElement as HTMLElement;
+    expect(active.closest("li")?.textContent).toContain("Milch");
+    expect(active.closest("section")?.querySelector("h2")?.textContent).toBe("Lidl");
+  });
+
+  it("finds the moved row by its item, not by its name: two rows of the same name", async () => {
+    mount({
+      liveStores: true,
+      text: "# Shopping list\n\n- [ ] 1 l Milch\n- [ ] 2 l Milch, kalt · Suppe\n- [ ] Kaviar\n",
+    });
+    await byStore();
+    const rows = [...g.root.querySelectorAll("li[data-item]")];
+    expect(rows.length).toBeGreaterThan(1);
+    expect(new Set(rows.map((r) => r.getAttribute("data-item"))).size).toBeGreaterThan(0);
+    const milk = rows.find((li) => li.textContent?.includes("Milch"))!;
+    const item = milk.getAttribute("data-item");
+    await click(milk.querySelector(".rz-ek-preis"));
+    await click(sheetButton("Lidl"));
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    expect((activeDocument.activeElement as HTMLElement).closest("li")?.getAttribute("data-item")).toBe(item);
+  });
+
+  it("moves the focus only where closing the sheet left it: not out of another row or a field", () => {
+    const field = document.createElement("input");
+    const root = document.createElement("div");
+    root.className = "rz-app";
+    const opener = document.createElement("button");
+    const otherRow = document.createElement("button");
+    document.body.append(field, root, opener, otherRow);
+    const focused = (el: HTMLElement) => {
+      el.tabIndex = -1;
+      el.focus();
+      return mayMove(document, opener);
+    };
+    expect(focused(root)).toBe(true);
+    expect(focused(opener)).toBe(true);
+    expect(focused(field)).toBe(false);
+    expect(focused(otherRow)).toBe(false);
+    otherRow.blur();
+    expect(mayMove(document, opener)).toBe(true);
+    for (const el of [field, root, opener, otherRow]) el.remove();
+  });
+
+  it("folds the other used stores under 'More stores' when there are many, and opens it for a choice inside", async () => {
+    const many = STORES.replace(
+      "## Prices",
+      ["S1", "S2", "S3", "S4", "S5"].map((n) => `## ${n}\n- Distance: 9 km\n`).join("\n") + "\n## Prices",
+    );
+    mount({ stores: many });
+    await byStore();
+    await click(g.root.querySelector(".rz-ek-preis"));
+    const fold = g.root.querySelector<HTMLDetailsElement>(".rz-fenster .rz-kaufen-mehr")!;
+    expect(fold.textContent).toContain("More stores");
+    expect([...fold.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["S1", "S2", "S3", "S4", "S5"]);
+    // the buttons in front of the fold: the stops of the plan and "As the plan"
+    const front = [...group()!.querySelectorAll("button")].filter((b) => !fold.contains(b));
+    expect(front.map((b) => b.textContent)).toEqual(["Lidl", "Aldi", "As the plan"]);
+  });
+
+  it("offers nothing where the page cannot write", async () => {
+    mount({ readOnly: true });
+    await byStore();
+    await click(g.root.querySelector(".rz-ek-preis"));
+    expect(group()).toBeNull();
   });
 });

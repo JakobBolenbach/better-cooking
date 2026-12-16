@@ -37,6 +37,12 @@ export interface Context {
   substitute: ({ store: string; price: number } | undefined)[];
   /** Per item: an offer without a comparison price (no regular price anywhere, no estimate; ADR 0016, choice 4). Such an item takes no part in choosing the stores, it is added after. */
   noCompare: boolean[];
+  /** Per item: the place in `stores` of the store the user pinned it to (#659), undefined without a pin. Such an item is bought there and nowhere else, at that store's price, or counts as without a price when the store has none. */
+  pin: (number | undefined)[];
+  /** The stores some item is pinned to: every plan holds them, so they are visited even where the plan buys nothing priced there. */
+  required: ReadonlySet<number>;
+  /** Mode "Only these stores": the pinned stores that are not ticked. They are visited for their pinned items alone (`offers` holds no price there for any other item). */
+  pinOnly: ReadonlySet<number>;
   travelCounted: boolean;
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
@@ -80,9 +86,17 @@ function cheapestAt(ctx: Context, subset: number[], ii: number): number {
   return pick;
 }
 
-/** Per item that takes part in choosing the stores, the position in `subset` of the store it is bought at (-1: missing); an offer without a comparison price (choice 4) is -1 here, whatever the subset has. */
+/**
+ * Per item that takes part in choosing the stores, the position in `subset` of the store it is bought at (-1: missing); an offer without a comparison price (choice 4) is -1 here, whatever
+ * the subset has. A pinned item (#659) is bought at its store, whatever the others cost, and is -1 (missing, counted at its usual price) where that store has no price for it.
+ */
 export function assign(ctx: Context, subset: number[]): number[] {
-  return ctx.items.map((_, ii) => (ctx.noCompare[ii] ? -1 : cheapestAt(ctx, subset, ii)));
+  return ctx.items.map((_, ii) => {
+    const pin = ctx.pin[ii];
+    const pos = pin === undefined ? -1 : subset.indexOf(pin);
+    if (pos >= 0) return ctx.offers[ii][pin as number] ? pos : -1;
+    return ctx.noCompare[ii] ? -1 : cheapestAt(ctx, subset, ii);
+  });
 }
 
 /** A part of a mixed buy for the plan. */
@@ -222,7 +236,8 @@ function storesOf(ctx: Context, subset: number[], lines: PlanLine[][], tour: Tou
       ...(st.chain ? { chain: st.chain } : {}),
       items: lines[pos],
       sum: cents(smooth(lines[pos].reduce((t, l) => t + l.price, 0))),
-      nothingToBuy: lines[pos].length === 0,
+      nothingToBuy: lines[pos].length === 0 && !ctx.required.has(si),
+      ...(ctx.pinOnly.has(si) ? { pinOnly: true as const } : {}),
     };
   });
 }
@@ -239,9 +254,11 @@ export function buildPlan(ctx: Context, subset: number[], allowEmpty: boolean): 
       lines[pos].push(line);
     } else if (!ctx.noCompare[ii]) missing.push(missingOf(ctx, ii));
   });
-  if (!allowEmpty && lines.some((l) => l.length === 0)) return null;
+  // A store the user pinned an item to is visited even where that item has no price (#659).
+  const held = (pos: number) => lines[pos].length > 0 || ctx.required.has(subset[pos]);
+  if (!allowEmpty && subset.some((_, pos) => !held(pos))) return null;
   addOffersWithoutComparison(ctx, subset, at, lines, missing);
-  const visited = subset.filter((_, pos) => lines[pos].length > 0);
+  const visited = subset.filter((_, pos) => held(pos));
   const tour = ctx.tour ? tourOf({ ...ctx.tour, stores }, visited) : undefined;
   const built = storesOf(ctx, subset, lines, tour);
   const planStores = tour ? inRouteOrder(built, subset, tour) : built;

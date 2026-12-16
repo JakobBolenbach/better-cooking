@@ -37,7 +37,13 @@ export const mark = (l: LineView): string => (l.offer ? tr("shopPlanOffer") : ""
 /** The price of a row: a button that opens the sheet ("ca." for an estimate); a row the plan merged into another line says so instead; an item without a price shows none. */
 function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   const { line, row } = p.item;
-  if (!line) return null;
+  // An item without a price shows none; a tap on the small store sign opens the sheet where the store is chosen (#659), if the plan knows the item.
+  if (!line)
+    return p.item.item === undefined ? null : (
+      <button type="button" class="rz-ek-preis" aria-label={tr("listBuyAtRow", { item: row.name })} onClick={p.onOpen}>
+        <Icon n="wagen" large={18} />
+      </button>
+    );
   if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
   const text = priceText(line);
   const small = mark(line);
@@ -55,11 +61,13 @@ function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   );
 }
 
-function Heading(p: { children: ComponentChildren; sum?: number; seen?: string }) {
+function Heading(p: { children: ComponentChildren; sum?: number; seen?: string; store?: string }) {
   return (
     <>
       <div class="rz-ek-laden-kopf">
-        <h2 class="rz-ek-laden-titel">{p.children}</h2>
+        <h2 class="rz-ek-laden-titel" data-store={p.store} tabIndex={p.store ? -1 : undefined}>
+          {p.children}
+        </h2>
         {p.sum !== undefined && <span class="rz-ek-laden-summe">{money(p.sum)}</span>}
       </div>
       {p.seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(p.seen) })}</p>}
@@ -70,18 +78,18 @@ function Heading(p: { children: ComponentChildren; sum?: number; seen?: string }
 /** The sections of the list by store. `row` draws a row with its price (the page's own row: checking off, details and removing work as in the other sorts). */
 export function StoreRows(p: {
   by: ByStore;
-  row: (r: ShoppingRow, price?: ComponentChildren) => JSX.Element;
+  row: (r: ShoppingRow, price?: ComponentChildren, item?: number) => JSX.Element;
   onPrice: (store: string, item: StoreItem) => void;
 }) {
   return (
     <>
       {p.by.sections.map((s) => (
         <section key={s.store} class="rz-ek-gruppe">
-          <Heading sum={s.sum} seen={oldestSeen(s.items)}>
+          <Heading sum={s.sum} seen={oldestSeen(s.items)} store={s.store}>
             {s.store}
           </Heading>
           <ul class="rz-ek-liste">
-            {s.items.map((i) => p.row(i.row, <RowPrice item={i} onOpen={() => p.onPrice(s.store, i)} />))}
+            {s.items.map((i) => p.row(i.row, <RowPrice item={i} onOpen={() => p.onPrice(s.store, i)} />, i.item))}
           </ul>
         </section>
       ))}

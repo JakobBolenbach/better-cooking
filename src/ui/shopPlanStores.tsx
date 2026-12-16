@@ -53,7 +53,12 @@ function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: Ope
   return (
     <section class="rz-sp-laden">
       <div class="rz-ek-laden-kopf">
-        <h2 class="rz-sp-kopf rz-ek-laden-titel" data-sp-laden={store.n || undefined}>
+        <h2
+          class="rz-sp-kopf rz-ek-laden-titel"
+          data-sp-laden={store.n || undefined}
+          data-store={store.name}
+          tabIndex={-1}
+        >
           {store.n
             ? tr("shopPlanBuyAtN", { n: store.n, store: store.name })
             : tr("shopPlanBuyAt", { store: store.name })}
@@ -87,6 +92,9 @@ function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: Ope
       )}
       {store.nothingToBuy ? (
         <p class="rz-leise">{tr("shopPlanNothingHere")}</p>
+      ) : store.lines.length === 0 ? (
+        // A store the user chose for items that have no price there (#659): the plan goes there, nothing is priced.
+        <p class="rz-leise">{tr("shopPlanPinnedOnly")}</p>
       ) : (
         <ul class="rz-sp-liste">
           {store.lines.map((l, i) => (

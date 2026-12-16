@@ -4792,6 +4792,14 @@ settings:
   gap: 8px 20px;
   margin-top: 6px;
 }
+/* "Buy at" in the price sheet (#659): the store chosen is filled like the pressed variant. */
+.rz-root .rz-kaufen-wahl[aria-pressed="true"] {
+  --rz-bg: var(--k-kraut-zart);
+  border-color: var(--k-kraut);
+}
+.rz-kaufen-mehr {
+  margin-top: 6px;
+}
 .rz-sp-preis {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

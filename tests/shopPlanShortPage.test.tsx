@@ -77,6 +77,7 @@ function Plan(p: {
   minSaving?: number;
   storeCost?: number;
   page?: "shopPlan" | "shopping";
+  onEdit?: (edit: unknown) => Promise<boolean>;
 }) {
   const ui = useShoppingUi(p.sortStore);
   return h(SubPage, {
@@ -97,7 +98,7 @@ function Plan(p: {
         shopStoreCost: p.storeCost ?? 0,
       }),
     },
-    onStoresEdit: () => Promise.resolve(true),
+    onStoresEdit: p.onEdit ?? (() => Promise.resolve(true)),
     onPage: (page: string) => void p.pages.push(page),
     onBack: () => p.pages.push("back"),
   } as never);
@@ -473,5 +474,56 @@ describe("what is folded", () => {
     void act(() => render(null, g.root));
     mount();
     expect(q(".rz-sp-fehlt")).toBeNull();
+  });
+});
+
+describe("the store of an item chosen by hand (#659)", () => {
+  const WITH_LIDL = STORES.replace("## Kaufland", "## Lidl\n- Distance: 4 km\n\n## Kaufland");
+  const PIN = (store: string) =>
+    `\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Mehl | ${store} |  | buy here |\n`;
+
+  it("goes to a store without a price for it: the plan visits the store, says so, and lists the item with the items without a price", () => {
+    mount({ stores: WITH_LIDL + PIN("Lidl"), shopMax: 1 });
+    const lidl = [...g.root.querySelectorAll(".rz-sp-laden")].find((x) => /Lidl/.test(x.textContent ?? ""))!;
+    expect(lidl.textContent).toContain("Only items without a price that you chose to buy here.");
+    expect(g.root.querySelector(".rz-sp-fehlt")?.textContent).toContain("Mehl");
+  });
+
+  it("opens from the item without a price on the plan page: the sheet has only 'Buy at', a tap writes the pin and closes it", async () => {
+    const onEdit = vi.fn(async () => true);
+    mount({ stores: WITH_LIDL + PIN("Lidl"), shopMax: 1, onEdit });
+    await click(q(".rz-sp-fehlt button"));
+    // the visible words of the line stay its name; the hint to choose a store is a description, not a new name
+    const line = [...g.root.querySelectorAll<HTMLElement>(".rz-sp-fehlt button")].find((b) =>
+      /Mehl/.test(b.textContent ?? ""),
+    )!;
+    expect(line.hasAttribute("aria-label")).toBe(false);
+    expect(g.root.querySelector(`#${line.getAttribute("aria-describedby")}`)?.textContent).toBe("Choose the store");
+    expect(line.textContent).toContain("Mehl");
+    await click(
+      [...g.root.querySelectorAll<HTMLElement>(".rz-sp-fehlt button")].find((b) => /Mehl/.test(b.textContent ?? "")),
+    );
+    const sheet = q(".rz-fenster")!;
+    expect(sheet.textContent).toContain("Mehl");
+    // Penny and Kaufland price flour: the sheet does not claim that no price is known
+    expect(sheet.textContent).toContain("No price in this plan.");
+    expect(sheet.textContent).not.toContain("No price is known");
+    const pressed = [...sheet.querySelectorAll("[role=group] button")].filter(
+      (b) => b.getAttribute("aria-pressed") === "true",
+    );
+    expect(pressed.map((b) => b.textContent)).toEqual(["Lidl"]);
+    await click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "As the plan"));
+    expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "remove", item: "Mehl", store: "Lidl" } });
+    expect(q(".rz-fenster")).toBeNull();
+  });
+
+  it("is in the sheet of a priced line on the page, with the other stores after the stops", async () => {
+    mount({ stores: WITH_LIDL, shopMax: 1 });
+    await click(q("[data-sp-row]"));
+    const names = [...q(".rz-fenster [role=group]")!.querySelectorAll("button")].map((b) => b.textContent);
+    expect(names[0]).toBe("Penny");
+    expect(names.slice(-1)).toEqual(["As the plan"]);
+    expect(names).toContain("Lidl");
+    expect(names).toContain("Kaufland");
   });
 });

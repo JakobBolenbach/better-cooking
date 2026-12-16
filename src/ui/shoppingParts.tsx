@@ -84,11 +84,17 @@ export function Row(p: {
   onRemove: () => void;
   /** The price of the plan at the right of the row (the list by store). */
   price?: ComponentChildren;
+  /** The planner's item the row is part of (the list by store): how the page finds the row again after the plan was drawn anew. */
+  item?: number;
 }) {
   const { r } = p;
   const label = [r.amount, r.name].filter(Boolean).join(" ");
   return (
-    <li class={`rz-ek-zeile${r.checked ? " erledigt" : ""}${p.open ? " offen" : ""}`} data-key={rowKey(r)}>
+    <li
+      class={`rz-ek-zeile${r.checked ? " erledigt" : ""}${p.open ? " offen" : ""}`}
+      data-key={rowKey(r)}
+      data-item={p.item}
+    >
       <div class="rz-ek-kopf">
         <button
           type="button"
@@ -167,9 +173,10 @@ export function ShoppingList(p: {
   onPrice: (store: string, item: StoreItem) => void;
 }) {
   const { view, ui } = p;
-  const priced = (r: ShoppingRow, price?: ComponentChildren) => (
+  const priced = (r: ShoppingRow, price?: ComponentChildren, item?: number) => (
     <Row
       price={price}
+      item={item}
       key={rowKey(r)}
       r={r}
       open={ui.openRow === rowKey(r)}

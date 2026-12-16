@@ -10,6 +10,8 @@ export interface ChoiceUse {
   undo: () => void;
   /** Unset where the page cannot write. */
   choose: OnChoice | undefined;
+  /** Chooses the store an item is bought at (#659), or with no store ("As the plan") takes the choice back; `was` is the store the page saw. Unset where the page cannot write. */
+  pin: ((item: string, store: string | null, was?: string) => void) | undefined;
 }
 
 export function useChoice(onEdit: ((edit: StoresEdit) => Promise<unknown>) | undefined): ChoiceUse {
@@ -29,6 +31,12 @@ export function useChoice(onEdit: ((edit: StoresEdit) => Promise<unknown>) | und
       setRejected(null);
       void write(rejected, "undo");
     },
+    pin:
+      onEdit &&
+      ((item, store, was) => {
+        if (store) void onEdit({ kind: "pin", edit: { kind: "set", item, store } });
+        else if (was) void onEdit({ kind: "pin", edit: { kind: "remove", item, store: was } });
+      }),
     choose:
       onEdit &&
       ((c, what) => {

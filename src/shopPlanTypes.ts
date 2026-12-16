@@ -24,6 +24,8 @@ export interface ShopItem {
   estimatedPieces?: number;
   /** Part of `amount` (in `unit`) that is converted from spoons, cups, pinches or between g and ml (src/unitConversion.ts): an estimate. */
   convertedPart?: number;
+  /** The store the user chose by hand for this item (#659), as the Stores note names it: the item is bought there, that store is part of every plan, and the sum counts the item with its price there (else as an item without a price). Set by src/shopPlanItems.ts, never by the list. */
+  pin?: string;
   /** The open lines of the list (their order among the open lines) this item is made of: the shopping list finds the plan's line of a row with it (src/shoppingByStore.ts). Not read by the planner. */
   from?: number[];
 }
@@ -165,6 +167,8 @@ export interface PlanStore {
   sum: number;
   /** Mode "chosen" only: nothing to buy here; the store costs nothing. */
   nothingToBuy: boolean;
+  /** Mode "Only these stores": the user did not tick this store, it is visited only for items he pinned to it (#659). */
+  pinOnly?: true;
 }
 /** The tour of a plan (tour mode): the stores that are on the route in visiting order with the straight-line leg that leads to each, and the one back home. */
 export interface PlanRoute {

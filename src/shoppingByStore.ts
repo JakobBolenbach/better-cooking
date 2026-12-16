@@ -13,6 +13,8 @@ export interface StoreItem {
   row: ShoppingRow;
   /** The plan line that prices the row; unset for an item without a price, which the plan sends to a store anyway (see `groupByStore`): the row shows no price. */
   line?: LineView;
+  /** The planner's item the row is part of; unset for a row the plan does not know (no sheet for it). */
+  item?: number;
   /** The line prices several rows of the list at once (the plan merged them); only the first of them in the order of the list carries the price, the others are inside it. */
   included: boolean;
 }
@@ -119,7 +121,7 @@ function slotsByItem(view: PlanView): Map<number, Slot> {
 /**
  * The store an item without a price is bought at (#658): a stop of a full-range chain first (it sells the usual items, so a drinks store with more items does not win), then the stop
  * where the plan buys the most items, the first stop on the route when several tie; unset when the plan has no stop.
- * One place for the rule, so that a store chosen by hand for an item (#659) can take over in `groupByStore`'s `storeFor` without touching the rest.
+ * A store the user chose by hand for the item (`PlanView.pins`, #659) comes first, see `groupByStore`.
  */
 export function mainStore(view: PlanView): string | undefined {
   const stops = view.stores.filter((st) => !st.nothingToBuy);
@@ -132,20 +134,12 @@ export function mainStore(view: PlanView): string | undefined {
   return best?.name;
 }
 
-/** Where an item without a price goes: the store a hand choice names for it, or unset for the main store. `item` is unset for a row the plan does not know. */
-export type StoreFor = (row: ShoppingRow, item: number | undefined) => string | undefined;
-
 /**
  * The open rows by store of the plan. `items` says which planner item each row is part of (`rowItems` of the list the plan was made from, which may be an earlier
  * state of the list: rows checked off since are simply not given). Rows of one item share its line, the first in the order given carries the price; a row whose
- * item the plan does not price goes to the main store of the plan (`mainStore`, or the store `storeFor` names) and shows no price; a row the plan leaves out on purpose (water of a recipe) is neither listed nor counted.
+ * item the plan does not price goes to the store the user chose for it (#659) or else to the main store of the plan (`mainStore`) and shows no price; a row the plan leaves out on purpose (water of a recipe) is neither listed nor counted.
  */
-export function groupByStore(
-  rows: readonly ShoppingRow[],
-  view: PlanView,
-  items: RowItems,
-  storeFor: StoreFor = () => undefined,
-): ByStore {
+export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items: RowItems): ByStore {
   const slots = slotsByItem(view);
   const home = mainStore(view);
   const stops = new Set(view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name));
@@ -164,15 +158,20 @@ export function groupByStore(
     else openItems.add(item);
     const slot = item === undefined ? undefined : slots.get(item);
     if (item === undefined || !slot) {
-      const chosen = storeFor(row, item);
+      // The store the user chose for the item (a pinned item whose store has no price for it), else the main store.
+      const chosen = item === undefined ? undefined : view.pins[item];
       const store = chosen && stops.has(chosen) ? chosen : home;
       if (store === undefined) unpriced.push(row);
-      else placed.set(store, [...(placed.get(store) ?? []), { row, included: false }]);
+      else
+        placed.set(store, [
+          ...(placed.get(store) ?? []),
+          { row, included: false, ...(item === undefined ? {} : { item }) },
+        ]);
       continue;
     }
     const included = seen.has(item);
     seen.add(item);
-    placed.set(slot.store, [...(placed.get(slot.store) ?? []), { row, line: slot.line, included }]);
+    placed.set(slot.store, [...(placed.get(slot.store) ?? []), { row, line: slot.line, item, included }]);
   }
   const sections = view.stores.flatMap((st) => {
     const list = placed.get(st.name);

@@ -18,6 +18,8 @@ export interface PriceSheetRef {
   store: string;
   /** The place of the planner item (`LineView.item`). */
   item: number;
+  /** The item has no line in the plan (no price): the sheet only offers "Buy at" (#659). */
+  unpriced?: true;
 }
 
 export function useShoppingUi(aisleStore?: LocalStore) {

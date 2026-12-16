@@ -259,17 +259,35 @@ describe("an item without a price (#658)", () => {
     expect([g.priced, g.open]).toEqual([3, 5]);
   });
 
-  it("lets a store chosen for the row take over (the seam of #659), and ignores a store that is no stop of the plan", () => {
-    const other = v.stores.filter((s) => !s.nothingToBuy && s.name !== mainStore(v))[0]?.name;
-    expect(other).toBeDefined();
-    const pick = (name: string) => (r: { name: string }) => (r.name === "Kaviar" ? name : undefined);
-    const rows = rowsOf(list);
-    const items = rowItems(listItems(list));
-    const g = group(rows, v, items, pick(other));
-    expect(of(g, other).items.some((i) => i.row.name === "Kaviar")).toBe(true);
-    expect(of(g, mainStore(v)!).items.some((i) => i.row.name === "Kaviar")).toBe(false);
-    const ignored = group(rows, v, items, pick("Nowhere"));
-    expect(of(ignored, mainStore(v)!).items.some((i) => i.row.name === "Kaviar")).toBe(true);
+  it("puts an item without a price into the store chosen for it by hand, and a priced item at the store chosen for it (#659)", () => {
+    const pins = (rows: string[]) =>
+      HEAD +
+      ROWS +
+      `\n\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n`;
+    const other = v.stores.filter((s) => !s.nothingToBuy && s.name !== mainStore(v))[0].name;
+    const note = pins([`| Kaviar | ${other} |  | buy here |`, `| Milch | Lidl |  | buy here |`]);
+    const pinned = plan(list, note);
+    expect(Object.values(pinned.pins).sort()).toEqual([other, "Lidl"].sort());
+    const g = groupByStore(rowsOf(list), pinned, list);
+    expect(g.unpriced).toEqual([]);
+    expect(of(g, other).items.some((i) => i.row.name === "Kaviar" && !i.line)).toBe(true);
+    expect(of(g, mainStore(pinned)!).items.some((i) => i.row.name === "Kaviar")).toBe(other === mainStore(pinned));
+    // Milch costs 0.99 at Aldi and 1.40 at Lidl: the row is at Lidl with Lidl's price
+    const milch = g.sections
+      .flatMap((s) => s.items.map((i) => ({ ...i, store: s.store })))
+      .find((i) => i.row.name === "Milch")!;
+    expect([milch.store, milch.line?.price]).toEqual(["Lidl", 1.4]);
+    // the subtotal of a store counts the priced rows only
+    expect(of(g, "Lidl").sum).toBe(pinned.stores.find((s) => s.name === "Lidl")!.sum);
+    // a store with only unpriced rows shows no sum
+    expect(of(g, other).items.every((i) => !i.line)).toBe(true);
+    expect(of(g, other).sum).toBeUndefined();
+  });
+
+  it("ignores a store chosen by hand that is no stop of the plan", () => {
+    const view = { ...v, pins: { 3: "Nowhere" } };
+    const g = groupByStore(rowsOf(list), view, list);
+    expect(of(g, mainStore(v)!).items.some((i) => i.row.name === "Kaviar")).toBe(true);
   });
 
   it("keeps the plain list when the plan has no stop", () => {

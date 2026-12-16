@@ -22,6 +22,7 @@ import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
 import { PriceSheet } from "./priceSheet";
+import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
 import { useSheetLine } from "./useSheetLine";
 import { useOtherPrimary } from "./useOtherPrimary";
@@ -133,7 +134,8 @@ export function ShopPlanPage(p: {
     storeCount: p.ui.storeCount,
     reference,
   });
-  const { rejected, undo, choose } = useChoice(p.onEdit);
+  const { rejected, undo, choose, pin } = useChoice(p.onEdit);
+  const remember = useMovedFocus(view, !!p.sheet);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
   const sources = useSourcesNote({ ...p, today, visited }, reference, input, view?.sources, empty);
@@ -141,6 +143,8 @@ export function ShopPlanPage(p: {
   const damaged = input.stores.filter((st) => ownValue(input.fetched, st.id)?.state === "damaged").map((st) => st.name);
   const lacking = useMemo(() => needsInput(p.stores), [p.stores]);
   const open = p.onSheet ? (store: string, item: number) => p.onSheet?.({ store, item }) : undefined;
+  // An item without a price has no row: its place in the list of the items the plan does not buy opens the sheet (#659).
+  const openMissing = p.onSheet ? (item: number) => p.onSheet?.({ store: "", item, unpriced: true }) : undefined;
   // The item numbers come from the list: the sheet closes when the list changes, not when a note is written (the automatic fetch writes price notes).
   const listKey = useMemo(() => listItems(p.shopping).lines.join("\n"), [p.shopping]);
   const sheet = useSheetLine(view, p.sheet ?? null, p.onSheet, listKey);
@@ -212,12 +216,20 @@ export function ShopPlanPage(p: {
               <StoreSections stores={view.stores} onOpen={open} onFix={p.onFixStore} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               {sources.note}
-              <Missing items={view.missing} fullRange={view.fullRange} />
+              <Missing items={view.missing} fullRange={view.fullRange} onOpen={openMissing} />
               <Notes view={view} mode={mode} />
             </>
           )}
           {sheet && (
-            <PriceSheet store={sheet.store} line={sheet.line} onChoice={choose} onClose={() => p.onSheet?.(null)} />
+            <PriceSheet
+              store={sheet.store}
+              line={sheet.line}
+              name={view?.itemNames[sheet.item]}
+              note={view ? noPriceNote(view, sheet.item) : undefined}
+              onChoice={choose}
+              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }) : undefined}
+              onClose={() => p.onSheet?.(null)}
+            />
           )}
         </>
       )}

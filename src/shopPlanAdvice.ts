@@ -11,7 +11,13 @@ import { pickVariant, type VariantView } from "./shopVariants";
 
 export type PlanAdvice =
   /** Mode "Only these stores": the user decided the stores, nothing is compared. */
-  | { kind: "chosen"; stores: string[] }
+  | {
+      kind: "chosen";
+      stores: string[];
+      /** Stores visited only for items the user chose by hand (#659), not ticked. */ also?: string[];
+    }
+  /** The user chose the store of items by hand (#659) at two or more stores: those stores are in every plan, so no sentence about how many stores suffice is true. */
+  | { kind: "pinned"; stores: string[] }
   /** Fewer than two variants are worth showing. `why`: only one store has prices ("one"), the user's limit is one store ("limit"), a second store saves nothing ("nosaving"), or the plan needs several stores and there is no other plan ("plain"). */
   | { kind: "alone"; stores: string[]; why: "one" | "limit" | "nosaving" | "plain" }
   /** The variant with the fewest stores is shown and the user's minimum saving makes it the pick: `more` stores (0: none) save only `saving`. */
@@ -45,7 +51,15 @@ function aloneWhy(view: PlanView, stores: string[]): "one" | "limit" | "nosaving
 export function planAdvice(view: PlanView, mode: "atMost" | "chosen"): PlanAdvice | null {
   const stores = storeNames(view);
   if (stores.length === 0) return null;
-  if (mode === "chosen") return { kind: "chosen", stores };
+  if (mode === "chosen") {
+    const also = view.stores.filter((s) => !s.nothingToBuy && s.pinOnly).map((s) => s.name);
+    const ticked = stores.filter((n) => !also.includes(n));
+    if (!also.length) return { kind: "chosen", stores };
+    return ticked.length ? { kind: "chosen", stores: ticked, also } : { kind: "pinned", stores: also };
+  }
+  const pinned = stores.filter((n) => Object.values(view.pins).includes(n));
+  // Fewer than two variants: no sentence about how many stores suffice can be true with the pinned stores in every plan. With variants the normal sentences stand: the variants hold the pinned stores.
+  if (pinned.length >= 2 && view.variants.length < 2) return { kind: "pinned", stores: pinned };
   const { variants } = view;
   if (variants.length < 2) return { kind: "alone", stores, why: aloneWhy(view, stores) };
   const base = variants[0];
@@ -124,7 +138,11 @@ function littleText(head: string, more: number, saving: number): string {
 export function adviceText(a: PlanAdvice): string {
   switch (a.kind) {
     case "chosen":
-      return tr("shopAdviceChosen", { stores: joinNames(a.stores) });
+      return a.also
+        ? tr("shopAdviceChosenAlso", { stores: joinNames(a.stores), also: joinNames(a.also) })
+        : tr("shopAdviceChosen", { stores: joinNames(a.stores) });
+    case "pinned":
+      return tr("shopAdvicePinned", { stores: joinNames(a.stores) });
     case "alone":
       return tr(ALONE[a.why], { stores: joinNames(a.stores) });
     case "enough":

@@ -15,6 +15,8 @@ export const planShortEn: Record<keyof typeof planShortDe, string> = {
   shopOptionsStores: "Choose stores",
   shopBreakdownTotal: "Plan total {sum}",
   shopAdviceChosen: "You shop only at {stores}.",
+  shopAdviceChosenAlso: "You shop at {stores} and, for the items you chose, at {also}.",
+  shopAdvicePinned: "You chose items at {stores}.",
   shopAdviceEnoughOne: "1 store is enough",
   shopAdviceEnoughMany: "{n} stores are enough",
   shopAdviceEnoughNone: "{head}: more stores save nothing.",

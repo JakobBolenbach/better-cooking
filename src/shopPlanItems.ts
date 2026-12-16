@@ -5,9 +5,10 @@
 import { atHomeFrom } from "./cookFromHome";
 import { fetchedRows, type StoreFetch } from "./fetchedRows";
 import { headersOf } from "./fetchMerge";
-import { keyChoices, keyerOf } from "./chainKeys";
+import { keyChoices, keyerOf, type ChainKeyer } from "./chainKeys";
 import { chainPlanData, type ChainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
+import { parseItemPins, type ItemPin } from "./itemStorePins";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import { pieceUnit } from "./pieceWeights";
@@ -159,6 +160,13 @@ export interface PlanInput {
   sources?: PlanSources;
 }
 
+/** The items with the store the user pinned them to (#659): the pin of an item is found by the item's key, its store read as the chain's name where it names a stop, a store or a chain. */
+function withPins(items: ShopItem[], pins: readonly ItemPin[], keyer: ChainKeyer): ShopItem[] {
+  if (pins.length === 0) return items;
+  const by = new Map(pins.map((p) => [ingredientKey(p.item), keyer.refOf(p.store)?.name ?? p.store] as const));
+  return items.map((it) => (by.has(it.key) ? { ...it, pin: by.get(it.key) } : it));
+}
+
 /** The fetched-prices notes of the stores as the page has them; none: the plan is the one of the price book alone. */
 export interface FetchedNotes {
   /** Text of the prices note per store id. */
@@ -217,7 +225,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     plannerData(note),
     { headers, searches, ...(notes ? { today: notes.today } : {}) },
   );
-  const items = shopItemsFromList(listText);
+  const items = withPins(shopItemsFromList(listText), parseItemPins(storesText), keyer);
   const choices = keyChoices(parseProductChoices(storesText), keyer);
   const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
   // The notes are the chains' (chain id to text); the planner knows its chain candidates by `candidateId`.
