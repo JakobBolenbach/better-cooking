@@ -267,7 +267,7 @@ export default class BetterCookingPlugin extends Plugin {
     const fresh = this.lists.pinBeside(change);
     this.settings = { ...this.settings, ...fresh };
     if ("language" in fresh) this.applyLanguage();
-    if ("shopExperimental" in fresh) stopIfOff(this.settings, this.priceFetch, this.near);
+    if ("shopExperimental" in fresh) stopIfOff(this.settings, this.priceFetch, this.radius);
     await this.settingsSync.write();
     this.settingsViews.refresh(Object.keys(fresh));
   }

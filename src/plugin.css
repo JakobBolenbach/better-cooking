@@ -6599,3 +6599,14 @@ h2.rz-bon-folge-titel {
 .rz-bon-anhalten {
   align-self: flex-start;
 }
+
+/* "Fix it" at a store that is not on the route (#660): a touch target of 44 px. */
+.rz-root .rz-link.rz-sp-fix {
+  min-height: 44px;
+}
+/* The row, the group or the list that "Fix it" scrolls to takes the focus (for a screen reader and the keyboard), with a ring only for the keyboard (#660). */
+.rz-near-stop:focus:not(:focus-visible),
+.rz-near-kette:focus:not(:focus-visible),
+.rz-near-stops:focus:not(:focus-visible) {
+  outline: none;
+}

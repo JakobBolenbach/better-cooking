@@ -2,8 +2,8 @@
 // on the user's tap, both through the shared request gate (src/requestGate.ts): while a price fetch or a store search holds it, nothing is sent and the
 // answer is `busy`. `geocode` takes the typed place and gives the candidates the user picks from (Photon, at most two requests: the postcode alone, then the typed text; without a connection the centroid of
 // the postcode from the lists read in this session). `search` reads the ticked chains (src/radiusRead.ts), builds the report per chain
-// (src/radiusSearch.ts) and writes the stops table in one write through `StoresNotes.mergeSearch`; a cancelled or failed read writes nothing, a failed
-// chain leaves its rows as they were. Requests use the guarded fetch of each chain (host list, pause per host, budget) and the guarded geo fetch
+// (src/radiusSearch.ts) and writes the stops table in one write through `StoresNotes.mergeSearch`; a cancelled or failed read writes nothing (the one exception: the user's own cancel, `cancelByUser`, while only Aldi Süd is still
+// being read keeps and merges what the other chains found), a failed chain leaves its rows as they were. Requests use the guarded fetch of each chain (host list, pause per host, budget) and the guarded geo fetch
 // (src/geoGet.ts), with the host pace of the gate. Tests: tests/radiusService.test.ts.
 
 import { Notice } from "obsidian";
@@ -23,7 +23,14 @@ import type { PlaceQuery } from "./radiusMarkets";
 import { RadiusCache } from "./radiusCache";
 import { RadiusReader } from "./radiusRead";
 import { recordRegions, recordSearch } from "./searchState";
-import { buildOutcome, failReason, roundedPlace, type ChainReport, type FailReason } from "./radiusSearch";
+import {
+  buildOutcome,
+  failReason,
+  roundedPlace,
+  type ChainRead,
+  type ChainReport,
+  type FailReason,
+} from "./radiusSearch";
 import { RequestGate } from "./requestGate";
 import { todayIso } from "./parse";
 import { inGermany, type LatLng } from "./stopGeo";
@@ -81,16 +88,41 @@ export interface RadiusHost {
   searchState?: LocalStore;
 }
 
+/** Did every ticked chain but Aldi Süd finish without a cancel, with Aldi Süd ticked and others besides it? Then a cancel only cost Aldi Süd's answer. */
+function onlyAldiSuedLeft(ticked: readonly ChainId[], reads: ReadonlyMap<string, ChainRead>): boolean {
+  const others = ticked.filter((id) => id !== "aldi-sued");
+  if (!ticked.includes("aldi-sued") || !others.length) return false;
+  const sued = reads.get("aldi-sued");
+  if (sued && sued.error !== "cancelled") return false;
+  return others.every((id) => reads.has(id) && reads.get(id)?.error !== "cancelled");
+}
+
 export class RadiusSearcher {
   readonly cache = new RadiusCache();
   private gets = new Set<PriceGet>();
   private stopped = false;
+  /** The run was stopped by the user's own cancel (not by unloading or switching the price comparison off): what the other chains found may be kept. */
+  private byUser = false;
+  /** `cancel` was called (unload, switched off): from then on nothing is written, whatever else is called. */
+  private hard = false;
 
   constructor(private host: RadiusHost) {}
 
-  /** Ends the run that is on: no further request is sent, nothing is written. */
+  /** Ends the run that is on: no further request is sent, nothing is written (unload, the price comparison switched off). */
   cancel(): void {
     this.stopped = true;
+    this.hard = true;
+    this.byUser = false;
+    for (const g of this.gets) g.cancel();
+  }
+
+  /**
+   * The user's cancel button: like `cancel`, except that when only Aldi Süd (read last, it may wait a minute for Overpass) is still being read, or the whole run was
+   * read already, what the other chains found is kept and merged (#660). Anything else that ends the run (`cancel`) writes nothing.
+   */
+  cancelByUser(): void {
+    this.stopped = true;
+    this.byUser = !this.hard;
     for (const g of this.gets) g.cancel();
   }
 
@@ -173,6 +205,8 @@ export class RadiusSearcher {
     const release = this.host.gate.acquire("search");
     if (!release) return empty("busy");
     this.stopped = false;
+    this.hard = false;
+    this.byUser = false;
     const gets = new Map<ChainId, PriceGet>();
     const photon = this.geoGet();
     const overpass = this.geoGet();
@@ -211,10 +245,19 @@ export class RadiusSearcher {
         stopped: () => this.stopped,
       });
       const reads = await reader.run();
+      // The user's cancel after the last chain was read, or while only Aldi Süd (read last, it may wait a minute for Overpass) is still being read, keeps what the others
+      // found: they are merged, and Aldi Süd is reported as cancelled and changes nothing, like a failed chain (#660). Unloading and switching off write nothing.
+      const live = () => this.host.enabled() && !this.hard;
+      const keep = this.byUser && live();
+      const finished = req.chains.every((id) => reads.has(id) && reads.get(id)?.error !== "cancelled");
+      const partial = keep && !finished && onlyAldiSuedLeft(req.chains, reads);
+      if (partial) reads.set("aldi-sued", { markets: [], error: "cancelled" });
       const outcome = buildOutcome(home, req.radius, req.chains, reads, rows);
       const { requests, bytes } = stats();
-      if (this.stopped || [...reads.values()].some((r) => r.error === "cancelled"))
-        return { status: "cancelled", reports: outcome.reports, requests, bytes };
+      const cut = (this.stopped && !(keep && finished)) || [...reads.values()].some((r) => r.error === "cancelled");
+      if (!partial && cut) return { status: "cancelled", reports: outcome.reports, requests, bytes };
+      // Switched off or unloaded while the search ran: nothing is remembered and nothing is written.
+      if (!live()) return { status: "cancelled", reports: outcome.reports, requests, bytes };
       this.remember(home, req.radius, outcome.reports, [...outcome.found, ...outcome.fill], outcome.absent);
       if (!outcome.found.length && !outcome.fill.length && !outcome.searched.length)
         return { status: "done", reports: outcome.reports, requests, bytes };
@@ -226,7 +269,7 @@ export class RadiusSearcher {
         failed: outcome.failed,
         searched: outcome.searched,
       });
-      if (merged) await this.rememberRegions([...outcome.found, ...outcome.fill], merged.result);
+      if (merged && live()) await this.rememberRegions([...outcome.found, ...outcome.fill], merged.result);
       return {
         status: merged ? "done" : "writeFailed",
         reports: outcome.reports,

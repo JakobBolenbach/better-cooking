@@ -7,6 +7,7 @@ vi.mock("obsidian", () => import("./stubs/obsidianFake"));
 import type { FetchResponse } from "../src/chains/types";
 import { mergeStops } from "../src/stopsMerge";
 import type { Stop } from "../src/stops";
+import type { ChainId } from "../src/chains/types";
 import { RadiusSearcher, type RadiusHost } from "../src/radiusService";
 import { RequestGate } from "../src/requestGate";
 import { roundedPlace } from "../src/radiusSearch";
@@ -392,9 +393,11 @@ describe("search", () => {
 
   it("a slow Overpass (a timeout) ends only the Aldi Süd search; the Photon pins of Globus still work", async () => {
     const timers: (() => void)[] = [];
+    const waits: number[] = [];
     const clock = {
       ...instantClock(),
-      after: (_ms: number, fn: () => void) => {
+      after: (ms: number, fn: () => void) => {
+        waits.push(ms);
         timers.push(fn);
         return () => undefined;
       },
@@ -415,6 +418,16 @@ describe("search", () => {
     expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "timeout" });
     expect(r.reports.find((x) => x.id === "globus")).toMatchObject({ status: "found", kept: 1 });
     expect(photon.calls).toHaveLength(1);
+    // The one Overpass request may wait a minute (#660); the request to Photon keeps the client's 30 s.
+    expect(waits).toContain(60_000);
+    expect(waits).toContain(30_000);
+  });
+
+  it("Aldi Süd is read last, so a wait for Overpass holds back no other chain (#660)", async () => {
+    const { s } = setup();
+    const steps: string[] = [];
+    await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny", "aldi-nord"] }, (id) => steps.push(id));
+    expect(steps).toEqual(["aldi-nord", "penny", "aldi-sued"]);
   });
 
   it("Globus asks Photon for at most five stores", async () => {
@@ -517,6 +530,138 @@ describe("search", () => {
     expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("done");
   });
 
+  /** A search of penny and Aldi Süd whose Overpass call runs `during` first; the answer is the usual one. */
+  const aldiWait = async (
+    during: (s: RadiusSearcher, host: RadiusHost) => void,
+    chains: ChainId[] = ["aldi-sued", "penny"],
+  ) => {
+    const { s, merges } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const geo = host.geoTransport!;
+    host.geoTransport = async (url) => {
+      if (url.includes("overpass")) during(s, host);
+      return geo(url);
+    };
+    const r = await s.search({ home: HOME, radius: 15, chains });
+    return { r, merges };
+  };
+
+  it("the user's cancel while only Aldi Süd is still read keeps what the other chains found: they are merged, Aldi Süd is reported as cancelled and changes nothing (#660)", async () => {
+    const { r, merges } = await aldiWait((s) => s.cancelByUser());
+    expect(r.status).toBe("done");
+    expect(r.reports.find((x) => x.id === "penny")).toMatchObject({ status: "found" });
+    expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "cancelled" });
+    expect(merges).toHaveLength(1);
+    expect(merges[0].failed).toEqual(["aldi-sued"]);
+    expect(merges[0].searched).not.toContain("aldi-sued");
+    expect(merges[0].found.length).toBeGreaterThan(0);
+  });
+
+  it("unloading the plugin during the Aldi Süd wait writes nothing", async () => {
+    const { r, merges } = await aldiWait((s) => s.cancel());
+    expect(r.status).toBe("cancelled");
+    expect(merges).toHaveLength(0);
+  });
+
+  it("switching the price comparison off during the Aldi Süd wait writes nothing, even after the user's cancel", async () => {
+    const off = await aldiWait((_s, host) => {
+      host.enabled = () => false;
+    });
+    expect(off.merges).toHaveLength(0);
+    expect(off.r.status).toBe("cancelled");
+    const both = await aldiWait((s, host) => {
+      host.enabled = () => false;
+      s.cancelByUser();
+    });
+    expect(both.merges).toHaveLength(0);
+    expect(both.r.status).toBe("cancelled");
+  });
+
+  it("a hard stop after the user's cancel wins: nothing is written", async () => {
+    const { r, merges } = await aldiWait((s) => {
+      s.cancelByUser();
+      s.cancel();
+    });
+    expect(r.status).toBe("cancelled");
+    expect(merges).toHaveLength(0);
+  });
+
+  it("switching off ends the run with the hard stop: nothing is written even while enabled() still says on, also when the user's cancel comes after it", async () => {
+    const hard = await aldiWait((s) => s.cancel());
+    expect(hard.r.status).toBe("cancelled");
+    expect(hard.merges).toHaveLength(0);
+    const after = await aldiWait((s) => {
+      s.cancel();
+      s.cancelByUser();
+    });
+    expect(after.r.status).toBe("cancelled");
+    expect(after.merges).toHaveLength(0);
+  });
+
+  it("a second tap on the user's cancel stays a user cancel: the other chains are still kept", async () => {
+    const { r, merges } = await aldiWait((s) => {
+      s.cancelByUser();
+      s.cancelByUser();
+    });
+    expect(r.status).toBe("done");
+    expect(merges).toHaveLength(1);
+    expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "cancelled" });
+  });
+
+  it("remembers nothing when it was switched off before the search ended", async () => {
+    const { s } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const saved: unknown[] = [];
+    host.searchState = { load: () => undefined, save: (v: unknown) => void saved.push(v) };
+    const geo = host.geoTransport!;
+    host.geoTransport = async (url) => {
+      if (url.includes("overpass")) host.enabled = () => false;
+      return geo(url);
+    };
+    const r = await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny"] });
+    expect(r.status).toBe("cancelled");
+    expect(saved).toEqual([]);
+  });
+
+  it("the user's cancel that lands after every chain was read counts as done: everything is merged, Aldi Süd too (#660)", async () => {
+    const { s, merges } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const geo = host.geoTransport!;
+    host.geoTransport = async (url) => {
+      const res = await geo(url);
+      if (!url.includes("overpass")) return res;
+      let fired = false;
+      // The cancel comes while the answer of Overpass is read, that is after the request ended and before the run returns.
+      return {
+        ...res,
+        get text() {
+          if (!fired) {
+            fired = true;
+            s.cancelByUser();
+          }
+          return res.text;
+        },
+      };
+    };
+    const r = await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny"] });
+    expect(r.status).toBe("done");
+    expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "found" });
+    expect(merges).toHaveLength(1);
+    expect(merges[0].failed).toEqual([]);
+  });
+
+  it("a cancel that comes with Aldi Süd as the only chain is a plain cancel", async () => {
+    const { s, merges } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const geo = host.geoTransport!;
+    host.geoTransport = async (url) => {
+      s.cancelByUser();
+      return geo(url);
+    };
+    expect((await s.search({ home: HOME, radius: 15, chains: ["aldi-sued"] })).status).toBe("cancelled");
+    expect(merges).toHaveLength(0);
+  });
+
   it("refuses a place outside Germany or a radius that is no number without a request", async () => {
     const { s, chains, geo } = setup();
     for (const req of [
@@ -551,11 +696,11 @@ describe("search", () => {
     expect((await s.search({ home: HOME, radius: 15, chains: ["penny"] })).status).toBe("writeFailed");
   });
 
-  it("reports each chain's step as it is read, in the order of the chain list", async () => {
+  it("reports each chain's step as it is read, in the order of the chain list, Aldi Süd last", async () => {
     const { s } = setup();
     const steps: string[] = [];
     await s.search({ home: HOME, radius: 15, chains: [...ALL].reverse() }, (id) => steps.push(id));
-    expect(steps).toEqual(["aldi-nord", "aldi-sued", "penny", "kaufland", "globus", "fristo", "lidl"]);
+    expect(steps).toEqual(["aldi-nord", "penny", "kaufland", "globus", "fristo", "lidl", "aldi-sued"]);
   });
 
   describe("Lidl", () => {

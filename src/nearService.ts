@@ -14,7 +14,7 @@ import { gatedTileFetch } from "./priceSwitch";
 import type { TileFetch } from "./tileLoader";
 
 export interface NearHost {
-  searcher: Pick<RadiusSearcher, "geocode" | "search" | "cancel">;
+  searcher: Pick<RadiusSearcher, "geocode" | "search" | "cancelByUser">;
   stores: Pick<StoresNotes, "setPlace">;
   /** The request gate shared with the price fetch (`NearApi.requests`). */
   gate?: GateView;
@@ -33,7 +33,7 @@ export function nearApi(host: NearHost): NearApi {
     ...(host.gate ? { requests: host.gate } : {}),
     geocode: (typed) => host.searcher.geocode(typed),
     search: (req, onStep) => host.searcher.search(req, onStep),
-    cancel: () => host.searcher.cancel(),
+    cancel: () => host.searcher.cancelByUser(),
     ownState: () => {
       try {
         return storedOwn(host.ownChains?.load());

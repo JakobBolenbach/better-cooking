@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 - **Choose by hand at which store an item is bought (#659, ADR 0012, part of #516).** The sheet of an item (list by store and plan page) has **Kaufen bei**: the stores of the plan, your other stores in use and **Wie der Plan**. The plan buys the item at that store at its price there, the store is part of every variant and counts toward your maximum of stores (more only when you chose more stores than it allows), and the choice stays until you take it back; in **Nur diese Läden** the store is visited for that item only. It is a row of the product choices table in your Stores note (empty product, **hier kaufen** / **buy here**), so it syncs with the note. An item without a price can be given a store too: tap the store sign of its row.
 - **The shopping list by store (#646, part of #516).** With the experimental price comparison on and a plan to show, the sort of the shopping list has **By store**: the open items under the stores of your shopping plan, each store with the sum of its items and the date of its prices, the items in the order of the walk with the price at the right ("ca." for an estimate, "Angebot" under it for an offer; an item without a price stands without one in the store where the plan buys the most items, a supermarket chain first). One line at the top, "Plan: Aldi Nord + REWE · €12.40 · 11 of 16 with a price", opens the Shopping plan and replaces the button **Plan**. A tap on a price opens a sheet with the details and **Not this product** and **Always this one**. While you tick items off, the list keeps its plan. The list only reads your notes and never fetches prices.
+- **A store "not on the route" has its way out right there (#660).** On the shopping plan page, the mark **Not on the route** has a button, **Fix it in Stores & prices**: it opens Stores & prices at the row of that chain that has no position (a row that is not set to **no** first), where the help line and the search are. No new request.
 
 ### Changed
 
@@ -18,6 +19,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Fixed
 
 - **The short help text of a setting showed twice (#657).** In the settings, the sentence under a field came again behind **More** for the number settings of the price comparison (for example how long ago a regular price counts as old), the button that opens Stores & prices, the price comparison switch, the switch that opens Better Cooking at start, and the look setting. **More** now exists only where there is something to add; the settings tab of Obsidian shows the same sentence once.
+
+### Fixed
+
+- **Aldi Süd is found more often (#660).** The store search asked OpenStreetMap with a case-insensitive text search over the brand and name of every supermarket in your radius, which often ended with "Timeout". It now asks for exact values only (the Wikidata item of Aldi Süd and the exact spellings "ALDI SÜD", "Aldi Süd" and "ALDI SUED" in the brand and in the name), which the server looks up directly. Same host, same data sent (your place to 2 decimals and the radius); what comes back is checked as before. This one request may take up to a minute (the public server queues requests when it is busy; every other request keeps 30 seconds), so Aldi Süd is read last: the other chains are read first, and if you cancel while only Aldi Süd is still waiting, the stores the other chains found are kept and Aldi Süd is reported as cancelled.
 
 ## [1.4.0] - 2026-12-16
 

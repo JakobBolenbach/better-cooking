@@ -35,7 +35,7 @@ export class SettingsViews {
         if (keys.includes("language")) p.applyLanguage();
         // Jobs of another device: a proposal that waited for its job or note may be settled now.
         if (keys.includes("jobs")) p.improve.jobsChanged();
-        if (keys.includes("shopExperimental")) stopIfOff(p.settings, p.priceFetch, p.near);
+        if (keys.includes("shopExperimental")) stopIfOff(p.settings, p.priceFetch, p.radius);
         this.refresh(keys, true);
         this.tab?.redrawAfterExternalChange();
       },

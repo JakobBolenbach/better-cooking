@@ -126,7 +126,9 @@ export class RadiusReader {
 
   /** The reads of the ticked chains in the order of the chain list; stops early only for a cancel. */
   async run(): Promise<Map<string, ChainRead>> {
-    for (const id of RADIUS_CHAINS.map((c) => c.id).filter((c) => this.ctx.ticked.includes(c))) {
+    // Aldi Süd's one Overpass request may wait up to a minute for a busy server (#660): it goes last, so the other chains are read at once and a wait or a failure of it costs them nothing.
+    const order = RADIUS_CHAINS.map((c) => c.id).filter((c) => this.ctx.ticked.includes(c));
+    for (const id of [...order.filter((c) => c !== "aldi-sued"), ...order.filter((c) => c === "aldi-sued")]) {
       if (this.ctx.stopped()) break;
       this.ctx.step(id);
       let read: ChainRead;

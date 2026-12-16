@@ -17,6 +17,7 @@ export const routeDe = {
   shopPlanSearchFailed:
     "{stores}: Suche fehlgeschlagen, hier nicht geplant. Such unter „Läden & Preise“ noch einmal oder trag eine Filiale ein.",
   shopRouteOffMark: "Nicht auf der Route",
+  shopRouteOffFix: "In Läden & Preise beheben",
   shopPlanBuyAtN: "{n}. Kaufen bei {store}",
   shopRouteMapOpen: "Karte schließen",
   shopRouteMapHint:
