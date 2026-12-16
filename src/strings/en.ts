@@ -577,7 +577,6 @@ export const en: Record<Key, string> = {
   extraInvalidName: "“{name}” is not a valid name (letters, digits, _ and -).",
   extraOwnField: "Better Cooking writes “{name}” itself.",
   extraDuplicate: "“{name}” appears more than once; the first line counts.",
-  setAppearanceDesc: "Light, dark, or automatic following the Obsidian theme.",
   setColors: "Colors",
   setColorsDesc:
     "Better Cooking: the plugin's own palette (default), adjustable with the Style Settings plugin. Calm: muted sage on off-white, light or dark by the mode above. Obsidian: the colors and fonts of your theme; light or dark then follows Obsidian.",
