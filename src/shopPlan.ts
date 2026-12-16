@@ -32,6 +32,7 @@ import {
 } from "./shopPrices";
 import type { NeedPrice, PriceRow, PriceSource, ShopSettings } from "./shopPrices";
 import { buildPlan, marginalTravel, needConverted, validKm } from "./shopPlanBuild";
+import { pinIndexes, pinnedStores } from "./shopPlanPins";
 import type { Built, Context } from "./shopPlanBuild";
 import { isLatLng } from "./geo";
 import { PLAN_EVALUATIONS } from "./shopStopChoice";
@@ -49,6 +50,13 @@ function* combinations(n: number, k: number, from = 0, acc: number[] = []): Gene
     return;
   }
   for (let i = from; i <= n - (k - acc.length); i++) yield* combinations(n, k, i + 1, [...acc, i]);
+}
+
+/** The sets of k stores out of n that hold every store of `required`, in the order `combinations` gives (without `required`: all of them). */
+function* subsetsWith(n: number, k: number, required: readonly number[]): Generator<number[]> {
+  const free = Array.from({ length: n }, (_, i) => i).filter((i) => !required.includes(i));
+  for (const rest of combinations(free.length, k - required.length))
+    yield [...required, ...rest.map((i) => free[i])].sort((a, b) => a - b);
 }
 
 /** Fewer missing items first, then a lower choice number (the ranking without the offers that have no comparison price); on a tie the earlier plan stays (fewer stores, then store order). */
@@ -79,6 +87,8 @@ function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
   for (const pos of visited) {
     // An offer without a comparison price took no part in choosing the stores, so it neither argues for a store nor against a hint.
     const mine = at.flatMap((p, ii) => (p === pos && !ctx.noCompare[ii] ? [ii] : []));
+    // A store the user pinned an item to is the user's choice, not a detour to drop.
+    if (ctx.required.has(subset[pos])) continue;
     // Only such offers here: the hint would name no item and count no saving, so there is none (a store chosen for an offer alone is the user's choice).
     if (mine.length === 0 || mine.length > 2) continue;
     const price = (ii: number, si: number) => ctx.offers[ii][si]?.price ?? Infinity;
@@ -226,6 +236,7 @@ export function planShopping(
   // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
   const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
   const regular = middleRegular(items, prices, all, s, req.today);
+  const pinnedAll = pinIndexes(items, all);
   const { counts, sums, hasPrice } = storeCounts(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
   let picked: number[],
@@ -236,8 +247,17 @@ export function planShopping(
     picked = all.map((_, i) => i).filter((i) => ids.includes(all[i].id));
     const unknown = ids.filter((id) => !seen.has(id));
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
-  } else ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums, hasPrice));
+  } else {
+    ({ picked, noPrices, leftOut } = atMostCandidates(all, counts, sums, hasPrice));
+    // A store the user pinned an item to is a candidate whatever its prices, and the bound of candidates does not push it out (#659).
+    const forced = pinnedStores(pinnedAll);
+    picked = [...new Set([...picked, ...forced])].sort((a, b) => a - b);
+    leftOut = leftOut.filter((n) => !forced.some((i) => all[i].name === n));
+  }
   const stores = picked.map((i) => all[i]);
+  // The pin of an item to a store that is not among the candidates (not ticked in "Only these stores") is ignored.
+  const pin = pinnedAll.map((i) => (i === undefined || !picked.includes(i) ? undefined : picked.indexOf(i)));
+  const required = new Set(pinnedStores(pin));
   const tour =
     req.home && isLatLng(req.home)
       ? { home: req.home, cache: new Map<string, Tour>(), budget: { left: PLAN_EVALUATIONS } }
@@ -264,7 +284,10 @@ export function planShopping(
   const ctx: Context = {
     items,
     stores,
-    noCompare,
+    // An item the user pinned is bought where it was pinned: no longer an offer that takes no part.
+    noCompare: noCompare.map((no, ii) => no && pin[ii] === undefined),
+    pin,
+    required,
     travelCounted,
     s,
     ...(tour ? { tour } : {}),
@@ -297,10 +320,12 @@ function finish(r: ShopResult, stores: ShopStore[]): ShopResult {
  * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the first selection (`pickVariant`: the cheapest, but a further store only for at least `minSaving` per extra store; a tie to fewer stores).
  */
 function searchSets(ctx: Context, storeCount?: number): Pick<ShopResult, "byStoreCount"> & { best: Built | null } {
-  const n = Math.min(ctx.s.maxStores, ctx.stores.length);
+  // The stores the user pinned items to are in every set, so a set may hold more stores than the limit (#659): pins win over the maximum.
+  const required = [...ctx.required].sort((a, b) => a - b);
+  const n = Math.min(Math.max(ctx.s.maxStores, required.length), ctx.stores.length);
   const byCount: (Built | null)[] = Array.from({ length: n }, () => null);
-  for (let k = 1; k <= n; k++)
-    for (const subset of combinations(ctx.stores.length, k)) {
+  for (let k = Math.max(1, required.length); k <= n; k++)
+    for (const subset of subsetsWith(ctx.stores.length, k, required)) {
       const built = buildPlan(ctx, subset, false);
       if (built && better(built, byCount[k - 1])) byCount[k - 1] = built;
     }

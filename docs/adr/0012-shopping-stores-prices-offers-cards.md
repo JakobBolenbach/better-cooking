@@ -816,3 +816,18 @@ What is fetched for prices and offers, the "When" rules, the market the prices c
 3. The same amendment, "No chain is switched on by itself ... the radius search never reads EDEKA ... before the tap on "EDEKA-Märkte suchen"": EDEKA is a chain of the radius search once ticked and confirmed on the device; the rule that nothing is sent before a tap of the user stands.
 4. The same amendment, "A user who does not want it picks no EDEKA market … nothing of EDEKA is asked then": the search asks EDEKA on every tap while its tick is held, whatever the rows say; the search stops with the untick, the prices stop with rows set to `no` or removed.
 5. The same amendment, the request table: the trigger of the market search is the tap on "Läden in der Nähe suchen" with EDEKA ticked.
+
+## Amended 16.12.2026 (owner request, #659): the store of an item chosen by hand
+
+### The owner's request
+
+The user knows the stores nearby better than the plan, for example that a product is only sold at one store. The user must be able to choose the store of an item by hand, and the plan must not force its suggestion. The choice holds across plans until the user takes it back, syncs like the product choices (Stores note, table of product choices), and the plan respects it: the item is bought at that store, that store is part of every variant, and the sums count the item there, with its price if the store has one.
+
+### Engineer choices (not part of the owner's request; for the owner to confirm)
+
+- **Storage.** A row in the product choices table of the Stores note (`| Item | Store | Product | Choice |`) with an empty Product and the choice word `hier kaufen` (English `buy here`; both are read, the note's language is written). One such row per item at most: choosing another store replaces the row, "Wie der Plan" / "As the plan" removes it. The plugin writes only these rows, with the write rules of the product choices (typed text defused, pipes escaped, a removal only while the row still names the store the page saw, a table of another shape in the section left alone). A renamed store takes its rows along, a removed store takes them away. Older versions skip the row (it has no product).
+- **Pins win over the maximum of stores.** Every variant holds each store an item is pinned to, so a variant can have more stores than the setting for the maximum number of stores; there is no variant with fewer stores than pinned stores. A pinned store counts as visited (cost per store, tour) even where nothing is priced there, and gets no "detour" hint (the user chose it). A pinned store without a position still appears as "not on the route".
+- **Counting.** A pinned item is counted with the price its store has for it (also when another store is cheaper, and also an offer that has no comparison price); where the store has no price for it, the item counts as an item without a price: it is missing in every variant alike and counts at its usual price in the totals, so no variant looks cheaper by it.
+- **Only these stores.** In that mode a choice for a store the user did not tick is ignored: the user's tick decides which stores are visited. (The alternative, adding the pinned store to the ticked ones, is open.)
+- **A pin to a store that is not in use** (set to `no`, removed) is ignored until the store is used again; the row stays.
+- **The list by store** (#658) puts an item without a price into the store chosen for it, else into the main store of the plan (the stop where the plan buys most items).

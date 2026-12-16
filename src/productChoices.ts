@@ -5,7 +5,9 @@
 // automatic matching decides (applyChoices). The plugin owns only this section's table rows (and the section with its table when it creates
 // them); every other line of the note stays byte for byte. Typed text is defused and pipes are escaped like every other write to the
 // note, and a note that has moved on is never changed in a wrong place (the key of a row is item, store and product). Choice words are read
-// in both languages, written in the note's language. Pure, no Obsidian. Tested in tests/productChoices.test.ts.
+// in both languages, written in the note's language. The same table also holds the rows that pin an item to a store (empty product, the word "hier kaufen" / "buy here", #659):
+// they are no product choice here (`readRow` skips them), `src/itemStorePins.ts` reads and writes them, and a removed or renamed store takes them along. Pure, no Obsidian.
+// Tested in tests/productChoices.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
 import { oneLine } from "./lineEscape";

@@ -36,7 +36,13 @@ export const mark = (l: LineView): string => (l.offer ? tr("shopPlanOffer") : ""
 /** The price of a row: a button that opens the sheet ("ca." for an estimate); a row the plan merged into another line says so instead; an item without a price shows none. */
 function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   const { line, row } = p.item;
-  if (!line) return null;
+  // An item without a price shows none; a tap on the small store sign opens the sheet where the store is chosen (#659), if the plan knows the item.
+  if (!line)
+    return p.item.item === undefined ? null : (
+      <button type="button" class="rz-ek-preis" aria-label={tr("listBuyAtRow", { item: row.name })} onClick={p.onOpen}>
+        <Icon n="wagen" large={18} />
+      </button>
+    );
   if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
   const text = priceText(line);
   const small = mark(line);

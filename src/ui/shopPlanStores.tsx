@@ -71,6 +71,9 @@ function StoreSection({ store, onOpen }: { store: StoreView; onOpen?: OpenLine }
       )}
       {store.nothingToBuy ? (
         <p class="rz-leise">{tr("shopPlanNothingHere")}</p>
+      ) : store.lines.length === 0 ? (
+        // A store the user chose for items that have no price there (#659): the plan goes there, nothing is priced.
+        <p class="rz-leise">{tr("shopPlanPinnedOnly")}</p>
       ) : (
         <ul class="rz-sp-liste">
           {store.lines.map((l, i) => (

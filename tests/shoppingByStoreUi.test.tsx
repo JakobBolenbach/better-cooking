@@ -6,6 +6,7 @@ import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
 import { applyShoppingEdit, type ShoppingEdit } from "../src/shoppingEdit";
+import { applyStoresEdit, type StoresEdit } from "../src/storesEdit";
 import { mark } from "../src/ui/shoppingByStore";
 import type { LineView } from "../src/shopPlanView";
 import { ShoppingPage } from "../src/ui/shoppingPage";
@@ -94,7 +95,7 @@ function mount(
     plan?: boolean;
     sortStore?: LocalStore;
     onPlan?: () => void;
-    onEdit?: () => Promise<unknown>;
+    onEdit?: (e: StoresEdit) => Promise<unknown>;
     appPrices?: boolean;
     /** Edits change the text, like the plugin does. */
     live?: boolean;
@@ -103,9 +104,13 @@ function mount(
     storeCost?: number;
     api?: PricesApi;
     text?: string;
+    /** The page cannot write to the Stores note. */
+    readOnly?: boolean;
+    /** Edits of the Stores note change its text, like the plugin does. */
+    liveStores?: boolean;
   } = {},
 ) {
-  const onEdit = o.onEdit ?? vi.fn(async () => "written");
+  const onEdit = o.onEdit ?? vi.fn(async (_e: StoresEdit) => "written");
   const shoppingEdit = vi.fn(async () => true);
   const Page = () => {
     const [note, setNote] = useState(o.text ?? LIST);
@@ -113,13 +118,19 @@ function mount(
       setNote((t) => applyShoppingEdit(t, e, "Shopping list", [], "en"));
       return Promise.resolve(true);
     };
+    const [stores, setStores] = useState(o.stores ?? STORES);
+    const edit = (e: StoresEdit) => {
+      void onEdit(e);
+      if (o.liveStores) setStores((t) => applyStoresEdit(t, e, "en"));
+      return Promise.resolve("written");
+    };
     const ui = useShoppingUi(o.sortStore);
     const planUi = useShopPlanUi();
     const plan: ListPlanKit | undefined =
       o.plan === false
         ? undefined
         : {
-            stores: o.stores ?? STORES,
+            stores,
             catalogs: o.freshCatalogs ? { ...o.catalogs } : o.catalogs,
             settings: {
               ...DEFAULTS,
@@ -130,7 +141,7 @@ function mount(
             },
             ui: planUi,
             prices: o.api,
-            onEdit: onEdit,
+            onEdit: o.readOnly ? undefined : edit,
           };
     return h(ShoppingPage, {
       text: note,
@@ -206,7 +217,9 @@ describe("the list by store", () => {
     // a tie of one item each: the first stop of the route
     expect([...sections[0].querySelectorAll(".rz-ek-name")].map((e) => e.textContent)).toContain("Kaviar");
     const caviar = [...sections[0].querySelectorAll("li")].find((li) => li.textContent?.includes("Kaviar"))!;
-    expect(caviar.querySelector(".rz-ek-preis")).toBeNull();
+    // no price: only the small store sign that opens the sheet
+    expect(caviar.querySelector(".rz-ek-preis")?.textContent).toBe("");
+    expect(caviar.querySelector(".rz-ek-preis")?.getAttribute("aria-label")).toBe("Choose the store for Kaviar");
     // the subtotal counts priced items only
     expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
     expect(text()).toContain("Done (1)");
@@ -291,7 +304,9 @@ describe("one key, a can and loose goods", () => {
     const loose = prices[names.indexOf("Tomaten")];
     const can = prices[names.indexOf("Tomaten (400 g)")];
     await click(can);
-    expect(g.root.querySelector(".rz-fenster .rz-sp-wahlzeile")).toBeNull();
+    expect([...g.root.querySelectorAll(".rz-fenster button")].map((b) => b.textContent)).not.toContain(
+      "Not this product",
+    );
     await click(g.root.querySelector(".rz-fenster-kopf button"));
     await click(loose);
     expect(g.root.querySelector(".rz-fenster .rz-sp-produkt")?.textContent).toBe("Tomaten");
@@ -440,5 +455,86 @@ describe("the word under a price in a row (#658)", () => {
     const line = { price: 1, offer: true, old: true, earlier: true, aiNo: true, appOnly: true } as LineView;
     expect(mark(line)).toBe("offer");
     expect(mark({ ...line, offer: false })).toBe("");
+  });
+});
+
+describe("Buy at: the store of an item chosen by hand (#659)", () => {
+  const byStore = () => click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+  const sheetButton = (label: string) =>
+    [...g.root.querySelectorAll<HTMLElement>(".rz-fenster button")].find((b) => b.textContent === label);
+  const group = () => g.root.querySelector<HTMLElement>(".rz-fenster [role=group]");
+
+  it("is in the sheet of a price: the stores of the plan first, then the other stores, and 'As the plan' pressed without a choice", async () => {
+    mount();
+    await byStore();
+    await click(g.root.querySelector(".rz-ek-preis"));
+    expect(group()?.getAttribute("aria-label")).toBe("Buy at");
+    const buttons = [...group()!.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["Lidl", "Aldi", "As the plan"]);
+    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+  });
+
+  it("writes the pin of the item to the store through the page's edit and closes the sheet", async () => {
+    const { onEdit } = mount();
+    await byStore();
+    // the row of Milch: Aldi sells it for 0.99, the plan buys it there
+    const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    await click(milk.querySelector(".rz-ek-preis"));
+    await click(sheetButton("Lidl"));
+    expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Milch", store: "Lidl" } });
+    expect(g.root.querySelector(".rz-fenster")).toBeNull();
+  });
+
+  it("is reachable for an item without a price: the row's store sign opens a sheet with only 'Buy at'", async () => {
+    const { onEdit } = mount();
+    await byStore();
+    const caviar = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Kaviar"))!;
+    await click(caviar.querySelector(".rz-ek-preis"));
+    const sheet = g.root.querySelector(".rz-fenster")!;
+    expect(sheet.textContent).toContain("Kaviar");
+    expect(sheet.textContent).toContain("No price is known for this item.");
+    expect(sheetButton("Not this product")).toBeUndefined();
+    await click(sheetButton("Aldi"));
+    expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Kaviar", store: "Aldi" } });
+  });
+
+  it("shows the choice made and takes it back with 'As the plan'", async () => {
+    const note = `${STORES}\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Lidl |  | buy here |\n`;
+    const { onEdit } = mount({ stores: note });
+    await byStore();
+    const sections = [...g.root.querySelectorAll(".rz-ek-gruppe")];
+    const lidl = sections.find((x) => x.querySelector("h2")?.textContent === "Lidl")!;
+    // the pinned item is bought at Lidl at Lidl's price, though Aldi is cheaper
+    const milk = [...lidl.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    expect(milk.querySelector(".rz-ek-preis")?.textContent).toBe("€1.40");
+    await click(milk.querySelector(".rz-ek-preis"));
+    const pressed = [...group()!.querySelectorAll("button")].filter((b) => b.getAttribute("aria-pressed") === "true");
+    expect(pressed.map((b) => b.textContent)).toEqual(["Lidl"]);
+    await click(sheetButton("As the plan"));
+    expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "remove", item: "Milch", store: "Lidl" } });
+  });
+
+  it("plans again with the choice: the row moves to the chosen store with that store's price, and back with 'As the plan'", async () => {
+    mount({ liveStores: true });
+    await byStore();
+    const section = (name: string) =>
+      [...g.root.querySelectorAll(".rz-ek-gruppe")].find((x) => x.querySelector("h2")?.textContent === name);
+    const milkIn = (name: string) =>
+      [...(section(name)?.querySelectorAll("li") ?? [])].find((li) => li.textContent?.includes("Milch"));
+    expect(milkIn("Aldi")?.querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
+    await click(milkIn("Aldi")?.querySelector(".rz-ek-preis"));
+    await click(sheetButton("Lidl"));
+    expect(milkIn("Aldi")).toBeUndefined();
+    expect(milkIn("Lidl")?.querySelector(".rz-ek-preis")?.textContent).toBe("€1.40");
+    await click(milkIn("Lidl")?.querySelector(".rz-ek-preis"));
+    await click(sheetButton("As the plan"));
+    expect(milkIn("Aldi")?.querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
+  });
+
+  it("offers nothing where the page cannot write", async () => {
+    mount({ readOnly: true });
+    await byStore();
+    await click(g.root.querySelector(".rz-ek-preis"));
+    expect(group()).toBeNull();
   });
 });

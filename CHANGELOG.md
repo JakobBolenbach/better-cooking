@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 
+- **Choose by hand at which store an item is bought (#659, ADR 0012, part of #516).** The sheet of an item (list by store and plan page) has **Kaufen bei**: the stores of the plan, your other stores in use and **Wie der Plan**. The plan buys the item at that store at its price there, the store is part of every variant (also beyond your maximum of stores), and the choice stays until you take it back. It is a row of the product choices table in your Stores note (empty product, **hier kaufen** / **buy here**), so it syncs with the note. An item without a price can be given a store too: tap the store sign of its row.
 - **The shopping list by store (#646, part of #516).** With the experimental price comparison on and a plan to show, the sort of the shopping list has **By store**: the open items under the stores of your shopping plan, each store with the sum of its items and the date of its prices, the items in the order of the walk with the price at the right ("ca." for an estimate, offers, old prices and app-only prices marked quietly), and **No price** last. One line at the top, "Plan: Aldi Nord + REWE · €12.40 · 11 of 16 with a price", opens the Shopping plan and replaces the button **Plan**. A tap on a price opens a sheet with the details and **Not this product** and **Always this one**. While you tick items off, the list keeps its plan. The list only reads your notes and never fetches prices.
 
 ### Changed

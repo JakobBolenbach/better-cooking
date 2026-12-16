@@ -239,7 +239,16 @@ function missingText(m: MissingView, fullRange?: boolean): string {
 }
 
 /** The items the plan does not buy, folded: the page is a short decision, the list is one tap away. */
-export function Missing({ items, fullRange }: { items: MissingView[]; fullRange?: boolean }) {
+export function Missing({
+  items,
+  fullRange,
+  onOpen,
+}: {
+  items: MissingView[];
+  fullRange?: boolean;
+  /** Opens the sheet of an item (where the store is chosen, #659); unset: the lines are text. */
+  onOpen?: (item: number) => void;
+}) {
   if (items.length === 0) return null;
   const label = tr("shopFoldMissing", {
     label: tr(fullRange ? "shopPlanMissingUnknown" : "shopPlanMissing"),
@@ -249,8 +258,19 @@ export function Missing({ items, fullRange }: { items: MissingView[]; fullRange?
     <Disclosure class="rz-sp-fehlt" closedLabel={label} openLabel={label}>
       <ul class="rz-sp-liste">
         {items.map((m, i) => (
-          <li key={i} class="rz-sp-zeile">
-            {missingText(m, fullRange)}
+          <li key={i} class={onOpen ? "rz-sp-zeile rz-sp-reihe-zeile" : "rz-sp-zeile"}>
+            {onOpen ? (
+              <button
+                type="button"
+                class="rz-sp-reihe"
+                aria-label={tr("listBuyAtRow", { item: m.name })}
+                onClick={() => onOpen(m.index)}
+              >
+                <span class="rz-sp-name">{missingText(m, fullRange)}</span>
+              </button>
+            ) : (
+              missingText(m, fullRange)
+            )}
           </li>
         ))}
       </ul>

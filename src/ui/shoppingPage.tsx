@@ -13,6 +13,7 @@ import { useShoppingEdits } from "./useShoppingEdits";
 import { language, tr } from "../i18n";
 import { PlanLine } from "./shoppingByStore";
 import { PriceSheet } from "./priceSheet";
+import { buyAtOf } from "./buyAt";
 import { RejectedBar } from "./rejectedBar";
 import type { ListPlanKit } from "./useListPlan";
 import { useStorePlan } from "./useStorePlan";
@@ -49,7 +50,7 @@ export function ShoppingPage(p: {
   const view = useMemo(() => shoppingView(p.text, known, titles), [p.text, known, titles, language()]);
   const { filter, shown } = useRecipeFilter(view, p.ui);
   // The plan is worked out only while the price comparison is on and the Stores note exists (src/ui/useListPlan.ts).
-  const { plan, sort, byStore, sheet, rejected, undo, choose } = useStorePlan({
+  const { plan, sort, byStore, sheet, rejected, undo, choose, pin } = useStorePlan({
     kit: p.plan,
     text: p.text,
     view,
@@ -122,7 +123,9 @@ export function ShoppingPage(p: {
         sort={sort}
         storeSort={!!plan}
         byStore={byStore}
-        onPrice={(store, item) => p.ui.setSheet({ store, item: item.line?.item ?? -1 })}
+        onPrice={(store, item) =>
+          p.ui.setSheet({ store, item: item.item ?? -1, ...(item.line ? {} : { unpriced: true as const }) })
+        }
         view={shown}
         ui={p.ui}
         filter={filter}
@@ -138,7 +141,14 @@ export function ShoppingPage(p: {
         </div>
       )}
       {sheet && (
-        <PriceSheet store={sheet.store} line={sheet.line} onChoice={choose} onClose={() => p.ui.setSheet(null)} />
+        <PriceSheet
+          store={sheet.store}
+          line={sheet.line}
+          name={plan?.view.itemNames[sheet.item]}
+          onChoice={choose}
+          buy={plan ? buyAtOf(plan.view, sheet.item, pin) : undefined}
+          onClose={() => p.ui.setSheet(null)}
+        />
       )}
     </div>
   );

@@ -24,6 +24,8 @@ export interface ShopItem {
   estimatedPieces?: number;
   /** Part of `amount` (in `unit`) that is converted from spoons, cups, pinches or between g and ml (src/unitConversion.ts): an estimate. */
   convertedPart?: number;
+  /** The store the user chose by hand for this item (#659), as the Stores note names it: the item is bought there, that store is part of every plan, and the sum counts the item with its price there (else as an item without a price). Set by src/shopPlanItems.ts, never by the list. */
+  pin?: string;
   /** The open lines of the list (their order among the open lines) this item is made of: the shopping list finds the plan's line of a row with it (src/shoppingByStore.ts). Not read by the planner. */
   from?: number[];
 }

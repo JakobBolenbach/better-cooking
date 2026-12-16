@@ -2,6 +2,7 @@
 // come from the list, never from the planner's keys. Money and dates stay numbers and ISO days; the page formats them. Pure, no Obsidian.
 // Tested in tests/shopPlanView.test.ts.
 
+import { otherStoresOf, pinsOf } from "./shopPlanPins";
 import type { PlanInput } from "./shopPlanItems";
 import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
@@ -121,6 +122,12 @@ export interface StoreView {
 }
 export interface PlanView {
   stores: StoreView[];
+  /** The name of each planner item (its place in `PlanInput.items`): what a store chosen by hand is written for (#659). */
+  itemNames: string[];
+  /** The stores the user chose by hand for items (#659), by the item's place: the name of the store as the plan shows it. Only stores among those the planner may use; a pin to another store is not here. */
+  pins: Record<number, string>;
+  /** The used stores the plan does not visit, in the order of the Stores note: what "Buy at" offers after the stops of the plan. */
+  otherStores: string[];
   priceSum: number;
   /** What the plan buys plus travel and store costs. */
   total: number;
@@ -359,6 +366,9 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   );
   const sources = sourcesView(input, missing, req.today, req.reference);
   return {
+    itemNames: input.items.map((it) => it.name),
+    pins: pinsOf(input.items, input.stores),
+    otherStores: otherStoresOf(input.stores, plan.stores),
     stores: plan.stores.map((st) => ({
       name: st.name,
       ...storeStop(st, route),
