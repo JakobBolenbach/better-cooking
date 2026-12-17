@@ -3,6 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { buyNames } from "../src/buyName";
 import { splitOr } from "../src/buyOr";
+import { wantedOf } from "../src/fetchPlan";
+import { normalize } from "../src/ingredientWords";
+import { TASTE_WORDS } from "../src/productMatchWords";
+import { canon } from "../src/productGuards";
 import { prepareItem, prepareProduct, scoreProduct } from "../src/productMatch";
 
 const hit = (item: string, title: string, unit?: string): boolean =>
@@ -26,18 +30,37 @@ describe("a taste adjective does not block a product", () => {
   ])("%s does not meet %s", (item, title) => expect(hit(item, title)).toBe(false));
 
   it("reads declined forms in an item and in a title alike", () => {
-    const plain = scoreProduct(prepareItem("Schinken"), prepareProduct({ title: "Schinken 200 g" }));
-    for (const title of ["Saftiger Schinken 200 g", "Saftige Schinken 200 g"])
-      expect(scoreProduct(prepareItem("saftiger Schinken"), prepareProduct({ title })), title).toBe(plain);
+    const plain = scoreProduct(prepareItem("Birnen"), prepareProduct({ title: "Birnen 1 kg" }));
+    for (const title of ["Saftige Birnen 1 kg", "Birnen saftig 1 kg", "Saftiger Birne 1 kg"])
+      expect(scoreProduct(prepareItem("saftige Birnen"), prepareProduct({ title })), title).toBe(plain);
+    expect(hit("saftiger Apfel", "Saftige Äpfel 1 kg")).toBe(true);
     expect(hit("knackige Äpfel", "Knackiger Apfel 1 kg")).toBe(true);
+  });
+
+  it("drops a word of taste only for fresh produce", () => {
+    expect(hit("fruchtiger Essig", "Essig 1 l")).toBe(false);
+    expect(hit("aromatischer Reis", "Reis 1 kg")).toBe(false);
+    expect(hit("saftiger Schinken", "Schinken 200 g")).toBe(false);
+    expect(hit("fruchtiger Joghurt", "Joghurt 500 g")).toBe(false);
+    expect(hit("fruchtiger Essig", "Fruchtiger Essig 1 l")).toBe(true);
+    expect(hit("saftiger Schinken", "Saftiger Schinken 200 g")).toBe(true);
   });
 
   it("does not turn a taste adjective into another product", () => {
     expect(hit("fruchtiger Joghurt", "Fruchtjoghurt Erdbeer 150 g")).toBe(false);
-    expect(hit("fruchtiger Joghurt", "Joghurt 500 g")).toBe(true);
-    expect(hit("saftiger Schinken", "Apfelsaft 1 l")).toBe(false);
-    expect(hit("saftiger Schinken", "Käse 200 g")).toBe(false);
+    expect(hit("saftige Birnen", "Apfelsaft 1 l")).toBe(false);
+    expect(hit("saftige Birnen", "Käse 200 g")).toBe(false);
     expect(hit("saftig", "Apfelsaft 1 l")).toBe(false);
+    expect(hit("Schinken", "Schinken saftig 200 g")).toBe(true);
+  });
+
+  it("has no empty key, and the list names with and without the adjective are one fetch item", () => {
+    expect(TASTE_WORDS.every((w) => canon(normalize(w)).length > 2)).toBe(true);
+    const wanted = wantedOf([
+      { key: "a", name: "Äpfel säuerlich" },
+      { key: "b", name: "Äpfel" },
+    ]);
+    expect(wanted).toHaveLength(1);
   });
 
   it("keeps the adjectives that tell products apart", () => {
@@ -56,6 +79,10 @@ describe("oder cuts a name before a compound noun phrase", () => {
   });
   it("cuts a left noun that ends with the head of the right side", () => {
     expect(splitOr("Trockenhefe oder frische Hefe")).toEqual(["Trockenhefe", "frische Hefe"]);
+  });
+  it("cuts an English noun that ends with the right head, and leaves a known adjective alone", () => {
+    expect(splitOr("Buttermilk or whole milk")).toEqual(["Buttermilk", "whole milk"]);
+    expect(splitOr("Tomaten oder Rote Bete")).toEqual(["Tomaten oder Rote Bete"]); // unchanged: "Rote" is a known adjective
   });
   it("each side is matched as its own name", () => {
     expect(hit("Sahne", "Schlagsahne 200 g")).toBe(true);

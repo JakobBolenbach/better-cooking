@@ -62,7 +62,7 @@ export const NEUTRAL_WORDS = [
 
 /**
  * Taste and state adjectives of a list name ("Äpfel säuerlich"): a shelf does not say them, so they are dropped on both sides like neutral words
- * and never block a product. Any ending of the adjective counts (the matcher keys the word). Adjectives that tell products apart ("mild",
+ * and never block a product. Only for fresh produce (the aisle of the item or title): "fruchtiger Essig" or "aromatischer Reis" keep the word. Any ending of the adjective counts (the matcher keys the word). Adjectives that tell products apart ("mild",
  * "scharf", "reifer Käse", "zarte Haferflocken") are kind words or stay words of the item, they are not listed.
  */
 export const TASTE_WORDS = ["säuerlich", "süßlich", "aromatisch", "saftig", "knackig", "fruchtig"];

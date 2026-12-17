@@ -13,7 +13,7 @@
 //   causes ("Tomatensauce Basilikum") is ignored, any other ("Milch Schokolade", "Erdbeer Joghurt", "Tomaten Dose") rejects; processed forms (Mark, Chips, passiert,
 //   röst-, back-, ...) and other kinds (Hafer-, Kokos-, ...) are rejected unless the item has them; Type and percent numbers of the item
 //   must stand in the title; a kind or state word only the product has ("saure", "stückig", "geschält") rejects it. The same words
-//   are dropped on both sides (sizes, marketing, private labels, neutral adjectives and words of taste: "Ja! Mehl", "Fettarme Milch", "Äpfel säuerlich"; the `brand` field is
+//   are dropped on both sides (sizes, marketing, private labels, neutral adjectives and, for fresh produce, words of taste: "Ja! Mehl", "Fettarme Milch", "Äpfel säuerlich"; the `brand` field is
 //   optional, without it only leading ALL-CAPS words are taken for a brand: "frische Hefe" meets "Frische Hefe 42 g" and "Frischhefe"). A processed beginning
 //   (röst-, back-) rejects only the word that met the item, not a free adjective ("backstark").
 // - Score: fewer extra words is better, so a generic product fits a generic item best; a product whose amount kind fits the need
@@ -82,7 +82,7 @@ const wordSet = (list: readonly string[]): Set<string> => new Set(list.map((w) =
 const SIZE = wordSet(SIZE_WORDS);
 const MARKETING = wordSet([...MARKETING_WORDS, ...NEUTRAL_WORDS]);
 const FLAVOUR = wordSet(FLAVOUR_WORDS);
-/** Taste and state adjectives in the key form of the item and of a title word: dropped on both sides (`TASTE_WORDS`), also with a declension ending ("saftiger"). */
+/** Taste and state adjectives in the key form of the item and of a title word: dropped on both sides (`TASTE_WORDS`), also with a declension ending ("saftiger"), where the aisle is fresh produce only. */
 const TASTE = new Set(TASTE_WORDS.map((w) => canon(normalize(w))));
 
 export interface PreparedProduct {
@@ -130,16 +130,17 @@ function prepareText(
   numbers: string[],
 ): PreparedProduct {
   const words: PreparedProduct["words"] = [];
+  const aisle = aisleOf(title, undefined, aisleAmount);
+  const tasteFree = aisle === "produce";
   const tokens = foldName(title).split(" ");
   const light = lightAt(tokens);
   tokens.forEach((raw, i) => {
-    if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw) || inSetOrDeclined(TASTE, canon(raw)))
-      return;
+    if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) return;
+    if (tasteFree && inSetOrDeclined(TASTE, canon(raw))) return;
     words.push({ raw, key: light[i] ? LIGHT_KEY : canon(raw) || tail(raw) });
   });
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
   const rawKeys = rawKeysOf(title);
-  const aisle = aisleOf(title, undefined, aisleAmount);
   const plain = words.filter((w) => !FLAVOUR.has(w.raw));
   return {
     title: full,
@@ -186,6 +187,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
   const head = splitOr(name)[0];
   // "Kichererbsen aus der Dose": the container is the hint for the aisle (like "1 Dose"), not words of the item.
   const container = containerIn(head);
+  const aisle = aisleOf(name, container ?? unit);
   const plain = withoutContainer(head)
     .replace(PERCENT, " ")
     .replace(/\bfett\b/giu, " ");
@@ -193,7 +195,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     .split(" ")
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
-    .filter((w) => w && !inSetOrDeclined(TASTE, w));
+    .filter((w) => w && !(aisle === "produce" && inSetOrDeclined(TASTE, w)));
   const light = lightKeys(foldName(plain).split(" "), keys);
   const all = keys.map((w, i) => (light[i] ? LIGHT_KEY : w));
   const forms: string[] = [];
@@ -217,7 +219,7 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     optional,
     kinds,
     numbers: numbersOf(head),
-    aisle: aisleOf(name, container ?? unit),
+    aisle,
     unit,
     ...(forms.length ? { spice: true, whole, forms } : {}),
   };
