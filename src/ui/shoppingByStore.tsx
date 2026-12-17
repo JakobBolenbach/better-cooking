@@ -27,9 +27,12 @@ export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   );
 }
 
-/** "12,40 €", with "ca." for an estimate. */
-export const priceText = (l: LineView): string =>
-  isEstimate(l) ? tr("listPriceEstimate", { price: money(l.price) }) : money(l.price);
+/** "12,40 €", with "ca." for an estimate: the one wording of a price that may be a guess (the row, the sheet's stores). */
+export const priceWords = (price: number, estimate: boolean): string =>
+  estimate ? tr("listPriceEstimate", { price: money(price) }) : money(price);
+
+/** The price of a plan line in words. */
+export const priceText = (l: LineView): string => priceWords(l.price, isEstimate(l));
 
 /** The one small word under a price in a row: "Offer". Everything else about a price (earlier price, old price, app only, the AI's doubt) is in the sheet a tap on the price opens. */
 export const mark = (l: LineView): string => (l.offer ? tr("shopPlanOffer") : "");
@@ -47,12 +50,11 @@ function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
   const text = priceText(line);
   const small = mark(line);
-  const choosable = !!(line.choice || line.parts?.some((x) => x.choice));
   return (
     <button
       type="button"
       class="rz-ek-preis"
-      aria-label={tr(choosable ? "listPriceDetailsChoose" : "listPriceDetails", { item: row.name, price: text })}
+      aria-label={tr("listPriceDetails", { item: row.name, price: text })}
       onClick={p.onOpen}
     >
       <span>{text}</span>

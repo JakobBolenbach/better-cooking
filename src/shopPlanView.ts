@@ -11,6 +11,7 @@ import { cents } from "./money";
 import { boughtEstimates, estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
 import { isSubstitutePrice, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
+import { ownYesFor, storePricesOf, type StorePrice } from "./shopPlanStorePrices";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
 import {
@@ -55,6 +56,8 @@ export interface PlanView {
   itemNames: string[];
   /** The stores the user chose by hand for items (#659), by the item's place: the name of the store as the plan shows it. Only stores among those the planner may use; a pin to another store is not here. */
   pins: Record<number, string>;
+  /** The usable price of each item at each used store, by the item's place (src/shopPlanStorePrices.ts): what "Buy at" shows beside the stores. */
+  storePrices: Record<number, Record<string, StorePrice>>;
   /** The used stores the plan does not visit, in the order of the Stores note: what "Buy at" offers after the stops of the plan. */
   otherStores: string[];
   priceSum: number;
@@ -174,6 +177,35 @@ function totalsOf(
   };
 }
 
+/** What `storeView` needs besides the store: the input, the price lookup, the route of the plan and whether it is a tour, and today. */
+interface StoreCtx {
+  input: PlanInput;
+  prices: Prices;
+  route: RouteView | null;
+  tour: boolean;
+  today: string;
+}
+
+/** One store of the plan for the page: its stop, the lines with their marks (expired own price, the user's own `yes`), the sum and the flags. */
+function storeView(st: PlanStore, c: StoreCtx): StoreView {
+  const { input } = c;
+  return {
+    name: st.name,
+    ...storeStop(st, c.route, input),
+    ...known(st.id, input, c.prices),
+    ...marketOf(st, input, c.tour),
+    lines: st.items.map((l) => ({
+      ...lineView(l),
+      ...ownExpired(l, st.id, input, c.today),
+      ...(ownYesFor(input, l, st.name) ? { ownChoice: true as const } : {}),
+    })),
+    sum: st.sum,
+    nothingToBuy: st.nothingToBuy,
+    ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
+    ...(st.pinOnly ? { pinOnly: true as const } : {}),
+  };
+}
+
 /** The result for the page; null without a plan (no items). */
 export function planView(result: ShopResult, input: PlanInput, req: ViewRequest): PlanView | null {
   const plan = result.best;
@@ -193,18 +225,9 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   return {
     itemNames: input.items.map((it) => it.name),
     pins: pinsOf(input.items, input.stores),
+    storePrices: storePricesOf(input, prices),
     otherStores: otherStoresOf(input.stores, plan.stores),
-    stores: plan.stores.map((st) => ({
-      name: st.name,
-      ...storeStop(st, route, input),
-      ...known(st.id, input, prices),
-      ...marketOf(st, input, result.tour),
-      lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),
-      sum: st.sum,
-      nothingToBuy: st.nothingToBuy,
-      ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
-      ...(st.pinOnly ? { pinOnly: true as const } : {}),
-    })),
+    stores: plan.stores.map((st) => storeView(st, { input, prices, route, tour: result.tour, today: req.today })),
     route,
     offRoute: result.offRoute,
     offRouteHand: result.offRoute.filter((name) =>
@@ -212,7 +235,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     ),
     reference: refLines.length
       ? {
-          items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line, r.chain, input) })),
+          items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line) })),
         }
       : null,
     missing,

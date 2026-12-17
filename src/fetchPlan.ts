@@ -142,7 +142,7 @@ export function wantedOf(items: readonly ShopItem[]): WantedItem[] {
 
 /**
  * The rows of Kind `regular` of a catalog that pass the product match for an item, best first (newest on a tie). A product the user or the
- * AI refused ("Not this product", `no` / `ai-no`) is no match: it neither makes the item fresh nor gives a page to read first.
+ * AI refused (`no` / `ai-no` in the Stores note) is no match: it neither makes the item fresh nor gives a page to read first.
  */
 function matching(
   item: WantedItem,

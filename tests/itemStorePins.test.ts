@@ -1,7 +1,8 @@
 // The store of an item chosen by hand (#659): a row of the product choices table with an empty product and the word "buy here" / "hier kaufen". Self-written data.
 import { describe, expect, it } from "vitest";
 import { editItemPin, parseItemPins, type PinEdit } from "../src/itemStorePins";
-import { applyChoiceEdit, parseProductChoices } from "../src/productChoices";
+import { parseProductChoices } from "../src/productChoices";
+import { withChoice } from "./choiceNote";
 import { applyStoresEdit, editStoresNote } from "../src/storesEdit";
 import { parseStoresNote } from "../src/storesNote";
 
@@ -23,13 +24,9 @@ describe("writing a pin", () => {
   });
 
   it("keeps every other line byte for byte and puts the row below the table, next to product choices", () => {
-    const withChoice = applyChoiceEdit(
-      NOTE,
-      { kind: "set", item: "Onions", store: "Lidl", product: "Big onions", choice: "yes" },
-      "en",
-    );
-    const once = write(withChoice, set("Milk", "Aldi"));
-    expect(once.startsWith(withChoice.trimEnd())).toBe(true);
+    const choice = withChoice(NOTE, { item: "Onions", store: "Lidl", product: "Big onions", choice: "yes" });
+    const once = write(choice, set("Milk", "Aldi"));
+    expect(once.startsWith(choice.trimEnd())).toBe(true);
     expect(parseItemPins(once)).toEqual([{ item: "Milk", store: "Aldi" }]);
     expect(parseProductChoices(once).map((c) => c.item)).toEqual(["Onions"]);
   });
@@ -81,20 +78,10 @@ describe("a pin row next to the product choices", () => {
     expect(parseProductChoices(note).map((c) => c.item)).toEqual(["Onions"]);
     expect(parseItemPins(note)).toEqual([{ item: "Milk", store: "Lidl" }]);
   });
-  it("is not touched by clearing the AI choices or by removing a product choice", () => {
-    const ai = applyChoiceEdit(
-      note,
-      { kind: "set", item: "Rice", store: "Lidl", product: "Basmati", choice: "ai-yes" },
-      "en",
-    );
-    const cleared = applyChoiceEdit(ai, { kind: "clearAi" }, "en");
-    expect(parseItemPins(cleared)).toHaveLength(1);
-    const removed = applyChoiceEdit(
-      note,
-      { kind: "remove", item: "Onions", store: "Lidl", product: "Big onions" },
-      "en",
-    );
-    expect(parseItemPins(removed)).toHaveLength(1);
+  it("leaves the product choices alone when its pin is removed", () => {
+    const removed = applyStoresEdit(note, { kind: "pin", edit: { kind: "remove", item: "Milk", store: "Lidl" } }, "en");
+    expect(parseItemPins(removed)).toHaveLength(0);
+    expect(parseProductChoices(removed).map((c) => c.item)).toEqual(["Onions"]);
   });
   it("is no store, and is written through the page's edit", () => {
     const out = applyStoresEdit(NOTE, { kind: "pin", edit: set("Milk", "Lidl") }, "en");
@@ -115,7 +102,7 @@ describe("a store written as a branch or stop name (#659)", () => {
   const BRANCHES =
     "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi Markt | | | | yes |\n";
   const hand = `${BRANCHES}\n## Product choices\n\n${TABLE}| Milk | Aldi Markt |  | buy here |\n`;
-  it("'As the plan' removes a row whose store cell is the branch name, though the page names the chain", () => {
+  it("'Automatic' removes a row whose store cell is the branch name, though the page names the chain", () => {
     expect(parseItemPins(hand)).toEqual([{ item: "Milk", store: "Aldi Markt" }]);
     const out = editItemPin(hand, { kind: "remove", item: "Milk", store: "Aldi Nord" }, "en");
     expect(out.reason).toBe("written");

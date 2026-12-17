@@ -237,7 +237,7 @@ function rowsFor(
   // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
   // The name itself first; an alternative ("..., ersatzweise normale Walnusskerne") only when the store has nothing for the one before.
   const fits = usableFor(item);
-  // A product that fills no score band, in steps (#670): first one the store cannot price for the need, one the user refused ("Not this product"), one
+  // A product that fills no score band, in steps (#670): first one the store cannot price for the need, one the user refused (`no` in the Stores note), one
   // the AI refused (`ai-no`) and, outside a reference chain, a "statt" price; then only the first two (the rest may stand in when nothing else is
   // left, as `chooseCandidates` ranks them); then none. For a reference chain an offer or a "statt" price never counts. The brand setting is only
   // known to the planner (`qualifies`), not here.

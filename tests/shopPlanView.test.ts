@@ -43,6 +43,22 @@ describe("planEmpty", () => {
   });
 });
 
+describe("storePrices (#673)", () => {
+  const v = view(LIST, HEAD + ROWS)!;
+  it("gives each item's usable price per store from the lookup the plan is made of, and none where a store has none", () => {
+    const milk = v.itemNames.indexOf("Milch");
+    expect(v.storePrices[milk].Aldi.price).toBe(0.99);
+    expect(v.storePrices[milk].Lidl.price).toBe(1.4);
+    expect(v.storePrices[v.itemNames.indexOf("Mehl")]).toEqual({ Lidl: { price: 1.19 } });
+    expect(v.storePrices[v.itemNames.indexOf("Kaviar")]).toEqual({});
+  });
+  it("marks a price that is a guess from piece weights as an estimate", () => {
+    const rows = ROWS + "\n| Lidl | Zwiebeln |  | 1.50 | 1 kg |  |  | 2026-11-30 | manual |";
+    const w = view("- [ ] 2 Zwiebeln\n", HEAD + rows)!;
+    expect(w.storePrices[0].Lidl).toMatchObject({ estimate: true });
+  });
+});
+
 describe("planView", () => {
   const v = view(LIST, HEAD + ROWS)!;
   it("marks an offer with its end and the app-only mark, and an old regular price with the day it was seen", () => {

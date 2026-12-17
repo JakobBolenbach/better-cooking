@@ -1,12 +1,11 @@
 // The product choices of the Stores note (issue #238, ADR 0012, price design section 4): the section `## Produktwahl` / `## Product choices`
-// with the table `| Item | Store | Product | Choice |`. A click on "Not this product" or "Always this one" writes a row (choice yes / no; the
-// check with the user's own AI writes ai-yes / ai-no, which a choice of the user always overrides). A `no` is matched by the folded product
+// with the table `| Item | Store | Product | Choice |`. The user writes a row by hand (choice yes / no; the check with the user's own AI wrote ai-yes / ai-no, which a choice of the
+// user always overrides); since #673 the plugin has no writer for them any more (the price sheet does not offer them). A `no` is matched by the folded product
 // title, so it holds across weeks; a `yes` makes the product the only candidate at its store while the store has it and it is usable for the need, otherwise the
-// automatic matching decides (applyChoices). The plugin owns only this section's table rows (and the section with its table when it creates
-// them); every other line of the note stays byte for byte. Typed text is defused and pipes are escaped like every other write to the
-// note, and a note that has moved on is never changed in a wrong place (the key of a row is item, store and product). Choice words are read
-// in both languages, written in the note's language. The same table also holds the rows that pin an item to a store (empty product, the word "hier kaufen" / "buy here", #659):
-// they are no product choice here (`readRow` skips them), `src/itemStorePins.ts` reads and writes them, and a removed or renamed store takes them along. Pure, no Obsidian.
+// automatic matching decides (applyChoices). The plugin reads the rows and keeps them in step with the stores (a renamed store takes its rows along, a removed one its rows
+// away); every other line of the note stays byte for byte. Choice words are read in both languages. The same table also holds the rows that pin an item to a store
+// (empty product, the word "hier kaufen" / "buy here", #659): they are no product choice here (`readRow` skips them), `src/itemStorePins.ts` reads and writes them, and a removed
+// or renamed store takes them along. Pure, no Obsidian.
 // Tested in tests/productChoices.test.ts.
 
 import { ingredientKey } from "./ingredientKey";
@@ -15,9 +14,7 @@ import { fenced, linesOf, sectionsOf } from "./noteSections";
 import type { NoteLang } from "./noteFormat";
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";
-import { editLines, insertBlock, type EditResult } from "./noteEdit";
 import {
-  CHOICE_HEADING,
   CHOICE_HEADINGS,
   cellText,
   headerLookup,
@@ -39,14 +36,6 @@ export interface ProductChoice {
   product: string;
   choice: ChoiceKind;
 }
-
-export type ChoiceEdit =
-  /** Sets the choice for item, store and product; an ai kind never replaces a choice of the user. */
-  | ({ kind: "set" } & ProductChoice)
-  /** Removes the choice (of either kind) for item, store and product. */
-  | { kind: "remove"; item: string; store: string; product: string }
-  /** Removes every ai-yes and ai-no row (before a new check with the user's AI). */
-  | { kind: "clearAi" };
 
 export const COLUMNS = ["item", "store", "product", "choice"] as const;
 export type Column = (typeof COLUMNS)[number];
@@ -183,7 +172,7 @@ export interface Chosen<T> {
   marked: T[];
 }
 
-/** The choice for a product title ("Not this product" is `no`, the AI's is `ai-no`) for the item at the store; looked up once per item and store. */
+/** The choice for a product title (the user's refusal is `no`, the AI's is `ai-no`) for the item at the store; looked up once per item and store. */
 export function choiceFor(
   choices: readonly ProductChoice[],
   item: string,
@@ -249,8 +238,6 @@ export const rowCells = (c: Pick<ProductChoice, "item" | "store" | "product">, w
   word,
 ];
 
-const cellsFor = (c: ProductChoice, lang: NoteLang): string[] => rowCells(c, WORDS[lang][c.choice]);
-
 /** The table with its header and the one row. */
 export const newTable = (cells: string[], lang: NoteLang): string[] => {
   const head = COLUMNS.map((k) => HEADERS[lang][k]);
@@ -263,39 +250,6 @@ export function addTable(lines: Lines, at: { start: number; end: number }, block
   while (last > at.start && !lines[last].trim()) last--;
   const next = lines[last + 1];
   lines.splice(last + 1, 0, "", ...block, ...(next !== undefined && next.trim() ? [""] : []));
-}
-
-const rowKey = (cells: string[], t: Table): string | undefined => {
-  const r = readRow(cells, t.cols);
-  return r && choiceId(r);
-};
-
-/** Writes the choice; nothing is changed for an unreadable choice or when the section holds a table of another shape. */
-function setChoice(lines: Lines, e: ProductChoice, lang: NoteLang): void {
-  const found = locate(lines);
-  const c = { ...e, item: oneLine(e.item), product: oneLine(e.product) };
-  if (!ingredientKey(c.item) || !storeId(cleanStoreName(c.store)) || !foldName(c.product)) return;
-  if (!found.section)
-    return void insertBlock(lines, [`## ${CHOICE_HEADING[lang]}`, "", ...newTable(cellsFor(c, lang), lang)]);
-  if (!found.table) {
-    const { start, end } = found.section;
-    // A table of another shape in the section belongs to the user: leave it alone.
-    if (lines.some((l, i) => i > start && i <= end && !found.skip[i] && isRow(l))) return;
-    return addTable(lines, found.section, newTable(cellsFor(c, lang), lang));
-  }
-  const { table } = found;
-  const id = choiceId(c);
-  const hits: number[] = [];
-  for (let i = table.first; i <= table.last; i++) if (rowKey(splitRow(lines[i]), table) === id) hits.push(i);
-  if (!hits.length) return void lines.splice(table.last + 1, 0, joinRow(width(lines, table, cellsFor(c, lang))));
-  const rows = hits.map((i) => readRow(splitRow(lines[i]), table.cols));
-  // A choice of the user in any of the rows (a sync merge or a hand edit can leave duplicates) is never replaced by an ai one.
-  if (isAi(c.choice) && rows.some((r) => r && !isAi(r.choice))) return;
-  const cells = splitRow(lines[hits[0]]);
-  while (cells.length < splitRow(lines[table.header]).length) cells.push("");
-  cells[table.cols.choice] = WORDS[lang][c.choice];
-  if (rows[0]?.choice !== c.choice) lines[hits[0]] = joinRow(cells);
-  for (const i of hits.slice(1).reverse()) lines.splice(i, 1);
 }
 
 /** The cells of a new row placed under the columns of the table's header. */
@@ -339,27 +293,3 @@ export function removeStoreChoices(lines: Lines, id: string): void {
     (c) => storeId(cleanStoreName(c.store)) === id,
   );
 }
-
-/** One change on the lines of the Stores note; `own` is the language the note shows (see `editLines`). */
-export function changeChoiceLines(lines: Lines, edit: ChoiceEdit, own: NoteLang): void {
-  if (edit.kind === "set") setChoice(lines, edit, own);
-  else if (edit.kind === "remove") {
-    const id = choiceId(edit);
-    removeChoices(lines, readRow, (c) => choiceId(c) === id);
-  } else removeChoices(lines, readRow, (c) => isAi(c.choice));
-}
-
-/**
- * Applies one change of the page to the text of the note. `lang` is the device's language, used only for a note that shows none of its own.
- * The text is the same one when nothing was written (`noop`).
- */
-export function editProductChoices(text: string, edit: ChoiceEdit, lang: NoteLang): EditResult {
-  return editLines(text, lang, (lines, own) => {
-    changeChoiceLines(lines, edit, own);
-    return undefined;
-  });
-}
-
-/** The text after the change (see `editProductChoices`). */
-export const applyChoiceEdit = (text: string, edit: ChoiceEdit, lang: NoteLang): string =>
-  editProductChoices(text, edit, lang).text;
