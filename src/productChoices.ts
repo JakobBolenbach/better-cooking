@@ -183,6 +183,12 @@ export interface Chosen<T> {
   marked: T[];
 }
 
+/** Is the product refused by the user ("Not this product", `no`, not the AI's `ai-no`) for the item at the store? */
+export function refusedBy(choices: readonly ProductChoice[], item: string, store: string): (title: string) => boolean {
+  const kinds = effectiveKinds(choices, item, store);
+  return (title) => kinds.get(foldName(title)) === "no";
+}
+
 /** True when the user or the AI made a choice for the item at the store (the pool is only needed then). */
 export const hasChoices = (choices: readonly ProductChoice[], item: string, store: string): boolean =>
   effectiveKinds(choices, item, store).size > 0;

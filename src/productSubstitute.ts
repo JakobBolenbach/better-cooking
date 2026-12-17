@@ -19,8 +19,6 @@ import { canon } from "./productGuards";
 import {
   matchPrepared,
   prepareCatalog,
-  MAX_PER_STORE,
-  bandsFilled,
   prepareItem,
   reword,
   type CatalogEntry,
@@ -129,35 +127,12 @@ export interface Found<T extends MatchProduct> {
 }
 
 /**
- * The real matches of one name (no variants) as the plan keeps them: a row the store cannot price for the need (`usable`) fills no band, and rows that
- * price the need exactly (`exact`: a pack that fits, no estimate) are banded first; estimated rows only fill what is left below the limit. So a
- * price found earlier stays a candidate while newer, better named rows cannot price the need as well (#670). Without any usable row the
- * unusable ones are returned (the line stays unpriced as before).
- */
-function realMatches<T extends MatchProduct>(
-  wanted: PreparedItem,
-  ready: readonly CatalogEntry<T>[],
-  need: MatchNeed<T>,
-  limit: number,
-  usable: (p: T) => boolean,
-  exact?: (p: T) => boolean,
-): ProductMatch<T>[] {
-  const asked = (keep: (p: T) => boolean) =>
-    matchPrepared(wanted, ready, limit, { ...need, skip: (p, q) => isVariant(wanted, q) || !keep(p) });
-  const own = asked(usable);
-  if (!own.length) return matchPrepared(wanted, ready, limit, { ...need, skip: (_, p) => isVariant(wanted, p) });
-  const sure = exact ? asked((p) => usable(p) && exact(p)) : [];
-  if (!sure.length) return own;
-  if (bandsFilled(sure) >= limit) return sure;
-  const have = new Set(sure.map((m) => m.product));
-  return [...sure, ...own.filter((m) => !have.has(m.product))].slice(0, MAX_PER_STORE);
-}
-
-/**
- * The first names that find a real product win (the main name, then its alternatives). A real product counts only when `usable` says the
- * store can price the need with it (see `realMatches` for how `usable` and `exact` shape the candidates); real products none of which is usable are the last resort (the line stays unpriced as before). Without
- * one: the first name whose matches are all variants (they are marked), then a table substitute of any name. Variants are left out before
- * the score bands are counted, so one never pushes a real product out of the top bands.
+ * The first names that find a real product win (the main name, then its alternatives). A product the store cannot price for the need (`usable`)
+ * fills no score band on any path (real names, variants, table substitutes, the name without its light word), so a row found earlier is never
+ * pushed out of the bands by newer, better named rows that cannot price the need (#670). `usable` is asked once per product. Without one: the first name
+ * whose matches are all variants (they are marked), then a table substitute of any name. Variants are left out before the score bands are counted,
+ * so one never pushes a real product out of the top bands. When no product is usable on any path, the same order is tried without `usable`
+ * (the line stays unpriced as before).
  */
 export function matchSubstituting<T extends MatchProduct>(
   names: readonly PreparedItem[],
@@ -165,28 +140,46 @@ export function matchSubstituting<T extends MatchProduct>(
   need: MatchNeed<T>,
   limit: number,
   usable: (p: T) => boolean = () => true,
-  exact?: (p: T) => boolean,
 ): Found<T> {
+  const memo = new Map<T, boolean>();
+  const fits = (p: T): boolean => {
+    let ok = memo.get(p);
+    if (ok === undefined) memo.set(p, (ok = usable(p) && (need.keep?.(p) ?? true)));
+    return ok;
+  };
+  return (
+    searchNames(names, ready, { ...need, keep: fits }, limit) ??
+    searchNames(names, ready, need, limit, true) ?? { wanted: names[0], auto: [], substitute: false }
+  );
+}
+
+/** The order of `matchSubstituting` for one filter; the last resort (`any`) gives what was found even when nothing fits. */
+function searchNames<T extends MatchProduct>(
+  names: readonly PreparedItem[],
+  ready: readonly CatalogEntry<T>[],
+  need: MatchNeed<T>,
+  limit: number,
+  any = false,
+): Found<T> | undefined {
   let variant: Found<T> | undefined;
-  let unusable: Found<T> | undefined;
   for (const wanted of names) {
-    const real = realMatches(wanted, ready, need, limit, usable, exact);
-    if (real.some((m) => usable(m.product))) return { wanted, auto: real, substitute: false };
-    if (real.length && !unusable) unusable = { wanted, auto: real, substitute: false };
+    const real = matchPrepared(wanted, ready, limit, { ...need, skip: (_, p) => isVariant(wanted, p) });
+    if (real.length) return { wanted, auto: real, substitute: false };
     if (variant) continue;
     const found = matchPrepared(wanted, ready, limit, { ...need, skip: (_, p) => !isVariant(wanted, p) });
     if (found.length) variant = { wanted, auto: found, substitute: true };
   }
-  if (variant?.auto.some((m) => usable(m.product))) return variant;
+  if (variant) return variant;
+  if (any) return { wanted: names[0], auto: [], substitute: false };
   for (const name of names)
     for (const wanted of substituteItems(name)) {
       const auto = matchPrepared(wanted, ready, limit, need);
-      if (auto.some((m) => usable(m.product))) return { wanted, auto, substitute: true };
+      if (auto.length) return { wanted, auto, substitute: true };
     }
   for (const name of names) {
     const wanted = withoutLight(name);
     const auto = wanted && matchPrepared(wanted, ready, limit, need);
-    if (wanted && auto?.some((m) => usable(m.product))) return { wanted, auto, substitute: true };
+    if (wanted && auto?.length) return { wanted, auto, substitute: true };
   }
-  return unusable ?? variant ?? { wanted: names[0], auto: [], substitute: false };
+  return undefined;
 }
