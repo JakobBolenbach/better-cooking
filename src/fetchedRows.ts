@@ -19,6 +19,7 @@
 // - A product that fills no score band (#670), in steps: first one the store cannot price for the need, one the user refused (`no`), the AI refused (`ai-no`) and, outside a
 //   reference chain, a "statt" price; when that finds nothing only the first two; then none. With `regularOnly` (a reference chain) an offer or a "statt" price never counts.
 //   Bands are counted from the best product that is left, so rows that cannot stand for the item never push an earlier price out of the candidates.
+//   A second search, which lets a "statt" price fill bands, runs when the first found products but no regular one (also a variant or a substitute), outside a reference chain.
 //   The brand setting acts later, in the planner. Tested in tests/keepEarlierPrice.test.ts.
 // - A note that cannot be read is treated as missing for the plan (`damaged`), a note of another kind is ignored.
 // - A row without a readable amount is a price per pack of one ("1"): it fits an item without amount, never a weight.
@@ -244,8 +245,13 @@ function rowsFor(
   const usable = (e: Entry) => fits(e) && choice(e.title) !== "no" && (!input.regularOnly || e.kind === "regular");
   const strict = (e: Entry) => choice(e.title) !== "ai-no" && e.kind !== "earlier";
   let found = firstMatch(item, ready, usable, strict);
-  // A "statt" price is a stopgap that counts only where no regular price is found (see `keep` below), so it may fill a band then (next to an offer).
-  if (!found.substitute && !found.auto.some((m) => m.product.kind === "regular"))
+  // A "statt" price is a stopgap that counts only where no regular price is found (see `keep` below), so it may fill a band then (next to an offer, or
+  // before a variant or a substitute). Not in a reference chain, and not for an item without any product.
+  if (
+    !input.regularOnly &&
+    found.auto.length > 0 &&
+    (found.substitute || !found.auto.some((m) => m.product.kind === "regular"))
+  )
     found = firstMatch(item, ready, usable, (e) => choice(e.title) !== "ai-no");
   const { wanted, auto, substitute } = found;
   const {

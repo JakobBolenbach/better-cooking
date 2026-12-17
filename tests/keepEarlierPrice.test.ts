@@ -159,7 +159,7 @@ describe("a weakly named row stays no candidate", () => {
 describe("the steps of the search", () => {
   const usableOnly = (t: string) => (p: MatchProduct) => p.title === t;
   it("the variants path: a usable variant lower down is found", () => {
-    const titles = ["Zwiebeln rot", "Zwiebeln rot mild", "Zwiebeln rot mild frisch", "Zwiebeln rot mild frisch Irland"];
+    const titles = ["Zwiebeln rot", "Zwiebeln rot Weide", "Zwiebeln rot Weide Alm", "Zwiebeln rot Weide Alm Tal"];
     const ready = prepareCatalog<MatchProduct>(titles.map((title) => ({ title })));
     const found = matchSubstituting([prepareItem("Zwiebeln")], ready, {}, 3, usableOnly(titles[3]));
     expect(found.auto.map((m) => m.product.title)).toEqual([titles[3]]);
@@ -187,6 +187,21 @@ describe("the steps of the search", () => {
 });
 
 describe("a substitute", () => {
+  it("is beaten by a statt price of the real name (as before)", () => {
+    const rows = [
+      { ...row("Vanillezucker", "v1", 1.2, "8 g", NOW), kind: "earlier" as const },
+      row("Vanillinzucker", "v2", 0.9, "8 g", NOW),
+    ];
+    const found = fetchedRows({
+      items: shopItemsFromList("- [ ] Vanillezucker\n"),
+      stores: [{ id: "s", name: "Aldi" }],
+      catalogs: { s: asRows(rows) },
+      choices: [],
+      hand: [],
+      today: NOW,
+    }).rows;
+    expect(found.map((r) => [r.product, !!r.substitute, !!r.earlier])).toEqual([["Vanillezucker", false, true]]);
+  });
   it("prices an item when the user refused every real product", () => {
     const rows = [row("Vanillezucker Extra", "v1", 1, "8 g", NOW), row("Vanillinzucker", "v2", 0.9, "8 g", NOW)];
     const found = fetchedRows({
