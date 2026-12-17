@@ -19,6 +19,8 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["Penny", "Penny Musterdorf", "Dorfstraße 4, 50999 Köln", "", "555200", "auto"],
   ["Penny", "Penny ohne Nummer", "", "", "", "ja"],
   ["EDEKA", "EDEKA ohne Nummer", "", "", "", "ja"],
+  ["Penny", "Penny Fernstadt", "Beispielweg 8, 80331 Fernstadt", "48.13740, 11.57550", "555300", "auto"],
+  ["Lidl", "Lidl Fernstadt", "Beispielweg 6, 80331 Fernstadt", "48.13520, 11.57350", "DE90300", "nein"],
   ["Lidl", "Lidl Handeintrag", "Beispielweg 3, 50667 Köln", "", "hand:0123abcd", "ja"],
 ];
 const HEAD_DE = "| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |\n| --- | --- | --- | --- | --- | --- |";

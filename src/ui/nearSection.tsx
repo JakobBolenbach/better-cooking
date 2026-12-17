@@ -13,6 +13,7 @@ import type { StoresEdit } from "../storesEdit";
 import { NearBlock } from "./nearBlock";
 import { NearResult } from "./nearResult";
 import { NearStops } from "./nearStops";
+import { useHiddenStores } from "./useHiddenStores";
 import { NeedsInputHint } from "./needsInputHint";
 import type { StoresResult } from "./storesUi";
 import { useNear } from "./useNear";
@@ -66,6 +67,8 @@ export function NearSection(p: {
     () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl, p.foundRegions?.(p.text)),
     [p.text, p.catalogs?.lidl, near.searching, near.runs],
   );
+  // The stores outside the radius are shut at first; "Fix it" for a chain whose rows are all among them opens them (#672).
+  const hiddenStores = useHiddenStores(groups, place.coords, place.radius);
   const searchVersion = useSearchVersion(p.searchWatch);
   const notFound = useMemo(() => p.notFound?.(p.text) ?? {}, [p.text, searchVersion]);
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
@@ -86,13 +89,17 @@ export function NearSection(p: {
   }, [p.focus]);
   useEffect(() => {
     if (p.focusChain == null) return;
+    if (!hiddenStores.open && hiddenStores.allBehind(p.focusChain)) {
+      hiddenStores.setOpen(true);
+      return;
+    }
     const { el, exact } = rowToFix(root.current, p.focusChain);
     // The request is used up once its row is there, or once the note is read and the chain has none (then the list of stops); until then it waits for the note (#660).
     if (!exact && !p.text.trim()) return;
     el?.scrollIntoView({ block: "center" });
     el?.focus({ preventScroll: true });
     p.onChainFocused?.();
-  }, [p.focusChain, p.text]);
+  }, [p.focusChain, p.text, hiddenStores.open]);
   /** "Add chain anyway": a row of the chain without position that is there but not `yes` is set to `yes`; else the row is added (ADR D5). */
   const addAnyway = (chain: string) => {
     const name = CHAINS.find((c) => c.id === chain)?.name ?? chain;
@@ -121,6 +128,7 @@ export function NearSection(p: {
         notFound={notFound}
         edit={edit}
         lidlRegion={lidlRegion}
+        hiddenStores={hiddenStores}
       />
     </div>
   );
