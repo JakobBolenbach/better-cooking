@@ -114,30 +114,34 @@ describe("a reference chain", () => {
   });
 });
 
-describe("a product the user refused", () => {
-  const items = shopItemsFromList("- [ ] 250 g Butter\n");
-  const rows = [
-    ...four.map((t, i) => row(t, `n${i}`, 1.9 + i / 10, "250 g", NOW)),
-    row("Butter extra fein gesalzen", "z", 2.5, "250 g", NOW),
-  ];
-  const products = (choices: ProductChoice[]) =>
-    fetchedRows({
-      items,
-      stores: [{ id: "s", name: "Aldi" }],
-      catalogs: { s: asRows(rows) },
-      choices,
-      hand: [],
-      today: NOW,
-    }).rows.map((r) => r.product);
+// Four names, each with one more word than the one before (scores 100, 88, 76, 64): the first three fill the three top score bands, the fourth lies three bands under the best.
+const LADDER = ["Butter", "Butter Weide", "Butter Weide Alm", "Butter Weide Alm Tal"];
+const ladder = (kinds: Array<RegularRow["kind"]> = []) =>
+  LADDER.map((t, i) => ({ ...row(t, `l${i}`, 1.9 + i / 10, "250 g", NOW), kind: kinds[i] ?? "regular" }));
+const productsOf = (rows: RegularRow[], choices: ProductChoice[] = []) =>
+  fetchedRows({
+    items: shopItemsFromList("- [ ] 250 g Butter\n"),
+    stores: [{ id: "s", name: "Aldi" }],
+    catalogs: { s: asRows(rows) },
+    choices,
+    hand: [],
+    today: NOW,
+  }).rows.map((r) => r.product);
+const choose = (choice: ProductChoice["choice"], products: string[]): ProductChoice[] =>
+  products.map((product) => ({ item: "Butter", store: "Aldi", product, choice }));
 
-  it("fills no band, so the next usable candidates are the candidates", () => {
-    const refuse = (product: string): ProductChoice => ({ item: "Butter", store: "Aldi", product, choice: "no" });
-    const all = products([]);
-    const without = products(four.slice(0, 3).map(refuse));
-    expect(without.length).toBeGreaterThan(0);
-    for (const t of four.slice(0, 3)) expect(without).not.toContain(t);
-    expect(all).toContain("Butter");
-    expect(without).toContain("Butter Bio");
+describe("a product that fills no band", () => {
+  it("the user refused: the usable row three bands lower is a candidate", () => {
+    expect(productsOf(ladder(), choose("no", LADDER.slice(0, 3)))).toEqual([LADDER[3]]);
+  });
+  it("the AI refused (ai-no): it ranks last, the usable row lower down is taken", () => {
+    expect(productsOf(ladder(), choose("ai-no", LADDER.slice(0, 3)))).toEqual([LADDER[3]]);
+  });
+  it("is a statt price: it does not push out a regular row", () => {
+    expect(productsOf(ladder(["earlier", "earlier", "earlier"]))).toEqual([LADDER[3]]);
+  });
+  it("is a statt price, but a statt price still stands next to nothing regular", () => {
+    expect(productsOf(ladder(["earlier", "earlier", "earlier", "earlier"])).length).toBeGreaterThan(0);
   });
 });
 
@@ -152,7 +156,49 @@ describe("a weakly named row stays no candidate", () => {
   });
 });
 
+describe("the steps of the search", () => {
+  const usableOnly = (t: string) => (p: MatchProduct) => p.title === t;
+  it("the variants path: a usable variant lower down is found", () => {
+    const titles = ["Zwiebeln rot", "Zwiebeln rot mild", "Zwiebeln rot mild frisch", "Zwiebeln rot mild frisch Irland"];
+    const ready = prepareCatalog<MatchProduct>(titles.map((title) => ({ title })));
+    const found = matchSubstituting([prepareItem("Zwiebeln")], ready, {}, 3, usableOnly(titles[3]));
+    expect(found.auto.map((m) => m.product.title)).toEqual([titles[3]]);
+    expect(found.substitute).toBe(true);
+  });
+  it("without any usable product the products found stay (the line is unpriced as before), no substitute", () => {
+    const titles = ["Butter", "Butter mild"];
+    const ready = prepareCatalog<MatchProduct>(titles.map((title) => ({ title })));
+    const found = matchSubstituting([prepareItem("Butter")], ready, {}, 3, () => false);
+    expect(found.auto.map((m) => m.product.title).sort()).toEqual(titles);
+    expect(found.substitute).toBe(false);
+  });
+  it("a product that is no candidate of the strict step stands in when nothing else is left", () => {
+    const ready = prepareCatalog<MatchProduct>([{ title: "Butter" }]);
+    const found = matchSubstituting(
+      [prepareItem("Butter")],
+      ready,
+      {},
+      3,
+      () => true,
+      () => false,
+    );
+    expect(found.auto.map((m) => m.product.title)).toEqual(["Butter"]);
+  });
+});
+
 describe("a substitute", () => {
+  it("prices an item when the user refused every real product", () => {
+    const rows = [row("Vanillezucker Extra", "v1", 1, "8 g", NOW), row("Vanillinzucker", "v2", 0.9, "8 g", NOW)];
+    const found = fetchedRows({
+      items: shopItemsFromList("- [ ] Vanillezucker\n"),
+      stores: [{ id: "s", name: "Aldi" }],
+      catalogs: { s: asRows(rows) },
+      choices: [{ item: "Vanillezucker", store: "Aldi", product: "Vanillezucker Extra", choice: "no" }],
+      hand: [],
+      today: NOW,
+    }).rows;
+    expect(found.map((r) => [r.product, r.substitute])).toEqual([["Vanillinzucker", true]]);
+  });
   it("is found when real products exist that cannot price the need, and it stays marked", () => {
     const ready = prepareCatalog<MatchProduct>([
       { title: "Vanillinzucker" },
@@ -165,21 +211,29 @@ describe("a substitute", () => {
 });
 
 describe("the run time of the plan rows", () => {
-  it("1500 rows, 40 items, 3 stores stay within a generous limit", () => {
+  it("1500 rows, 40 items (a quarter without hit, rows that cannot price), 3 stores stay within a generous limit", () => {
     const names = ["Butter", "Milch", "Mehl", "Zucker", "Reis", "Nudeln", "Salz", "Pfeffer"];
     const rows = Array.from({ length: 1500 }, (_, i) =>
       row(
         `${names[i % 8]} Sorte ${i % 37} ${i % 5 ? "mild" : "Bio"}`,
         `r${i}`,
         1 + (i % 9) / 10,
-        `${100 + (i % 7) * 50} g`,
+        i % 3 ? `${100 + (i % 7) * 50} g` : "3 Stück",
         NOW,
       ),
     );
-    const list = Array.from({ length: 40 }, (_, i) => `- [ ] ${100 + i} g ${names[i % 8]}`).join("\n");
-    const text = asRows(rows);
+    const list = Array.from(
+      { length: 40 },
+      (_, i) => `- [ ] ${100 + i} g ${i % 4 ? names[i % 8] : "Fenchelsamen"}`,
+    ).join("\n");
+    const catalog: PriceCatalog = {
+      header: { chain: "aldi-nord", fetched: "2026-12-10T10:00", sources: [], misses: [] },
+      offers: [],
+      regular: rows,
+    };
+    const text = formatCatalog(catalog, "Aldi", "en");
     const t0 = Date.now();
-    fetchedRows({
+    const got = fetchedRows({
       items: shopItemsFromList(list),
       stores: ["a", "b", "c"].map((id) => ({ id, name: id })),
       catalogs: { a: text, b: text, c: text },
@@ -187,6 +241,7 @@ describe("the run time of the plan rows", () => {
       hand: [],
       today: NOW,
     });
-    expect(Date.now() - t0).toBeLessThan(6000);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(got.rows.length).toBeGreaterThan(100);
   });
 });

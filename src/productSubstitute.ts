@@ -127,12 +127,13 @@ export interface Found<T extends MatchProduct> {
 }
 
 /**
- * The first names that find a real product win (the main name, then its alternatives). A product the store cannot price for the need (`usable`)
- * fills no score band on any path (real names, variants, table substitutes, the name without its light word), so a row found earlier is never
- * pushed out of the bands by newer, better named rows that cannot price the need (#670). `usable` is asked once per product. Without one: the first name
- * whose matches are all variants (they are marked), then a table substitute of any name. Variants are left out before the score bands are counted,
- * so one never pushes a real product out of the top bands. When no product is usable on any path, the same order is tried without `usable`
- * (the line stays unpriced as before).
+ * The first names that find a real product win (the main name, then its alternatives). A product the store cannot price for the need (`usable`,
+ * which also holds what the user refused) fills no score band on any path (real names, variants, table substitutes, the name without its light
+ * word), so a row found earlier is never pushed out of the bands by newer, better named rows that cannot price the need (#670). The steps: (1) only
+ * products that are `usable` and `strict` (not `ai-no`, not a "statt" price) fill bands; (2) `usable` ones; (3) all, the line stays unpriced as before.
+ * A step is tried only when the first one scored a product at all. `usable` is asked once per product. Within a step: the first name whose matches
+ * are all variants (marked) comes before a table substitute of any name; variants are left out before the bands are counted, so one never pushes
+ * a real product out of the top bands.
  */
 export function matchSubstituting<T extends MatchProduct>(
   names: readonly PreparedItem[],
@@ -140,6 +141,7 @@ export function matchSubstituting<T extends MatchProduct>(
   need: MatchNeed<T>,
   limit: number,
   usable: (p: T) => boolean = () => true,
+  strict: (p: T) => boolean = () => true,
 ): Found<T> {
   const memo = new Map<T, boolean>();
   const fits = (p: T): boolean => {
@@ -147,13 +149,28 @@ export function matchSubstituting<T extends MatchProduct>(
     if (ok === undefined) memo.set(p, (ok = usable(p) && (need.keep?.(p) ?? true)));
     return ok;
   };
-  return (
-    searchNames(names, ready, { ...need, keep: fits }, limit) ??
-    searchNames(names, ready, need, limit, true) ?? { wanted: names[0], auto: [], substitute: false }
-  );
+  const first = searchNames(names, ready, { ...need, keep: (p) => fits(p) && strict(p) }, limit);
+  if (first) return first;
+  // Nothing was scored in any path: the later steps would score nothing as well.
+  if (memo.size === 0) return { wanted: names[0], auto: [], substitute: false };
+  return searchNames(names, ready, { ...need, keep: fits }, limit) ?? searchNames(names, ready, need, limit, true);
 }
 
 /** The order of `matchSubstituting` for one filter; the last resort (`any`) gives what was found even when nothing fits. */
+function searchNames<T extends MatchProduct>(
+  names: readonly PreparedItem[],
+  ready: readonly CatalogEntry<T>[],
+  need: MatchNeed<T>,
+  limit: number,
+  any?: false,
+): Found<T> | undefined;
+function searchNames<T extends MatchProduct>(
+  names: readonly PreparedItem[],
+  ready: readonly CatalogEntry<T>[],
+  need: MatchNeed<T>,
+  limit: number,
+  any: true,
+): Found<T>;
 function searchNames<T extends MatchProduct>(
   names: readonly PreparedItem[],
   ready: readonly CatalogEntry<T>[],
