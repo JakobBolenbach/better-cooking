@@ -1,6 +1,6 @@
 // The store of an item chosen by hand (#659, ADR 0012, amended 16.12.2026): a row of the product choices table of the Stores note (src/productChoices.ts,
 // `| Item | Store | Product | Choice |`) with an empty product and the choice word "hier kaufen" / "buy here". One row per item at most: a new store replaces
-// the row, "As the plan" removes it. The same write rules as the product choices: the plugin owns only these rows (and the section with its table when it creates
+// the row, "Automatic" removes it. The same write rules as the product choices: the plugin owns only these rows (and the section with its table when it creates
 // them), every other line stays byte for byte, typed text is defused and pipes are escaped, a note that has moved on is never changed in a wrong place (a removal
 // names the store the page saw), the word is read in both languages and written in the note's language. The reading side of the planner is `parseItemPins`; a
 // reader that does not know the word skips the row (it has no product). Pure, no Obsidian. Tested in tests/itemStorePins.test.ts.

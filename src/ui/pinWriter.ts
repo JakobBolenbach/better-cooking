@@ -5,7 +5,7 @@ import type { StoresEdit } from "../storesEdit";
 /** Chooses the store an item is bought at, or with no store ("Automatic") takes the choice back; `was` is the store the page saw. Unset where the page cannot write. */
 export type Pin = ((item: string, store: string | null, was?: string) => void) | undefined;
 
-export function usePin(onEdit: ((edit: StoresEdit) => Promise<unknown>) | undefined): Pin {
+export function pinWriter(onEdit: ((edit: StoresEdit) => Promise<unknown>) | undefined): Pin {
   return (
     onEdit &&
     ((item, store, was) => {

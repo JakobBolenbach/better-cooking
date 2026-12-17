@@ -11,6 +11,7 @@ import { cents } from "./money";
 import { boughtEstimates, estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
 import { isSubstitutePrice, resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
+import { ownChoicesOf, storePricesOf, type StorePrice } from "./shopPlanStorePrices";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
 import { routeView, type Leg, type RouteView } from "./shopPlanRoute";
 import {
@@ -55,6 +56,10 @@ export interface PlanView {
   itemNames: string[];
   /** The stores the user chose by hand for items (#659), by the item's place: the name of the store as the plan shows it. Only stores among those the planner may use; a pin to another store is not here. */
   pins: Record<number, string>;
+  /** The usable price of each item at each used store, by the item's place (src/shopPlanStorePrices.ts): what "Buy at" shows beside the stores. */
+  storePrices: Record<number, Record<string, StorePrice>>;
+  /** The stores where a `yes` or `no` product choice of the user (in the Stores note) applies to the item, by the item's place; items without one are not here. */
+  ownChoices: Record<number, string[]>;
   /** The used stores the plan does not visit, in the order of the Stores note: what "Buy at" offers after the stops of the plan. */
   otherStores: string[];
   priceSum: number;
@@ -193,6 +198,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   return {
     itemNames: input.items.map((it) => it.name),
     pins: pinsOf(input.items, input.stores),
+    storePrices: storePricesOf(input, prices),
+    ownChoices: ownChoicesOf(input),
     otherStores: otherStoresOf(input.stores, plan.stores),
     stores: plan.stores.map((st) => ({
       name: st.name,

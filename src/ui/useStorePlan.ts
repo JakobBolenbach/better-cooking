@@ -4,7 +4,7 @@ import { useMemo } from "preact/hooks";
 import type { ShoppingView } from "../shoppingEdit";
 import { effectiveSort } from "../shoppingSort";
 import { groupByStore } from "../shoppingByStore";
-import { usePin } from "./usePin";
+import { pinWriter } from "./pinWriter";
 import { useSheetLine } from "./useSheetLine";
 import { useListPlan, type ListPlanKit } from "./useListPlan";
 import type { ShoppingUi } from "./shoppingUi";
@@ -32,7 +32,7 @@ export function useStorePlan(p: {
         : null,
     [plan, sort, shown, filter],
   );
-  const pin = usePin(kit?.onEdit);
+  const pin = pinWriter(kit?.onEdit);
   const sheet = useSheetLine(plan?.view, ui.sheet, ui.setSheet, plan?.numbering ?? "");
   return { plan, sort, byStore, sheet, pin };
 }

@@ -17,6 +17,8 @@ export function PriceSheet(p: {
   name?: string;
   /** What a sheet without a line says about the price (no price in this plan, or none anywhere). */
   note?: string;
+  /** A product choice of the user in the Stores note applies to the line: the sheet says so (it is changed in the note only). */
+  own?: boolean;
   /** Unset where nothing can be written: only the details are shown. */
   buy?: BuyAt;
   onClose: () => void;
@@ -26,7 +28,11 @@ export function PriceSheet(p: {
   return (
     <Modal title={title} id="rz-preis-titel" onCloseView={p.onClose}>
       <div class="rz-preis-blatt">
-        {p.line ? <LineBody l={p.line} /> : <p class="rz-leise">{p.note ?? tr("listSheetNoPriceText")}</p>}
+        {p.line ? (
+          <LineBody l={p.line} {...(p.own ? { own: true } : {})} />
+        ) : (
+          <p class="rz-leise">{p.note ?? tr("listSheetNoPriceText")}</p>
+        )}
         {buy && <BuyAtChoice buy={buy} />}
       </div>
     </Modal>

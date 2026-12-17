@@ -27,9 +27,12 @@ export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   );
 }
 
-/** "12,40 €", with "ca." for an estimate. */
-export const priceText = (l: LineView): string =>
-  isEstimate(l) ? tr("listPriceEstimate", { price: money(l.price) }) : money(l.price);
+/** "12,40 €", with "ca." for an estimate: the one wording of a price that may be a guess (the row, the sheet's stores). */
+export const priceWords = (price: number, estimate: boolean): string =>
+  estimate ? tr("listPriceEstimate", { price: money(price) }) : money(price);
+
+/** The price of a plan line in words. */
+export const priceText = (l: LineView): string => priceWords(l.price, isEstimate(l));
 
 /** The one small word under a price in a row: "Offer". Everything else about a price (earlier price, old price, app only, the AI's doubt) is in the sheet a tap on the price opens. */
 export const mark = (l: LineView): string => (l.offer ? tr("shopPlanOffer") : "");

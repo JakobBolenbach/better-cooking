@@ -1,4 +1,4 @@
-// Parts of the page "Shopping plan" (#238, ADR 0012): what a plan line says (facts and parts of a mixed buy, shown in the price sheet since #647), the items
+// Parts of the page "Shopping plan" (#238, ADR 0012): what a plan line says (facts and parts of a mixed buy, shown in the price sheet since #647; the fact that a product choice of the user in the Stores note applies, #673), the items
 // without a price and the notes, both folded. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { EPS } from "../money";
@@ -30,7 +30,7 @@ function offerText(p: Pick<LineView, "offer" | "from" | "until">): string {
 }
 
 /** What is worth knowing about a price: brand, the general item, offer dates, app only, and its age (small for a regular price). */
-export function lineFacts(l: LineView): string {
+export function lineFacts(l: LineView, own?: boolean): string {
   // A mixed buy names offers per part.
   const offer = l.parts ? "" : offerText(l);
   // A mixed buy names offers and age per part.
@@ -70,6 +70,7 @@ export function lineFacts(l: LineView): string {
     l.unchecked ? tr("shopPlanUnchecked") : "",
     l.brand,
     l.cheaper ? tr("shopPlanCostsMore", { extra: money(l.cheaper.extra), product: l.cheaper.product }) : "",
+    own ? tr("shopPlanOwnChoice") : "",
     l.earlier ? tr("shopPlanEarlier") : "",
     l.aiNo ? tr("shopPlanAiNo") : "",
     l.substitute ? tr("shopPlanSubstitute", { product: l.product ?? "" }) : "",
@@ -130,12 +131,13 @@ const partFacts = (p: PartView): string =>
     .join(" · ");
 
 /** What the plan says about one line: its title, the product, the facts, the packs of a mixed buy (the sheet of the price, on the page and on the shopping list). */
-export function LineBody({ l }: { l: LineView }) {
+export function LineBody({ l, own }: { l: LineView; own?: boolean }) {
+  const facts = lineFacts(l, own);
   return (
     <span class="rz-sp-text">
       <span class="rz-sp-name">{l.title}</span>
       {l.product && <span class="rz-sp-produkt">{l.product}</span>}
-      {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
+      {facts && <span class="rz-leise rz-sp-fakten">{facts}</span>}
       {l.parts && <Parts parts={l.parts} />}
     </span>
   );

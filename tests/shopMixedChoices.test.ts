@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { OfferRow, PriceCatalog, RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
-import { applyChoiceEdit } from "../src/productChoices";
+import { withChoice } from "./choiceNote";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 
@@ -51,7 +51,7 @@ function lines(stores: string, rows: RegularRow[] = ROWS) {
   return planView(result, input, req)?.stores[0]?.lines ?? [];
 }
 const choose = (product: string, choice: "yes" | "no") =>
-  applyChoiceEdit(STORES, { kind: "set", item: "Puderzucker", store: "Aldi", product, choice }, "en");
+  withChoice(STORES, { item: "Puderzucker", store: "Aldi", product, choice });
 const parts = (l: ReturnType<typeof lines>[number] | undefined) => l?.parts?.map((p) => `${p.count} x ${p.pack}`);
 
 describe("a choice on a part of a mix", () => {
@@ -73,6 +73,29 @@ describe("a choice on a part of a mix", () => {
     expect(l.title).toBe("3 × 250 g Puderzucker");
     expect(l.product).toBe("Puderzucker Klein");
     expect(lines(choose("Puderzucker Gross", "yes"))[0].title).toBe("2 × 500 g Puderzucker");
+  });
+});
+
+describe("a choice written in the note by hand still counts (#673)", () => {
+  function view(stores: string) {
+    const input = planInput("- [ ] 750 g Puderzucker\n", stores, {
+      catalogs: { "aldi-nord": formatCatalog(catalog(ROWS), "Aldi", "en") },
+      today: TODAY,
+    });
+    const req = { today: TODAY, mode: "atMost" as const };
+    return planView(runPlan(input, req), input, req);
+  }
+  it("a `yes` on the dearer product forces it, and the view says it is the user's choice, with what it costs more", () => {
+    const v = view(choose("Puderzucker Gross", "yes"));
+    const [l] = v?.stores[0].lines ?? [];
+    expect(l.product).toBe("Puderzucker Gross");
+    expect(l.cheaper).toMatchObject({ product: "Puderzucker Klein" });
+    expect(v?.ownChoices).toEqual({ 0: ["Aldi Nord"] });
+    expect(v?.storePrices[0]["Aldi Nord"].price).toBe(l.price);
+  });
+  it("no choice of the user without a row, and the choices of the AI are not the user's", () => {
+    expect(view(STORES)?.ownChoices).toEqual({});
+    expect(view(choose("Puderzucker Gross", "yes").replace("| yes |", "| ai-yes |"))?.ownChoices).toEqual({});
   });
 });
 

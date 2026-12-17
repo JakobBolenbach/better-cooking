@@ -8,7 +8,7 @@ export const listPlanEn: Record<keyof typeof listPlanDe, string> = {
   listPlanLineLabel: "Open shopping plan. {line}",
   listPriceEstimate: "approx. {price}",
   listPriceIncluded: "included in the price",
-  listPriceDetails: "Price of {item}: {price}. Show details",
+  listPriceDetails: "Price of {item}: {price}. Show details and choose the store",
   listAsOf: "as of {date}",
   listSheetTitle: "Price at {store}",
   listSheetNoPriceText: "No price in this plan.",

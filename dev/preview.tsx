@@ -253,6 +253,13 @@ if (variantsDemo) {
   shopping = variantsDemo.shopping;
   storesNote.set(variantsDemo.stores);
 }
+// ?viele=1 (with ?einkaufsplan=1 or ?einkauf=1&sort=store): five more stores in the note, so the price sheet folds the other stores under "More stores".
+if (q.get("viele") === "1") {
+  const more = ["Markt A", "Markt B", "Markt C", "Markt D", "Markt E"]
+    .map((n) => `## ${n}\n- ${noteLang === "de" ? "Entfernung" : "Distance"}: 9 km\n`)
+    .join("\n");
+  storesNote.set(storesNote.text().replace(/^## (Prices|Preise)\b/m, (h) => `${more}\n${h}`));
+}
 // ?umstellen=1: stores and notes of an earlier beta, so the banner "Switch to prices per chain" and its dialog show (umstellen=fertig: switched).
 const migration = previewMigration(
   q.get("umstellen"),

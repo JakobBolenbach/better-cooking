@@ -4773,20 +4773,36 @@ settings:
   margin: 0 0 6px;
   font-size: 13px;
 }
-/* "Buy at" in the price sheet (#659, #673): a quiet list of rows (radios), 44 px high; the chosen one has a tick and the accent tint, so colour is not the only sign. */
+/* "Buy at" in the price sheet (#659, #673): a quiet list of buttons, 44 px high; the one chosen has a tick and the accent tint, so colour is not the only sign. The sheet is a column with
+   the gap of the scale between its parts; the label of the group is the group step of the type scale. */
+.rz-preis-blatt {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rz-kaufen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rz-kaufen .rz-kaufen-titel {
+  margin: 0;
+}
 .rz-kaufen-liste {
   display: flex;
   flex-direction: column;
-  margin-top: 6px;
   border: 1px solid var(--k-linie);
   border-radius: var(--k-r-m);
   overflow: hidden;
 }
 .rz-kaufen-mehr {
-  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.rz-kaufen-mehr .rz-kaufen-liste {
-  margin-top: 4px;
+.rz-kaufen-hinweis {
+  margin: 0;
+  font-size: 13px;
 }
 .rz-root .rz-kaufen-zeile {
   display: flex;

@@ -5,6 +5,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import { tr } from "../i18n";
 import type { PlanView } from "../shopPlanView";
+import type { StorePrice } from "../shopPlanStorePrices";
+import { mainStore } from "../shoppingByStore";
 
 /** Where the focus goes after a choice: found in the page once the plan is drawn again. */
 export type FindFocus = (doc: Document) => HTMLElement | null;
@@ -14,10 +16,10 @@ export interface BuyAt {
   stops: string[];
   others: string[];
   current?: string;
-  /** The store the plan buys the item at while no store is chosen by hand ("Automatic · Aldi Nord"); unset when the item is chosen by hand or the plan does not buy it. */
-  auto?: string;
-  /** The item's price per store, where the plan has one (a line of the item there, or the cheapest store elsewhere). */
-  prices: Record<string, number>;
+  /** The store "Automatic" stands for ("Automatic · Aldi Nord", with `noPrice`: "Automatic · REWE, no price"); unset when the item is chosen by hand or the plan carries it nowhere (see `autoOf`). */
+  auto?: { store: string; noPrice?: true };
+  /** The usable price of the item per store, the one the plan is made from; a store without one is not there. */
+  prices: Record<string, StorePrice>;
   /** A store, or none for "Automatic". */
   pick: (store: string | undefined) => void;
 }
@@ -75,14 +77,21 @@ export function noPriceNote(view: PlanView, item: number): string {
     : tr("listSheetNoPriceText");
 }
 
-/** What the plan knows of the item's price per store: the lines of the item in the stores of the plan, and the cheapest store outside it when one sells it. */
-export function pricesOf(view: PlanView, item: number): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const s of view.stores) for (const l of s.lines) if (l.item === item) out[s.name] = (out[s.name] ?? 0) + l.price;
-  const e = view.missing.find((m) => m.index === item)?.elsewhere;
-  if (e && out[e.store] === undefined) out[e.store] = e.price;
-  return out;
+/**
+ * The store "Automatic" means for an item: the store where the list and the plan carry it now (the store of its line), else, for an item without a price, the store the list puts it
+ * in (`mainStore`, the one rule of src/shoppingByStore.ts) marked `noPrice`; none when the plan carries it nowhere. Not asked while a store is chosen by hand.
+ */
+export function autoOf(view: PlanView, item: number): { store: string; noPrice?: true } | undefined {
+  if (view.pins[item]) return undefined;
+  const at = view.stores.find((s) => !s.nothingToBuy && s.lines.some((l) => l.item === item));
+  if (at) return { store: at.name };
+  const home = mainStore(view);
+  return home ? { store: home, noPrice: true } : undefined;
 }
+
+/** Does a product choice of the user in the Stores note apply to the item at this store (it is shown with the line, as the one reason the product is the one it is)? */
+export const ownChoiceAt = (view: PlanView, item: number, store: string): boolean =>
+  view.ownChoices[item]?.includes(store) ?? false;
 
 /** The choice of an item: the stops of the plan (where it buys something, or where an item was chosen), then every other used store. */
 export function buyAtOf(
@@ -91,17 +100,17 @@ export function buyAtOf(
   write: ((item: string, store: string | null, was?: string) => void) | undefined,
   /** Where the focus goes after the plan is drawn again; unset: nowhere. `rows`: the page has rows of items (the list by store), else it has only headings and "Automatic" has no target. */
   focus?: { remember: (find: FindFocus) => void; rows: boolean },
-  /** The store whose line opened the sheet: where the plan buys the item. */
-  at?: string,
 ): BuyAt | undefined {
   const name = view.itemNames[item];
   if (!write || name === undefined) return undefined;
   const current = view.pins[item];
+  const auto = autoOf(view, item);
   return {
     stops: view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name),
     others: [...view.stores.filter((s) => s.nothingToBuy).map((s) => s.name), ...view.otherStores],
-    ...(current ? { current } : at && view.stores.some((s) => s.name === at) ? { auto: at } : {}),
-    prices: pricesOf(view, item),
+    ...(current ? { current } : {}),
+    ...(auto ? { auto } : {}),
+    prices: view.storePrices[item] ?? {},
     pick: (store) => {
       if (focus && (store !== undefined || focus.rows)) focus.remember(movedFocus(item, store));
       write(name, store ?? null, current);

@@ -326,7 +326,7 @@ async function shootPriceSheet({ page, shot, view }) {
   const row = page.locator(`${view} [data-sp-row]:not([data-parts])`).first();
   await row.scrollIntoViewIfNeeded();
   await row.click();
-  await page.locator(".rz-preis-blatt .rz-kaufen-liste [role=radio]").first().waitFor({ timeout: 5000 });
+  await page.locator(".rz-preis-blatt .rz-kaufen-liste .rz-kaufen-zeile").first().waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
   await shot("shopping-plan-sheet");
   await page.keyboard.press("Escape");

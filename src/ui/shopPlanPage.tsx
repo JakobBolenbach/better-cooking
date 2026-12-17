@@ -22,14 +22,14 @@ import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
 import { PriceSheet } from "./priceSheet";
-import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
+import { buyAtOf, noPriceNote, ownChoiceAt, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
 import { useSheetLine } from "./useSheetLine";
 import { useOtherPrimary } from "./useOtherPrimary";
 import { lineTotals } from "../shoppingByStore";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
-import { usePin } from "./usePin";
+import { pinWriter } from "./pinWriter";
 import { usePlanData } from "./usePlanData";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
@@ -91,7 +91,7 @@ export function ShopPlanPage(p: {
   prices?: PricesApi;
   /** The switch to prices per chain (#327): a banner while a section or a note of the beta waits. */
   migration?: MigrateApi;
-  /** Writes a product choice to the Stores note ("Not this product", "Always this one"). */
+  /** Writes the store of an item chosen by hand to the Stores note ("Buy at" in the price sheet). */
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
   ui: ShopPlanUi;
@@ -133,7 +133,7 @@ export function ShopPlanPage(p: {
     storeCount: p.ui.storeCount,
     reference,
   });
-  const pin = usePin(p.onEdit);
+  const pin = pinWriter(p.onEdit);
   const remember = useMovedFocus(view, !!p.sheet);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
@@ -222,9 +222,10 @@ export function ShopPlanPage(p: {
             <PriceSheet
               store={sheet.store}
               line={sheet.line}
+              {...(view && ownChoiceAt(view, sheet.item, sheet.store) ? { own: true } : {})}
               name={view?.itemNames[sheet.item]}
               note={view ? noPriceNote(view, sheet.item) : undefined}
-              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }, sheet.store) : undefined}
+              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }) : undefined}
               onClose={() => p.onSheet?.(null)}
             />
           )}

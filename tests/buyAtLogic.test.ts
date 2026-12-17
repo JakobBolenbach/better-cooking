@@ -1,58 +1,62 @@
-// The pure parts of "Buy at" in the price sheet (#673): the item's price per store from the plan view, and the row the arrow keys go to.
+// The pure parts of "Buy at" in the price sheet (#673): the store "Automatic" stands for, and the stores a product choice of the user applies at.
 import { describe, expect, it } from "vitest";
-import { pricesOf } from "../src/ui/buyAt";
-import { nextRow } from "../src/ui/buyAtChoice";
+import { autoOf, buyAtOf, ownChoiceAt } from "../src/ui/buyAt";
 import type { PlanView } from "../src/shopPlanView";
 
-const view = (over: Partial<PlanView>): PlanView =>
+const store = (name: string, items: number[], over: Record<string, unknown> = {}) => ({
+  name,
+  lines: items.map((item) => ({ item, price: 1 })),
+  nothingToBuy: items.length === 0,
+  ...over,
+});
+const view = (over: Partial<PlanView> = {}): PlanView =>
   ({
-    stores: [
-      {
-        name: "Aldi",
-        lines: [
-          { item: 0, price: 1.5 },
-          { item: 1, price: 2 },
-        ],
-      },
-      {
-        name: "Lidl",
-        lines: [
-          { item: 0, price: 1.2 },
-          { item: 0, price: 0.3 },
-        ],
-      },
-    ],
+    itemNames: ["Milch", "Mehl", "Kaviar"],
+    stores: [store("Aldi Nord", [0, 1]), store("REWE", [2])],
+    otherStores: ["Lidl"],
+    pins: {},
+    storePrices: { 0: { "Aldi Nord": { price: 1 } } },
+    ownChoices: {},
     missing: [],
     ...over,
   }) as unknown as PlanView;
 
-describe("pricesOf", () => {
-  it("gives the price of the item in each store of the plan that has a line for it, the lines of one store added", () => {
-    expect(pricesOf(view({}), 0)).toEqual({ Aldi: 1.5, Lidl: 1.5 });
-    expect(pricesOf(view({}), 1)).toEqual({ Aldi: 2 });
+describe("autoOf", () => {
+  it("names the store whose line carries the item, the same on the list and on the plan page", () => {
+    expect(autoOf(view(), 0)).toEqual({ store: "Aldi Nord" });
+    expect(autoOf(view(), 2)).toEqual({ store: "REWE" });
   });
-  it("adds the cheapest store outside the plan, and never replaces a price of the plan", () => {
-    const missing = [{ name: "Kaviar", index: 5, elsewhere: { store: "Globus", price: 9 } }];
-    expect(pricesOf(view({ missing }), 5)).toEqual({ Globus: 9 });
-    const same = [{ name: "Mehl", index: 1, elsewhere: { store: "Aldi", price: 1 } }];
-    expect(pricesOf(view({ missing: same }), 1)).toEqual({ Aldi: 2 });
+  it("names, for an item without a price, the store the list puts it in (the stop with most items), marked 'no price'", () => {
+    expect(autoOf(view(), 7)).toEqual({ store: "Aldi Nord", noPrice: true });
   });
-  it("is empty for an item no store prices", () => {
-    expect(pricesOf(view({}), 7)).toEqual({});
+  it("names nothing where the plan has no stop, and nothing while a store is chosen by hand", () => {
+    expect(autoOf(view({ stores: [] }), 0)).toBeUndefined();
+    expect(autoOf(view({ pins: { 0: "REWE" } }), 0)).toBeUndefined();
   });
 });
 
-describe("nextRow", () => {
-  it("goes down and up round the ends, and to the ends with Home and End", () => {
-    expect(nextRow("ArrowDown", 2, 3)).toBe(0);
-    expect(nextRow("ArrowRight", 0, 3)).toBe(1);
-    expect(nextRow("ArrowUp", 0, 3)).toBe(2);
-    expect(nextRow("ArrowLeft", 2, 3)).toBe(1);
-    expect(nextRow("Home", 2, 3)).toBe(0);
-    expect(nextRow("End", 0, 3)).toBe(2);
+describe("buyAtOf", () => {
+  const write = () => undefined;
+  it("hands over the usable prices of the plan's own lookup and the auto store, and the chosen store when pinned", () => {
+    const buy = buyAtOf(view(), 0, write);
+    expect(buy?.auto).toEqual({ store: "Aldi Nord" });
+    expect(buy?.prices).toEqual({ "Aldi Nord": { price: 1 } });
+    expect(buy?.stops).toEqual(["Aldi Nord", "REWE"]);
+    expect(buy?.others).toEqual(["Lidl"]);
+    const pinned = buyAtOf(view({ pins: { 0: "REWE" } }), 0, write);
+    expect(pinned?.current).toBe("REWE");
+    expect(pinned?.auto).toBeUndefined();
   });
-  it("leaves every other key alone", () => {
-    expect(nextRow("Enter", 0, 3)).toBeNull();
-    expect(nextRow("a", 0, 3)).toBeNull();
+  it("offers nothing where the page cannot write", () => {
+    expect(buyAtOf(view(), 0, undefined)).toBeUndefined();
+  });
+});
+
+describe("ownChoiceAt", () => {
+  it("is true for the item at the store of the user's choice only", () => {
+    const v = view({ ownChoices: { 0: ["Aldi Nord"] } });
+    expect(ownChoiceAt(v, 0, "Aldi Nord")).toBe(true);
+    expect(ownChoiceAt(v, 0, "REWE")).toBe(false);
+    expect(ownChoiceAt(v, 1, "Aldi Nord")).toBe(false);
   });
 });

@@ -29,7 +29,7 @@ export interface ListPlanKit {
   ui: ShopPlanUi;
   /** Only asked whether the reference prices were declined on this device (a read); the list never calls `auto` or a fetch. */
   prices?: PricesApi;
-  /** Writes the store of an item chosen by hand to the Stores note, the way the plan page does (`usePin`). */
+  /** Writes the store of an item chosen by hand to the Stores note, the way the plan page does (`pinWriter`). */
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
 }
 

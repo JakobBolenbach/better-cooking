@@ -442,7 +442,7 @@ describe("the word under a price in a row (#658)", () => {
 describe("Buy at: the store of an item chosen by hand (#659)", () => {
   const byStore = () => click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
   const sheetButton = (label: string) => radioRow(g.root, label);
-  const group = () => g.root.querySelector<HTMLElement>(".rz-fenster [role=radiogroup]");
+  const group = () => g.root.querySelector<HTMLElement>('.rz-fenster [role=group][aria-labelledby="rz-kaufen-titel"]');
 
   it("is in the sheet of a price: 'Automatic' first and chosen without a choice, then the stores of the plan, with the prices there", async () => {
     mount();
@@ -452,27 +452,24 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     expect(g.root.querySelector("#rz-kaufen-titel")?.textContent).toBe("Buy at");
     const rows = radioRows(group()!);
     expect(rows.map(rowLabel)).toEqual(["Automatic", "Lidl", "Aldi"]);
-    expect(rows.map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
-    // the one tab stop is the chosen row; the choice is marked by a tick as well as by colour
-    expect(rows.map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+    expect(rows.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    // the choice is carried out at once, so the rows are buttons (every one in the tab order), no radios; the choice is marked by a tick as well as by colour
+    expect(rows.map((b) => b.tabIndex)).toEqual([0, 0, 0]);
+    expect(g.root.querySelector(".rz-fenster [role=radio]")).toBeNull();
     expect(rows[0].querySelector("svg")).not.toBeNull();
     expect(rows[1].querySelector("svg")).toBeNull();
     // the plan buys the item in the store whose line opened the sheet: "Automatic" names it
-    expect(rows[0].textContent).toMatch(/^Automatic · (Lidl|Aldi)$/);
+    expect(rows[0].textContent).toMatch(/^Automatic · (Lidl|Aldi)/);
   });
 
-  it("moves the focus with the arrow keys and writes nothing until a row is chosen", async () => {
+  it("writes nothing until a row is chosen, and says that a store stays until Automatic is chosen", async () => {
     const { onEdit } = mount();
     await byStore();
     await click(g.root.querySelector(".rz-ek-preis"));
-    const rows = radioRows(group()!);
-    rows[0].focus();
-    await act(() => void rows[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
-    expect(document.activeElement).toBe(rows[1]);
-    await act(() => void rows[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
-    await act(() => void rows[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
-    expect(document.activeElement).toBe(rows[rows.length - 1]);
     expect(onEdit).not.toHaveBeenCalled();
+    expect(g.root.querySelector(".rz-fenster")?.textContent).toContain(
+      "A chosen store stays until you choose Automatic.",
+    );
   });
 
   it("writes the pin of the item to the store through the page's edit and closes the sheet", async () => {
@@ -492,7 +489,8 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
     await click(milk.querySelector(".rz-ek-preis"));
     expect(radioRow(g.root, "Aldi")?.textContent).toContain("€0.99");
-    expect(radioRow(g.root, "Lidl")?.querySelector(".rz-kaufen-preis")).toBeNull();
+    // Lidl sells it too, at the price the plan itself could use there (it is no stop for this item)
+    expect(radioRow(g.root, "Lidl")?.querySelector(".rz-kaufen-preis")?.textContent).toBe("€1.40");
   });
 
   it("is reachable for an item without a price: the row's store sign opens a sheet with only 'Buy at'", async () => {
@@ -505,6 +503,13 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     // no store has a price for it at all: the sheet says so; for an item priced elsewhere it says "No price in this plan."
     expect(sheet.textContent).toContain("No price is known for this item.");
     expect(sheetButton("Not this product")).toBeUndefined();
+    // no store has a price for it: every row says so quietly, and "Automatic" names the store the list puts it in
+    expect(radioRows(group()!).map((r) => r.querySelector(".rz-kaufen-preis")?.textContent ?? "")).toEqual([
+      "",
+      "no price",
+      "no price",
+    ]);
+    expect(radioRow(group()!, "Automatic")?.textContent).toMatch(/^Automatic · (Lidl|Aldi), no price$/);
     await click(sheetButton("Aldi"));
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Kaviar", store: "Aldi" } });
   });

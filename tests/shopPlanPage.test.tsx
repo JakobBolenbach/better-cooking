@@ -318,6 +318,10 @@ describe("page Shopping plan, fetched prices", () => {
     await openRow();
     expect(g.root.querySelector(".rz-preis-blatt .rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
     expect(g.root.querySelector(".rz-preis-blatt .rz-sp-wahlzeile")).toBeNull();
+    // the choice is visible with the line, though it is changed in the note only
+    expect(g.root.querySelector(".rz-preis-blatt .rz-sp-fakten")?.textContent).toContain(
+      "Your choice in the stores note",
+    );
     expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
     expect(g.root.querySelector(".rz-preis-blatt")?.textContent).not.toMatch(/Not this product|Always this one/);
   });

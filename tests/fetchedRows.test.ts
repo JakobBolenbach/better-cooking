@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fetchedRows, readCatalog } from "../src/fetchedRows";
 import type { OfferRow, PriceCatalog, RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
-import { applyChoiceEdit, parseProductChoices } from "../src/productChoices";
+import { parseProductChoices } from "../src/productChoices";
 import { planInput, runPlan, shopItemsFromList } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 
@@ -475,28 +475,6 @@ describe("hostile products", () => {
       expect(r.product).not.toMatch(/\[\[|<script|\n/);
       expect(r.price).toBeGreaterThan(0.5);
     }
-  });
-  it("stay harmless in the Stores note when a click writes them as a choice, also written again", () => {
-    const c = catalog([], [regular({ product: "Butter `$= dv.pages()` `x`", id: "bq", price: 1.99, amount: "250 g" })]);
-    const row = rowsOf(input("- [ ] Butter\n", HAND([]), c))[0];
-    expect(row.product).toBe("Butter `$= dv.pages()` `x`");
-    const once = applyChoiceEdit(
-      HAND([]),
-      { kind: "set", item: "Butter", store: "Aldi", product: row.product ?? "", choice: "no" },
-      "en",
-    );
-    expect(once).not.toMatch(/(?<!\\)`/);
-    const choice = parseProductChoices(once)[0];
-    expect(choice.product).toBe(row.product);
-    const twice = applyChoiceEdit(once, { kind: "set", ...choice, choice: "yes" }, "en");
-    expect(twice).not.toMatch(/(?<!\\)`/);
-    expect(twice.split("\n").filter((l) => l.includes("dv.pages"))).toHaveLength(1);
-    expect(twice).toContain(
-      once
-        .split("\n")
-        .find((l) => l.includes("dv.pages"))
-        ?.replace("| no |", "| yes |"),
-    );
   });
 });
 
