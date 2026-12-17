@@ -17,6 +17,7 @@ import { postcodeOf } from "./chainCandidates";
 import { geocodePlace, postcodeCentroid, type GeoCandidate } from "./geocode";
 import { createGeoGet } from "./geoGet";
 import { obsidianGeoTransport } from "./geoTransport";
+import { OverpassShare } from "./overpassShare";
 import type { Clock, PriceGet, Transport } from "./priceFetch";
 import type { LocalStore } from "./localStore";
 import type { PlaceQuery } from "./radiusMarkets";
@@ -99,6 +100,8 @@ function onlyAldiSuedLeft(ticked: readonly ChainId[], reads: ReadonlyMap<string,
 
 export class RadiusSearcher {
   readonly cache = new RadiusCache();
+  /** The Overpass request of Aldi Süd, kept for ten minutes: a search after an early cancel takes over the one still running (#674). */
+  private overpassShare = new OverpassShare(() => this.host.clock?.now() ?? Date.now());
   private gets = new Set<PriceGet>();
   private stopped = false;
   /** The run was stopped by the user's own cancel (not by unloading or switching the price comparison off): what the other chains found may be kept. */
@@ -113,11 +116,12 @@ export class RadiusSearcher {
     this.stopped = true;
     this.hard = true;
     this.byUser = false;
+    this.overpassShare.clear();
     for (const g of this.gets) g.cancel();
   }
 
   /**
-   * The user's cancel button: like `cancel`, except that when only Aldi Süd (read last, it may wait a minute for Overpass) is still being read, or the whole run was
+   * The user's cancel button: like `cancel`, except that when only Aldi Süd (it may wait a minute for Overpass, beside the other chains) is still being read, or the whole run was
    * read already, what the other chains found is kept and merged (#660). Anything else that ends the run (`cancel`) writes nothing.
    */
   cancelByUser(): void {
@@ -126,12 +130,9 @@ export class RadiusSearcher {
     for (const g of this.gets) g.cancel();
   }
 
-  private geoGet(): PriceGet {
-    const get = createGeoGet(
-      this.host.geoTransport ?? obsidianGeoTransport(this.host.version),
-      this.host.gate.pace,
-      this.host.clock,
-    );
+  private geoGet(share?: OverpassShare): PriceGet {
+    const transport = this.host.geoTransport ?? obsidianGeoTransport(this.host.version);
+    const get = createGeoGet(share ? share.wrap(transport) : transport, this.host.gate.pace, this.host.clock);
     this.gets.add(get);
     return get;
   }
@@ -209,7 +210,7 @@ export class RadiusSearcher {
     this.byUser = false;
     const gets = new Map<ChainId, PriceGet>();
     const photon = this.geoGet();
-    const overpass = this.geoGet();
+    const overpass = this.geoGet(this.overpassShare);
     try {
       const plan = (await this.host.stores.stops()).stops;
       const known = plan.map((p) => p.stop);
@@ -245,7 +246,7 @@ export class RadiusSearcher {
         stopped: () => this.stopped,
       });
       const reads = await reader.run();
-      // The user's cancel after the last chain was read, or while only Aldi Süd (read last, it may wait a minute for Overpass) is still being read, keeps what the others
+      // The user's cancel after the last chain was read, or while only Aldi Süd (it may wait a minute for Overpass, beside the other chains) is still being read, keeps what the others
       // found: they are merged, and Aldi Süd is reported as cancelled and changes nothing, like a failed chain (#660). Unloading and switching off write nothing.
       const live = () => this.host.enabled() && !this.hard;
       const keep = this.byUser && live();
