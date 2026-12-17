@@ -55,6 +55,8 @@ function setup(
   // Requests to different hosts may overlap (Aldi Süd's Overpass query runs beside the chains, #674); one host gets one request at a time.
   const open = new Map<string, number>();
   let overlap = 0;
+  let others = 0;
+  let openOthers = 0;
   const watch =
     (t: Transport): Transport =>
     async (url) => {
@@ -62,10 +64,14 @@ function setup(
       const now = (open.get(host) ?? 0) + 1;
       open.set(host, now);
       overlap = Math.max(overlap, now);
+      // Over all hosts but Overpass the chains stay one after another (#674): at most one request of them in flight.
+      const other = host !== "overpass-api.de";
+      if (other) others = Math.max(others, ++openOthers);
       try {
         return await t(url);
       } finally {
         open.set(host, (open.get(host) ?? 1) - 1);
+        if (other) openOthers--;
       }
     };
   const gate = over.gate ?? new RequestGate();
@@ -94,7 +100,7 @@ function setup(
       },
     },
   };
-  return { s: new RadiusSearcher(host), chains, geo, merges, gate, overlap: () => overlap };
+  return { s: new RadiusSearcher(host), chains, geo, merges, gate, overlap: () => overlap, others: () => others };
 }
 
 describe("search", () => {
@@ -428,7 +434,7 @@ describe("search", () => {
   });
 
   it("Aldi Süd is asked beside the other chains, not after them: a wait for Overpass overlaps their reading and holds back none (#674)", async () => {
-    const { s, chains: pages, geo } = setup();
+    const { s, chains: pages, geo, overlap, others } = setup();
     const host = (s as unknown as { host: RadiusHost }).host;
     const geoTransport = host.geoTransport!;
     let chainCallsAtOverpass = -1;
@@ -437,7 +443,8 @@ describe("search", () => {
     host.geoTransport = async (url) => {
       if (!url.includes("overpass")) return geoTransport(url);
       chainCallsAtOverpass = pages.calls.length;
-      await answered;
+      // Fails instead of hanging when the step of Aldi Süd never comes.
+      await Promise.race([answered, new Promise((_, no) => setTimeout(() => no(new Error("no step")), 2000))]);
       return geoTransport(url);
     };
     const steps: string[] = [];
@@ -450,6 +457,8 @@ describe("search", () => {
     expect(chainCallsAtOverpass).toBeLessThan(pages.calls.length);
     expect(steps).toEqual(["aldi-nord", "penny", "aldi-sued"]);
     expect(geo.calls.filter((u) => u.includes("overpass"))).toHaveLength(1);
+    expect(others()).toBe(1);
+    expect(overlap()).toBe(1);
     expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "found" });
     expect(r.reports.find((x) => x.id === "penny")).toMatchObject({ status: "found" });
   });
@@ -577,19 +586,20 @@ describe("search", () => {
     during: (s: RadiusSearcher, host: RadiusHost) => void,
     chains: ChainId[] = ["aldi-sued", "penny"],
   ) => {
-    const { s, merges, chains: pages } = setup();
+    const { s, merges } = setup();
     const host = (s as unknown as { host: RadiusHost }).host;
     const geo = host.geoTransport!;
+    let only: () => void = () => undefined;
+    const onlyAldiSued = new Promise<void>((r) => (only = r));
     host.geoTransport = async (url) => {
       if (url.includes("overpass")) {
-        // The server is busy: the answer waits until the other chains' requests were made and their reads are done.
-        while (pages.calls.length < 1) await new Promise((r) => setTimeout(r, 0));
-        for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+        // The server is busy: the answer waits until the progress says that only Aldi Süd is still awaited (the other chains are read by then).
+        await Promise.race([onlyAldiSued, new Promise((_, no) => setTimeout(() => no(new Error("no step")), 2000))]);
         during(s, host);
       }
       return geo(url);
     };
-    const r = await s.search({ home: HOME, radius: 15, chains });
+    const r = await s.search({ home: HOME, radius: 15, chains }, (id) => id === "aldi-sued" && only());
     return { r, merges };
   };
 
@@ -597,6 +607,7 @@ describe("search", () => {
     const { r, merges } = await aldiWait((s) => s.cancelByUser());
     expect(r.status).toBe("done");
     expect(r.reports.find((x) => x.id === "penny")).toMatchObject({ status: "found" });
+    expect(merges[0].found.map((m) => m.chain)).toContain("Penny");
     expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "failed", reason: "cancelled" });
     expect(merges).toHaveLength(1);
     expect(merges[0].failed).toEqual(["aldi-sued"]);
@@ -677,15 +688,13 @@ describe("search", () => {
     host.geoTransport = async (url) => {
       const res = await geo(url);
       if (!url.includes("overpass")) return res;
-      let fired = false;
-      // The cancel comes while the answer of Overpass is read, that is after the request ended and before the run returns.
+      let reads = 0;
+      // The cancel comes while the answer of Overpass is read, that is after the request ended and before the run returns (the first read is the
+      // session share's check of the answer, the second the parser's).
       return {
         ...res,
         get text() {
-          if (!fired) {
-            fired = true;
-            s.cancelByUser();
-          }
+          if (++reads === 2) s.cancelByUser();
           return res.text;
         },
       };
@@ -745,10 +754,69 @@ describe("search", () => {
 
   it("reports each chain's step as it is read, in the order of the chain list; Aldi Süd only while it is the one awaited (#674)", async () => {
     const { s } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const { transport, geoTransport } = host;
+    let overpassDone: () => void = () => undefined;
+    const done = new Promise<void>((r) => (overpassDone = r));
+    // Overpass is answered first: no chain's request is answered before it is.
+    host.geoTransport = async (url) => {
+      const res = await geoTransport!(url);
+      if (url.includes("overpass")) overpassDone();
+      return res;
+    };
+    host.transport = async (url) => {
+      await Promise.race([done, new Promise((_, no) => setTimeout(() => no(new Error("no answer")), 2000))]);
+      return transport!(url);
+    };
     const steps: string[] = [];
     await s.search({ home: HOME, radius: 15, chains: [...ALL].reverse() }, (id) => steps.push(id));
-    // Overpass answers at once here, so Aldi Süd is done before the others are and is not named; the order of the others is the chain list's.
+    // Aldi Süd is done before the others are and is not named; the order of the others is the chain list's.
     expect(steps).toEqual(["aldi-nord", "penny", "kaufland", "globus", "fristo", "lidl"]);
+  });
+
+  it("an Overpass answer that came while the others were read, then a cancel during the last chain: cancelled, nothing written (#674)", async () => {
+    const { s, merges } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const { transport, geoTransport } = host;
+    let overpassDone: () => void = () => undefined;
+    const done = new Promise<void>((r) => (overpassDone = r));
+    host.geoTransport = async (url) => {
+      const res = await geoTransport!(url);
+      if (url.includes("overpass")) overpassDone();
+      return res;
+    };
+    host.transport = async (url) => {
+      await Promise.race([done, new Promise((_, no) => setTimeout(() => no(new Error("no answer")), 2000))]);
+      // Penny is the last chain read here.
+      if (url.includes("penny.de")) s.cancelByUser();
+      return transport!(url);
+    };
+    const r = await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny"] });
+    expect(r.status).toBe("cancelled");
+    expect(merges).toHaveLength(0);
+  });
+
+  it("an early cancel leaves the Overpass request running; a new search at the same place takes it over: one request in all (#674)", async () => {
+    const { s, geo } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const geoTransport = host.geoTransport!;
+    let answer: () => void = () => undefined;
+    const late = new Promise<void>((r) => (answer = r));
+    host.geoTransport = async (url) => {
+      if (!url.includes("overpass")) return geoTransport(url);
+      await late;
+      return geoTransport(url);
+    };
+    const first = s.search(
+      { home: HOME, radius: 15, chains: ["aldi-sued", "penny"] },
+      (id) => id === "penny" && s.cancel(),
+    );
+    expect((await first).status).toBe("cancelled");
+    const second = s.search({ home: HOME, radius: 15, chains: ["aldi-sued"] });
+    answer();
+    const r = await second;
+    expect(r.reports.find((x) => x.id === "aldi-sued")).toMatchObject({ status: "found" });
+    expect(geo.calls.filter((u) => u.includes("overpass"))).toHaveLength(1);
   });
 
   describe("Lidl", () => {

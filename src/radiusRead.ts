@@ -4,7 +4,8 @@
 // the store files of the candidate towns, which come from the town index: the towns with coordinates of Penny, Aldi Nord and Fristo, read as an
 // index even when those chains are not ticked (nothing personal is sent; the place stays on the device). Globus has no coordinates in any page:
 // the centroid of the store's postcode from the lists is the pre-filter, then one Photon request per store inside (at most five, a pin kept in the
-// stops table or in the session is not asked again). Aldi Süd comes from one Overpass query, best effort, started beside the others (#674). A reader never throws for one chain's
+// stops table or in the session is not asked again). Aldi Süd comes from one Overpass query, best effort, started beside the
+// others (#674). A reader never throws for one chain's
 // failure: it gives a `ChainRead` with the reason. Lidl is read through the town payloads of the nearest index towns.
 // Tests: tests/radiusRead.test.ts.
 

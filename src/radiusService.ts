@@ -17,6 +17,7 @@ import { postcodeOf } from "./chainCandidates";
 import { geocodePlace, postcodeCentroid, type GeoCandidate } from "./geocode";
 import { createGeoGet } from "./geoGet";
 import { obsidianGeoTransport } from "./geoTransport";
+import { OverpassShare } from "./overpassShare";
 import type { Clock, PriceGet, Transport } from "./priceFetch";
 import type { LocalStore } from "./localStore";
 import type { PlaceQuery } from "./radiusMarkets";
@@ -99,6 +100,8 @@ function onlyAldiSuedLeft(ticked: readonly ChainId[], reads: ReadonlyMap<string,
 
 export class RadiusSearcher {
   readonly cache = new RadiusCache();
+  /** The Overpass request of Aldi Süd, kept for ten minutes: a search after an early cancel takes over the one still running (#674). */
+  private overpassShare = new OverpassShare(() => this.host.clock?.now() ?? Date.now());
   private gets = new Set<PriceGet>();
   private stopped = false;
   /** The run was stopped by the user's own cancel (not by unloading or switching the price comparison off): what the other chains found may be kept. */
@@ -126,12 +129,9 @@ export class RadiusSearcher {
     for (const g of this.gets) g.cancel();
   }
 
-  private geoGet(): PriceGet {
-    const get = createGeoGet(
-      this.host.geoTransport ?? obsidianGeoTransport(this.host.version),
-      this.host.gate.pace,
-      this.host.clock,
-    );
+  private geoGet(share?: OverpassShare): PriceGet {
+    const transport = this.host.geoTransport ?? obsidianGeoTransport(this.host.version);
+    const get = createGeoGet(share ? share.wrap(transport) : transport, this.host.gate.pace, this.host.clock);
     this.gets.add(get);
     return get;
   }
@@ -209,7 +209,7 @@ export class RadiusSearcher {
     this.byUser = false;
     const gets = new Map<ChainId, PriceGet>();
     const photon = this.geoGet();
-    const overpass = this.geoGet();
+    const overpass = this.geoGet(this.overpassShare);
     try {
       const plan = (await this.host.stores.stops()).stops;
       const known = plan.map((p) => p.stop);
