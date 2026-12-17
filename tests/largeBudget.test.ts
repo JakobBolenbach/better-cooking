@@ -93,12 +93,22 @@ describe("ledgerOver", () => {
 
 describe("the marker before the transfer and the hold of the automatic fetch (#676)", () => {
   const body = { status: 200, headers: {}, data: new ArrayBuffer(8), bytes: 8 };
-  const rig = (make: () => Promise<typeof body>) => {
+  const rig = (make: () => Promise<typeof body>, sends = true) => {
     let tries: unknown;
     let held: unknown;
     const ledger = ledgerOver({ load: () => tries, save: (x) => void (tries = x) }, D);
     const hold = holdOver({ load: () => held, save: (x) => void (held = x) });
-    const get = (auto: boolean) => budgeted(() => make, ledger, undefined, hold, auto);
+    const get = (auto: boolean) =>
+      budgeted(
+        (hooks) => () => {
+          if (sends) hooks.onSent?.();
+          return make();
+        },
+        ledger,
+        undefined,
+        hold,
+        auto,
+      );
     return { ledger, hold, get };
   };
   it("writes 'a transfer without a body' before the request: a transfer that never ends counts as one, and a second try is the last", async () => {
@@ -112,20 +122,40 @@ describe("the marker before the transfer and the hold of the automatic fetch (#6
     await Promise.resolve();
     expect(verdict(r.ledger.read(), F, D)).toEqual({ ok: false, why: "twice" });
   });
-  it("a body that arrives in time settles the record as a body and ends the hold", async () => {
+  it("a body that arrives in time settles the record as a body; the hold ends when the reader has the text (`release`), not before", async () => {
     const r = rig(() => Promise.resolve(body));
-    await r.get(true)(F);
+    const get = r.get(true);
+    await get(F);
     expect(r.ledger.read()[F]).toEqual({ day: D, transfers: 1, ended: "body" });
+    expect(r.hold.has(F)).toBe(true);
+    get.release();
     expect(r.hold.has(F)).toBe(false);
   });
-  it("a start that made no request leaves the record and the hold as they were", async () => {
-    const r = rig(() => Promise.reject(new FetchFailure("busy", "x")));
-    await expect(r.get(false)(F)).rejects.toThrow();
-    expect(r.ledger.read()).toEqual({});
+  it("an answer without a body (404, refused) ends the hold at once", async () => {
+    const r = rig(() => Promise.resolve({ ...body, status: 404, bytes: 0 }));
+    await r.get(true)(F);
+    expect(r.ledger.read()[F]).toEqual({ day: D, transfers: 1, ended: "refused" });
     expect(r.hold.has(F)).toBe(false);
-    r.hold.add(F);
-    await expect(r.get(false)(F)).rejects.toThrow();
-    expect(r.hold.has(F)).toBe(true);
+  });
+  it("a failure before the request was handed to the transport (a cancel, a timeout while the host is busy) leaves the record and the hold as they were", async () => {
+    for (const kind of ["cancelled", "timeout", "refused"] as const) {
+      const r = rig(() => Promise.reject(new FetchFailure(kind, "x")), false);
+      await expect(r.get(false)(F)).rejects.toThrow();
+      expect(r.ledger.read(), kind).toEqual({});
+      expect(r.hold.has(F), kind).toBe(false);
+    }
+  });
+  it("remembers the last day of the flyer's week: the hold is active until then, for the automatic fetch's skip", () => {
+    let v: unknown;
+    const h = holdOver({ load: () => v, save: (x) => void (v = x) });
+    h.add(F, "2026-12-05");
+    expect(h.active("2026-12-05")).toBe(true);
+    expect(h.active("2026-12-06")).toBe(false);
+    h.add("g");
+    expect(h.active("2026-12-05")).toBe(true);
+    h.clear(F);
+    expect(h.active("2026-12-05")).toBe(false);
+    expect(h.has("g")).toBe(true);
   });
   it("a lost connection is an answer (no hold); a timeout, a cancel and a late body leave the file held", async () => {
     for (const [kind, held] of [

@@ -111,6 +111,8 @@ export interface RunStats {
 export interface BinaryHooks {
   /** The transfer takes longer than 180 s and is still waited for (until 600 s after it started). */
   onSlow?: () => void;
+  /** The request is handed to the transport (nothing before it: a cancel, a timeout or a refusal while the host is busy never gets here). */
+  onSent?: () => void;
   /** The run stopped waiting (the cap, a cancel) and the transfer ended later: with a body (discarded, never parsed) or without. */
   onLate?: (end: "body" | "none") => void;
 }
@@ -271,6 +273,7 @@ export function createPriceGet(
           }))
         : transport(address);
       started = true;
+      if (binary) hooks?.onSent?.();
       // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
       const slow = binary && hooks?.onSlow ? clock.after(limits.binarySlowMs, hooks.onSlow) : undefined;
       let gaveUp = false;

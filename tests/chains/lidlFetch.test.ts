@@ -74,7 +74,7 @@ describe("fetchLidlOffers", () => {
       `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`,
     ]);
     expect(s.downloads).toEqual([`https://assets.leaflets.schwarz/leaflets/pdfs/${FLYER_SLUG}/Aktionsprospekt.pdf`]);
-    expect(s.stages).toEqual(["download", "read"]);
+    expect(s.stages).toEqual(["download", "read", "done"]);
     expect(out.urls).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`, s.downloads[0]]);
   });
 
@@ -120,7 +120,11 @@ describe("fetchLidlOffers", () => {
     const first = await fetchLidlOffers(MARKET, empty.fake.get, TODAY, empty.extras);
     expect(first).toMatchObject({ status: "changed", tried: HELD.tried });
     const broken = setup({ read: async () => Promise.reject(new Error("bad pdf")) });
-    expect(await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras)).toMatchObject({ tried: HELD.tried });
+    // a reader that throws (memory, worker) has read nothing: an error without `tried`, and no "done" (the file stays held for the automatic fetch)
+    const failed = await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras);
+    expect(failed).toMatchObject({ status: "error", products: [] });
+    expect(failed.tried).toBeUndefined();
+    expect(broken.stages).toEqual(["download", "read"]);
     // the next tap: the note says "tried" and has no such flyer: nothing is downloaded and the user is told how to read it anew
     const again = setup();
     const out = await fetchLidlOffers(MARKET, again.fake.get, TODAY, {
@@ -177,7 +181,7 @@ describe("fetchLidlOffers", () => {
     const gone = setup({ pdf: pdfResponse(0, 404) });
     expect((await fetchLidlOffers(MARKET, gone.fake.get, TODAY, gone.extras)).status).toBe("changed");
     const broken = setup({ read: async () => Promise.reject(new Error("bad pdf")) });
-    expect((await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras)).status).toBe("changed");
+    expect((await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras)).status).toBe("error");
     const empty = setup({ read: async () => [[]] });
     expect((await fetchLidlOffers(MARKET, empty.fake.get, TODAY, empty.extras)).status).toBe("changed");
   });

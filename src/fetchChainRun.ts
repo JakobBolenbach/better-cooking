@@ -81,7 +81,7 @@ function watchedBinary(get: GetBinary, mark: { cut: boolean }): GetBinary {
 }
 
 /** The big download of the run: under the budget of the day when there is a ledger, and reporting when it runs long. */
-function binaryOf(get: PriceGet, options: RunOptions): GetBinary {
+function binaryOf(get: PriceGet, options: RunOptions): GetBinary & { release?(): void; until?(day: string): void } {
   const slow = (): void => options.onStep?.("late");
   if (!options.ledger) return get.binary(undefined, { onSlow: slow });
   return budgeted((hooks) => get.binary(undefined, hooks), options.ledger, slow, options.hold, options.auto === true);
@@ -90,12 +90,18 @@ function binaryOf(get: PriceGet, options: RunOptions): GetBinary {
 /** What a chain with one big document gets beyond `get`: the binary fetch, the PDF reader, the flyer the note knows, and where the read is. */
 function extrasOf(chain: ChainSource, get: PriceGet, mark: { cut: boolean }, options: RunOptions): OfferExtras {
   if (!chain.large) return {};
+  const binary = binaryOf(get, options);
   return {
     ...(options.known ? { known: options.known } : {}),
-    binary: watchedBinary(binaryOf(get, options), mark),
+    binary: watchedBinary(binary, mark),
     ...(options.pdf ? { pdf: options.pdf } : {}),
-    stage: (stage, mb) =>
-      stage === "download" ? options.onStep?.("flyer", undefined, mb) : options.onStep?.("reading"),
+    stage: (stage, mb, until) => {
+      if (stage === "done") binary.release?.();
+      else if (stage === "download") {
+        if (until) binary.until?.(until);
+        options.onStep?.("flyer", undefined, mb);
+      } else options.onStep?.("reading");
+    },
   };
 }
 

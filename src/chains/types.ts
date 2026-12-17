@@ -287,8 +287,8 @@ export interface OfferExtras {
   known?: KnownDocument;
   binary?: GetBinary;
   pdf?: PdfReader;
-  /** Reports where a long read is: the download of the file (with the size the flyer states, in MB), the reading of it. */
-  stage?: (stage: "download" | "read", mb?: number) => void;
+  /** Reports where a long read is: the download of the file (with the size the flyer states, in MB, and the last day of the flyer's week), the reading of it, and that the reading is over (the text was read). */
+  stage?: (stage: "download" | "read" | "done", mb?: number, until?: string) => void;
 }
 
 /** Why `get` did not return an answer. */

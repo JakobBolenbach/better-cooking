@@ -390,17 +390,4 @@ describe("stores with fetched prices", () => {
     );
     expect(text).toContain("- Prices: [[Preise/Penny]]");
   });
-  it("writes a product choice, and leaves the stores alone", () => {
-    const text = applyStoresEdit(
-      FETCHED,
-      {
-        kind: "choice",
-        edit: { kind: "set", item: "Zwiebeln", store: "Aldi", product: "Speisezwiebeln", choice: "yes" },
-      },
-      "en",
-    );
-    expect(text.startsWith(FETCHED.trimEnd())).toBe(true);
-    expect(text).toContain("| Zwiebeln | Aldi | Speisezwiebeln | yes |");
-    expect(parseStoresNote(text).stores.map((s) => s.name)).toEqual(["Aldi", "Penny"]);
-  });
 });

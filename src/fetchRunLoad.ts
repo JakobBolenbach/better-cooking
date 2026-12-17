@@ -8,6 +8,7 @@ import { chainTargets, foundRegionsOfText, searchesOfText, type ChainTarget } fr
 import { autoChains, triesFrom } from "./fetchAuto";
 import { keyChoices, keyerOf } from "./chainKeys";
 import { headersOf } from "./fetchMerge";
+import { holdOver } from "./largeBudget";
 import { wantedOf } from "./fetchPlan";
 import type { RunRequest } from "./fetchProgress";
 import type { FetchHost } from "./fetchPricesService";
@@ -76,7 +77,7 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
     const tries = triesFrom(host.autoTries, day);
     const plain = targets.filter((t) => !t.reference);
     // The big Lidl flyer comes in the automatic fetch on a computer whose confirmed notice named it; on a phone or tablet only by a tap (ADR 0012, #676).
-    const largeOff = host.mobile === true || !d.largeConfirmed;
+    const largeOff = host.mobile === true || !d.largeConfirmed || holdOver(host.largeHold).active(day);
     const kept = autoChains(plain, texts, items, day, tries, choices, migrate, { largeOff });
     const keptRef =
       ref && referenceWanted.length && targets.includes(ref)

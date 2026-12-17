@@ -136,10 +136,11 @@ async function readFlyer(
   urls.push(file.pdfUrl);
   let pages: TextItem[][] | "gone";
   try {
-    pages = await textOf(file.pdfUrl, file.size, io);
+    pages = await textOf(file.pdfUrl, file.size, week.until, io);
   } catch (e) {
     if (e instanceof FetchFailure) throw e;
-    return { ...changed(urls, "Lidl: the text of the flyer could not be read."), tried };
+    // The reader failed (memory, worker): the flyer was not read, so it is no flyer "read before and not accepted" (no `tried`); the day's budget still holds the file for today.
+    return { status: "error", products: [], urls, note: "Lidl: the text of the flyer could not be read." };
   }
   if (pages === "gone") return changed(urls, "Lidl: the flyer file is not there.");
   const rows = parseFlyer(pages, week);
@@ -162,12 +163,15 @@ async function readFlyer(
  * The text items of the PDF at `url`. The downloaded bytes exist only inside this function: they go to the reader, which frees its document, and no
  * reference to them is returned or kept, so nothing of the file outlives the call. "gone" for an answer that is not the file.
  */
-async function textOf(url: string, bytes: number, io: Reading): Promise<TextItem[][] | "gone"> {
-  io.stage?.("download", Math.max(1, Math.round(bytes / 1_000_000)));
+async function textOf(url: string, bytes: number, until: string, io: Reading): Promise<TextItem[][] | "gone"> {
+  io.stage?.("download", Math.max(1, Math.round(bytes / 1_000_000)), until);
   const res = await io.binary(url);
   if (res.status !== 200) return "gone";
   io.stage?.("read");
-  return io.pdf(res.data);
+  const pages = await io.pdf(res.data);
+  // The text was read: the file is no longer held for a crash while reading.
+  io.stage?.("done");
+  return pages;
 }
 
 export const lidl: ChainSource = {

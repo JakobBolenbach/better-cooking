@@ -109,8 +109,11 @@ const ANSWERED = new Set(["offline", "server", "blocked", "tooLarge"]);
 /** What the automatic fetch is held back from: files whose last transfer was left unfinished (see `holdOver`). */
 export interface Hold {
   has(file: string): boolean;
-  add(file: string): void;
+  /** `until` is the last day of the flyer's week: until then the automatic fetch does not even read the small documents (`active`). */
+  add(file: string, until?: string): void;
   clear(file: string): void;
+  /** Is a file held whose week has not ended on `today`? */
+  active(today: string): boolean;
 }
 
 /**
@@ -126,17 +129,24 @@ export function budgeted(
   onSlow?: () => void,
   hold?: Hold,
   auto = false,
-): GetBinary {
-  return async (address): Promise<BinaryResponse> => {
+): GetBinary & { release(): void; until(day: string): void } {
+  // The file whose body arrived in time: it stays held until the reader has read it (`release`), so a crash while reading holds it too.
+  let delivered: string | undefined;
+  let until: string | undefined;
+  const get = async (address: string): Promise<BinaryResponse> => {
     const v = verdict(ledger.read(), address, ledger.today);
     if (!v.ok) throw new FetchFailure("spent", v.why, address);
     if (auto && hold?.has(address)) throw new FetchFailure("spent", "held", address);
-    const before = ledger.read();
-    ledger.write(afterTransfer(before, address, ledger.today, "none"));
-    const wasHeld = hold?.has(address) === true;
-    hold?.add(address);
+    // The record "a transfer without a body started" and the hold are written when the request is handed to the transport (`onSent`), not before: a cancel, a
+    // timeout or a refusal while the host is busy sends nothing and leaves both as they were.
+    let sent = false;
     const hooks: BinaryHooks = {
       ...(onSlow ? { onSlow } : {}),
+      onSent: () => {
+        sent = true;
+        ledger.write(afterTransfer(ledger.read(), address, ledger.today, "none"));
+        hold?.add(address, until);
+      },
       onLate: (end) => {
         ledger.write(afterLate(ledger.read(), address, ledger.today, end));
         if (end === "none") hold?.clear(address);
@@ -147,49 +157,67 @@ export function budgeted(
       // An answer with a body is a delivered one; an answer without one (the file is gone: 404) is not repeated today either.
       const body = res.status >= 200 && res.status < 300 && res.bytes > 0;
       ledger.write(settled(ledger.read(), address, ledger.today, body ? "body" : "refused"));
-      if (body) hold?.clear(address);
+      // An answer ends the hold, except a body: that one is held until pdf.js has read it (`releaseHold`).
+      if (body) delivered = address;
+      else hold?.clear(address);
       return res;
     } catch (e) {
-      const ended = endedBy(e);
-      // No transfer happened (a start that was refused before any request): the record is as it was.
-      if (!ended) ledger.write(before);
-      else ledger.write(settled(ledger.read(), address, ledger.today, ended));
-      if (!ended ? !wasHeld : e instanceof FetchFailure && ANSWERED.has(e.kind)) hold?.clear(address);
+      if (sent) {
+        ledger.write(settled(ledger.read(), address, ledger.today, endedBy(e) ?? "none"));
+        if (e instanceof FetchFailure && ANSWERED.has(e.kind)) hold?.clear(address);
+      }
       throw e;
     }
   };
+  return Object.assign(get, {
+    release: () => delivered !== undefined && hold?.clear(delivered),
+    until: (day: string) => void (until = day),
+  });
 }
 
 /**
  * The files an automatic fetch must not download again, by address, kept on this device (`LocalStore`, not a note): those whose last transfer was left
- * unfinished. A new flyer has a new address, so the hold ends with the week. Read and written when used; at most 20 files.
+ * unfinished, with the last day of the flyer's week. A new flyer has a new address, so the hold ends with the week. Read and written when used; at most 20 files.
  */
 export function holdOver(store: LocalStore | undefined): Hold {
-  const read = (): string[] => {
+  type Entry = { file: string; until?: string };
+  const read = (): Entry[] => {
     try {
       const raw: unknown = store?.load();
-      return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string").slice(-MAX_FILES) : [];
+      if (!Array.isArray(raw)) return [];
+      const out: Entry[] = [];
+      for (const x of raw as unknown[]) {
+        if (typeof x === "string") out.push({ file: x });
+        else if (x && typeof x === "object" && typeof (x as Entry).file === "string") {
+          const u = (x as Entry).until;
+          out.push({ file: (x as Entry).file, ...(typeof u === "string" && DAY.test(u) ? { until: u } : {}) });
+        }
+      }
+      return out.slice(-MAX_FILES);
     } catch {
       return [];
     }
   };
-  const write = (files: string[]): void => {
+  const write = (entries: Entry[]): void => {
     try {
-      store?.save(files.slice(-MAX_FILES));
+      store?.save(entries.slice(-MAX_FILES));
     } catch {
       /* the automatic fetch is then not held back by this device; the day's budget still is */
     }
   };
   return {
-    has: (file) => read().includes(file),
-    add: (file) => {
+    has: (file) => read().some((e) => e.file === file),
+    add: (file, until) => {
       const now = read();
-      if (!now.includes(file)) write([...now, file]);
+      const old = now.find((e) => e.file === file);
+      if (old && (until === undefined || old.until === until)) return;
+      write([...now.filter((e) => e.file !== file), { file, ...(until ? { until } : {}) }]);
     },
     clear: (file) => {
       const now = read();
-      if (now.includes(file)) write(now.filter((f) => f !== file));
+      if (now.some((e) => e.file === file)) write(now.filter((e) => e.file !== file));
     },
+    active: (today) => read().some((e) => e.until !== undefined && e.until >= today),
   };
 }
 

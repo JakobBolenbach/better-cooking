@@ -133,6 +133,28 @@ describe("Lidl's flyer in a run", () => {
     expect(other.downloads).toHaveLength(1);
   });
 
+  it("a reader that fails (memory, worker) is no flyer read before: no `tried`, the file stays held for the automatic fetch, 'Fetch again' reads it on the next day", async () => {
+    let fail = true;
+    const r = setup({
+      pages: () => {
+        if (fail) throw new Error("out of memory");
+        return [[header()]];
+      },
+    });
+    await r.fetcher.run();
+    expect(r.downloads).toHaveLength(1);
+    expect(r.texts.get("Prices/Lidl.md") ?? "").not.toContain("tried:");
+    expect(r.held()).toHaveLength(1);
+    // the same day the budget holds the file (a body arrived); the next day a tap may read it again
+    await r.fetcher.run({ force: true });
+    expect(r.downloads).toHaveLength(1);
+    r.setNow(new Date(2026, 11, 3, 9, 30));
+    fail = false;
+    await r.fetcher.run({ force: true });
+    expect(r.downloads).toHaveLength(2);
+    expect(r.held()).toEqual([]);
+  });
+
   it("two stops of two regions are one chain: the first stop's flyer is downloaded once into the one note, the other region is not read (#326)", async () => {
     const two = `${STORES}\n## Lidl Neudorf\n- Chain: lidl\n- Market: DE90003 · Lidl, Hauptstr. 5, 12346 Neudorf\n- Region: 0\n`;
     const r = setup({ stores: two });

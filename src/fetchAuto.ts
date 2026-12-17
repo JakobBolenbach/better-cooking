@@ -67,7 +67,7 @@ export function autoSkip(
   largeOff = false,
 ): AutoSkip | undefined {
   if (target.status !== "ready" || !target.chain) return "unavailable";
-  // A chain with one big download (Lidl's flyer) is no part of the automatic fetch on a phone or tablet, nor on a device whose confirmed notice did not have its paragraph (#676).
+  // A chain with one big download (Lidl's flyer) is no part of the automatic fetch on a phone or tablet, nor on a device whose confirmed notice did not have its paragraph, nor while its flyer is held after an unfinished transfer (#676).
   if (largeOff && target.chain.large) return "large-off";
   const kind = noteKind(note);
   if (kind === "foreign") return "not-ours";

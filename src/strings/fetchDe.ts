@@ -108,7 +108,7 @@ export const fetchDe = {
   fetchConfirmLidl:
     "Lidl: Die Angebote stehen im Wochenprospekt (PDF, etwa 70 bis 85 MB je Woche, je nach Region). Er wird nur geladen, wenn ein neuer Prospekt da ist; Better Cooking liest die Angebote und wirft die Datei sofort weg, sie wird nirgends gespeichert. Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich. „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen. Im Mobilnetz zählt das mit.",
   fetchConfirmLidlDesktop:
-    "Am Computer wird er auch beim automatischen Abruf geladen, wenn du das Häkchen unten setzt; im WLAN ist das am besten.",
+    "Am Computer wird er auch beim automatischen Abruf geladen, solange das Häkchen unten gesetzt ist; im WLAN ist das am besten.",
   fetchConfirmLidlMobile:
     "Auf dem Handy oder Tablet kommt Lidl nie automatisch, nur wenn du auf „Preise holen“ oder „Erneut holen“ tippst; im WLAN ist das am besten. Braucht viel Arbeitsspeicher (etwa 0,5 GB), am Computer zuverlässiger.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",

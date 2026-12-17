@@ -107,7 +107,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchConfirmLidl:
     "Lidl: The offers are in the weekly flyer (a PDF of about 70 to 85 MB a week, depending on the region). It is downloaded only when a new flyer is out; Better Cooking reads the offers and throws the file away at once, it is not stored anywhere. Only the addresses of the pages are sent, with the flyer id and the offer region of your store (derived from its town), no cookies and nothing else about you. Lidl hides the download button in its flyer viewer; the address of the file is public all the same. Cancel only stops the waiting, the transfer may finish in the background. On mobile data this counts.",
   fetchConfirmLidlDesktop:
-    "On a computer it is also downloaded by the automatic fetch when you tick the box below; Wi-Fi is best.",
+    "On a computer it is also downloaded by the automatic fetch while the box below is ticked; Wi-Fi is best.",
   fetchConfirmLidlMobile:
     "On a phone or tablet Lidl is never fetched automatically, only when you tap “Fetch prices” or “Fetch again”; Wi-Fi is best. Needs a lot of memory (about 0.5 GB), more reliable on a computer.",
   fetchAutoBox: "Fetch prices automatically when I open the shopping plan and they are older than 1 day",

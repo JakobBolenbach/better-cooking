@@ -19,6 +19,7 @@ import { StateNotes } from "../src/ui/shopPlanParts";
 import type { PlanView } from "../src/shopPlanView";
 import { useAppKeyboard, type AppKeyboard } from "../src/ui/appKeyboard";
 import { useGuide } from "./setupHarness";
+import { checkedRows, radioRow, radioRows, rowLabel } from "./buyAtRows";
 
 const g = useGuide();
 beforeEach(() => setLanguage("en"));
@@ -444,7 +445,7 @@ describe("a mixed buy in the sheet", () => {
     offers: [],
     regular: [reg("Puderzucker Gross", "p1", 1.49, "500 g"), reg("Puderzucker Klein", "p2", 0.99, "250 g")],
   };
-  it("shows the packs and a choice per pack in the sheet, not in the row", async () => {
+  it("shows the packs in the sheet, not in the row", async () => {
     mount({
       stores: `# Stores\n${BRANCH}`,
       list: "# Shopping list\n\n- [ ] 750 g Puderzucker\n",
@@ -457,9 +458,7 @@ describe("a mixed buy in the sheet", () => {
     await click(row);
     const parts = [...g.root.querySelectorAll(".rz-preis-blatt .rz-sp-teil")];
     expect(parts.map((x) => x.querySelector(".rz-sp-name")?.textContent)).toEqual(["1 × 500 g", "1 × 250 g"]);
-    expect(
-      [...g.root.querySelectorAll(".rz-preis-blatt .rz-sp-teil .rz-sp-wahlzeile button")].map((b) => b.textContent),
-    ).toEqual(["Not this product", "Always this one", "Not this product", "Always this one"]);
+    expect(g.root.querySelector(".rz-preis-blatt .rz-sp-teil button")).toBeNull();
   });
 });
 
@@ -508,11 +507,8 @@ describe("the store of an item chosen by hand (#659)", () => {
     // Penny and Kaufland price flour: the sheet does not claim that no price is known
     expect(sheet.textContent).toContain("No price in this plan.");
     expect(sheet.textContent).not.toContain("No price is known");
-    const pressed = [...sheet.querySelectorAll("[role=group] button")].filter(
-      (b) => b.getAttribute("aria-pressed") === "true",
-    );
-    expect(pressed.map((b) => b.textContent)).toEqual(["Lidl"]);
-    await click([...sheet.querySelectorAll("button")].find((b) => b.textContent === "As the plan"));
+    expect(checkedRows(sheet)).toEqual(["Lidl"]);
+    await click(radioRow(sheet, "Automatic"));
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "remove", item: "Mehl", store: "Lidl" } });
     expect(q(".rz-fenster")).toBeNull();
   });
@@ -520,9 +516,9 @@ describe("the store of an item chosen by hand (#659)", () => {
   it("is in the sheet of a priced line on the page, with the other stores after the stops", async () => {
     mount({ stores: WITH_LIDL, shopMax: 1 });
     await click(q("[data-sp-row]"));
-    const names = [...q(".rz-fenster [role=group]")!.querySelectorAll("button")].map((b) => b.textContent);
-    expect(names[0]).toBe("Penny");
-    expect(names.slice(-1)).toEqual(["As the plan"]);
+    const names = radioRows(q(".rz-fenster")!).map(rowLabel);
+    expect(names[0]).toBe("Automatic");
+    expect(names[1]).toBe("Penny");
     expect(names).toContain("Lidl");
     expect(names).toContain("Kaufland");
   });

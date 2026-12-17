@@ -316,13 +316,32 @@ describe("the automatic fetch reads Lidl under the same rules as the other chain
       await flush();
       await flush();
       r.setNow(LATER);
+      const before = r.asked.length;
       await r.fetcher.auto();
+      // the week of the held flyer is not over: the automatic fetch does not even read the small documents, so no daily line either
+      expect(r.asked).toHaveLength(before);
       expect(r.downloads).toHaveLength(1);
-      expect(line(r)).toMatch(/last download of the flyer was not finished/);
-      expect(line(r, "de")).toContain("nicht fertig");
-      await r.fetcher.run();
+      await r.fetcher.run({ force: true });
       expect(r.downloads).toHaveLength(2);
+      expect(r.held()).toEqual([]);
       expect(r.texts.get(NOTE)).toContain("flyer:");
+    });
+    it("a held flyer is let go with the next week: the automatic fetch asks again, the file has another address", async () => {
+      const first = setup({ hang: true });
+      void first.fetcher.run();
+      await vi.waitFor(() => expect(first.downloads).toHaveLength(1));
+      const r = setup({ host: { ...first.device(), ...auto } });
+      // 12.12.: the flyer of 30.11.-05.12. is over (the overview of the fixture lists no new flyer, so only the held week matters here)
+      r.setNow(new Date(2026, 11, 8, 9, 30));
+      const before = r.asked.length;
+      await r.fetcher.auto();
+      expect(r.asked.length).toBeGreaterThan(before);
+      first.fetcher.cancel();
+    });
+    it("is dropped once the reader has the text (a crash while reading would still hold it)", async () => {
+      const r = setup({ host: auto });
+      await r.fetcher.run();
+      expect(r.held()).toEqual([]);
     });
     it("after a quit during the download (the record 'running' stays) the automatic fetch downloads nothing, a tap does, with the budget as before", async () => {
       const first = setup({ hang: true });
@@ -330,9 +349,10 @@ describe("the automatic fetch reads Lidl under the same rules as the other chain
       await vi.waitFor(() => expect(first.downloads).toHaveLength(1));
       // Obsidian was closed: a new start on the same device values, the note was never written
       const r = setup({ host: { ...first.device(), ...auto } });
+      const before = r.asked.length;
       await r.fetcher.auto();
       expect(r.downloads).toEqual([]);
-      expect(line(r)).toMatch(/not finished/);
+      expect(r.asked).toHaveLength(before);
       await r.fetcher.run();
       expect(r.downloads).toHaveLength(1);
       first.fetcher.cancel();
@@ -346,9 +366,12 @@ describe("the automatic fetch reads Lidl under the same rules as the other chain
       await vi.waitFor(() => expect(cancelled.downloads).toHaveLength(1));
       cancelled.fetcher.cancel();
       await run;
-      expect(cancelled.held()).toEqual([expect.stringContaining("Aktionsprospekt")]);
+      const held = cancelled.held() as { file: string; until: string }[];
+      expect(held).toHaveLength(1);
+      expect(held[0].file).toContain("Aktionsprospekt");
+      expect(held[0].until).toBe("2026-12-05");
     });
-    it("a body that arrives in time ends the hold", async () => {
+    it("a body that arrives in time and is read ends the hold", async () => {
       const r = setup({ host: auto });
       await r.fetcher.run();
       expect(r.held()).toEqual([]);
