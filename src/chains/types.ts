@@ -175,7 +175,7 @@ export interface ChainOutcome {
    * Offers, for the summary line: why a big document was not read (Lidl): `readBefore` (read and not accepted earlier this week), `second` (the run reads
    * one file and another store's file came first), `busy` (the earlier download still runs), `noFlyer` (no flyer is listed for today), and the budget of
    * the day (src/largeBudget.ts): `spentBody` (a body arrived today), `spentRefused` (the host refused), `spentTooLarge` (over the size cap), `spentTwice`
-   * (two transfers ended without a body).
+   * (two transfers ended without a body), and `spentHeld` (the last transfer of this file was left unfinished: the automatic fetch does not try it again, a tap does).
    */
   docState?: DocState;
   /**
@@ -200,7 +200,15 @@ export interface ChainOutcome {
 
 /** Why a big document was not read, for the line of the summary. */
 export type DocState =
-  "readBefore" | "second" | "busy" | "noFlyer" | "spentBody" | "spentRefused" | "spentTooLarge" | "spentTwice";
+  | "readBefore"
+  | "second"
+  | "busy"
+  | "noFlyer"
+  | "spentBody"
+  | "spentRefused"
+  | "spentTooLarge"
+  | "spentTwice"
+  | "spentHeld";
 
 /** What `get` hands back: the answer of an accepted request. */
 export interface FetchResponse {
@@ -277,8 +285,6 @@ export interface KnownDocument {
 export interface OfferExtras {
   /** `flyer` of the note that this run starts from: when the chain's current document has this id, nothing is downloaded. */
   known?: KnownDocument;
-  /** "Fetch again": a document that was read before and not accepted is read anew; one whose offers the note holds is not (a week's flyer is downloaded once). */
-  again?: boolean;
   binary?: GetBinary;
   pdf?: PdfReader;
   /** Reports where a long read is: the download of the file (with the size the flyer states, in MB), the reading of it. */
@@ -356,8 +362,8 @@ export interface ChainSource {
    * the items without any known price for this chain first, then those with the oldest price, so a run that stops early (a refusal, a cancel, the limit) has asked the neediest ones.
    */
   perItem?: true;
-  /** The chain's offers come as one big file (about `mb` MB, Lidl's PDF), read in the normal fetch under the budget of the day (`fetchOffers` gets `OfferExtras.binary`). */
-  large?: { mb: number };
+  /** The chain's offers come as one big file (Lidl's PDF, about 70 to 85 MB), read in the normal fetch under the budget of the day (`fetchOffers` gets `OfferExtras.binary`). */
+  large?: true;
   /** Markets for a postcode or town; only called on the user's "Find stores". Throws `FetchFailure`, or `PageChanged` when the list has not the expected shape (an empty result is only for a query that fits no market). */
   findMarkets?(query: { zip?: string; town?: string }, get: Get): Promise<MarketSearch>;
   /** One market of the chain's whole list by its id, wherever it is (no postcode filter, no cut to a few); undefined when the list lacks it. Same failures as `findMarkets`. */

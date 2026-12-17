@@ -24,6 +24,8 @@ function api(
     auto?: boolean;
     /** A store of Lidl is in use: the first-run notice names its hosts and the size of its flyer (#676). */
     lidl?: boolean;
+    /** The notice this device confirmed had the paragraph about Lidl (default yes). */
+    lidlConfirmed?: boolean;
     mobile?: boolean;
     /** The notice also names Aldi Nord as a chain asked only for reference prices (#337). */
     reference?: boolean;
@@ -52,7 +54,7 @@ function api(
     subscribe: () => () => undefined,
     run,
     cancel,
-    confirmed: () => confirmed,
+    confirmed: (large?: boolean) => confirmed && (!large || over.lidlConfirmed !== false),
     confirm,
     confirmReference,
     referenceDeclined: () => over.referenceDeclined === true,
@@ -170,7 +172,7 @@ describe("the Fetch prices bar", () => {
     expect(text).toContain("at most once a day, and only when something is due");
     expect(text).toContain("about 4 MB per chain and day");
     click(button("Got it, fetch prices"));
-    expect(a.confirm).toHaveBeenCalledWith(true, undefined);
+    expect(a.confirm).toHaveBeenCalledWith(true, undefined, false);
   });
   it("the box for reference prices is its own and starts unticked; ticking it is handed to confirm", () => {
     const a = api({ confirmed: false, reference: true });
@@ -179,13 +181,13 @@ describe("the Fetch prices bar", () => {
     const box = g.root.querySelector<HTMLInputElement>("[data-reference-box] input");
     expect(box?.checked).toBe(false);
     click(button("Got it, fetch prices"));
-    expect(a.confirm).toHaveBeenCalledWith(true, false);
+    expect(a.confirm).toHaveBeenCalledWith(true, false, false);
     const b = api({ confirmed: false, reference: true });
     mount(b);
     click(button("Fetch prices"));
     click(g.root.querySelector("[data-reference-box] input"));
     click(button("Got it, fetch prices"));
-    expect(b.confirm).toHaveBeenCalledWith(true, true);
+    expect(b.confirm).toHaveBeenCalledWith(true, true, false);
   });
   it("with the setting on (the default) the first-fetch notice offers the reference box, unticked, whatever the chains of the Stores note", () => {
     const a = api({ confirmed: false, reference: true });
@@ -258,7 +260,7 @@ describe("the Fetch prices bar", () => {
       click(button("Fetch prices"));
       expect(g.root.querySelector<HTMLInputElement>('.rz-holen-auto input[type="checkbox"]')?.checked).toBe(stored);
       click(button("Got it, fetch prices"));
-      expect(a.confirm).toHaveBeenCalledWith(stored, undefined);
+      expect(a.confirm).toHaveBeenCalledWith(stored, undefined, false);
       void act(() => {
         render(null, g.root);
       });
@@ -324,7 +326,7 @@ describe("the Fetch prices bar", () => {
     click(button("Fetch prices"));
     click(g.root.querySelector(".rz-holen-auto input"));
     click(button("Got it, fetch prices"));
-    expect(a.confirm).toHaveBeenCalledWith(false, undefined);
+    expect(a.confirm).toHaveBeenCalledWith(false, undefined, false);
     expect(a.api.autoOn()).toBe(false);
   });
   it("after the notice the switch of this device is in the bar and turns it off", () => {
@@ -460,16 +462,31 @@ regular: 0
       expect(g.root.textContent).toContain("Lidl flyer (75 MB) …");
       expect(g.root.textContent).toMatch(/1[2-3] s/);
     });
-    it("the first-run notice names Lidl's hosts and the size, and its yes confirms", () => {
+    it("the first-run notice names Lidl's hosts, size and the Cancel sentence; its yes saves that the paragraph was shown", () => {
       const a = api({ confirmed: false, lidl: true });
       mount(a, LIDL);
       click(button("Fetch prices"));
       const text = g.root.textContent ?? "";
       expect(text).toContain("assets.leaflets.schwarz");
-      expect(g.root.querySelector("[data-lidl-size]")?.textContent).toContain("about 70 to 85 MB a week");
-      expect(g.root.querySelector("[data-lidl-size]")?.textContent).not.toContain("memory");
+      const para = g.root.querySelector("[data-lidl-size]")?.textContent ?? "";
+      expect(para).toContain("about 70 to 85 MB a week");
+      expect(para).toContain("Cancel only stops the waiting");
+      expect(para).toContain("also downloaded by the automatic fetch");
+      expect(para).not.toContain("memory");
       click(button("Got it, fetch prices"));
-      expect(a.confirm).toHaveBeenCalled();
+      expect(a.confirm).toHaveBeenCalledWith(true, undefined, true);
+    });
+    it("a device that confirmed a notice without that paragraph is asked again once Lidl is in use; with it, a tap runs", () => {
+      const a = api({ confirmed: true, lidl: true, lidlConfirmed: false });
+      mount(a, LIDL);
+      click(button("Fetch prices"));
+      expect(a.run).not.toHaveBeenCalled();
+      expect(g.root.querySelector("[data-lidl-size]")).toBeTruthy();
+      const b = api({ confirmed: true, lidl: true, lidlConfirmed: true });
+      void act(() => render(null, g.root));
+      mount(b, LIDL);
+      click(button("Fetch prices"));
+      expect(b.run).toHaveBeenCalledWith({ force: false });
     });
     it("the first-run notice of a plan without Lidl has no sentence about it", () => {
       const a = api({ confirmed: false });
@@ -477,10 +494,13 @@ regular: 0
       click(button("Fetch prices"));
       expect(g.root.querySelector("[data-lidl-size]")).toBeNull();
     });
-    it("on a phone the notice adds the word about memory", () => {
+    it("on a phone or tablet the notice says Lidl comes only with a tap, in Wi-Fi, and names the memory", () => {
       mount(api({ confirmed: false, lidl: true, mobile: true }), LIDL);
       click(button("Fetch prices"));
-      expect(g.root.querySelector("[data-lidl-size]")?.textContent).toContain("Needs a lot of memory");
+      const para = g.root.querySelector("[data-lidl-size]")?.textContent ?? "";
+      expect(para).toContain("never fetched automatically, only when you tap");
+      expect(para).toContain("Needs a lot of memory");
+      expect(para).not.toContain("also downloaded by the automatic fetch");
     });
   });
 });

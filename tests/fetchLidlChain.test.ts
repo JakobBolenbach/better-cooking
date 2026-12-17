@@ -99,20 +99,19 @@ describe("one Lidl chain with two stores: one region, one flyer (#326)", () => {
 });
 
 describe("a flyer that was read and not accepted (#326, #676)", () => {
-  it("a normal run does not download it again and says how to read it anew; a forced one does", async () => {
+  it("neither a normal run nor 'Fetch again' downloads it again; the line names the size and says what would", async () => {
     const r = setup({
       stores: TWO,
       notes: { "Prices/Lidl.md": READ_BEFORE },
       flyerSize: sizes,
       pages: () => [[header()]],
     });
-    await r.fetcher.run();
-    expect(r.downloads).toEqual([]);
-    expect(summarizeRun(r.fetcher.state().entries ?? [], "en")).toContain("Fetch again");
-    expect(summarizeRun(r.fetcher.state().entries ?? [], "de")).toContain("„Erneut holen“");
-    await r.fetcher.run({ force: true });
-    expect(r.downloads).toHaveLength(1);
-    expect(r.downloads[0]).toContain(FLYER_SLUG);
+    for (const force of [false, true]) {
+      await r.fetcher.run({ force });
+      expect(r.downloads).toEqual([]);
+      expect(summarizeRun(r.fetcher.state().entries ?? [], "en")).toContain("70 to 85 MB");
+      expect(summarizeRun(r.fetcher.state().entries ?? [], "de")).toContain("Update von Better Cooking");
+    }
   });
 });
 
@@ -132,10 +131,7 @@ describe("a refusal or a body over the cap closes the day (#326)", () => {
     const r = setup({
       stores: ONE,
       notes: {
-        "Prices/Lidl.md": note(
-          { market: "DE90002", region: "902", tried: `${NATIONAL_SLUG}@lidl@1`, attempt: yesterday },
-          false,
-        ),
+        "Prices/Lidl.md": note({ market: "DE90002", region: "902", attempt: yesterday }, false),
       },
       flyerSize: sizes,
       download: refuse,

@@ -23,7 +23,7 @@ import {
 } from "./chains/types";
 import type { HostPace } from "./hostPace";
 import { failedOutcome, gaveRows } from "./fetchStatus";
-import { budgeted, type Ledger } from "./largeBudget";
+import { budgeted, type Hold, type Ledger } from "./largeBudget";
 import type { StorePlan } from "./fetchPlan";
 import type { ChainRun } from "./fetchMerge";
 import {
@@ -44,11 +44,12 @@ export interface RunOptions {
   regularBudget?: number;
   /** The `flyer` the note holds (a chain that reads one big document, Lidl: an unchanged one is not downloaded again), and the PDF text reader. */
   known?: KnownDocument;
-  /** "Fetch again" (see `OfferExtras.again`). */
-  again?: boolean;
   pdf?: PdfReader;
   /** The budget of the day for the big download (src/largeBudget.ts); without it the file is not limited here. */
   ledger?: Ledger;
+  /** The files the automatic fetch must not download again (src/largeBudget.ts `holdOver`), and whether this run is an automatic one. */
+  hold?: Hold;
+  auto?: boolean;
   /** Called when a part starts, and, for a big document, when its download starts (with the size the document states, in MB), runs long (`late`) and its reading starts. */
   onStep?: (step: "offers" | "regular" | "flyer" | "late" | "reading", later?: boolean, mb?: number) => void;
 }
@@ -83,7 +84,7 @@ function watchedBinary(get: GetBinary, mark: { cut: boolean }): GetBinary {
 function binaryOf(get: PriceGet, options: RunOptions): GetBinary {
   const slow = (): void => options.onStep?.("late");
   if (!options.ledger) return get.binary(undefined, { onSlow: slow });
-  return budgeted((hooks) => get.binary(undefined, hooks), options.ledger, slow);
+  return budgeted((hooks) => get.binary(undefined, hooks), options.ledger, slow, options.hold, options.auto === true);
 }
 
 /** What a chain with one big document gets beyond `get`: the binary fetch, the PDF reader, the flyer the note knows, and where the read is. */
@@ -91,7 +92,6 @@ function extrasOf(chain: ChainSource, get: PriceGet, mark: { cut: boolean }, opt
   if (!chain.large) return {};
   return {
     ...(options.known ? { known: options.known } : {}),
-    ...(options.again ? { again: true } : {}),
     binary: watchedBinary(binaryOf(get, options), mark),
     ...(options.pdf ? { pdf: options.pdf } : {}),
     stage: (stage, mb) =>

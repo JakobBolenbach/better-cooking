@@ -39,7 +39,7 @@ const LIDL =
   "# Stores\n\n## Lidl\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
 
 describe("the bar over the real fetcher", () => {
-  it("the normal button reads the flyer without a question; a flyer that was discarded is skipped by it and says so, and 'Fetch again' loads it anew", async () => {
+  it("the normal button reads the flyer without a question; a flyer that was discarded is skipped by it, also by 'Fetch again', and the line says so", async () => {
     expect(STORES).toContain("Lidl");
     const r = setup({ stores: LIDL, pages: () => [[header()]] });
     const id = parseStoresNote(LIDL).stores[0].id;
@@ -74,8 +74,9 @@ describe("the bar over the real fetcher", () => {
     draw();
     await tap("Fetch prices");
     expect(r.downloads).toHaveLength(1);
-    expect(g.root.textContent).toContain("Fetch again");
+    expect(g.root.textContent).toContain("update of Better Cooking");
+    // 'Fetch again' does not load it either: only another parser version would
     await tap("Fetch again");
-    expect(r.downloads).toHaveLength(2);
+    expect(r.downloads).toHaveLength(1);
   });
 });

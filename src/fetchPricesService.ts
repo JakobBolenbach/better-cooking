@@ -61,6 +61,7 @@ export class PriceFetcher implements PricesApi {
       host.autoSwitch,
       host.referenceConfirmation,
       host.hostsConfirmation,
+      host.largeConfirmation,
     );
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
@@ -112,8 +113,9 @@ export class PriceFetcher implements PricesApi {
     this.tell.tell(true);
   }
 
-  confirmed = (): boolean => this.device.confirmed();
-  confirm = (auto = false, reference?: boolean): void => this.device.confirm(auto, reference);
+  /** The notice was confirmed in its current version; with `large` (a Lidl store is in use) also with the paragraph about the Lidl flyer, else it is shown again (#676). */
+  confirmed = (large = false): boolean => this.device.confirmed() && (!large || this.device.largeConfirmed());
+  confirm = (auto = false, reference?: boolean, large = false): void => this.device.confirm(auto, reference, large);
   /** The setting "Fetch reference prices" is on and this device has not answered the box yet (neither ticked nor declined): the notice asks once (ADR 0012 D9). */
   referenceAsk = (storesText: string, catalogs?: Record<string, string | undefined>): boolean =>
     this.host.reference?.() === true &&
@@ -279,6 +281,7 @@ export class PriceFetcher implements PricesApi {
       const loaded = await loadRun(this.host, request, day, {
         referenceAllowed: this.referenceAllowed(),
         abandoned: () => this.abandonAuto,
+        largeConfirmed: this.device.largeConfirmed(),
       });
       if (!loaded) return;
       const { items, referenceWanted, choices, targets, texts, migrate } = loaded;

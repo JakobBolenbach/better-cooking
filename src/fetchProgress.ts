@@ -73,10 +73,10 @@ export interface PricesApi {
     catalogs?: Record<string, string | undefined>,
   ): Record<string, string>;
   cancel(): void;
-  /** The first-run notice of this device was confirmed. */
-  confirmed(): boolean;
+  /** The first-run notice of this device was confirmed; with `large` (a chain with one big download is in use) also with the paragraph that names it. */
+  confirmed(large?: boolean): boolean;
   /** Confirms the notice on this device; `auto` is the box "fetch automatically when I open the plan" (the switch of this device). */
-  confirm(auto?: boolean, reference?: boolean): void;
+  confirm(auto?: boolean, reference?: boolean, large?: boolean): void;
   /** The setting is on, the run would ask for reference prices and this device said no to the box: no notice comes again, the bar offers a way back (ADR 0012 D9). Unset: never. */
   referenceDeclined?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
   /** The setting for reference prices is on, the run would ask for them (Aldi Nord is no chain in use) and this device has not ticked its separate box: the notice asks again, only for that (ADR 0012 D9). Unset: never. */

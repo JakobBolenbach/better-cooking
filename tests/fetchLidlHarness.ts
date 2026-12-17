@@ -118,6 +118,8 @@ export function setup(
   let now = TODAY;
   // The budget of the day, kept the way the device keeps it (a value that survives the run).
   let tries: unknown;
+  // The files whose last transfer was left unfinished, kept the way the device keeps them.
+  let held: unknown;
   const fetcher = new PriceFetcher({
     shoppingText: async () => opts.shopping ?? "# List\n",
     enabled: () => true,
@@ -126,6 +128,7 @@ export function setup(
     confirmation: { load: () => true, save: () => undefined },
     now: () => now,
     largeTries: { load: () => tries, save: (v) => void (tries = v) },
+    largeHold: { load: () => held, save: (v) => void (held = v) },
     transport,
     binaryTransport,
     pdf,
@@ -145,6 +148,12 @@ export function setup(
     /** Moves the clock of the service (a later day, to read a flyer anew). */
     setNow: (d: Date) => void (now = d),
     tries: () => tries,
+    /** The two device values of the budget, to hand to a second `setup` (a restart of Obsidian on the same device). */
+    device: () => ({
+      largeTries: { load: () => tries, save: (v: unknown) => void (tries = v) },
+      largeHold: { load: () => held, save: (v: unknown) => void (held = v) },
+    }),
+    held: () => held,
     /** A transfer ended without a body today: the next download is the second of the day (the one repeat). */
     repeat: (): boolean => {
       const day = todayIso(now);

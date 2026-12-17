@@ -27,7 +27,8 @@ export const fetchDe = {
   fetchNothingToAsk: "{name}: nichts zu fragen, jeder Artikel hat einen Preis",
   fetchButton: "Preise holen",
   fetchAgain: "Erneut holen",
-  fetchAgainHint: "Holt alles noch einmal, auch was frisch ist.",
+  fetchAgainHint:
+    "Holt alles noch einmal, auch was frisch ist. Ein schon gelesener Lidl-Prospekt (etwa 70 bis 85 MB) wird nicht noch einmal geladen.",
   fetchMore: "Weitere Aktionen zum Preise holen",
   fetchCancel: "Abbrechen",
   fetchStarting: "Ein Abruf startet gerade … einen Moment.",
@@ -48,11 +49,10 @@ export const fetchDe = {
   fetchLeftS: "noch etwa {n} s",
   fetchLeftMin: "noch etwa {n} min",
   fetchChainsDone: "{done} von {all} Ketten fertig",
-  fetchLargeMemory: "Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
   fetchLargeReadBefore:
-    "{name}: Der Prospekt dieser Woche wurde schon gelesen und lieferte keine brauchbaren Angebote, deshalb wird er nicht bei jedem Abruf neu geladen. „Erneut holen“ holt ihn noch einmal.",
+    "{name}: Der Prospekt dieser Woche wurde schon gelesen und lieferte keine brauchbaren Angebote, deshalb wird er (etwa 70 bis 85 MB) nicht bei jedem Abruf neu geladen. Erst ein Update von Better Cooking, das das Lesen ändert, versucht ihn wieder.",
   fetchLargeUnusable:
-    "{name}: Der Prospekt wurde gelesen, aber es ließen sich nicht genug Angebote übernehmen (ein Prospekt anderer Art, oder das Layout hat sich geändert); es wurde nichts geändert. „Erneut holen“ holt ihn noch einmal.",
+    "{name}: Der Prospekt wurde gelesen, aber es ließen sich nicht genug Angebote übernehmen (ein Prospekt anderer Art, oder das Layout hat sich geändert); es wurde nichts geändert. Erst ein Update von Better Cooking, das das Lesen ändert, versucht ihn wieder.",
   fetchLargeSecond:
     "{name}: Der Prospekt einer anderen Region wurde in diesem Lauf gelesen; der Prospekt für diesen Laden folgt beim nächsten Abruf.",
   fetchLargeBusy:
@@ -67,6 +67,8 @@ export const fetchDe = {
     "{name}: Die Prospektdatei liegt über dem Größenlimit. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Versuch möglich.",
   fetchLargeSpentTwice:
     "{name}: Die Verbindung brach beim Laden des Prospekts zweimal ab. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Versuch möglich.",
+  fetchLargeSpentHeld:
+    "{name}: Der letzte Download des Prospekts wurde nicht fertig (abgebrochen, zu lang oder Obsidian beendet). Automatisch wird er erst mit dem nächsten Prospekt wieder geholt; ein Tipp auf „Preise holen“ lädt ihn.",
   fetchSummaryTitle: "Zuletzt geholt",
   fetchNone: "Noch keine Preise geholt. Ein Tipp holt Angebote und Normalpreise für deine Läden.",
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",
@@ -102,20 +104,24 @@ export const fetchDe = {
   fetchReferenceAllow: "Richtpreise erlauben",
   fetchReferenceCancel: "Abbrechen",
   fetchConfirmSize:
-    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Kette und Woche (Lidl: etwa 70 bis 85 MB, siehe oben), Normalpreise etwa 0,2–2 MB je Kette, bei vielen Artikeln auf der Liste etwa 12 MB je Kette; bei mehreren Ketten zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Pennys Angebote fällig sind und die Region seines Marktes für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Aldi Süd: seine Sitemap (etwa 0,84 MB, einmal am Tag und Start von Obsidian) und jede Produktseite (etwa 0,85 MB, meist eine je Artikel der Liste, höchstens zwei je Kandidatenliste, also bis zu vier bis sechs für einen Artikel, zu dem nichts passt) zählen mit, ein Lauf für viele Artikel erreicht das Budget von 12 MB (automatisch 4 MB am Tag: die Sitemap und etwa 3 Seiten) nach etwa 13 Seiten und macht beim nächsten Versuch weiter. Im Mobilnetz zählt das mit.",
+    "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Kette und Woche, Normalpreise etwa 0,2–2 MB je Kette, bei vielen Artikeln auf der Liste etwa 12 MB je Kette; bei mehreren Ketten zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Pennys Angebote fällig sind und die Region seines Marktes für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Aldi Süd: seine Sitemap (etwa 0,84 MB, einmal am Tag und Start von Obsidian) und jede Produktseite (etwa 0,85 MB, meist eine je Artikel der Liste, höchstens zwei je Kandidatenliste, also bis zu vier bis sechs für einen Artikel, zu dem nichts passt) zählen mit, ein Lauf für viele Artikel erreicht das Budget von 12 MB (automatisch 4 MB am Tag: die Sitemap und etwa 3 Seiten) nach etwa 13 Seiten und macht beim nächsten Versuch weiter. Im Mobilnetz zählt das mit.",
   fetchConfirmLidl:
-    "Lidl: Die Angebote stehen im Wochenprospekt (PDF, etwa 70 bis 85 MB je Woche, je nach Region). Er wird nur geladen, wenn ein neuer Prospekt da ist; Better Cooking liest die Angebote und wirft die Datei sofort weg, sie wird nirgends gespeichert. Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich. Im Mobilnetz zählt das mit.",
+    "Lidl: Die Angebote stehen im Wochenprospekt (PDF, etwa 70 bis 85 MB je Woche, je nach Region). Er wird nur geladen, wenn ein neuer Prospekt da ist; Better Cooking liest die Angebote und wirft die Datei sofort weg, sie wird nirgends gespeichert. Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich. „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen. Im Mobilnetz zählt das mit.",
+  fetchConfirmLidlDesktop:
+    "Am Computer wird er auch beim automatischen Abruf geladen, wenn du das Häkchen unten setzt; im WLAN ist das am besten.",
+  fetchConfirmLidlMobile:
+    "Auf dem Handy oder Tablet kommt Lidl nie automatisch, nur wenn du auf „Preise holen“ oder „Erneut holen“ tippst; im WLAN ist das am besten. Braucht viel Arbeitsspeicher (etwa 0,5 GB), am Computer zuverlässiger.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
   fetchAutoWhat:
     "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: eine Kette wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird eine Kette 7 Tage lang nicht automatisch gefragt.",
   fetchAutoSize:
-    "Datenmenge: Angebote etwa 1–4 MB je Kette und Woche (Lidl: der Wochenprospekt, etwa 70 bis 85 MB, nur wenn ein neuer da ist); Normalpreise im Normalfall etwa 0,2–2 MB je Kette und Tag (Aldi Süd: 3–4 MB, seine Seiten sind groß), höchstens etwa 4 MB je Kette und Tag; im ungünstigsten Fall etwa 120 MB im Monat für eine Kette wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region des Marktes der Kette für diese Woche nicht feststeht (höchstens einmal am Tag). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
+    "Datenmenge: Angebote etwa 1–4 MB je Kette und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Kette und Tag (Aldi Süd: 3–4 MB, seine Seiten sind groß), höchstens etwa 4 MB je Kette und Tag; im ungünstigsten Fall etwa 120 MB im Monat für eine Kette wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region des Marktes der Kette für diese Woche nicht feststeht (höchstens einmal am Tag). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
   fetchAutoSwitch: "Preise automatisch holen, wenn ich den Einkaufsplan öffne (dieses Gerät)",
   fetchAutoSwitchHint: "Höchstens einmal am Tag je Kette, nur wenn etwas fällig ist.",
   setFetchAuto: "Preise holen, wenn ich den Einkaufsplan öffne",
   briefFetchAuto: "Preise von selbst holen, wenn du den Plan öffnest und sie älter als ein Tag sind. Nur dieses Gerät.",
   setFetchAutoDesc:
-    "Sobald bei einer Kette etwas fällig ist (bei Lidl ein neuer Wochenprospekt, etwa 70 bis 85 MB), höchstens ein Versuch am Tag je Kette, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Solange du nicht gewählt hast, fragt der Hinweis mit angehaktem Kästchen; ein von dir gewähltes „Aus“ bleibt aus. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
+    "Sobald bei einer Kette etwas fällig ist (bei Lidl ein neuer Wochenprospekt, etwa 70 bis 85 MB; am Handy und Tablet nur per Tipp), höchstens ein Versuch am Tag je Kette, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Solange du nicht gewählt hast, fragt der Hinweis mit angehaktem Kästchen; ein von dir gewähltes „Aus“ bleibt aus. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
   fetchAutoOn: "An",
   fetchAutoOff: "Aus",
   fetchConfirmYes: "Verstanden, Preise holen",

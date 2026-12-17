@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { FetchFailure } from "../src/chains/types";
 import {
-  closedToday,
   afterLate,
   afterTransfer,
+  budgeted,
   endedBy,
+  holdOver,
   ledgerOver,
   readLargeTries,
   verdict,
@@ -90,16 +91,73 @@ describe("ledgerOver", () => {
   });
 });
 
-describe("closedToday", () => {
-  it("is true for a body, a refusal and a body over the cap, not for a transfer without an answer or another day", () => {
-    for (const ended of ["body", "refused", "tooLarge"] as const)
-      expect(closedToday(afterTransfer({}, "f", D, ended), D)).toBe(true);
-    expect(closedToday(afterTransfer({}, "f", D, "none"), D)).toBe(false);
-    expect(closedToday(afterTransfer({}, "f", "2026-01-01", "refused"), D)).toBe(false);
+describe("the marker before the transfer and the hold of the automatic fetch (#676)", () => {
+  const body = { status: 200, headers: {}, data: new ArrayBuffer(8), bytes: 8 };
+  const rig = (make: () => Promise<typeof body>) => {
+    let tries: unknown;
+    let held: unknown;
+    const ledger = ledgerOver({ load: () => tries, save: (x) => void (tries = x) }, D);
+    const hold = holdOver({ load: () => held, save: (x) => void (held = x) });
+    const get = (auto: boolean) => budgeted(() => make, ledger, undefined, hold, auto);
+    return { ledger, hold, get };
+  };
+  it("writes 'a transfer without a body' before the request: a transfer that never ends counts as one, and a second try is the last", async () => {
+    const r = rig(() => new Promise(() => undefined));
+    void r.get(false)(F);
+    await Promise.resolve();
+    expect(r.ledger.read()[F]).toEqual({ day: D, transfers: 1, ended: "none" });
+    expect(r.hold.has(F)).toBe(true);
+    expect(verdict(r.ledger.read(), F, D)).toEqual({ ok: true });
+    void r.get(false)(F);
+    await Promise.resolve();
+    expect(verdict(r.ledger.read(), F, D)).toEqual({ ok: false, why: "twice" });
   });
-
-  it("is true after two transfers without a body (the day is spent, as verdict says), false after one", () => {
-    const once = afterTransfer({}, "f", D, "none");
-    expect(closedToday(afterTransfer(once, "f", D, "none"), D)).toBe(true);
+  it("a body that arrives in time settles the record as a body and ends the hold", async () => {
+    const r = rig(() => Promise.resolve(body));
+    await r.get(true)(F);
+    expect(r.ledger.read()[F]).toEqual({ day: D, transfers: 1, ended: "body" });
+    expect(r.hold.has(F)).toBe(false);
+  });
+  it("a start that made no request leaves the record and the hold as they were", async () => {
+    const r = rig(() => Promise.reject(new FetchFailure("busy", "x")));
+    await expect(r.get(false)(F)).rejects.toThrow();
+    expect(r.ledger.read()).toEqual({});
+    expect(r.hold.has(F)).toBe(false);
+    r.hold.add(F);
+    await expect(r.get(false)(F)).rejects.toThrow();
+    expect(r.hold.has(F)).toBe(true);
+  });
+  it("a lost connection is an answer (no hold); a timeout, a cancel and a late body leave the file held", async () => {
+    for (const [kind, held] of [
+      ["offline", false],
+      ["server", false],
+      ["blocked", false],
+      ["timeout", true],
+      ["cancelled", true],
+    ] as const) {
+      const r = rig(() => Promise.reject(new FetchFailure(kind, "x")));
+      await expect(r.get(false)(F)).rejects.toThrow();
+      expect(r.hold.has(F), kind).toBe(held);
+    }
+  });
+  it("the automatic fetch does not download a held file (it asks nothing), a tap does and is limited by the budget", async () => {
+    let calls = 0;
+    const r = rig(() => (calls++, Promise.reject(new FetchFailure("timeout", "x"))));
+    await expect(r.get(false)(F)).rejects.toThrow();
+    await expect(r.get(true)(F)).rejects.toMatchObject({ kind: "spent", message: "held" });
+    expect(calls).toBe(1);
+    await expect(r.get(false)(F)).rejects.toThrow();
+    expect(calls).toBe(2);
+    await expect(r.get(false)(F)).rejects.toMatchObject({ message: "twice" });
+  });
+  it("the hold keeps at most 20 files and reads nothing odd", () => {
+    let v: unknown = "x";
+    const h = holdOver({ load: () => v, save: (x) => void (v = x) });
+    expect(h.has("a")).toBe(false);
+    for (let i = 0; i < 25; i++) h.add(`f${i}`);
+    expect((v as string[]).length).toBe(20);
+    expect(h.has("f24")).toBe(true);
+    expect(h.has("f0")).toBe(false);
+    expect(holdOver(undefined).has("a")).toBe(false);
   });
 });

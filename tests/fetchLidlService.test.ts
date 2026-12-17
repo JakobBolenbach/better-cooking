@@ -100,30 +100,37 @@ describe("Lidl's flyer in a run", () => {
     expect(r.reads).toHaveLength(1);
   });
 
-  it("does not load a flyer again that was read and not accepted: the second tap downloads nothing, a forced one does", async () => {
+  it("does not load a flyer again that was read and not accepted: neither the second tap nor 'Fetch again', on that day or later", async () => {
     const r = setup({ pages: () => [[header()]] });
     await r.fetcher.run();
     expect(r.downloads).toHaveLength(1);
     expect(r.texts.get("Prices/Lidl.md")).toContain(`tried: ${FLYER_SLUG}@lidl@1`);
-    // first read, not accepted: the line says what happened and how to read it anew, not "page changed"
+    // first read, not accepted: the line says what happened, not "page changed"
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(
-      /Lidl: the flyer was read, but not enough offers.*Fetch again/,
+      /Lidl: the flyer was read, but not enough offers.*update of Better Cooking/,
     );
-    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Erneut holen");
-    const before = r.asked.length;
-    await r.fetcher.run();
-    expect(r.downloads).toHaveLength(1);
-    // the first tap's note says it was read: the second tap reads the overview and downloads nothing; a forced one meets the day's budget
-    await r.fetcher.run({ force: true });
-    expect(r.downloads).toHaveLength(1);
-    expect(r.asked.length).toBeGreaterThan(before);
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(
-      /flyer file arrived today already.*not downloaded again today/,
-    );
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toMatch(/needs an update|not everything was read/);
+    expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain("Update von Better Cooking");
+    for (const force of [false, true]) {
+      await r.fetcher.run({ force });
+      expect(r.downloads).toHaveLength(1);
+      expect(summarizeRun(r.fetcher.state().entries!, "en")).toMatch(/this week's flyer was read before.*70 to 85 MB/);
+      expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toMatch(/needs an update|not everything was read/);
+    }
     r.setNow(new Date(2026, 11, 3, 9, 30));
     await r.fetcher.run({ force: true });
-    expect(r.downloads).toHaveLength(2);
+    expect(r.downloads).toHaveLength(1);
+  });
+
+  it("a note that says the flyer was read before: 'Fetch again' on the same day downloads nothing, another parser version does", async () => {
+    const first = setup({ pages: () => [[header()]] });
+    await first.fetcher.run();
+    const note = first.texts.get("Prices/Lidl.md")!;
+    const same = setup({ notes: { "Prices/Lidl.md": note } });
+    await same.fetcher.run({ force: true });
+    expect(same.downloads).toEqual([]);
+    const other = setup({ notes: { "Prices/Lidl.md": note.replace("@lidl@1", "@lidl@0") } });
+    await other.fetcher.run({ force: true });
+    expect(other.downloads).toHaveLength(1);
   });
 
   it("two stops of two regions are one chain: the first stop's flyer is downloaded once into the one note, the other region is not read (#326)", async () => {

@@ -26,8 +26,6 @@ import {
 
 const PARSER = "lidl@1";
 export const HOSTS = [TOWN_HOST, "endpoints.leaflets.schwarz", "assets.leaflets.schwarz"];
-/** The approximate size of the flyer ("about 70 MB"); the flyers of December 2026 were 67 to 83 MB. */
-export const APPROX_MB = 70;
 
 const NO_MARKET: ChainOutcome = {
   status: "error",
@@ -49,7 +47,7 @@ function checkBeforeDownload(
 ): ChainOutcome | null {
   const known = extras.known;
   // Unchanged: the note holds this flyer's offers, read by this parser. A flyer read before and not accepted (too few rows, no offer, no text) is not
-  // downloaded again by every tap either (only a forced fetch, `again`, reads it anew); one whose offers are gone from the note is.
+  // downloaded again by every tap either (a forced fetch does not either: only another parser version, which changes `tried`, reads it anew); one whose offers are gone from the note is.
   if (known?.flyer === entry.slug && known.tried === tried && (known.offers ?? 0) > 0)
     return {
       status: "ok",
@@ -60,14 +58,14 @@ function checkBeforeDownload(
       same: true,
       note: "Lidl: this week's flyer was read already.",
     };
-  if (!extras.again && known?.tried === tried && known.flyer !== entry.slug)
+  if (known?.tried === tried && known.flyer !== entry.slug)
     return {
       status: "partial",
       products: [],
       urls,
       week,
       docState: "readBefore",
-      note: "Lidl: this flyer was read before and gave no usable offers; it is not downloaded again. Use fetch again to read it anew.",
+      note: "Lidl: this flyer was read before and gave no usable offers; it is not downloaded again. A new version of Better Cooking that reads flyers differently tries it again.",
     };
   return null;
 }
@@ -179,7 +177,7 @@ export const lidl: ChainSource = {
   hosts: HOSTS,
   needsMarket: true,
   fullRange: true,
-  large: { mb: APPROX_MB },
+  large: true,
   findMarkets: findLidlMarkets,
   fetchOffers: (market, get, today, extras) => fetchLidlOffers(market, get, today, extras),
 };

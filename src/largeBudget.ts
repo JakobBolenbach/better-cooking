@@ -23,7 +23,7 @@ export interface FileDay {
 export type LargeTries = Record<string, FileDay>;
 
 /** Why a file is not downloaded again today: a body arrived, a refusal, over the cap, or two transfers ended without a body. */
-export type Spent = "body" | "refused" | "tooLarge" | "twice";
+export type Spent = "body" | "refused" | "tooLarge" | "twice" | "held";
 
 export type Verdict = { ok: true } | { ok: false; why: Spent };
 
@@ -63,18 +63,15 @@ export function verdict(tries: LargeTries, file: string, today: string): Verdict
   return t.transfers >= 2 ? { ok: false, why: "twice" } : { ok: true };
 }
 
-/**
- * Is a file spent for today (`verdict` says no: a body arrived, the host refused, a body was over the cap, or two transfers ended without a body)? Such
- * a file is not read again today whatever the note says; only a first transfer without any answer leaves the one repeat. One rule, kept in `verdict`.
- */
-export const closedToday = (tries: LargeTries, today: string): boolean =>
-  Object.keys(tries).some((f) => !verdict(tries, f, today).ok);
-
 /** The record after one more transfer that ended like `ended`. */
 export const afterTransfer = (tries: LargeTries, file: string, today: string, ended: Ended): LargeTries => ({
   ...tries,
   [file]: { day: today, transfers: (tries[file]?.day === today ? tries[file].transfers : 0) + 1, ended },
 });
+
+/** The record once the answer of a transfer that `afterTransfer(…, "none")` marked as started is known: same count, the way it ended. */
+export const settled = (tries: LargeTries, file: string, today: string, ended: Ended): LargeTries =>
+  tries[file]?.day === today ? { ...tries, [file]: { ...tries[file], ended } } : tries;
 
 /** The record after the end of a transfer was told late (the run had stopped waiting): a body is a delivered body, anything else changes nothing. */
 export const afterLate = (tries: LargeTries, file: string, today: string, end: "body" | "none"): LargeTries =>
@@ -106,29 +103,93 @@ export interface Ledger {
   today: string;
 }
 
+/** The failures that end a transfer with an answer (or a refusal) of the host: not a cancel, a timeout or a crash, which leave the file unfinished. */
+const ANSWERED = new Set(["offline", "server", "blocked", "tooLarge"]);
+
+/** What the automatic fetch is held back from: files whose last transfer was left unfinished (see `holdOver`). */
+export interface Hold {
+  has(file: string): boolean;
+  add(file: string): void;
+  clear(file: string): void;
+}
+
 /**
- * The big download of a chain under the budget: refuses a file that is spent for today (`spent`, the reason in the message), records how each
- * transfer ended, and a late end (told by `hooks.onLate` after the run gave up waiting). `make` gives the guarded binary fetch with the hooks.
+ * The big download of a chain under the budget: refuses a file that is spent for today (`spent`, the reason in the message), writes the record
+ * "a transfer without a body started" BEFORE the request (a crash or a quit during the download then counts as a transfer without a body), settles it
+ * by how the transfer ended, and tells a late end (`hooks.onLate`, after the run gave up waiting). A file whose transfer was left unfinished (a cancel, a
+ * timeout, a quit; a late body is discarded) is held: an automatic fetch (`auto`) does not download it again, a tap does under the budget. `make` gives
+ * the guarded binary fetch with the hooks.
  */
-export function budgeted(make: (hooks: BinaryHooks) => GetBinary, ledger: Ledger, onSlow?: () => void): GetBinary {
+export function budgeted(
+  make: (hooks: BinaryHooks) => GetBinary,
+  ledger: Ledger,
+  onSlow?: () => void,
+  hold?: Hold,
+  auto = false,
+): GetBinary {
   return async (address): Promise<BinaryResponse> => {
     const v = verdict(ledger.read(), address, ledger.today);
     if (!v.ok) throw new FetchFailure("spent", v.why, address);
+    if (auto && hold?.has(address)) throw new FetchFailure("spent", "held", address);
+    const before = ledger.read();
+    ledger.write(afterTransfer(before, address, ledger.today, "none"));
+    const wasHeld = hold?.has(address) === true;
+    hold?.add(address);
     const hooks: BinaryHooks = {
       ...(onSlow ? { onSlow } : {}),
-      onLate: (end) => ledger.write(afterLate(ledger.read(), address, ledger.today, end)),
+      onLate: (end) => {
+        ledger.write(afterLate(ledger.read(), address, ledger.today, end));
+        if (end === "none") hold?.clear(address);
+      },
     };
     try {
       const res = await make(hooks)(address);
       // An answer with a body is a delivered one; an answer without one (the file is gone: 404) is not repeated today either.
-      const ended: Ended = res.status >= 200 && res.status < 300 && res.bytes > 0 ? "body" : "refused";
-      ledger.write(afterTransfer(ledger.read(), address, ledger.today, ended));
+      const body = res.status >= 200 && res.status < 300 && res.bytes > 0;
+      ledger.write(settled(ledger.read(), address, ledger.today, body ? "body" : "refused"));
+      if (body) hold?.clear(address);
       return res;
     } catch (e) {
       const ended = endedBy(e);
-      if (ended) ledger.write(afterTransfer(ledger.read(), address, ledger.today, ended));
+      // No transfer happened (a start that was refused before any request): the record is as it was.
+      if (!ended) ledger.write(before);
+      else ledger.write(settled(ledger.read(), address, ledger.today, ended));
+      if (!ended ? !wasHeld : e instanceof FetchFailure && ANSWERED.has(e.kind)) hold?.clear(address);
       throw e;
     }
+  };
+}
+
+/**
+ * The files an automatic fetch must not download again, by address, kept on this device (`LocalStore`, not a note): those whose last transfer was left
+ * unfinished. A new flyer has a new address, so the hold ends with the week. Read and written when used; at most 20 files.
+ */
+export function holdOver(store: LocalStore | undefined): Hold {
+  const read = (): string[] => {
+    try {
+      const raw: unknown = store?.load();
+      return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string").slice(-MAX_FILES) : [];
+    } catch {
+      return [];
+    }
+  };
+  const write = (files: string[]): void => {
+    try {
+      store?.save(files.slice(-MAX_FILES));
+    } catch {
+      /* the automatic fetch is then not held back by this device; the day's budget still is */
+    }
+  };
+  return {
+    has: (file) => read().includes(file),
+    add: (file) => {
+      const now = read();
+      if (!now.includes(file)) write([...now, file]);
+    },
+    clear: (file) => {
+      const now = read();
+      if (now.includes(file)) write(now.filter((f) => f !== file));
+    },
   };
 }
 

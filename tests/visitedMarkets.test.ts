@@ -213,6 +213,7 @@ describe("a chain whose stop drops out of the plan within the week", () => {
     const run = await loadRun(host, { visited: {} }, TODAY, {
       referenceAllowed: false,
       abandoned: () => false,
+      largeConfirmed: true,
     });
     expect(run?.targets.find((t) => t.id === "kaufland")?.market?.id).toBe("DE1002");
   });
@@ -260,7 +261,7 @@ describe("the fetch bar and the run", () => {
       storesText: async () => stores,
       catalogs: { readTexts: async () => c, readOld: async () => [] },
     }) as unknown as FetchHost;
-  const deps = { referenceAllowed: false, abandoned: () => false, show: () => undefined };
+  const deps = { referenceAllowed: false, abandoned: () => false, largeConfirmed: true };
   const marketOfRun = async (request: Parameters<typeof loadRun>[1], c = catalogs()) =>
     (await loadRun(host(LIST, c), request, TODAY, deps))?.targets.find((t) => t.id === "kaufland")?.market?.id;
   it("a run asks the market of the default plan's route, not the nearest", async () => {

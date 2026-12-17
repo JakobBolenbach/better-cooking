@@ -14,7 +14,7 @@ import { regionDue, regionStep, type RegionDeps } from "./fetchRegionStep";
 import { skipped, stampOf, type RunContext } from "./fetchRunContext";
 import type { RunEntry } from "./fetchStatus";
 import { chainGet, runChain } from "./fetchChainRun";
-import { ledgerOver } from "./largeBudget";
+import { holdOver, ledgerOver } from "./largeBudget";
 import { todayIso } from "./parse";
 import type { CatalogWrite } from "./priceCatalogService";
 import {
@@ -117,8 +117,8 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
     const wanted = target.reference ? ctx.referenceWanted : target.wide ? [] : ctx.wanted;
     let market = target.market;
     let plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, options);
-    // What the note says about the chain's document. A forced fetch ("fetch again") reads a document that was read before and not accepted anew
-    // (`again`), but never one whose offers the note holds: a week's flyer is downloaded once (ADR 0012 D13).
+    // What the note says about the chain's document: a document the note holds, or read before and not accepted, is not downloaded again, "fetch again" included
+    // (another parser version reads it anew): a week's flyer is downloaded once (ADR 0012 D13).
     const here = currentCatalog(note, chain, market);
     const known: KnownDocument = {
       ...(here?.header.flyer ? { flyer: here.header.flyer } : {}),
@@ -147,9 +147,10 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       stamp,
       ...(regularBudgetOf(target, ctx) !== undefined ? { regularBudget: regularBudgetOf(target, ctx) } : {}),
       known,
-      ...(ctx.force ? { again: true } : {}),
       pdf: ctx.pdf,
-      ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
+      ...(chain.large
+        ? { ledger: ledgerOver(d.host.largeTries, today), hold: holdOver(d.host.largeHold), auto: ctx.auto }
+        : {}),
       onStep: (step, later, mb) => d.step(target.id, step, later, mb),
     });
     return await commitChain(d, target, note, {

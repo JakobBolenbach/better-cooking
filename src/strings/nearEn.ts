@@ -152,4 +152,6 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
     "EDEKA's terms of use forbid automatic reading and storing. By confirming, you fetch the offer page of your EDEKA market on your own responsibility.",
   reweNoticeInfo:
     "We found no rule on automated reading in REWE's terms of use, but REWE has not agreed. By confirming, you query the product search of your REWE market on your own responsibility: the number of the market and the name of every item of your shopping list go to REWE, one request per item.",
+  nearNoteLidl:
+    "Lidl: The price fetch then downloads the weekly flyer (about 70 to 85 MB a week) from endpoints.leaflets.schwarz and assets.leaflets.schwarz; only the flyer id and the offer region of your store are sent. On a phone or tablet only when you tap “Fetch prices”.",
 };

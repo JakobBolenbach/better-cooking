@@ -17,6 +17,7 @@ export class DeviceChoices {
     private autoSwitch?: LocalStore,
     private reference?: LocalStore,
     private version?: LocalStore,
+    private large?: LocalStore,
   ) {}
 
   /** The notice was confirmed, in its current version (without a store for the version, the confirmation alone counts). */
@@ -28,7 +29,16 @@ export class DeviceChoices {
     }
   }
 
-  confirm(auto = false, reference?: boolean): void {
+  /** The notice confirmed on this device had the paragraph about the Lidl flyer (a stored `true`); without a store it counts as confirmed. */
+  largeConfirmed(): boolean {
+    try {
+      return !this.large || this.large.load() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  confirm(auto = false, reference?: boolean, large = false): void {
     try {
       this.confirmation.save(true);
     } catch {
@@ -36,6 +46,11 @@ export class DeviceChoices {
     }
     try {
       this.version?.save(NOTICE_VERSION);
+    } catch {
+      /* the notice is shown again next time */
+    }
+    try {
+      this.large?.save(large);
     } catch {
       /* the notice is shown again next time */
     }

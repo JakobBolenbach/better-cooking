@@ -198,25 +198,46 @@ describe("the automatic fetch reads Lidl under the same rules as the other chain
   const auto = { autoSwitch: { load: () => true, save: () => undefined } };
 
   // The real entry point of the automatic fetch (`auto()`, as the plan's button calls it): the switch of the device on, the notice confirmed.
-  for (const mobile of [true, false])
-    it(`reads a due flyer once, with the other chains, on ${mobile ? "mobile" : "desktop"}; a second opening the same day asks nothing`, async () => {
-      const r = setup({ stores: WITH_ALDI, shopping: "# List\n\n- [ ] 1 kg Orangen\n", host: { mobile, ...auto } });
-      expect(r.fetcher.autoOn()).toBe(true);
-      await r.fetcher.auto();
-      expect(
-        r.fetcher
-          .state()
-          .entries?.map((e) => e.name)
-          .sort(),
-      ).toEqual(["Aldi Nord", "Lidl"]);
-      expect(r.downloads).toHaveLength(1);
-      expect(r.reads).toHaveLength(1);
-      expect(r.texts.get(NOTE)).toContain("flyer:");
-      const before = r.asked.length;
-      await r.fetcher.auto();
-      expect(r.asked).toHaveLength(before);
-      expect(r.downloads).toHaveLength(1);
+  it("on a computer reads a due flyer once, with the other chains; a second opening the same day asks nothing", async () => {
+    const r = setup({
+      stores: WITH_ALDI,
+      shopping: "# List\n\n- [ ] 1 kg Orangen\n",
+      host: { mobile: false, ...auto },
     });
+    expect(r.fetcher.autoOn()).toBe(true);
+    await r.fetcher.auto();
+    expect(
+      r.fetcher
+        .state()
+        .entries?.map((e) => e.name)
+        .sort(),
+    ).toEqual(["Aldi Nord", "Lidl"]);
+    expect(r.downloads).toHaveLength(1);
+    expect(r.reads).toHaveLength(1);
+    expect(r.texts.get(NOTE)).toContain("flyer:");
+    const before = r.asked.length;
+    await r.fetcher.auto();
+    expect(r.asked).toHaveLength(before);
+    expect(r.downloads).toHaveLength(1);
+  });
+
+  it("on a phone or tablet leaves Lidl out of the automatic fetch (no request to the flyer hosts); a tap on 'Fetch prices' reads it", async () => {
+    const r = setup({ stores: WITH_ALDI, shopping: "# List\n\n- [ ] 1 kg Orangen\n", host: { mobile: true, ...auto } });
+    await r.fetcher.auto();
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord"]);
+    expect(r.asked.some((u) => /leaflets|lidl/.test(u))).toBe(false);
+    expect(r.downloads).toEqual([]);
+    await r.fetcher.run();
+    expect(r.downloads).toHaveLength(1);
+    expect(r.texts.get(NOTE)).toContain("flyer:");
+  });
+
+  it("on a phone or tablet with only a Lidl store the automatic fetch runs nothing at all", async () => {
+    const r = setup({ host: { mobile: true, ...auto } });
+    await r.fetcher.auto();
+    expect(r.asked).toEqual([]);
+    expect(r.fetcher.state().entries).toBeNull();
+  });
 
   it("asks nothing when the flyer is current: nothing is due, so nothing runs at all", async () => {
     const first = setup();
@@ -244,5 +265,100 @@ describe("the automatic fetch reads Lidl under the same rules as the other chain
     await r.fetcher.auto();
     expect(r.asked).toEqual([]);
     expect(r.downloads).toEqual([]);
+  });
+
+  it("a device whose confirmed notice had no paragraph about Lidl does not fetch Lidl automatically, and the next tap asks the notice again", async () => {
+    const r = setup({
+      stores: WITH_ALDI,
+      shopping: "# List\n\n- [ ] 1 kg Orangen\n",
+      host: { ...auto, largeConfirmation: { load: () => false, save: () => undefined } },
+    });
+    expect(r.fetcher.confirmed()).toBe(true);
+    expect(r.fetcher.confirmed(true)).toBe(false);
+    await r.fetcher.auto();
+    expect(r.fetcher.state().entries?.map((e) => e.name)).toEqual(["Aldi Nord"]);
+    expect(r.asked.some((u) => /leaflets|lidl/.test(u))).toBe(false);
+  });
+
+  it("confirming with the paragraph saves it, confirming without it saves that", () => {
+    let v: unknown;
+    const r = setup({ host: { largeConfirmation: { load: () => v, save: (x) => void (v = x) } } });
+    r.fetcher.confirm(true, undefined, true);
+    expect(v).toBe(true);
+    expect(r.fetcher.confirmed(true)).toBe(true);
+    r.fetcher.confirm(true, undefined, false);
+    expect(v).toBe(false);
+    expect(r.fetcher.confirmed(true)).toBe(false);
+  });
+
+  it("a device that confirmed an older version of the notice runs no automatic fetch before it confirms again", async () => {
+    const r = setup({ host: { ...auto, hostsConfirmation: { load: () => "2026-12-07", save: () => undefined } } });
+    expect(r.fetcher.confirmed()).toBe(false);
+    await r.fetcher.auto();
+    expect(r.asked).toEqual([]);
+    expect(r.downloads).toEqual([]);
+  });
+
+  describe("a download that was left unfinished is held back from the automatic fetch (#676)", () => {
+    const retry = () => {
+      let n = 0;
+      return () => (++n === 1 ? new Promise<BinaryResponse>(() => undefined) : Promise.resolve(pdf()));
+    };
+    it("after the 600 s cap (the body that comes later is discarded) the next day's automatic fetch downloads nothing; a tap does", async () => {
+      const d = pending();
+      let n = 0;
+      const r = setup({ host: auto, download: () => (++n === 1 ? d.promise : Promise.resolve(pdf())) });
+      const run = r.fetcher.run();
+      await vi.waitFor(() => expect(r.downloads).toHaveLength(1));
+      timers.fire(600_000);
+      await run;
+      d.resolve(pdf());
+      await flush();
+      await flush();
+      r.setNow(LATER);
+      await r.fetcher.auto();
+      expect(r.downloads).toHaveLength(1);
+      expect(line(r)).toMatch(/last download of the flyer was not finished/);
+      expect(line(r, "de")).toContain("nicht fertig");
+      await r.fetcher.run();
+      expect(r.downloads).toHaveLength(2);
+      expect(r.texts.get(NOTE)).toContain("flyer:");
+    });
+    it("after a quit during the download (the record 'running' stays) the automatic fetch downloads nothing, a tap does, with the budget as before", async () => {
+      const first = setup({ hang: true });
+      void first.fetcher.run();
+      await vi.waitFor(() => expect(first.downloads).toHaveLength(1));
+      // Obsidian was closed: a new start on the same device values, the note was never written
+      const r = setup({ host: { ...first.device(), ...auto } });
+      await r.fetcher.auto();
+      expect(r.downloads).toEqual([]);
+      expect(line(r)).toMatch(/not finished/);
+      await r.fetcher.run();
+      expect(r.downloads).toHaveLength(1);
+      first.fetcher.cancel();
+    });
+    it("a cancel by the user holds it too, a lost connection does not (the one repeat of the budget stays)", async () => {
+      const lost = setup({ host: auto, download: () => Promise.reject(new Error("lost")) });
+      await lost.fetcher.run();
+      expect(lost.held()).toEqual([]);
+      const cancelled = setup({ host: auto, hang: true });
+      const run = cancelled.fetcher.run();
+      await vi.waitFor(() => expect(cancelled.downloads).toHaveLength(1));
+      cancelled.fetcher.cancel();
+      await run;
+      expect(cancelled.held()).toEqual([expect.stringContaining("Aktionsprospekt")]);
+    });
+    it("a body that arrives in time ends the hold", async () => {
+      const r = setup({ host: auto });
+      await r.fetcher.run();
+      expect(r.held()).toEqual([]);
+    });
+    it("is set while the transfer runs (the record before the request)", async () => {
+      const r = setup({ host: auto, download: retry() });
+      void r.fetcher.run();
+      await vi.waitFor(() => expect(r.downloads).toHaveLength(1));
+      expect(r.held()).toHaveLength(1);
+      r.fetcher.cancel();
+    });
   });
 });

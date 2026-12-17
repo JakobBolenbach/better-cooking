@@ -129,25 +129,14 @@ describe("fetchLidlOffers", () => {
     });
     expect(again.downloads).toEqual([]);
     expect(out).toMatchObject({ status: "partial", products: [] });
-    expect(out.note).toContain("fetch again");
-    // another parser version tries again, and so does a forced fetch (`again`: a flyer read before and not accepted is read anew)
+    expect(out.note).toContain("new version of Better Cooking");
+    // another parser version tries again
     const next = setup();
     await fetchLidlOffers(MARKET, next.fake.get, TODAY, { ...next.extras, known: { tried: `${FLYER_SLUG}@lidl@0` } });
     expect(next.downloads).toHaveLength(1);
-    const forced = setup();
-    await fetchLidlOffers(MARKET, forced.fake.get, TODAY, {
-      ...forced.extras,
-      known: { tried: HELD.tried, offers: 0 },
-      again: true,
-    });
-    expect(forced.downloads).toHaveLength(1);
-    // but a flyer whose offers the note holds is not read anew, forced or not
+    // a flyer whose offers the note holds is not downloaded again
     const held = setup();
-    const same = await fetchLidlOffers(MARKET, held.fake.get, TODAY, {
-      ...held.extras,
-      known: { ...HELD, offers: 5 },
-      again: true,
-    });
+    const same = await fetchLidlOffers(MARKET, held.fake.get, TODAY, { ...held.extras, known: { ...HELD, offers: 5 } });
     expect(held.downloads).toEqual([]);
     expect(same).toMatchObject({ status: "ok", same: true });
   });
@@ -211,8 +200,8 @@ describe("fetchLidlOffers", () => {
     expect((await fetchLidlOffers(MARKET, s.fake.get, TODAY, {})).status).toBe("error");
   });
 
-  it("is a chain that needs a market, is read only on the user's tap and reaches three hosts", () => {
-    expect(lidl).toMatchObject({ id: "lidl", needsMarket: true, large: { mb: 70 } });
+  it("is a chain that needs a market, is a chain with one big download and reaches three hosts", () => {
+    expect(lidl).toMatchObject({ id: "lidl", needsMarket: true, large: true });
     expect(lidl.hosts).toEqual(["www.lidl.de", "endpoints.leaflets.schwarz", "assets.leaflets.schwarz"]);
     expect("fetchRegular" in lidl).toBe(false);
   });

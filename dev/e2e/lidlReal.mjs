@@ -237,10 +237,14 @@ try {
   await page.waitForTimeout(1500);
   await view.getByRole("button", { name: /^(Fetch prices|Preise holen)$/ }).click();
   await page.waitForTimeout(8000);
+  // "Fetch again" (the menu next to the button) does not download a flyer that was read either
+  await view.locator(".rz-holen-mehr summary").click();
+  await view.getByRole("button", { name: /^(Fetch again|Erneut holen)$/ }).click();
+  await page.waitForTimeout(8000);
   const downloads = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
-  console.log("AFTER THE SECOND TAP: downloads", downloads);
+  console.log("AFTER THE SECOND TAP AND 'FETCH AGAIN': downloads", downloads);
   if (downloads !== 1) {
-    console.error("expected exactly one download on the day of the read");
+    console.error("expected exactly one download on the day of the read, also after a tap and 'Fetch again'");
     failed = 1;
   }
   fs.writeFileSync(

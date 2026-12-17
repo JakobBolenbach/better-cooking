@@ -20,6 +20,8 @@ import { parseProductChoices } from "./productChoices";
 export interface LoadDeps {
   referenceAllowed: boolean;
   abandoned: () => boolean;
+  /** The notice this device confirmed had the paragraph about the big Lidl flyer (its hosts and size). */
+  largeConfirmed: boolean;
 }
 
 /** The text of a chain's note as it is now (the reference step reads the notes the chains of the run just wrote). */
@@ -73,7 +75,9 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
   if (request.auto) {
     const tries = triesFrom(host.autoTries, day);
     const plain = targets.filter((t) => !t.reference);
-    const kept = autoChains(plain, texts, items, day, tries, choices, migrate);
+    // The big Lidl flyer comes in the automatic fetch on a computer whose confirmed notice named it; on a phone or tablet only by a tap (ADR 0012, #676).
+    const largeOff = host.mobile === true || !d.largeConfirmed;
+    const kept = autoChains(plain, texts, items, day, tries, choices, migrate, { largeOff });
     const keptRef =
       ref && referenceWanted.length && targets.includes(ref)
         ? autoChains([ref], texts, referenceWanted, day, tries, choices, migrate, { regularOnly: true })

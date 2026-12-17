@@ -83,6 +83,8 @@ export default class BetterCookingPlugin extends Plugin {
     referenceConfirmation: localStore(this.app, LOCAL_KEYS.fetchReference),
     autoTries: localStore(this.app, LOCAL_KEYS.fetchAutoTries),
     largeTries: localStore(this.app, LOCAL_KEYS.fetchLargeTries),
+    largeHold: localStore(this.app, LOCAL_KEYS.fetchLargeHold),
+    largeConfirmation: localStore(this.app, LOCAL_KEYS.fetchLargeConfirmed),
     confirmedRegions: this.regions,
     gate: this.gate,
     enabled: () => priceComparisonOn(this.settings),
