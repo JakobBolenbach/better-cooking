@@ -117,7 +117,7 @@ export class RadiusSearcher {
   }
 
   /**
-   * The user's cancel button: like `cancel`, except that when only Aldi Süd (read last, it may wait a minute for Overpass) is still being read, or the whole run was
+   * The user's cancel button: like `cancel`, except that when only Aldi Süd (it may wait a minute for Overpass, beside the other chains) is still being read, or the whole run was
    * read already, what the other chains found is kept and merged (#660). Anything else that ends the run (`cancel`) writes nothing.
    */
   cancelByUser(): void {
@@ -245,7 +245,7 @@ export class RadiusSearcher {
         stopped: () => this.stopped,
       });
       const reads = await reader.run();
-      // The user's cancel after the last chain was read, or while only Aldi Süd (read last, it may wait a minute for Overpass) is still being read, keeps what the others
+      // The user's cancel after the last chain was read, or while only Aldi Süd (it may wait a minute for Overpass, beside the other chains) is still being read, keeps what the others
       // found: they are merged, and Aldi Süd is reported as cancelled and changes nothing, like a failed chain (#660). Unloading and switching off write nothing.
       const live = () => this.host.enabled() && !this.hard;
       const keep = this.byUser && live();

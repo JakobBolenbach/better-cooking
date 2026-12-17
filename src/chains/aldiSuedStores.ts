@@ -17,6 +17,8 @@ import { FetchFailure, type Get, type Market } from "./types";
 export const SERVER_TIMEOUT_S = 20;
 /** How long the one Overpass request may take at the client, ms: the public server queues requests when it is busy (38 to 44 s seen), other hosts keep 30 s. */
 export const OVERPASS_CLIENT_TIMEOUT_MS = 60_000;
+/** The memory the server may spend on the query, bytes (200 elements with tags are about 100 kB): the public server's scheduler fits a small request into a free slot sooner than the default of 512 MB (#674). */
+export const SERVER_MAXSIZE = 2_097_152;
 /** Most elements read from one answer (the query asks for the same number). */
 export const MAX_ELEMENTS = 200;
 /** The largest radius a query is built for, km (the chips end at 30). */
@@ -42,7 +44,7 @@ export function overpassQuery(home: LatLng, radiusKm: number): string {
     ...BRAND_VALUES.map((v) => ["name", v]),
   ];
   return (
-    `[out:json][timeout:${SERVER_TIMEOUT_S}];(` +
+    `[out:json][timeout:${SERVER_TIMEOUT_S}][maxsize:${SERVER_MAXSIZE}];(` +
     exact.map(([k, v]) => `nw["shop"="supermarket"]["${k}"="${v}"]${around};`).join("") +
     `);out center tags ${MAX_ELEMENTS};`
   );

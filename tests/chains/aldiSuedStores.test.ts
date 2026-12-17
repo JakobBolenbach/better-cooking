@@ -50,7 +50,7 @@ describe("the query", () => {
       'nw["shop"="supermarket"]["name"="Aldi Süd"];',
       'nw["shop"="supermarket"]["name"="ALDI SUED"];',
     ]);
-    expect(q).toMatch(/^\[out:json\]\[timeout:\d+\];\(.*\);out center tags 200;$/);
+    expect(q).toMatch(/^\[out:json\]\[timeout:\d+\]\[maxsize:\d+\];\(.*\);out center tags 200;$/);
   });
   it("clamps the radius and builds an address on the Overpass host only", () => {
     expect(overpassQuery(HOME, 500)).toContain("around:50000,");
