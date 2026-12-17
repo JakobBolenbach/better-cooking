@@ -177,6 +177,35 @@ function totalsOf(
   };
 }
 
+/** What `storeView` needs besides the store: the input, the price lookup, the route of the plan and whether it is a tour, and today. */
+interface StoreCtx {
+  input: PlanInput;
+  prices: Prices;
+  route: RouteView | null;
+  tour: boolean;
+  today: string;
+}
+
+/** One store of the plan for the page: its stop, the lines with their marks (expired own price, the user's own `yes`), the sum and the flags. */
+function storeView(st: PlanStore, c: StoreCtx): StoreView {
+  const { input } = c;
+  return {
+    name: st.name,
+    ...storeStop(st, c.route, input),
+    ...known(st.id, input, c.prices),
+    ...marketOf(st, input, c.tour),
+    lines: st.items.map((l) => ({
+      ...lineView(l),
+      ...ownExpired(l, st.id, input, c.today),
+      ...(ownYesFor(input, l, st.name) ? { ownChoice: true as const } : {}),
+    })),
+    sum: st.sum,
+    nothingToBuy: st.nothingToBuy,
+    ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
+    ...(st.pinOnly ? { pinOnly: true as const } : {}),
+  };
+}
+
 /** The result for the page; null without a plan (no items). */
 export function planView(result: ShopResult, input: PlanInput, req: ViewRequest): PlanView | null {
   const plan = result.best;
@@ -198,21 +227,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     pins: pinsOf(input.items, input.stores),
     storePrices: storePricesOf(input, prices),
     otherStores: otherStoresOf(input.stores, plan.stores),
-    stores: plan.stores.map((st) => ({
-      name: st.name,
-      ...storeStop(st, route, input),
-      ...known(st.id, input, prices),
-      ...marketOf(st, input, result.tour),
-      lines: st.items.map((l) => ({
-        ...lineView(l),
-        ...ownExpired(l, st.id, input, req.today),
-        ...(ownYesFor(input, l, st.name) ? { ownChoice: true as const } : {}),
-      })),
-      sum: st.sum,
-      nothingToBuy: st.nothingToBuy,
-      ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
-      ...(st.pinOnly ? { pinOnly: true as const } : {}),
-    })),
+    stores: plan.stores.map((st) => storeView(st, { input, prices, route, tour: result.tour, today: req.today })),
     route,
     offRoute: result.offRoute,
     offRouteHand: result.offRoute.filter((name) =>
