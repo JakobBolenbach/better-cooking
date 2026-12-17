@@ -8,8 +8,8 @@
 import { ingredientKeyUncached } from "./ingredientKey";
 import { tail } from "./ingredientWords";
 
-/** The forms that are cut off, as `prepareItem` writes the word (the ending of "flocken" and "stange" is cut, "körner" stays). */
-const FORMS = ["pulver", "flock", "korner", "stang"];
+/** The forms that are cut off, as `prepareItem` writes the word (the ending of "flocken" is cut, "körner" stays). */
+const FORMS = ["pulver", "flock", "korner"];
 
 const stemOf = (w: string): string => tail(ingredientKeyUncached(w).replace(/\s+/g, ""));
 
@@ -36,7 +36,6 @@ const OPPOSITE: Record<string, string[]> = {
   korner: ["gemahl", "pulver", "ground", "powder"],
   flock: ["gemahl", "pulver", "ground", "powder"],
   pulver: ["ganz", "korner", "stange", "whole", "beans"],
-  stang: ["gemahl", "pulver", "ground", "powder"],
 };
 
 /** Does the title say the opposite of the item's form ("Pfefferkörner" against "Pfeffer gemahlen", "Zimtpulver" against "Zimt Stangen")? */
@@ -60,13 +59,3 @@ export function spiceClashes(rawWords: readonly string[]): boolean {
     (w) => OTHER_WORD.has(w) || OTHER_START.some((x) => w.startsWith(x)) || OTHER_THING.some((x) => w.includes(x)),
   );
 }
-
-/** The whole spice a shelf sells under its own compound ("Muskatnuss", "Zimtstangen"), as the matcher keys it. */
-const WHOLE_FORMS = ["nuss", "stang"];
-
-/**
- * Does the product word name the whole spice of the item's head word: the head and a whole form, nothing else ("Muskat" meets "Muskatnuss"
- * and "Zimt" meets "Zimtstangen", never "Muskateller", which only starts like it)? Only for a listed spice head.
- */
-export const wholeSpice = (item: string, word: string): boolean =>
-  HEADS.has(item) && WHOLE_FORMS.some((f) => word === item + f);
