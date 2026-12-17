@@ -118,6 +118,30 @@ export function splitOr(text: string): string[] {
   return dry.length ? dry : names;
 }
 
+/**
+ * One word in front of a longer right side: an English one (lowercase) is the modifier of the right side's head ("chicken or vegetable
+ * stock", "flour or corn tortillas"), so nothing is cut, unless it is a noun from the list ENGLISH_NOUNS and the right side is one too
+ * ("butter or olive oil"), or it is water. A German one is cut only if it is a noun the plugin knows ("Honig oder
+ * brauner Zucker"); one of the list NOUNS is cut whatever its ending, any other one inflected alike with the right side's first word
+ * ("Pilze" | "frische") is an adjective.
+ * Does this decide that the text stays one name (`left` is one word, `right` the longer side behind it)?
+ */
+function keepsOneName(left: string, right: string, rightWords: string[]): boolean {
+  const noun = rightWords[rightWords.length - 1] ?? "";
+  const lower = left.toLowerCase();
+  const listed = NOUNS.includes(lower) && /^\p{Lu}/u.test(left);
+  // A left word that ends with the head of the right side is a whole noun ("Trockenhefe oder frische Hefe").
+  const sameHead = left.length > noun.length && lower.endsWith(noun.toLowerCase());
+  const german = /^\p{Lu}/u.test(left) && (isNoun(left) || sameHead);
+  const english =
+    ENGLISH_NOUNS.has(lower) && (isWater(left) || ENGLISH_NOUNS.has(right.toLowerCase().replace(/\s+/g, " ")));
+  const own = inflectionOf(left);
+  // The first word of the right side is no adjective when it is written with a capital that is not a known adjective ("Crème fraîche").
+  const adjective = !/^\p{Lu}/u.test(rightWords[0]) || isAdjective(rightWords[0]);
+  const alike = !listed && !english && own !== "" && own === inflectionOf(rightWords[0]) && adjective && !sameHead;
+  return !(german || english) || alike;
+}
+
 function splitRaw(text: string): string[] {
   const parts = text
     .split(SEPARATOR)
@@ -155,21 +179,7 @@ function splitRaw(text: string): string[] {
       if (rightWords.length > 1) out.unshift(`${left} ${noun}`);
       continue;
     }
-    // One word in front of a longer right side: an English one (lowercase) is the modifier of the right side's head ("chicken or vegetable
-    // stock", "flour or corn tortillas"), so nothing is cut, unless it is a noun from the list ENGLISH_NOUNS and the right side is one too
-    // ("butter or olive oil"), or it is water. A German one is cut only if it is a noun the plugin knows ("Honig oder
-    // brauner Zucker"); one of the list NOUNS is cut whatever its ending, any other one inflected alike with the right side's first word
-    // ("Pilze" | "frische") is an adjective.
-    if (leftWords.length === 1 && rightWords.length > 1) {
-      const lower = left.toLowerCase();
-      const listed = NOUNS.includes(lower) && /^\p{Lu}/u.test(left);
-      const german = /^\p{Lu}/u.test(left) && isNoun(left);
-      const english =
-        ENGLISH_NOUNS.has(lower) && (isWater(left) || ENGLISH_NOUNS.has(right.toLowerCase().replace(/\s+/g, " ")));
-      const own = inflectionOf(left);
-      const alike = !listed && !english && own !== "" && own === inflectionOf(rightWords[0]);
-      if (!(german || english) || alike) return [text];
-    }
+    if (leftWords.length === 1 && rightWords.length > 1 && keepsOneName(left, right, rightWords)) return [text];
     out.unshift(left);
   }
   return out;
