@@ -318,31 +318,19 @@ async function shootMix({ page, shot, view }) {
   await shot("shopping-plan-mix");
 }
 
-/** The sheet of the first plain line (no mix) that has a product choice: the one the shot rejects, so the mix stays for the next round of shots. */
-async function openChoiceSheet({ page, view }) {
-  const rows = page.locator(`${view} [data-sp-row]:not([data-parts])`);
-  const sheet = page.locator(".rz-preis-blatt");
-  for (let i = 0; i < (await rows.count()); i++) {
-    await rows.nth(i).scrollIntoViewIfNeeded();
-    await rows.nth(i).click();
-    await sheet.waitFor({ timeout: 5000 });
-    if ((await sheet.locator(".rz-sp-wahlzeile button:not(.rz-kaufen-wahl)").count()) > 0) return;
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(200);
-  }
-  throw new Error("no plain line has a product choice");
-}
-
-/** A tap on "Not this product" in the sheet: the product is written as rejected, the sheet closes and a bar offers to take it back (the throwaway vault only). */
-async function rejectFirstProduct({ page, shot, view }) {
+/** The price sheet of the first plain line (no mix): the details and "Buy at" with its rows (#673). */
+async function shootPriceSheet({ page, shot, view }) {
   await shootMix({ page, shot, view });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  await openChoiceSheet({ page, view });
-  await page.locator(".rz-preis-blatt .rz-sp-wahlzeile button:not(.rz-kaufen-wahl)").first().click();
-  await page.locator(`${view} .rz-plan-rueckgaengig`).waitFor({ timeout: 5000 });
+  const row = page.locator(`${view} [data-sp-row]:not([data-parts])`).first();
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  await page.locator(".rz-preis-blatt .rz-kaufen-liste .rz-kaufen-zeile").first().waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
-  await shot("shopping-plan-rejected");
+  await shot("shopping-plan-sheet");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
 }
 
 /**
@@ -657,7 +645,7 @@ export function pagesFor(lang) {
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" }, after: checkCookText },
     { name: "stores", start: { page: "stores" }, after: scrollToEdeka },
-    { name: "shopping-plan", start: { page: "shopPlan" }, after: rejectFirstProduct },
+    { name: "shopping-plan", start: { page: "shopPlan" }, after: shootPriceSheet },
     { name: "shopping-plan-off-route", start: { page: "shopPlan" }, after: shootOffRoute },
     { name: "whats-new", start: { whatsNew: true } },
     { name: "setup", start: { setup: true }, after: shootSetupSteps },

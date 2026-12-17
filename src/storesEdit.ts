@@ -10,7 +10,7 @@ import { parseDateInput } from "./dates";
 import { oneLine, unescapeTicks } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { editLines, insertBlock, type EditReason, type EditResult } from "./noteEdit";
-import { changeChoiceLines, removeStoreChoices, renameStoreChoices, type ChoiceEdit } from "./productChoices";
+import { removeStoreChoices, renameStoreChoices } from "./productChoices";
 import { changePinLines, type PinEdit } from "./itemStorePins";
 import { parseAmount } from "./shopAmount";
 import { foldName } from "./shopPrices";
@@ -75,8 +75,6 @@ export type StoresEdit =
   | { kind: "stopUse"; raw: string; nth: number; use: StopUse }
   /** "Add chain anyway" (ADR 0012 D5): a stop of the chain without position and with Use yes; `chain` names a built chain. */
   | { kind: "addChainStop"; chain: string }
-  /** A click on "Not this product" or "Always this one" of the plan: one row of the product choices table (src/productChoices.ts). */
-  | { kind: "choice"; edit: ChoiceEdit }
   /** "Buy at" of an item (#659): the pin of the item to a store, a row of the same table with an empty product (src/itemStorePins.ts). */
   | { kind: "pin"; edit: PinEdit };
 
@@ -326,7 +324,6 @@ function run(lines: Lines, edit: StoresEdit, lang: NoteLang, resolves?: LinkReso
       ? addStop(lines, { chain: chain.name, chainId: chain.id, name: chain.name, address: "", use: "yes" }, lang)
       : "noop";
   }
-  if (edit.kind === "choice") return void changeChoiceLines(lines, edit.edit, lang);
   if (edit.kind === "pin") return void changePinLines(lines, edit.edit, lang);
   if (edit.kind === "addPrice") {
     if (!priceProblems(edit.fields).length) addRow(lines, edit.fields, lang, resolves);

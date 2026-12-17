@@ -34,7 +34,7 @@ export interface PriceRow {
   /** Price only with the store's app. */
   appOnly?: boolean;
   label?: string;
-  /** The retailer's product this price is for (a fetched price, src/fetchedRows.ts): the plan names it and offers "Not this product". */
+  /** The retailer's product this price is for (a fetched price, src/fetchedRows.ts): the plan names it. */
   product?: string;
   /** A struck-through "statt" price of an offer, kept as a regular price (never a UVP): the plan says "earlier price". */
   earlier?: boolean;

@@ -138,13 +138,12 @@ describe("a mixed line in the plan", () => {
     expect(line?.packs).toBeUndefined();
   });
 
-  it("shows '1 x 500 g + 1 x 250 g' with a choice for every part", () => {
+  it("shows '1 x 500 g + 1 x 250 g' with a product for every part", () => {
     const view = planView(planShopping(input.items, input.stores, input.prices, req), input, req);
     const l = view?.stores[0].lines[0];
     expect(l?.title).toBe("1 × 500 g + 1 × 250 g Puderzucker");
     expect(l?.need).toBe("750 g");
-    expect(l?.parts?.map((p) => p.choice?.product)).toEqual(["Puderzucker gross", "Puderzucker klein"]);
+    expect(l?.parts?.map((p) => p.product)).toEqual(["Puderzucker gross", "Puderzucker klein"]);
     expect(l?.parts?.[1]).toMatchObject({ brand: "Eigen", count: 1, pack: "250 g", price: 0.99 });
-    expect(l?.choice).toBeUndefined();
   });
 });

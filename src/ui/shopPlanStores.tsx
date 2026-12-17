@@ -1,6 +1,6 @@
 // The store sections of the short page "Shopping plan" (#647): a heading with the subtotal and "Stand <date>", the stop, and one compact row per line (name, price,
 // the small mark "Offer", as on the shopping list by store). A tap on a row opens the price sheet (src/ui/priceSheet.tsx) with the
-// details and "Not this product" / "Always this one". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
+// details and "Buy at". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
 import { oldestSeenOf } from "../shoppingByStore";
 import type { LineView, StoreView } from "../shopPlanView";

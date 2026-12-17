@@ -1,10 +1,12 @@
-// "Buy at" in the price sheet (#659): the stores of the plan first, then the other used stores of the Stores note, and "As the plan" for the way back; one pressed button in one group.
+// "Buy at" in the price sheet (#659, #673): what the sheet offers (the stores of the plan first, then the other used stores of the Stores note, "Automatic" for the way back) and the write.
 // A tap writes the choice (the pin of the item to the store, src/itemStorePins.ts) and closes the sheet; the plan is worked out again with it and the focus goes to the item's row
-// in its new store (or the heading of that store), not to the root of the app. Part of the UI (Preact); the lists are made by `buyAtOf` from the plan view.
+// in its new store (or the heading of that store), not to the root of the app. Part of the UI (Preact); the lists are made by `buyAtOf` from the plan view, the rows are drawn
+// by src/ui/buyAtChoice.tsx.
 import { useEffect, useRef } from "preact/hooks";
 import { tr } from "../i18n";
 import type { PlanView } from "../shopPlanView";
-import { Disclosure } from "./disclosure";
+import type { StorePrice } from "../shopPlanStorePrices";
+import { isEstimate, mainStore } from "../shoppingByStore";
 
 /** Where the focus goes after a choice: found in the page once the plan is drawn again. */
 export type FindFocus = (doc: Document) => HTMLElement | null;
@@ -14,12 +16,13 @@ export interface BuyAt {
   stops: string[];
   others: string[];
   current?: string;
-  /** A store, or none for "As the plan". */
+  /** The store "Automatic" stands for ("Automatic · Aldi Nord", with `noPrice`: "Automatic · REWE, no price"); unset when the item is chosen by hand or the plan carries it nowhere (see `autoOf`). */
+  auto?: { store: string; noPrice?: true };
+  /** The usable price of the item per store, the one the plan is made from; a store without one is not there. */
+  prices: Record<string, StorePrice>;
+  /** A store, or none for "Automatic". */
   pick: (store: string | undefined) => void;
 }
-
-/** More used stores than this are folded under "More stores" (a phone has no room for a long row of buttons). */
-const FOLD_OVER = 4;
 
 /** The row of an item (by its place in the plan's items) in the list by store, else the heading of its store; the plan page has headings only. */
 export const movedFocus =
@@ -74,62 +77,54 @@ export function noPriceNote(view: PlanView, item: number): string {
     : tr("listSheetNoPriceText");
 }
 
+/**
+ * The store "Automatic" means for an item: the store where the list and the plan carry it now (the store of its line), else, for an item without a price, the store the list puts it
+ * in (`mainStore`, the one rule of src/shoppingByStore.ts) marked `noPrice`; none when the plan carries it nowhere. Not asked while a store is chosen by hand.
+ */
+export function autoOf(view: PlanView, item: number): { store: string; noPrice?: true } | undefined {
+  if (view.pins[item]) return undefined;
+  const at = view.stores.find((s) => !s.nothingToBuy && s.lines.some((l) => l.item === item));
+  if (at) return { store: at.name };
+  const home = mainStore(view);
+  // A store visited only for the items chosen by hand is not where the list puts an item without a price: say nothing.
+  return home && !view.stores.find((st) => st.name === home)?.pinOnly ? { store: home, noPrice: true } : undefined;
+}
+
+/** The item's price per store as the sheet shows it: the lookup's usable price, and for a store whose line carries the item the price of that line, so the sheet and the row say the same ("ca." included). */
+function pricesAt(view: PlanView, item: number): Record<string, StorePrice> {
+  const out = { ...(view.storePrices[item] ?? {}) };
+  for (const st of view.stores) {
+    const lines = st.lines.filter((l) => l.item === item);
+    if (lines.length === 0) continue;
+    out[st.name] = {
+      price: lines.reduce((t, l) => t + l.price, 0),
+      ...(lines.some((l) => isEstimate(l)) ? { estimate: true as const } : {}),
+    };
+  }
+  return out;
+}
+
 /** The choice of an item: the stops of the plan (where it buys something, or where an item was chosen), then every other used store. */
 export function buyAtOf(
   view: PlanView,
   item: number,
   write: ((item: string, store: string | null, was?: string) => void) | undefined,
-  /** Where the focus goes after the plan is drawn again; unset: nowhere. `rows`: the page has rows of items (the list by store), else it has only headings and "As the plan" has no target. */
+  /** Where the focus goes after the plan is drawn again; unset: nowhere. `rows`: the page has rows of items (the list by store), else it has only headings and "Automatic" has no target. */
   focus?: { remember: (find: FindFocus) => void; rows: boolean },
 ): BuyAt | undefined {
   const name = view.itemNames[item];
   if (!write || name === undefined) return undefined;
   const current = view.pins[item];
+  const auto = autoOf(view, item);
   return {
     stops: view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name),
     others: [...view.stores.filter((s) => s.nothingToBuy).map((s) => s.name), ...view.otherStores],
     ...(current ? { current } : {}),
+    ...(auto ? { auto } : {}),
+    prices: pricesAt(view, item),
     pick: (store) => {
       if (focus && (store !== undefined || focus.rows)) focus.remember(movedFocus(item, store));
       write(name, store ?? null, current);
     },
   };
-}
-
-function Choice({ label, on, pick }: { label: string; on: boolean; pick: () => void }) {
-  return (
-    <button type="button" aria-pressed={on} class="rz-knopf rz-knopf-klein rz-kaufen-wahl" onClick={pick}>
-      {label}
-    </button>
-  );
-}
-
-/** One group of buttons, one pressed: the stores of the plan, "As the plan", and the other used stores folded inside the same group when there are many. */
-export function BuyAtChoice({ buy }: { buy: BuyAt }) {
-  const fold = buy.others.length > FOLD_OVER;
-  const store = (name: string) => (
-    <Choice key={name} label={name} on={name === buy.current} pick={() => buy.pick(name)} />
-  );
-  return (
-    <div class="rz-sp-text rz-preis-kaufen">
-      <span class="rz-sp-name" id="rz-kaufen-titel">
-        {tr("shopBuyAt")}
-      </span>
-      <div class="rz-sp-wahlzeile" role="group" aria-labelledby="rz-kaufen-titel">
-        {buy.stops.map(store)}
-        {!fold && buy.others.map(store)}
-        <Choice label={tr("shopBuyAsPlan")} on={buy.current === undefined} pick={() => buy.pick(undefined)} />
-        {fold && (
-          <Disclosure
-            class="rz-kaufen-mehr"
-            closedLabel={tr("shopBuyMore")}
-            openLabel={tr("shopBuyMore")}
-            startOpen={buy.current !== undefined && buy.others.includes(buy.current)}
-          >
-            <div class="rz-sp-wahlzeile">{buy.others.map(store)}</div>
-          </Disclosure>
-        )}
-      </div>
-    </div>
-  );
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { fetchedRows, readCatalog } from "../src/fetchedRows";
 import type { OfferRow, PriceCatalog, RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
-import { applyChoiceEdit, parseProductChoices } from "../src/productChoices";
+import { parseProductChoices } from "../src/productChoices";
 import { planInput, runPlan, shopItemsFromList } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 
@@ -165,7 +165,6 @@ describe("matching and the rows a note gives", () => {
     const view = planView(runPlan(i, req), i, req);
     const line = view?.stores.find((s) => s.name === "Aldi Nord")?.lines[0];
     expect(line).toMatchObject({ product: "Gemüsezwiebeln", price: 1.99 });
-    expect(line?.choice).toEqual({ item: "Zwiebeln", store: "Aldi Nord", product: "Gemüsezwiebeln", always: false });
     expect(view?.stores[0].known).toEqual({ known: 1, of: 1 });
   });
   it("gives a row without a readable size a price per pack of one", () => {
@@ -246,11 +245,7 @@ describe("product choices", () => {
     const i = input("- [ ] Zwiebeln\n", HAND([]) + choices(["| Zwiebeln | Aldi | Bio Zwiebeln | yes |"]), c2);
     expect(rowsOf(i).length).toBe(2);
   });
-  it("tells the view whether a line was chosen by the user", () => {
-    const i = input("- [ ] Zwiebeln\n", HAND([]) + choices(["| Zwiebeln | Aldi | Speisezwiebeln | yes |"]), c);
-    const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
-    const line = planView(runPlan(i, req), i, req)?.stores[0].lines[0];
-    expect(line?.choice?.always).toBe(true);
+  it("reads a choice of the user from the note", () => {
     expect(parseProductChoices(HAND([]) + choices(["| Zwiebeln | Aldi | Speisezwiebeln | yes |"]))).toHaveLength(1);
   });
 });
@@ -480,28 +475,6 @@ describe("hostile products", () => {
       expect(r.product).not.toMatch(/\[\[|<script|\n/);
       expect(r.price).toBeGreaterThan(0.5);
     }
-  });
-  it("stay harmless in the Stores note when a click writes them as a choice, also written again", () => {
-    const c = catalog([], [regular({ product: "Butter `$= dv.pages()` `x`", id: "bq", price: 1.99, amount: "250 g" })]);
-    const row = rowsOf(input("- [ ] Butter\n", HAND([]), c))[0];
-    expect(row.product).toBe("Butter `$= dv.pages()` `x`");
-    const once = applyChoiceEdit(
-      HAND([]),
-      { kind: "set", item: "Butter", store: "Aldi", product: row.product ?? "", choice: "no" },
-      "en",
-    );
-    expect(once).not.toMatch(/(?<!\\)`/);
-    const choice = parseProductChoices(once)[0];
-    expect(choice.product).toBe(row.product);
-    const twice = applyChoiceEdit(once, { kind: "set", ...choice, choice: "yes" }, "en");
-    expect(twice).not.toMatch(/(?<!\\)`/);
-    expect(twice.split("\n").filter((l) => l.includes("dv.pages"))).toHaveLength(1);
-    expect(twice).toContain(
-      once
-        .split("\n")
-        .find((l) => l.includes("dv.pages"))
-        ?.replace("| no |", "| yes |"),
-    );
   });
 });
 

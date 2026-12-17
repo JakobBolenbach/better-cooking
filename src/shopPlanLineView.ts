@@ -2,7 +2,6 @@
 // of items come from the list, never from the planner's keys. Pure, no Obsidian. Tested in tests/shopPlanView.test.ts.
 
 import type { PlanInput } from "./shopPlanItems";
-import { choiceId } from "./productChoices";
 import { parseAmount } from "./shopAmount";
 import type { PlanLine, PlanPart } from "./shopPlan";
 import { priceUsable } from "./shopPrices";
@@ -53,8 +52,6 @@ export interface LineView {
   deposit?: number;
   /** The user's choice costs more than the cheapest usable candidate of the store: `extra` EUR more than this `product`. */
   cheaper?: { product: string; extra: number };
-  /** What a click on "Not this product" and "Always this one" writes (src/productChoices.ts); `always`: the user chose it already. */
-  choice?: { item: string; store: string; product: string; always: boolean };
   from?: string;
   until?: string;
   offer: boolean;
@@ -62,6 +59,8 @@ export interface LineView {
   /** Day the price was seen. */
   seen?: string;
   old: boolean;
+  /** The product is there because of a `yes` row of the user in the Stores note (#673): the sheet says so, next to "costs more". */
+  ownChoice?: true;
   /** A fallback price: the store has a price of its own for the item, but it is not valid today. */
   ownExpired?: boolean;
 }
@@ -72,7 +71,6 @@ export interface PartView {
   price: number;
   brand?: string;
   product?: string;
-  choice?: LineView["choice"];
   offer: boolean;
   from?: string;
   until?: string;
@@ -85,20 +83,13 @@ export interface PartView {
   old?: boolean;
 }
 
-/** The click targets of a line that names a fetched product. */
-function choiceFor(l: PlanLine, product: string, store: string, input: PlanInput): NonNullable<LineView["choice"]> {
-  const id = choiceId({ item: l.name, store, product });
-  const always = input.choices.some((c) => c.choice === "yes" && choiceId(c) === id);
-  return { item: l.name, store, product, always };
-}
-
-function partView(p: PlanPart, l: PlanLine, store: string, input: PlanInput): PartView {
+function partView(p: PlanPart): PartView {
   return {
     count: p.packs,
     pack: p.pack,
     price: p.price,
     ...(p.brand ? { brand: p.brand } : {}),
-    ...(p.product ? { product: p.product, choice: choiceFor(l, p.product, store, input) } : {}),
+    ...(p.product ? { product: p.product } : {}),
     offer: p.offer,
     ...(p.from ? { from: p.from } : {}),
     ...(p.until ? { until: p.until } : {}),
@@ -137,14 +128,14 @@ function estimateOf(l: PlanLine, amount: string): Partial<LineView> {
   return text === amount ? { estimatedNeed: text } : { estimated: text };
 }
 
-export function lineView(l: PlanLine, store: string, input: PlanInput): LineView {
+export function lineView(l: PlanLine): LineView {
   // A pack of one piece ("per piece", "1 Stück") is no pack to show: the amount says it.
   const pack = l.pack ? parseAmount(l.pack) : null;
   const packs =
     l.packs !== undefined && l.pack && pack && !(pack.size === 1 && !pack.unit)
       ? { count: l.packs, pack: l.pack }
       : undefined;
-  const parts = l.parts?.map((p) => partView(p, l, store, input));
+  const parts = l.parts?.map((p) => partView(p));
   const merged = l.estimated !== undefined && !!l.estimatedPieces;
   const plain = amountOf(l, !!l.converted);
   const estimate = estimateOf(l, plain);
@@ -167,7 +158,7 @@ export function lineView(l: PlanLine, store: string, input: PlanInput): LineView
     ...(l.bunchGrams !== undefined ? { bunchGrams: l.bunchGrams } : {}),
     ...(l.unchecked ? { unchecked: true } : {}),
     ...(l.label ? { label: l.label } : {}),
-    ...(l.product ? { product: l.product, choice: choiceFor(l, l.product, store, input) } : {}),
+    ...(l.product ? { product: l.product } : {}),
     ...(l.cheaper && l.cheaper.price < l.price - 0.004
       ? { cheaper: { product: l.cheaper.product, extra: Math.round((l.price - l.cheaper.price) * 100) / 100 } }
       : {}),
