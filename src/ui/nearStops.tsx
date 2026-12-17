@@ -212,7 +212,7 @@ export function NearStops(p: {
   const { edit } = p;
   const { open, shown, behind, hidden } = p.hiddenStores;
   const ids = useId();
-  const [titleId, lineId, blockId] = [`${ids}-t`, `${ids}-line`, `${ids}-block`];
+  const [titleId, lineId, blockId, nameId] = [`${ids}-t`, `${ids}-line`, `${ids}-block`, `${ids}-name`];
   const invalid = useMemo(() => invalidStopCount(p.text), [p.text]);
   const write = (it: StopItem, use: StopUse) => {
     if (!it.row) return;
@@ -256,7 +256,10 @@ export function NearStops(p: {
         />
       )}
       {hidden > 0 && open && (
-        <div id={blockId} role="region" aria-labelledby={lineId} data-hidden-block>
+        <div id={blockId} role="region" aria-labelledby={nameId} data-hidden-block>
+          <span id={nameId} class="rz-sr">
+            {tr("nearHiddenRegion")}
+          </span>
           <StopGroups groups={behind} {...lists} />
         </div>
       )}

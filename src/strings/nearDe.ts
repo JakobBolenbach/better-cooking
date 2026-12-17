@@ -118,6 +118,7 @@ export const nearDe = {
   nearStopKm: "{km} km Luftlinie",
   nearHidden: "{n} Läden außerhalb des Umkreises ausgeblendet",
   nearHiddenOne: "1 Laden außerhalb des Umkreises ausgeblendet",
+  nearHiddenRegion: "Läden außerhalb des Umkreises",
   nearHiddenLess: "Läden außerhalb des Umkreises wieder ausblenden",
   nearNoneShown: "Keine Läden im Umkreis. Such oben mit „{search}“ oder öffne die ausgeblendeten Läden.",
   nearLidlRegion:

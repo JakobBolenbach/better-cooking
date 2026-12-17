@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { inRadius, isUsed, placeOfText } from "../src/chainUse";
 import { keyerOf } from "../src/chainKeys";
 import { stopChainId } from "../src/chainUse";
-import { stopGroups, splitGroups } from "../src/nearView";
+import { afterEdit, allBehind, stopGroups, splitGroups } from "../src/nearView";
 import { planStops } from "../src/stopsPlan";
 import { isShown } from "../src/storeScope";
 import { planInput } from "../src/shopPlanItems";
@@ -115,5 +115,37 @@ describe("list and plan agree", () => {
   it("a hidden `auto` store gives the plan no stop to drive to", () => {
     const input = planInput("- Milk\n", note([row("Penny", "Far", FAR, "2222", "auto")]));
     expect(input.stores.filter((s) => s.stop?.name === "Far")).toEqual([]);
+  });
+});
+
+describe("rows edited in this session (#672)", () => {
+  const text = note([
+    row("Penny", "Near", NEAR, "1111", "auto"),
+    row("Penny", "Far", FAR, "2222", "yes"),
+    row("Lidl", "Far Lidl", FAR, "DE90003", "auto"),
+  ]);
+  const groups = groupsOf(text);
+  const far = groups.flatMap((g) => g.items).find((i) => i.name === "Far")!;
+  const lidl = groups.flatMap((g) => g.items).find((i) => i.name === "Far Lidl")!;
+  it("holds a used row in the block only while the hold is given", () => {
+    // `Far` is set to yes, so by the rules it is shown; held, it stays behind the line.
+    expect(splitGroups(groups).shown.flatMap((g) => g.items.map((i) => i.name))).toContain("Far");
+    const held = splitGroups(groups, new Set(), new Set([far.mapId!]));
+    expect(held.behind.flatMap((g) => g.items.map((i) => i.name))).toContain("Far");
+    expect(held.hidden).toBe(2);
+    expect(splitGroups(groups, new Set(), new Set()).hidden).toBe(1);
+  });
+  it("sorts an edit into the kept or the held set, and ignores a row without a map id", () => {
+    const empty = { keep: new Set<string>(), hold: new Set<string>() };
+    expect([...afterEdit(empty, far, true).hold]).toEqual([far.mapId]);
+    expect([...afterEdit(empty, far, false).keep]).toEqual([far.mapId]);
+    expect(afterEdit(empty, {}, true)).toBe(empty);
+  });
+  it("tells whether all rows of a chain are behind the line", () => {
+    const split = splitGroups(groups);
+    expect(allBehind(groups, split.shown, "lidl")).toBe(true);
+    expect(allBehind(groups, split.shown, "penny")).toBe(false);
+    expect(allBehind(groups, split.shown, "kaufland")).toBe(false);
+    expect(lidl.hidden).toBe(true);
   });
 });

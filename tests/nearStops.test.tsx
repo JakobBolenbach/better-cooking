@@ -126,7 +126,10 @@ describe("stops list and map", () => {
     expect(far()).toBeDefined();
     expect(g.root.querySelector("[data-hidden-stores]")!.getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement).toBe(far().querySelector('[data-use="yes"]'));
-    expect(g.root.querySelector("[data-near-stops]")!.querySelectorAll("[data-stop-group]").length).toBeGreaterThan(0);
+    // Shutting the block lets the row go to its place: it is used now, so it is shown above and nothing is hidden.
+    await click("[data-hidden-stores]");
+    expect(g.root.querySelector("[data-hidden-stores]")).toBeNull();
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("Lidl Far");
   });
   it("names the block as a region by its button, and shows the help instead of the way out when it is open", async () => {
     await mount(
@@ -135,7 +138,9 @@ describe("stops list and map", () => {
     await click("[data-hidden-stores]");
     const block = g.root.querySelector("[data-hidden-block]")!;
     expect(block.getAttribute("role")).toBe("region");
-    expect(block.getAttribute("aria-labelledby")).toBe(g.root.querySelector("[data-hidden-stores]")!.id);
+    expect(g.root.querySelector(`#${block.getAttribute("aria-labelledby")}`)!.textContent).toBe(
+      "Stores outside the radius",
+    );
     expect(g.root.querySelector("[data-none-shown]")).toBeNull();
     expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("yes: always");
   });

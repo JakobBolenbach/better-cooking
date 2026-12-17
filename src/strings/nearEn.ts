@@ -114,6 +114,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearStopsInvalid: "{n} rows of the stores table cannot be read and are not used. You find them in the note.",
   nearHidden: "{n} stores outside the radius hidden",
   nearHiddenOne: "1 store outside the radius hidden",
+  nearHiddenRegion: "Stores outside the radius",
   nearHiddenLess: "Hide the stores outside the radius again",
   nearNoneShown: "No stores within the radius. Search above with “{search}” or open the hidden stores.",
   nearStopKm: "{km} km straight line",

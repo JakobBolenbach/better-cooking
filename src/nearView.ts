@@ -139,6 +139,27 @@ export function splitGroups(
   return { shown: part(false), behind, hidden: behind.reduce((n, g) => n + g.items.length, 0) };
 }
 
+/** The rows edited in this session: `keep` stay among the shown ones, `hold` stay in the block (as long as it is open). */
+export interface EditedRows {
+  keep: ReadonlySet<string>;
+  hold: ReadonlySet<string>;
+}
+
+/** The sets after the user edited a row: in the block (`inBlock`) it is held there, else kept among the shown ones. A row without a map id is not tracked. */
+export function afterEdit(rows: EditedRows, item: Pick<StopItem, "mapId">, inBlock: boolean): EditedRows {
+  if (!item.mapId) return rows;
+  return inBlock
+    ? { keep: rows.keep, hold: new Set(rows.hold).add(item.mapId) }
+    : { keep: new Set(rows.keep).add(item.mapId), hold: rows.hold };
+}
+
+/** Are all stops of the chain behind the line, by the same split as the list; false for a chain without stops. */
+export function allBehind(groups: readonly StopGroup[], shown: readonly StopGroup[], chainId: string): boolean {
+  const mine = groups.find((g) => g.chainId === chainId)?.items ?? [];
+  const shownKeys = new Set(shown.flatMap((g) => g.items.map((i) => i.key)));
+  return mine.length > 0 && mine.every((i) => !shownKeys.has(i.key));
+}
+
 /**
  * Does the run for Lidl read the national flyer because the region of its market is unknown (#402, ADR 0012 "One chain, one flyer")? The page asks the
  * market the plan uses (src/chainUse.ts `chainTargets`: the used stop nearest to the place), so a stop the run does not read (`no`, `auto` outside the
