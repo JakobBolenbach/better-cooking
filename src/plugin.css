@@ -6663,3 +6663,25 @@ h2.rz-bon-folge-titel {
 .rz-near-stops:focus:not(:focus-visible) {
   outline: none;
 }
+
+/* The maximum of stores on the plan page (#675): the stepper beside the kinds of plan, and the sentence when more stores are chosen than the maximum allows. */
+.rz-sp-max-wahl {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.rz-sp-steuer .rz-vorzurueck {
+  margin-bottom: 0;
+}
+.rz-sp-max {
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0 0 12px;
+}
+.rz-sp-max p {
+  margin: 0;
+}
+.rz-root .rz-sp-max .rz-knopf {
+  min-height: 44px;
+}

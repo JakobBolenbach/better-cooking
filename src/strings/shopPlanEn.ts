@@ -157,4 +157,15 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanRefStepAsk: "“Fetch prices” asks you first whether they may be fetched.",
   shopPlanRefSetting: "Open the setting",
   shopPlanRefAllow: "Allow reference prices …",
+  shopMaxOver:
+    "You chose items at {pinned} stores, your maximum is {max}. The plan still visits the stores you chose and adds no other.",
+  shopMaxRaise: "Raise the maximum to {n}",
+  shopMaxTakeBack:
+    "The setting allows no more than {top} stores. Take the choice back for one item and the plan adapts.",
+  shopMaxTakeBackGo: "Open a chosen item",
+  shopMaxLabel: "At most",
+  shopMaxOne: "1 store",
+  shopMaxMany: "{n} stores",
+  shopMaxLess: "Fewer stores",
+  shopMaxMore: "More stores",
 };

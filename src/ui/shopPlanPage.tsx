@@ -3,7 +3,7 @@
 // shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`).
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useMemo, useRef } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { listItems, shopSettingsOf } from "../shopPlanItems";
@@ -21,6 +21,7 @@ import { Missing, Notes, StateNotes } from "./shopPlanParts";
 import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
+import { MaxNotice } from "./shopPlanMax";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -35,6 +36,7 @@ import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { ShopPlanUi } from "./shopPlanUi";
 import { ownValue } from "../ownKeys";
+import { MAX_STORES } from "../shopPrices";
 
 /** No fetched-prices notes: one object, so the plan is not worked out again at every drawing (the sheet of a row closes when the plan is replaced). */
 const NO_CATALOGS: Record<string, string> = {};
@@ -94,6 +96,8 @@ export function ShopPlanPage(p: {
   /** Writes the store of an item chosen by hand to the Stores note ("Buy at" in the price sheet). */
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
+  /** Writes the setting "Stores per plan" (the same one the settings page writes); unset: no stepper and no button to raise it. */
+  onMaxStores?: (n: number) => Promise<unknown> | void;
   ui: ShopPlanUi;
   /** The map and the link of the route (#337): the version for the tiles' User-Agent, the tile transport, phone or computer. Unset: no map. */
   routeKit?: RouteKit;
@@ -118,6 +122,14 @@ export function ShopPlanPage(p: {
   conflict?: ComponentChildren;
 }) {
   const { mode } = p.ui;
+  // The settings are read at every drawing; a write of the maximum asks for one more, so the plan is worked out again at once.
+  const [, redraw] = useState(0);
+  const setMax = p.onMaxStores
+    ? (n: number) => {
+        const next = Math.min(MAX_STORES, Math.max(1, Math.floor(n)));
+        void Promise.resolve(p.onMaxStores?.(next)).then(() => redraw((k) => k + 1));
+      }
+    : undefined;
   const today = todayIso();
   const settings = shopSettingsOf(p.settings);
   const reference = referenceFlags({ ...p, today });
@@ -185,6 +197,7 @@ export function ShopPlanPage(p: {
           {view && totals && !why && (
             <>
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
+              <MaxNotice view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />
               <Recommendation view={view} mode={mode} totals={totals} onList={p.onList} loud={loud} />
               <StateNotes view={view} sourced={!!sources.note} />
             </>
@@ -193,6 +206,7 @@ export function ShopPlanPage(p: {
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
+            onMax={setMax}
             stores={input.stores}
             chosen={chosen}
             onToggle={toggle}

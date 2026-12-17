@@ -157,4 +157,15 @@ export const shopPlanDe = {
   shopPlanRefStepAsk: "„Preise holen“ fragt dich vorher, ob sie geholt werden dürfen.",
   shopPlanRefSetting: "Einstellung öffnen",
   shopPlanRefAllow: "Richtpreise erlauben …",
+  shopMaxOver:
+    "Du hast Artikel bei {pinned} Läden gewählt, dein Maximum ist {max}. Der Plan besucht die gewählten Läden trotzdem und nimmt keinen weiteren dazu.",
+  shopMaxRaise: "Maximum auf {n} erhöhen",
+  shopMaxTakeBack:
+    "Mehr als {top} Läden lässt die Einstellung nicht zu. Nimm bei einem Artikel die Wahl zurück, dann passt der Plan sich an.",
+  shopMaxTakeBackGo: "Gewählten Artikel öffnen",
+  shopMaxLabel: "Höchstens",
+  shopMaxOne: "1 Laden",
+  shopMaxMany: "{n} Läden",
+  shopMaxLess: "Weniger Läden",
+  shopMaxMore: "Mehr Läden",
 };

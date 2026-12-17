@@ -178,6 +178,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         migration={p.migration}
         onEdit={p.onStoresEdit}
         settings={p.settings?.settings() ?? DEFAULTS}
+        onMaxStores={p.settings ? (n) => p.settings?.save({ shopMaxStores: n }) : undefined}
         ui={p.shopPlanUi}
         sheet={p.shoppingUi.sheet}
         onSheet={p.shoppingUi.setSheet}
