@@ -4,7 +4,8 @@
 // the store files of the candidate towns, which come from the town index: the towns with coordinates of Penny, Aldi Nord and Fristo, read as an
 // index even when those chains are not ticked (nothing personal is sent; the place stays on the device). Globus has no coordinates in any page:
 // the centroid of the store's postcode from the lists is the pre-filter, then one Photon request per store inside (at most five, a pin kept in the
-// stops table or in the session is not asked again). Aldi Süd comes from one Overpass query, best effort. A reader never throws for one chain's
+// stops table or in the session is not asked again). Aldi Süd comes from one Overpass query, best effort, started beside the
+// others (#674). A reader never throws for one chain's
 // failure: it gives a `ChainRead` with the reason. Lidl is read through the town payloads of the nearest index towns.
 // Tests: tests/radiusRead.test.ts.
 
@@ -86,7 +87,7 @@ const LISTERS: Partial<Record<ChainId, (get: Get) => Promise<Market[]>>> = {
   globus: listGlobusMarkets,
 };
 
-/** Reads a run's chains one after the other; the first failure of a kind that ends everything (a cancel) ends the run. */
+/** Reads a run's chains one after the other (Aldi Süd beside them); the first failure of a kind that ends everything (a cancel) ends the run. */
 export class RadiusReader {
   private errors = new Map<string, unknown>();
   readonly reads = new Map<string, ChainRead>();
@@ -124,23 +125,42 @@ export class RadiusReader {
     return { lists, first };
   }
 
-  /** The reads of the ticked chains in the order of the chain list; stops early only for a cancel. */
+  /** One chain's read; a failure is the read's `error`, a cancel that cut a reader short is a cancel (a cut run is not a complete one). */
+  private async readChain(id: ChainId): Promise<ChainRead> {
+    let read: ChainRead;
+    try {
+      read = await this.one(id);
+    } catch (e) {
+      read = { markets: [], error: failReason(e) };
+    }
+    // A reader that stops with what it has read (Kaufland, Lidl) reports a cancel as a cut; the run is cancelled, not merely cut.
+    if (this.ctx.stopped() && read.cut && !read.error) read = { markets: read.markets, error: "cancelled" };
+    return read;
+  }
+
+  /**
+   * The reads of the ticked chains in the order of the chain list; stops early only for a cancel. Aldi Süd's one Overpass request may wait up to a minute
+   * for a busy server (#660, #674): it starts together with the first chain and runs beside the others (its own host, its own guarded fetch), so the wait
+   * overlaps their reading instead of coming after it, and a wait or a failure of it still costs them nothing. `step` names Aldi Süd only once the others
+   * are read and it is the one still awaited, so the progress line says what the user waits for.
+   */
   async run(): Promise<Map<string, ChainRead>> {
-    // Aldi Süd's one Overpass request may wait up to a minute for a busy server (#660): it goes last, so the other chains are read at once and a wait or a failure of it costs them nothing.
     const order = RADIUS_CHAINS.map((c) => c.id).filter((c) => this.ctx.ticked.includes(c));
-    for (const id of [...order.filter((c) => c !== "aldi-sued"), ...order.filter((c) => c === "aldi-sued")]) {
+    const sued = order.includes("aldi-sued") && !this.ctx.stopped() ? this.readChain("aldi-sued") : undefined;
+    let suedDone = false;
+    void sued?.then(() => {
+      suedDone = true;
+    });
+    for (const id of order.filter((c) => c !== "aldi-sued")) {
       if (this.ctx.stopped()) break;
       this.ctx.step(id);
-      let read: ChainRead;
-      try {
-        read = await this.one(id);
-      } catch (e) {
-        read = { markets: [], error: failReason(e) };
-      }
-      // A reader that stops with what it has read (Kaufland, Lidl) reports a cancel as a cut; the run is cancelled, not merely cut.
-      if (this.ctx.stopped() && read.cut && !read.error) read = { markets: read.markets, error: "cancelled" };
+      const read = await this.readChain(id);
       this.reads.set(id, read);
       if (read.error === "cancelled") break;
+    }
+    if (sued) {
+      if (!suedDone && !this.ctx.stopped()) this.ctx.step("aldi-sued");
+      this.reads.set("aldi-sued", await sued);
     }
     return this.reads;
   }

@@ -107,6 +107,9 @@ const CHAIN_ID = new Map<string, RegExp>([
 const OSM_ID = /^osm:(node|way)\/\d{1,12}$/;
 const HAND_ID = /^hand:[0-9a-f]{8,16}$/;
 
+/** Is the id a `hand:` id (a store made by hand or by a tap on the map). */
+export const isHandId = (id: string | undefined): boolean => id !== undefined && HAND_ID.test(id);
+
 /** Does the id fit the chain (or is it an `osm:` or `hand:` id)? A path, an address or any other shape does not. */
 export function idValid(id: string, chainId: string | undefined): boolean {
   if (id.length > MAX_ID) return false;

@@ -12,6 +12,8 @@ import { haversineKm, isLatLng, type LatLng } from "./geo";
 import { linesOf } from "./noteSections";
 import type { ChainReport, FailReason, Hint, NotSearchableWhy } from "./radiusSearch";
 import type { Key } from "./i18n";
+import { keyerOf } from "./chainKeys";
+import { isShown } from "./storeScope";
 import { idKey, onRoute, readStopsLines, type Stop, type StopUse } from "./stops";
 import type { MergeResult } from "./stopsMerge";
 import { planStops } from "./stopsPlan";
@@ -42,6 +44,8 @@ export interface StopItem {
   outside: boolean;
   /** No coordinates and no id: what "Add chain anyway" writes, and what `addStop` calls a clash when it is there already. */
   bare: boolean;
+  /** A row outside the radius of the note's place that no rule of src/storeScope.ts keeps in sight: the list hides it behind one line, the note keeps it. */
+  hidden: boolean;
   row?: { raw: string; nth: number };
 }
 
@@ -54,7 +58,14 @@ export interface StopGroup {
 
 const CHAIN_ORDER = new Map<string, number>(CHAINS.map((c, n) => [c.id as string, n]));
 
-const itemOf = (s: Stop, home: LatLng | undefined, radius: number, key: string, row?: StopItem["row"]): StopItem => {
+const itemOf = (
+  s: Stop,
+  home: LatLng | undefined,
+  radius: number,
+  key: string,
+  row?: StopItem["row"],
+  hidden = false,
+): StopItem => {
   const on = onRoute(s);
   const point = on && s.lat !== undefined && s.lng !== undefined ? { lat: s.lat, lng: s.lng } : undefined;
   const km = home && point ? haversineKm(home, point) : undefined;
@@ -72,6 +83,7 @@ const itemOf = (s: Stop, home: LatLng | undefined, radius: number, key: string, 
     notOnRoute: !on,
     outside: km !== undefined && km > radius,
     bare: s.lat === undefined && s.lng === undefined && !s.id,
+    hidden,
     ...(row ? { row } : {}),
   };
 };
@@ -87,8 +99,11 @@ const chainName = (s: Pick<Stop, "chain">): string => chainOf(s.chain)?.name ?? 
 export function stopGroups(text: string, home: LatLng | undefined, radius: number): StopGroup[] {
   const lines = linesOf(text);
   const items: StopItem[] = [];
-  readStopsLines(lines).rows.forEach((r, n) => {
-    items.push(itemOf(r.stop, home, radius, `t${n}`, { raw: r.raw, nth: r.nth }));
+  const rows = readStopsLines(lines).rows;
+  const place = { ...(home ? { coords: home } : {}), radius };
+  const keyer = keyerOf(text);
+  rows.forEach((r, n) => {
+    items.push(itemOf(r.stop, home, radius, `t${n}`, { raw: r.raw, nth: r.nth }, !isShown(r.stop, place, keyer)));
   });
   const legacy = planStops(text).stops.filter((s) => s.source === "legacy");
   legacy.forEach((s, n) => items.push(itemOf(s.stop, home, radius, `l${n}`)));
@@ -103,6 +118,46 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
   for (const g of groups.values()) g.items.sort((a, b) => (a.km ?? far) - (b.km ?? far));
   const rank = (g: StopGroup): number => CHAIN_ORDER.get(g.chainId) ?? CHAIN_ORDER.size;
   return [...groups.values()].sort((a, b) => rank(a) - rank(b) || a.chain.localeCompare(b.chain));
+}
+
+/**
+ * The stops of a list split into those shown and those behind the line, and the number of the hidden ones; a group left empty is dropped. `keep`: map ids of
+ * rows the user edited in this session while they were shown, they stay among the shown ones; `hold`: map ids of rows edited inside the block, they stay in it (#672).
+ */
+export function splitGroups(
+  groups: readonly StopGroup[],
+  keep: ReadonlySet<string> = new Set(),
+  hold: ReadonlySet<string> = new Set(),
+): { shown: StopGroup[]; behind: StopGroup[]; hidden: number } {
+  const isHidden = (i: StopItem): boolean => {
+    if (i.mapId && hold.has(i.mapId)) return true;
+    return i.hidden && !(i.mapId && keep.has(i.mapId));
+  };
+  const part = (hide: boolean): StopGroup[] =>
+    groups.map((g) => ({ ...g, items: g.items.filter((i) => isHidden(i) === hide) })).filter((g) => g.items.length > 0);
+  const behind = part(true);
+  return { shown: part(false), behind, hidden: behind.reduce((n, g) => n + g.items.length, 0) };
+}
+
+/** The rows edited in this session: `keep` stay among the shown ones, `hold` stay in the block (as long as it is open). */
+export interface EditedRows {
+  keep: ReadonlySet<string>;
+  hold: ReadonlySet<string>;
+}
+
+/** The sets after the user edited a row: in the block (`inBlock`) it is held there, else kept among the shown ones. A row without a map id is not tracked. */
+export function afterEdit(rows: EditedRows, item: Pick<StopItem, "mapId">, inBlock: boolean): EditedRows {
+  if (!item.mapId) return rows;
+  return inBlock
+    ? { keep: rows.keep, hold: new Set(rows.hold).add(item.mapId) }
+    : { keep: new Set(rows.keep).add(item.mapId), hold: rows.hold };
+}
+
+/** Are all stops of the chain behind the line, by the same split as the list; false for a chain without stops. */
+export function allBehind(groups: readonly StopGroup[], shown: readonly StopGroup[], chainId: string): boolean {
+  const mine = groups.find((g) => g.chainId === chainId)?.items ?? [];
+  const shownKeys = new Set(shown.flatMap((g) => g.items.map((i) => i.key)));
+  return mine.length > 0 && mine.every((i) => !shownKeys.has(i.key));
 }
 
 /**
