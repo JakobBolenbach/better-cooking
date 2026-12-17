@@ -74,7 +74,7 @@ describe("fetchLidlOffers", () => {
       `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`,
     ]);
     expect(s.downloads).toEqual([`https://assets.leaflets.schwarz/leaflets/pdfs/${FLYER_SLUG}/Aktionsprospekt.pdf`]);
-    expect(s.stages).toEqual(["download", "read"]);
+    expect(s.stages).toEqual(["download", "read", "done"]);
     expect(out.urls).toEqual([`${ORIGIN}${OVERVIEW}`, `${ORIGIN}${flyerPath(FLYER_SLUG, "901")}`, s.downloads[0]]);
   });
 
@@ -120,7 +120,11 @@ describe("fetchLidlOffers", () => {
     const first = await fetchLidlOffers(MARKET, empty.fake.get, TODAY, empty.extras);
     expect(first).toMatchObject({ status: "changed", tried: HELD.tried });
     const broken = setup({ read: async () => Promise.reject(new Error("bad pdf")) });
-    expect(await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras)).toMatchObject({ tried: HELD.tried });
+    // a reader that throws (memory, worker) has read nothing: an error without `tried`, and no "done" (the file stays held for the automatic fetch)
+    const failed = await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras);
+    expect(failed).toMatchObject({ status: "error", products: [] });
+    expect(failed.tried).toBeUndefined();
+    expect(broken.stages).toEqual(["download", "read"]);
     // the next tap: the note says "tried" and has no such flyer: nothing is downloaded and the user is told how to read it anew
     const again = setup();
     const out = await fetchLidlOffers(MARKET, again.fake.get, TODAY, {
@@ -129,14 +133,16 @@ describe("fetchLidlOffers", () => {
     });
     expect(again.downloads).toEqual([]);
     expect(out).toMatchObject({ status: "partial", products: [] });
-    expect(out.note).toContain("read the flyer again");
-    // another parser version tries again, and so does a forced fetch (it passes no `known`)
+    expect(out.note).toContain("new version of Better Cooking");
+    // another parser version tries again
     const next = setup();
     await fetchLidlOffers(MARKET, next.fake.get, TODAY, { ...next.extras, known: { tried: `${FLYER_SLUG}@lidl@0` } });
     expect(next.downloads).toHaveLength(1);
-    const forced = setup();
-    await fetchLidlOffers(MARKET, forced.fake.get, TODAY, { ...forced.extras, known: {} });
-    expect(forced.downloads).toHaveLength(1);
+    // a flyer whose offers the note holds is not downloaded again
+    const held = setup();
+    const same = await fetchLidlOffers(MARKET, held.fake.get, TODAY, { ...held.extras, known: { ...HELD, offers: 5 } });
+    expect(held.downloads).toEqual([]);
+    expect(same).toMatchObject({ status: "ok", same: true });
   });
 
   it("takes the national flyer for a store without an offer region, and says so when the region has no flyer", async () => {
@@ -175,7 +181,7 @@ describe("fetchLidlOffers", () => {
     const gone = setup({ pdf: pdfResponse(0, 404) });
     expect((await fetchLidlOffers(MARKET, gone.fake.get, TODAY, gone.extras)).status).toBe("changed");
     const broken = setup({ read: async () => Promise.reject(new Error("bad pdf")) });
-    expect((await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras)).status).toBe("changed");
+    expect((await fetchLidlOffers(MARKET, broken.fake.get, TODAY, broken.extras)).status).toBe("error");
     const empty = setup({ read: async () => [[]] });
     expect((await fetchLidlOffers(MARKET, empty.fake.get, TODAY, empty.extras)).status).toBe("changed");
   });
@@ -198,8 +204,8 @@ describe("fetchLidlOffers", () => {
     expect((await fetchLidlOffers(MARKET, s.fake.get, TODAY, {})).status).toBe("error");
   });
 
-  it("is a chain that needs a market, is read only on the user's tap and reaches three hosts", () => {
-    expect(lidl).toMatchObject({ id: "lidl", needsMarket: true, large: { mb: 70 } });
+  it("is a chain that needs a market, is a chain with one big download and reaches three hosts", () => {
+    expect(lidl).toMatchObject({ id: "lidl", needsMarket: true, large: true });
     expect(lidl.hosts).toEqual(["www.lidl.de", "endpoints.leaflets.schwarz", "assets.leaflets.schwarz"]);
     expect("fetchRegular" in lidl).toBe(false);
   });

@@ -112,6 +112,12 @@ export function Notice(p: {
       {first && (
         <>
           <p>{tr("fetchConfirmSize")}</p>
+          {chains.some((c) => c.large) && (
+            <p data-lidl-size>
+              {tr("fetchConfirmLidl")}{" "}
+              {tr(p.api.mobile === true ? "fetchConfirmLidlMobile" : "fetchConfirmLidlDesktop")}
+            </p>
+          )}
           <Check checked={auto} onChange={setAuto}>
             {tr("fetchAutoBox")}
           </Check>
@@ -137,10 +143,13 @@ export function useNotice(
 ) {
   const start = (force: boolean) => void api.run({ force, ...(visited ? { visited } : {}) });
   const [asking, setAsking] = useState<{ force: boolean; back?: boolean } | null>(null);
-  const kind = noticeKind(api.confirmed(), asking?.back === true);
+  // A device that confirmed a notice without the paragraph about the Lidl flyer is asked again once a Lidl store is in use (#676).
+  const large = api.chainsInUse(stores, catalogs).some((c) => c.large);
+  const confirmed = api.confirmed(large);
+  const kind = noticeKind(confirmed, asking?.back === true);
   const apply = (o: Outcome) => {
     const force = asking?.force ?? false;
-    if (o.confirm) api.confirm(o.confirm.auto, o.confirm.reference);
+    if (o.confirm) api.confirm(o.confirm.auto, o.confirm.reference, large);
     if (o.reference !== undefined) api.confirmReference?.(o.reference);
     setAsking(null);
     if (o.run) start(force);
@@ -149,8 +158,7 @@ export function useNotice(
     open: asking !== null,
     kind,
     // A tap runs at once when the device confirmed and no reference question is open; else the notice asks first.
-    tap: (force: boolean) =>
-      api.confirmed() && !api.referenceAsk?.(stores, catalogs) ? start(force) : setAsking({ force }),
+    tap: (force: boolean) => (confirmed && !api.referenceAsk?.(stores, catalogs) ? start(force) : setAsking({ force })),
     back: () => setAsking({ force: false, back: true }),
     // On the second notice "No" declines only the reference prices (remembered on this device) and the fetch the user asked for still runs;
     // from the way back a No (Cancel) just closes the notice.

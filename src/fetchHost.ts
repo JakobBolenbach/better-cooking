@@ -25,6 +25,10 @@ export interface FetchHost {
   autoTries?: LocalStore;
   /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
   largeTries?: LocalStore;
+  /** The big files whose last transfer was left unfinished (src/largeBudget.ts `holdOver`): the automatic fetch does not try them again, a tap does. Kept on this device only. */
+  largeHold?: LocalStore;
+  /** Where "the first-run notice with the paragraph about the big Lidl flyer was confirmed" is kept (a stored `true`): not synchronised. Unset: counts as confirmed. */
+  largeConfirmation?: LocalStore;
   now?: () => Date;
   /** Markets whose region a search read from the chain's list in this session: no second download before the first fetch. */
   confirmedRegions?: RegionConfirmations;
@@ -46,7 +50,7 @@ export interface FetchHost {
   searchRecord?: () => unknown;
   /** Follows the writes of that record (src/localStore.ts `watched`), so a bar drawn earlier is worked out again when a search changes the answers. Unset: no following. */
   searchWatch?: { version(): number; subscribe(fn: () => void): () => void };
-  /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
+  /** The device is a phone or tablet (Platform.isMobile): the first-run notice adds a word about memory for the Lidl flyer. */
   mobile?: boolean;
   /** A move of the notes is unfinished (ADR 0015, the Stores note and the prices folder are split): no fetch starts. `say` tells the user once, on their own tap. */
   moveOpen?: () => boolean;

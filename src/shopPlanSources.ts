@@ -7,7 +7,6 @@ import type { ChainRef } from "./chainKeys";
 import { noteKind } from "./chainNotes";
 import type { ChainTarget } from "./chainUse";
 import { lidlRegionUnknown } from "./chainRegions";
-import { isLarge } from "./fetchLarge";
 import { pausedUntil, regularHeld } from "./fetchPlan";
 import { readCatalog } from "./fetchedRows";
 import type { CatalogHeader } from "./priceCatalogHeader";
@@ -17,8 +16,7 @@ import { ownValue } from "./ownKeys";
 
 /**
  * One chain of the plan. `fetch` says whether "Fetch prices" can ask the chain: `ready`, `blocked` (a chain in use that is skipped: no market, its markets gone,
- * not built, a note per store of the beta in the way, a text that is no prices note at its path), `large` (a chain with one big download, Lidl's flyer: "Fetch
- * prices" never asks it, only the chain's own button does, src/fetchLarge.ts) or `notTarget` (a candidate by rule 3 that the fetch does not
+ * not built, a note per store of the beta in the way, a text that is no prices note at its path), or `notTarget` (a candidate by rule 3 that the fetch does not
  * ask, as it needs a market: only the note it has is read). `regular` says how the chain's normal prices are asked: `none` the chain publishes offers only,
  * `byName` its regular catalog was searched for list items by name (its note holds such rows or misses), `notYet` the chain does that but no fetch has yet,
  * `held` the chain's own host for them refused lately (Aldi Süd), `wide` the chain is a fetch target by rule 3 only (no stop in use): only its offers are asked,
@@ -27,7 +25,7 @@ import { ownValue } from "./ownKeys";
 export interface ChainSources {
   id: string;
   name: string;
-  fetch: "ready" | "blocked" | "large" | "notTarget";
+  fetch: "ready" | "blocked" | "notTarget";
   /** No prices note: nothing was fetched yet. */
   noNote?: true;
   /** The prices note exists but cannot be read; "Fetch prices" rewrites it (where the chain is `ready`). */
@@ -84,7 +82,7 @@ const writtenNot = (text: string | undefined): boolean => ["foreign", "old"].inc
 function fetchOf(target: ChainTarget | undefined, text: string | undefined): ChainSources["fetch"] {
   if (!target) return "notTarget";
   if (target.status !== "ready" || writtenNot(text)) return "blocked";
-  return isLarge(target) ? "large" : "ready";
+  return "ready";
 }
 
 function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {

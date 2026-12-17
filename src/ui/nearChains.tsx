@@ -52,6 +52,11 @@ export function Chains(p: {
           </label>
         ))}
       </fieldset>
+      {near.ticked.includes("lidl") && (
+        <p class="rz-leise rz-near-suche-info" data-lidl-flyer-note>
+          {tr("nearNoteLidl")}
+        </p>
+      )}
       {rewe && p.placeSet && !p.hasPostcode && (
         <p class="rz-hinweis rz-hinweis-warn" role="status" data-zip-missing>
           {tr("nearOwnZipMissing")}

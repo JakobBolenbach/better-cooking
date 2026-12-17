@@ -6,6 +6,7 @@
 // tests/largeBudget.test.ts.
 
 import { FetchFailure, type BinaryResponse, type GetBinary } from "./chains/types";
+import { addDays } from "./dates";
 import type { LocalStore } from "./localStore";
 import type { BinaryHooks } from "./priceFetch";
 
@@ -23,9 +24,9 @@ export interface FileDay {
 export type LargeTries = Record<string, FileDay>;
 
 /** Why a file is not downloaded again today: a body arrived, a refusal, over the cap, or two transfers ended without a body. */
-export type Spent = "body" | "refused" | "tooLarge" | "twice";
+export type Spent = "body" | "refused" | "tooLarge" | "twice" | "held";
 
-export type Verdict = { ok: true; second: boolean } | { ok: false; why: Spent };
+export type Verdict = { ok: true } | { ok: false; why: Spent };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ENDED = new Set<string>(["none", "body", "refused", "tooLarge"]);
@@ -53,32 +54,25 @@ export function readLargeTries(raw: unknown, today: string): LargeTries {
   return out;
 }
 
-/** May the file be downloaded now; `second` says that this is the repeat after a transfer without a body (the question names "up to 2 downloads"). */
+/** May the file be downloaded now: the first transfer of the day, or the one repeat after a transfer without a body (up to 2 downloads a day). */
 export function verdict(tries: LargeTries, file: string, today: string): Verdict {
   const t = tries[file];
-  if (!t || t.day !== today) return { ok: true, second: false };
+  if (!t || t.day !== today) return { ok: true };
   if (t.ended === "body") return { ok: false, why: "body" };
   if (t.ended === "refused") return { ok: false, why: "refused" };
   if (t.ended === "tooLarge") return { ok: false, why: "tooLarge" };
-  return t.transfers >= 2 ? { ok: false, why: "twice" } : { ok: true, second: true };
+  return t.transfers >= 2 ? { ok: false, why: "twice" } : { ok: true };
 }
-
-/** Did a transfer of today end without a body, so that the next tap may repeat it (and its question names the second download)? */
-export const repeatable = (tries: LargeTries, today: string): boolean =>
-  Object.keys(tries).some((f) => verdict(tries, f, today).ok && tries[f].transfers >= 1);
-
-/**
- * Is a file spent for today (`verdict` says no: a body arrived, the host refused, a body was over the cap, or two transfers ended without a body)? Such
- * a file is not read again today whatever the note says; only a first transfer without any answer leaves the one repeat. One rule, kept in `verdict`.
- */
-export const closedToday = (tries: LargeTries, today: string): boolean =>
-  Object.keys(tries).some((f) => !verdict(tries, f, today).ok);
 
 /** The record after one more transfer that ended like `ended`. */
 export const afterTransfer = (tries: LargeTries, file: string, today: string, ended: Ended): LargeTries => ({
   ...tries,
   [file]: { day: today, transfers: (tries[file]?.day === today ? tries[file].transfers : 0) + 1, ended },
 });
+
+/** The record once the answer of a transfer that `afterTransfer(…, "none")` marked as started is known: same count, the way it ended. */
+export const settled = (tries: LargeTries, file: string, today: string, ended: Ended): LargeTries =>
+  tries[file]?.day === today ? { ...tries, [file]: { ...tries[file], ended } } : tries;
 
 /** The record after the end of a transfer was told late (the run had stopped waiting): a body is a delivered body, anything else changes nothing. */
 export const afterLate = (tries: LargeTries, file: string, today: string, end: "body" | "none"): LargeTries =>
@@ -110,29 +104,138 @@ export interface Ledger {
   today: string;
 }
 
+/** The failures that end a transfer with an answer (or a refusal) of the host: not a cancel, a timeout or a crash, which leave the file unfinished. */
+const ANSWERED = new Set(["offline", "server", "blocked", "tooLarge"]);
+
+/** What the automatic fetch is held back from: files whose last transfer was left unfinished (see `holdOver`). */
+export interface Hold {
+  has(file: string): boolean;
+  /** `until` is the last day of the flyer's week: until then the automatic fetch does not even read the small documents (`active`). */
+  add(file: string, until?: string, region?: string): void;
+  clear(file: string): void;
+  /** Is a file of this offer region held whose week has not ended on `today`? (A flyer of another region has another address and is not held.) */
+  active(today: string, region?: string): boolean;
+}
+
 /**
- * The big download of a chain under the budget: refuses a file that is spent for today (`spent`, the reason in the message), records how each
- * transfer ended, and a late end (told by `hooks.onLate` after the run gave up waiting). `make` gives the guarded binary fetch with the hooks.
+ * The big download of a chain under the budget: refuses a file that is spent for today (`spent`, the reason in the message), writes the record
+ * "a transfer without a body started" BEFORE the request (a crash or a quit during the download then counts as a transfer without a body), settles it
+ * by how the transfer ended, and tells a late end (`hooks.onLate`, after the run gave up waiting). A file whose transfer was left unfinished (a cancel, a
+ * timeout, a quit; a late body is discarded) is held: an automatic fetch (`auto`) does not download it again, a tap does under the budget. `make` gives
+ * the guarded binary fetch with the hooks.
  */
-export function budgeted(make: (hooks: BinaryHooks) => GetBinary, ledger: Ledger, onSlow?: () => void): GetBinary {
-  return async (address): Promise<BinaryResponse> => {
+export function budgeted(
+  make: (hooks: BinaryHooks) => GetBinary,
+  ledger: Ledger,
+  onSlow?: () => void,
+  hold?: Hold,
+  auto = false,
+  region?: string,
+): GetBinary & { release(): void; until(day: string): void } {
+  // The file whose body arrived in time: it stays held until the reader has read it (`release`), so a crash while reading holds it too.
+  let delivered: string | undefined;
+  let until: string | undefined;
+  const get = async (address: string): Promise<BinaryResponse> => {
     const v = verdict(ledger.read(), address, ledger.today);
     if (!v.ok) throw new FetchFailure("spent", v.why, address);
+    if (auto && hold?.has(address)) throw new FetchFailure("spent", "held", address);
+    // The record "a transfer without a body started" and the hold are written when the request is handed to the transport (`onSent`), not before: a cancel, a
+    // timeout or a refusal while the host is busy sends nothing and leaves both as they were.
+    let sent = false;
     const hooks: BinaryHooks = {
       ...(onSlow ? { onSlow } : {}),
-      onLate: (end) => ledger.write(afterLate(ledger.read(), address, ledger.today, end)),
+      onSent: () => {
+        sent = true;
+        ledger.write(afterTransfer(ledger.read(), address, ledger.today, "none"));
+        hold?.add(address, until, region);
+      },
+      onLate: (end) => {
+        ledger.write(afterLate(ledger.read(), address, ledger.today, end));
+        if (end === "none") hold?.clear(address);
+      },
     };
     try {
       const res = await make(hooks)(address);
       // An answer with a body is a delivered one; an answer without one (the file is gone: 404) is not repeated today either.
-      const ended: Ended = res.status >= 200 && res.status < 300 && res.bytes > 0 ? "body" : "refused";
-      ledger.write(afterTransfer(ledger.read(), address, ledger.today, ended));
+      // Only a 200 with bytes is a body: it is the one the flyer chain hands to the reader (any other status is "gone" there).
+      const body = res.status === 200 && res.bytes > 0;
+      ledger.write(settled(ledger.read(), address, ledger.today, body ? "body" : "refused"));
+      // An answer ends the hold, except a body: that one is held until pdf.js has read it (`releaseHold`).
+      if (body) delivered = address;
+      else hold?.clear(address);
       return res;
     } catch (e) {
-      const ended = endedBy(e);
-      if (ended) ledger.write(afterTransfer(ledger.read(), address, ledger.today, ended));
+      if (sent) {
+        ledger.write(settled(ledger.read(), address, ledger.today, endedBy(e) ?? "none"));
+        if (e instanceof FetchFailure && ANSWERED.has(e.kind)) hold?.clear(address);
+      }
       throw e;
     }
+  };
+  return Object.assign(get, {
+    release: () => delivered !== undefined && hold?.clear(delivered),
+    // At most a week ahead, so a wrong day in a flyer's data cannot keep the automatic fetch away for long.
+    until: (day: string) => void (until = day < addDays(ledger.today, 7) ? day : addDays(ledger.today, 7)),
+  });
+}
+
+/**
+ * The files an automatic fetch must not download again, by address, kept on this device (`LocalStore`, not a note): those whose last transfer was left
+ * unfinished, with the last day of the flyer's week. A new flyer has a new address, so the hold ends with the week. Read and written when used; at most 20 files.
+ */
+export function holdOver(store: LocalStore | undefined): Hold {
+  type Entry = { file: string; until?: string; region?: string };
+  const read = (): Entry[] => {
+    try {
+      const raw: unknown = store?.load();
+      if (!Array.isArray(raw)) return [];
+      const out: Entry[] = [];
+      for (const x of raw as unknown[]) {
+        if (typeof x === "string") out.push({ file: x });
+        else if (x && typeof x === "object" && typeof (x as Entry).file === "string") {
+          const u = (x as Entry).until;
+          const r = (x as Entry).region;
+          out.push({
+            file: (x as Entry).file,
+            ...(typeof u === "string" && DAY.test(u) ? { until: u } : {}),
+            ...(typeof r === "string" ? { region: r } : {}),
+          });
+        }
+      }
+      return out.slice(-MAX_FILES);
+    } catch {
+      return [];
+    }
+  };
+  const write = (entries: Entry[]): void => {
+    try {
+      store?.save(entries.slice(-MAX_FILES));
+    } catch {
+      /* the automatic fetch is then not held back by this device; the day's budget still is */
+    }
+  };
+  return {
+    has: (file) => read().some((e) => e.file === file),
+    add: (file, until, region) => {
+      const now = read();
+      const old = now.find((e) => e.file === file);
+      if (old && (until === undefined || old.until === until)) return;
+      write([
+        ...now.filter((e) => e.file !== file),
+        { file, ...(until ? { until } : {}), ...(region !== undefined ? { region } : {}) },
+      ]);
+    },
+    clear: (file) => {
+      const now = read();
+      if (now.some((e) => e.file === file)) write(now.filter((e) => e.file !== file));
+    },
+    active: (today, region) =>
+      read().some(
+        (e) =>
+          e.until !== undefined &&
+          e.until >= today &&
+          (e.region === undefined || region === undefined || e.region === region),
+      ),
   };
 }
 

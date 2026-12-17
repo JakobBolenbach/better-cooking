@@ -87,6 +87,7 @@ const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: C
   limit: { status: "partial", note: "The limit of requests or bytes for this run was reached." },
   cancelled: { status: "partial", note: "Cancelled." },
   busy: { status: "partial", note: "An earlier download is still running in the background.", docState: "busy" },
+  // Guard of the one-file-per-run rule (src/priceFetch.ts): a run has one chain and one flyer, so it is not reached today.
   another: {
     status: "partial",
     note: "Another file was read in this run; this one follows with the next tap.",
@@ -102,6 +103,7 @@ const SPENT: Record<string, NonNullable<ChainOutcome["docState"]>> = {
   refused: "spentRefused",
   tooLarge: "spentTooLarge",
   twice: "spentTwice",
+  held: "spentHeld",
 };
 
 /** Did the part give rows to use: `ok` or `partial`? A refusal, a changed page, no connection and an error did not. */
@@ -175,11 +177,11 @@ function entryLine(e: RunEntry, lang: Lang): string {
       second: "fetchLargeSecond",
       busy: "fetchLargeBusy",
       noFlyer: "fetchLargeNoFlyer",
-      flyerChanged: "fetchLargeFlyerChanged",
       spentBody: "fetchLargeSpentBody",
       spentRefused: "fetchLargeSpentRefused",
       spentTooLarge: "fetchLargeSpentTooLarge",
       spentTwice: "fetchLargeSpentTwice",
+      spentHeld: "fetchLargeSpentHeld",
       unusable: "fetchLargeUnusable",
     } as const;
     return trIn(lang, key[e.flyer], { name });

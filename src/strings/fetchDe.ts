@@ -27,7 +27,8 @@ export const fetchDe = {
   fetchNothingToAsk: "{name}: nichts zu fragen, jeder Artikel hat einen Preis",
   fetchButton: "Preise holen",
   fetchAgain: "Erneut holen",
-  fetchAgainHint: "Holt alles noch einmal, auch was frisch ist.",
+  fetchAgainHint:
+    "Holt alles noch einmal, auch was frisch ist. Ein schon gelesener Lidl-Prospekt (etwa 70 bis 85 MB) wird nicht noch einmal geladen.",
   fetchMore: "Weitere Aktionen zum Preise holen",
   fetchCancel: "Abbrechen",
   fetchStarting: "Ein Abruf startet gerade … einen Moment.",
@@ -37,6 +38,7 @@ export const fetchDe = {
   fetchStepOffers: "Angebote …",
   fetchStepRegular: "Normalpreise …",
   fetchStepFlyer: "Prospekt wird geladen …",
+  fetchStepFlyerSize: "Lidl-Prospekt ({mb} MB) …",
   fetchStepReading: "Prospekt wird gelesen …",
   fetchStepLate: "Der Download dauert länger als 180 s und läuft weiter …",
   fetchSeconds: "{n} s",
@@ -47,60 +49,26 @@ export const fetchDe = {
   fetchLeftS: "noch etwa {n} s",
   fetchLeftMin: "noch etwa {n} min",
   fetchChainsDone: "{done} von {all} Ketten fertig",
-  fetchLargeLine:
-    "Lidl-Angebote stehen im Wochenprospekt (PDF, ca. 70 bis 85 MB, je nach Region). Ein Tipp liest zuerst, wie groß er ist; geladen wird erst nach deiner Bestätigung, nie von selbst.",
-  fetchLargeButton: "Lidl-Prospekt holen",
-  fetchLargeTitle: "Lidl-Prospekt laden?",
-  fetchLargeText:
-    "Der Prospekt ist eine PDF-Datei von {mb} MB. Better Cooking lädt sie, liest die Angebote und wirft die Datei sofort weg; sie wird nirgends gespeichert. Eine angekommene Prospektdatei wird am selben Tag nicht noch einmal geladen; nur eine Übertragung, die ohne die Datei endete, wird einmal wiederholt (bis zu 2 Downloads am Tag). „Prospekt neu laden“ holt ihn an einem späteren Tag noch einmal.",
-  fetchLargeDataDesktop:
-    "Am besten im WLAN: Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
-  fetchLargeDataMobile:
-    "Mit mobilen Daten kann das viel Datenvolumen verbrauchen, und „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen.",
-  fetchLargeSent:
-    "Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich.",
-  fetchLargeYes: "Ja, Prospekt laden",
-  fetchLargeAgain: "Prospekt neu laden",
-  fetchLargeAgainHint:
-    "Der Prospekt dieser Woche wurde gelesen, es ließen sich aber keine brauchbaren Angebote übernehmen. Neu laden holt ihn noch einmal; eine angekommene Datei wird am selben Tag nicht noch einmal geladen, eine Übertragung ohne Datei darf einmal wiederholt werden.",
-  fetchLargeCurrent: "Der Prospekt dieser Woche ist schon gelesen.",
-  fetchLargeToday: "Der Lidl-Prospekt ist für heute erledigt. Morgen ist ein neuer Versuch möglich.",
-  fetchLargeMemory: "Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
-  fetchLargeSizing: "Die Größe des Prospekts wird gelesen …",
-  fetchLargeSizeNone: "Lidl listet für heute keinen Prospekt. Es wird nichts geladen.",
-  fetchLargeSizeUnsized: "Lidl nennt nicht, wie groß der Prospekt ist, deshalb wird er nicht geladen.",
-  fetchLargeSizeTooLarge: "Der Prospekt liegt über dem Größenlimit (100 MB), deshalb wird er nicht geladen.",
-  fetchLargeSizeUnreadable:
-    "Die Daten des Prospekts ließen sich nicht lesen (die Seite hat sich vielleicht geändert). Es wird nichts geladen.",
-  fetchLargeSizeError:
-    "Die Größe des Prospekts ließ sich nicht lesen (keine Verbindung, oder Lidl hat abgelehnt). Es wird nichts geladen.",
-  fetchLargeSizeBusy:
-    "Ein anderer Download oder eine Suche läuft noch, bitte warten. Darauf wird nichts Zweites gestartet.",
-  fetchLargeMigrate:
-    "Bitte erst auf Preise je Kette umstellen (Läden & Preise). Bis dahin wird nichts angefragt und nichts geladen.",
-  fetchLargeClose: "Schließen",
-  fetchLargeSecondTry:
-    "Ein Versuch heute endete ohne die Datei. Dieser Tipp darf sie noch einmal laden: bis zu 2 Downloads heute, nie zwei gleichzeitig.",
   fetchLargeReadBefore:
-    "{name}: Der Prospekt dieser Woche wurde schon gelesen und lieferte keine brauchbaren Angebote, deshalb wird er nicht bei jedem Tipp neu geladen. „Prospekt neu laden“ holt ihn noch einmal.",
+    "{name}: Der Prospekt dieser Woche wurde schon gelesen und lieferte keine brauchbaren Angebote, deshalb wird er (etwa 70 bis 85 MB) nicht bei jedem Abruf neu geladen. Erst ein Update von Better Cooking, das das Lesen ändert, versucht ihn wieder.",
   fetchLargeUnusable:
-    "{name}: Der Prospekt wurde gelesen, aber es ließen sich nicht genug Angebote übernehmen (ein Prospekt anderer Art, oder das Layout hat sich geändert); es wurde nichts geändert. „Prospekt neu laden“ holt ihn noch einmal.",
+    "{name}: Der Prospekt wurde gelesen, aber es ließen sich nicht genug Angebote übernehmen (ein Prospekt anderer Art, oder das Layout hat sich geändert); es wurde nichts geändert. Erst ein Update von Better Cooking, das das Lesen ändert, versucht ihn wieder.",
   fetchLargeSecond:
-    "{name}: Der Prospekt einer anderen Region wurde in diesem Lauf gelesen; der Prospekt für diesen Laden folgt beim nächsten Tipp.",
+    "{name}: Der Prospekt einer anderen Region wurde in diesem Lauf gelesen; der Prospekt für diesen Laden folgt beim nächsten Abruf.",
   fetchLargeBusy:
-    "{name}: Der erste Download läuft noch, bitte warten. Darauf wird nichts Zweites gestartet; ist er zu Ende, ist ein neuer Tipp erlaubt.",
-  fetchLargeFlyerChanged:
-    "{name}: Jetzt ist ein anderer Prospekt gelistet als der in der Frage genannte, deshalb wurde nichts geladen. Tippe noch einmal auf den Prospekt-Knopf, um seine Größe zu sehen.",
+    "{name}: Der erste Download läuft noch, bitte warten. Darauf wird nichts Zweites gestartet; ist er zu Ende, ist ein neuer Abruf erlaubt.",
   fetchLargeNoFlyer:
     "{name}: Lidl listet für heute keinen Prospekt, deshalb wurde nichts geändert. Versuch es später noch einmal.",
   fetchLargeSpentBody:
-    "{name}: Die Prospektdatei ist heute schon angekommen (auch eine, die erst kam, als der Lauf nicht mehr wartete; ihre Angebote wurden nicht übernommen), deshalb wird sie heute nicht noch einmal geladen. Morgen ist ein neuer Tipp möglich.",
+    "{name}: Die Prospektdatei ist heute schon angekommen (auch eine, die erst kam, als der Lauf nicht mehr wartete; ihre Angebote wurden nicht übernommen), deshalb wird sie heute nicht noch einmal geladen. Morgen ist ein neuer Versuch möglich.",
   fetchLargeSpentRefused:
-    "{name}: Der Server von Lidl hat den Download abgelehnt. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Tipp möglich.",
+    "{name}: Der Server von Lidl hat den Download abgelehnt. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Versuch möglich.",
   fetchLargeSpentTooLarge:
-    "{name}: Die Prospektdatei liegt über dem Größenlimit. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Tipp möglich.",
+    "{name}: Die Prospektdatei liegt über dem Größenlimit. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Versuch möglich.",
   fetchLargeSpentTwice:
-    "{name}: Die Verbindung brach beim Laden des Prospekts zweimal ab. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Tipp möglich.",
+    "{name}: Die Verbindung brach beim Laden des Prospekts zweimal ab. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Versuch möglich.",
+  fetchLargeSpentHeld:
+    "{name}: Der letzte Download des Prospekts wurde nicht fertig (abgebrochen, zu lang, Obsidian beendet oder der Prospekt ließ sich nicht lesen). Der automatische Abruf lässt Lidl bis zum Ende der Prospektwoche aus; ein Tipp auf „Preise holen“ lädt ihn.",
   fetchSummaryTitle: "Zuletzt geholt",
   fetchNone: "Noch keine Preise geholt. Ein Tipp holt Angebote und Normalpreise für deine Läden.",
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",
@@ -137,6 +105,12 @@ export const fetchDe = {
   fetchReferenceCancel: "Abbrechen",
   fetchConfirmSize:
     "Datenmenge (gelesene Seiten, ohne Kompression): Angebote etwa 1–4 MB je Kette und Woche, Normalpreise etwa 0,2–2 MB je Kette, bei vielen Artikeln auf der Liste etwa 12 MB je Kette; bei mehreren Ketten zählt es zusammen. Bei Penny wird die Marktliste (etwa 4 MB) gelesen, wenn Pennys Angebote fällig sind und die Region seines Marktes für diese Woche noch nicht feststeht (einmal pro Lauf; danach gilt die Region für die Woche). Aldi Süd: seine Sitemap (etwa 0,84 MB, einmal am Tag und Start von Obsidian) und jede Produktseite (etwa 0,85 MB, meist eine je Artikel der Liste, höchstens zwei je Kandidatenliste, also bis zu vier bis sechs für einen Artikel, zu dem nichts passt) zählen mit, ein Lauf für viele Artikel erreicht das Budget von 12 MB (automatisch 4 MB am Tag: die Sitemap und etwa 3 Seiten) nach etwa 13 Seiten und macht beim nächsten Versuch weiter. Im Mobilnetz zählt das mit.",
+  fetchConfirmLidl:
+    "Lidl: Die Angebote stehen im Wochenprospekt (PDF, etwa 70 bis 85 MB je Woche, je nach Region). Er wird nur geladen, wenn ein neuer Prospekt da ist; Better Cooking liest die Angebote und wirft die Datei sofort weg, sie wird nirgends gespeichert. Gesendet werden nur die Adressen der Seiten, darin die Prospekt-ID und die Angebotsregion deines Ladens (aus seinem Ort abgeleitet), ohne Cookies und ohne weitere Angaben zu dir. Lidl blendet in seinem Prospekt-Betrachter den Download-Knopf aus; die Adresse der Datei ist trotzdem öffentlich. „Abbrechen“ beendet nur das Warten, die Übertragung kann im Hintergrund zu Ende laufen. Im Mobilnetz zählt das mit.",
+  fetchConfirmLidlDesktop:
+    "Am Computer wird er auch beim automatischen Abruf geladen, solange das Häkchen unten gesetzt ist; im WLAN ist das am besten.",
+  fetchConfirmLidlMobile:
+    "Auf dem Handy oder Tablet kommt Lidl nie automatisch, nur wenn du auf „Preise holen“ oder „Erneut holen“ tippst; im WLAN ist das am besten. Braucht viel Arbeitsspeicher (etwa 0,5 GB), am Computer zuverlässiger.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
   fetchAutoWhat:
     "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: eine Kette wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird eine Kette 7 Tage lang nicht automatisch gefragt.",
@@ -147,7 +121,7 @@ export const fetchDe = {
   setFetchAuto: "Preise holen, wenn ich den Einkaufsplan öffne",
   briefFetchAuto: "Preise von selbst holen, wenn du den Plan öffnest und sie älter als ein Tag sind. Nur dieses Gerät.",
   setFetchAutoDesc:
-    "Sobald bei einer Kette etwas fällig ist, höchstens ein Versuch am Tag je Kette, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Solange du nicht gewählt hast, fragt der Hinweis mit angehaktem Kästchen; ein von dir gewähltes „Aus“ bleibt aus. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
+    "Sobald bei einer Kette etwas fällig ist (bei Lidl ein neuer Wochenprospekt, etwa 70 bis 85 MB; am Handy und Tablet nur per Tipp), höchstens ein Versuch am Tag je Kette, nie beim Start oder im Hintergrund und nicht, solange das Gerät offline ist. Es wirkt erst, nachdem du den Hinweis bei „Preise holen“ bestätigt hast. Solange du nicht gewählt hast, fragt der Hinweis mit angehaktem Kästchen; ein von dir gewähltes „Aus“ bleibt aus. Gilt nur für dieses Gerät, wird nicht synchronisiert.",
   fetchAutoOn: "An",
   fetchAutoOff: "Aus",
   fetchConfirmYes: "Verstanden, Preise holen",

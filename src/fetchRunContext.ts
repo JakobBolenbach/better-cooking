@@ -43,6 +43,4 @@ export interface RunContext {
   listGets: Map<string, Get>;
   /** Reads the text of a PDF (Lidl's flyer). */
   pdf: PdfReader;
-  /** The flyer the user was asked about (the slug in the question of a big download, `RunRequest.flyer`). */
-  flyer?: string;
 }

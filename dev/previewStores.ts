@@ -22,7 +22,7 @@ export function previewStores(
 ) {
   const example = lang === "de" ? fixture.stores : fixture.storesEn;
   let text = empty ? "" : noKm ? example.replace(/^- (Distance|Entfernung):.*\n/gm, "") : example;
-  // ?lidl=1: a Lidl store with its offer region (the Lidl flyer button of the bar).
+  // ?lidl=1: a Lidl store with its offer region (the normal fetch reads its flyer, #676).
   if (lidl)
     text += `${text.endsWith("\n") ? "" : "\n"}\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n`;
   if (states && !empty) text += MARKET_STATES;
@@ -65,36 +65,6 @@ export function previewCatalogs(
   // `ageDays`: the note is that many days old (its offer week and fetch day lie in the past: the stale banner).
   const note = lang === "de" ? fixture.pricesAldi : fixture.pricesAldiEn;
   return { "aldi-nord": datedNote(units ? withUnitsRows(note, lang) : note, addDays(today, -ageDays)) };
-}
-
-/** The id of the flyer of the week that holds `today` (Monday to Saturday), in the shape of Lidl's flyer ids. */
-function flyerIdOf(today: string): string {
-  const dow = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const dmy = (day: string) => day.split("-").reverse().join("-");
-  return `aktionsprospekt-${dmy(addDays(today, -dow))}-${dmy(addDays(today, 5 - dow))}-reg901`;
-}
-
-/**
- * The prices note of the Lidl store after a flyer of this week was read on an earlier day and not accepted (?lidl=gelesen): only the header with
- * `tried` and yesterday's attempt, so that the button "Read the flyer again" appears. With `refusedToday` (?lidl=heute) there is no flyer and
- * today's attempt ended in a refusal: the day is closed.
- */
-export function lidlReadNote(lang: NoteLang, today: string, refusedToday = false): Record<string, string> {
-  const header = {
-    chain: "lidl",
-    format: "chain",
-    market: "DE90001",
-    region: "901",
-    sources: [],
-    misses: [],
-    parser: "lidl@1",
-    // ?lidl=heute: nothing was read, the answer today was a refusal, so the day is closed and the bar has no button.
-    ...(refusedToday ? {} : { tried: `${flyerIdOf(today)}@lidl@1` }),
-    attempt: refusedToday ? { day: today, result: "blocked" } : { day: addDays(today, -1), result: "changed" },
-  };
-  return {
-    lidl: formatCatalog({ header: header as never, offers: [], regular: [] }, "Lidl", lang === "de" ? "de" : "en"),
-  };
 }
 
 /** ?markt=1: two Penny stores (one market that is not in the list any more, one that is) and a paused Aldi, to see the bar's lines. */

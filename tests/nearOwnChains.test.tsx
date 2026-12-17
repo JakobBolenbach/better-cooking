@@ -24,6 +24,16 @@ describe("ticks of REWE and EDEKA", () => {
       expect(g.root.querySelector(old), old).toBeNull();
     expect(g.root.textContent).not.toContain("PLZ für REWE");
   });
+  it("the tick of Lidl has a sentence about the flyer the price fetch downloads afterwards (#676), while it is ticked", async () => {
+    await mount(PLACE);
+    const lidl = () => g.root.querySelector("[data-lidl-flyer-note]");
+    expect(tick("lidl").checked).toBe(true);
+    expect(lidl()?.textContent).toContain("70 to 85 MB");
+    expect(lidl()?.textContent).toContain("assets.leaflets.schwarz");
+    expect(lidl()?.textContent).toContain("phone or tablet only when you tap");
+    await click('[data-tick="lidl"]');
+    expect(lidl()).toBeNull();
+  });
   it("hold at once and both at the same time, with no confirmation panel (#661)", async () => {
     await mount(PLACE);
     await click('[data-tick="rewe"]');

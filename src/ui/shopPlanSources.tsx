@@ -18,13 +18,11 @@ function noOffersKeys(c: ChainSources): Key[] {
 }
 
 /** What a chain's note and the fetch say besides the rows: the words that follow when "Fetch prices" can ask the chain (a promise only where it holds). */
-function noteKeys(c: ChainSources, canFetch: boolean, canLarge: boolean): Key[] {
+function noteKeys(c: ChainSources, canFetch: boolean): Key[] {
   const ready = c.fetch === "ready" && canFetch;
-  // A chain with one big download is fetched by its own button only: named where that button is on the page, no promise otherwise.
-  const large: Key[] = c.fetch === "large" && canLarge ? ["shopPlanSrcLargeButton"] : [];
   if (c.foreign) return ["shopPlanSrcForeign"];
-  if (c.damaged) return ["shopPlanSrcDamaged", ...(ready ? (["shopPlanSrcRewrites"] as Key[]) : large)];
-  if (c.noNote) return ["shopPlanSrcNoNote", ...(ready ? (["shopPlanSrcCreates"] as Key[]) : large)];
+  if (c.damaged) return ["shopPlanSrcDamaged", ...(ready ? (["shopPlanSrcRewrites"] as Key[]) : [])];
+  if (c.noNote) return ["shopPlanSrcNoNote", ...(ready ? (["shopPlanSrcCreates"] as Key[]) : [])];
   // A chain without an offers page (REWE) never reads "offers": its regular prices by name, and the offers of the fetch day when the note holds such rows.
   if (c.noOffers) return noOffersKeys(c);
   if (c.regular === "none" && !c.earlier) return ["shopPlanSrcOffersOnly"];
@@ -40,8 +38,8 @@ function noteKeys(c: ChainSources, canFetch: boolean, canLarge: boolean): Key[] 
 }
 
 /** The words for what was read of one chain, in the order offers, earlier prices, regular prices. */
-export function chainWhat(c: ChainSources, canFetch = true, canLarge = false): string {
-  const words = noteKeys(c, canFetch, canLarge).map((k) => tr(k, { button: tr("fetchLargeButton") }));
+export function chainWhat(c: ChainSources, canFetch = true): string {
+  const words = noteKeys(c, canFetch).map((k) => tr(k));
   const noteless = c.damaged || c.noNote || c.foreign;
   if (c.fetch === "notTarget" && !noteless) words.push(tr("shopPlanSrcNotTarget"));
   if (c.regionUnknown) words.push(tr("shopPlanSrcRegionUnknown", { where: tr("nearTitle") }));
@@ -71,8 +69,6 @@ export function SourcesNote(p: {
   step?: RefStep;
   /** The page has a "Fetch prices" button (it fetches at least one chain); unset counts as yes. Without it no line promises that a fetch creates or rewrites a note. */
   canFetch?: boolean;
-  /** The page shows the button of a chain with one big download (Lidl's flyer). */
-  canLarge?: boolean;
   onSettings?: () => void;
   onAllow?: () => void;
 }) {
@@ -85,9 +81,7 @@ export function SourcesNote(p: {
         : undefined;
   const next = nextText(s.hint, p.step);
   const lines = [
-    ...s.chains.map((c) =>
-      tr("shopPlanSrcLine", { chain: c.name, what: chainWhat(c, p.canFetch !== false, p.canLarge === true) }),
-    ),
+    ...s.chains.map((c) => tr("shopPlanSrcLine", { chain: c.name, what: chainWhat(c, p.canFetch !== false) })),
     ...(s.reference.length > 0 ? [tr("shopPlanSrcReference", { chains: s.reference.join(", ") })] : []),
   ];
   return (
