@@ -52,14 +52,17 @@ function mount(
   const written: number[] = [];
   const onSheet = vi.fn();
   let draw: (s: typeof settings) => void = () => undefined;
+  let setStores: (t: string) => void = () => undefined;
   const Host = () => {
     const [now, set] = useState(settings);
+    const [text, setText] = useState(stores);
+    setStores = setText;
     draw = set;
     const ui = useShopPlanUi(store);
     if (mode && ui.mode !== mode) ui.setMode(mode);
     return h(ShopPlanPage, {
       shopping: LIST,
-      stores,
+      stores: text,
       settings: now,
       ui,
       onMaxStores: (next: (current: number) => number) => {
@@ -77,7 +80,7 @@ function mount(
     });
   };
   void act(() => render(h(Host, {}), g.root));
-  return { written, onSheet };
+  return { written, onSheet, setStores: (t: string) => setStores(t) };
 }
 const sentence = () => g.root.querySelector(".rz-sp-satz")?.textContent ?? "";
 const over = () => sentence().includes("more than your maximum") || sentence().includes("mehr als dein Maximum");
@@ -254,5 +257,17 @@ describe("the sheet Buy at", () => {
     mount(pinned(4), 3, "chosen", undefined, { store: "Penny", item: 0 });
     expect(document.querySelectorAll(".rz-kaufen-zeile").length).toBeGreaterThan(0);
     expect(document.querySelector(".rz-kaufen-zusatz")).toBeNull();
+  });
+});
+
+describe("the note 'The maximum is now 4.' goes with the next plan, not with a write", () => {
+  it("when the Stores note changes and the plan is drawn anew (no setMax)", async () => {
+    setLanguage("en");
+    const m = mount(pinned(4), 3);
+    await click(buttonOf(g.root, /Raise the maximum to 4/));
+    expect(g.root.querySelector('[role="status"]')?.textContent).toContain("The maximum is now 4.");
+    await act(async () => m.setStores(pinned(4) + "\n"));
+    await act(async () => m.setStores(pinned(3)));
+    expect(g.root.querySelector('[role="status"]')?.textContent).not.toContain("The maximum is now 4.");
   });
 });

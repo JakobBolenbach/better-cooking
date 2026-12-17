@@ -31,14 +31,17 @@ export function useMaxWrite(
   const spokenFor = useRef<unknown>(undefined);
   const setMax: SetMax | undefined = write
     ? (next, focus) => {
-        // Only a higher maximum makes the remembered number of stores out of date: it would hold the plan back from the variant that now fits.
-        if (next(max) > max) ui.clearStoreCount();
+        // Only a higher maximum makes the remembered number of stores out of date (it would hold the plan back from the variant that now fits); forgotten once the write went through.
+        const higher = next(max) > max;
         if (focus) focusSentence.current = true;
         say(undefined);
         // A write that fails leaves the setting as it was (the stepper then shows the old value) and the focus where it is.
-        void Promise.resolve(write(next)).catch(() => {
-          focusSentence.current = false;
-        });
+        void Promise.resolve(write(next)).then(
+          () => higher && ui.clearStoreCount(),
+          () => {
+            focusSentence.current = false;
+          },
+        );
       }
     : undefined;
   useEffect(() => {

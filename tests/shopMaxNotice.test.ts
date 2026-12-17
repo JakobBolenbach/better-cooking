@@ -141,7 +141,8 @@ describe("the sentence about too many chosen stores", () => {
   });
 
   it("keeps the maximum between 1 and 4", () => {
-    expect([0, 1, 2.7, 4, 5, -3].map(clampMax)).toEqual([1, 1, 2, 4, 4, 1]);
+    expect([0, 1, 2.4, 2.7, 4, 5, 9, Infinity, -Infinity, -3].map(clampMax)).toEqual([1, 1, 2, 3, 4, 4, 4, 4, 1, 1]);
+    expect(clampMax(Number.NaN)).toBe(3);
   });
 });
 
