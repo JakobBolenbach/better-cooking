@@ -137,35 +137,55 @@ describe("fetchReweRegular", () => {
     expect(out.products.map((p) => p.id)).toEqual(["1000101"]);
     expect(out.misses).toEqual([]);
   });
-  it("searches the alternative buy name once when the first finds no fitting product, and takes its products (#671)", async () => {
-    const MARGARINE: FxProduct[] = [{ id: "1000301", title: "Beispiel Margarine 250g", current: 99 }];
-    const { get, calls } = fakeGet(
-      { [path("Butter")]: searchAnswer(MILCH), [path("Margarine")]: searchAnswer(MARGARINE) },
-      ORIGIN,
-    );
+  it("asks once per item, also with an alternative buy name, and keeps the products that fit the alternative (#671)", async () => {
+    const SAHNE: FxProduct[] = [
+      { id: "1000301", title: "Beispiel Margarine 250g", current: 99 },
+      { id: "1000302", title: "Probe Joghurt 500g", current: 89 },
+    ];
+    const { get, calls } = fakeGet({ [path("Butter")]: searchAnswer(SAHNE) }, ORIGIN);
     const out = await fetchReweRegular(MARKET, [{ ...want("a", "Butter"), alt: ["Margarine"] }], get, TODAY);
-    expect(calls.map((c) => c.url)).toEqual([`${ORIGIN}${path("Butter")}`, `${ORIGIN}${path("Margarine")}`]);
+    expect(calls).toHaveLength(1);
     expect(out).toMatchObject({ status: "ok", misses: [], asked: ["a"] });
     expect(out.products.map((p) => p.id)).toEqual(["1000301"]);
   });
-  it("makes an item a miss only when its names were all searched, and never asks a third time", async () => {
-    const { get, calls } = fakeGet(
-      {
-        [path("Butter")]: searchAnswer([]),
-        [path("Margarine")]: searchAnswer([]),
-        [path("Schmalz")]: searchAnswer([]),
-      },
-      ORIGIN,
-    );
-    const out = await fetchReweRegular(MARKET, [{ ...want("a", "Butter"), alt: ["Margarine", "Schmalz"] }], get, TODAY);
-    expect(calls).toHaveLength(2);
-    expect(out).toMatchObject({ status: "ok", products: [], misses: ["a"] });
+  it("unites the products of the main name and of the alternative", async () => {
+    const MIXED: FxProduct[] = [
+      { id: "1000311", title: "Beispiel Parmesan 100g", current: 199 },
+      { id: "1000312", title: "Beispiel Pecorino 100g", current: 249 },
+      { id: "1000313", title: "Probe Joghurt 500g", current: 89 },
+    ];
+    const { get, calls } = fakeGet({ [path("Parmesan")]: searchAnswer(MIXED) }, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [{ ...want("a", "Parmesan"), alt: ["Pecorino"] }], get, TODAY);
+    expect(calls).toHaveLength(1);
+    expect(out.products.map((p) => p.id).sort()).toEqual(["1000311", "1000312"]);
   });
-  it("does not ask for the alternative when the first name has a fitting product", async () => {
-    const { get, calls } = fakeGet({ [path("Butter")]: searchAnswer(BUTTER) }, ORIGIN);
+  it("is a miss when no buy name fits, after the one request", async () => {
+    const { get, calls } = fakeGet({ [path("Butter")]: searchAnswer(MILCH) }, ORIGIN);
     const out = await fetchReweRegular(MARKET, [{ ...want("a", "Butter"), alt: ["Margarine"] }], get, TODAY);
     expect(calls).toHaveLength(1);
-    expect(out.misses).toEqual([]);
+    expect(out).toMatchObject({ status: "ok", products: [], misses: ["a"] });
+  });
+  it("sends nothing and is a miss for an item whose main name has no search words, as before", async () => {
+    const { get, calls } = fakeGet({}, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [{ ...want("a", "()"), alt: ["Margarine"] }], get, TODAY);
+    expect(calls).toEqual([]);
+    expect(out).toMatchObject({ products: [], misses: ["a"] });
+  });
+  it("makes no miss for an item whose search ended by a limit or a timeout, and keeps the rows read before", async () => {
+    for (const kind of ["limit", "cancelled", "timeout"] as const) {
+      const { get } = fakeGet(
+        { [path("Butter")]: searchAnswer(BUTTER), [path("Margarine")]: new FetchFailure(kind, kind) },
+        ORIGIN,
+      );
+      const out = await fetchReweRegular(
+        MARKET,
+        [want("a", "Butter"), { ...want("b", "Margarine"), alt: ["Butter"] }],
+        get,
+        TODAY,
+      );
+      expect(out.misses ?? []).toEqual([]);
+      expect(out.products.length).toBeGreaterThan(0);
+    }
   });
   it("keeps every fitting product of the answer, not only the best three score bands (#671)", async () => {
     const ONIONS: FxProduct[] = [

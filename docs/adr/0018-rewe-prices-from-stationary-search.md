@@ -203,17 +203,13 @@ _(Confirmed by the owner 16.12.2026, after the test of 1.4.1-beta.2.)_
 - The note also says what the price fetch then does, the automatic one too: it sends the market number and the name of every item of the list to `www.rewe.de` (the first-run notice of the price fetch is not shown again).
 - **The sentence on own responsibility moved into the note** ("REWE has not agreed. You ask at your own risk."). It replaces the sentence of 07.12.2026 that stood where the market is picked and later at the tick ("We found no rule on automated reading in REWE's terms of use, but REWE has not agreed ..."), so REWE's missing agreement stays said where the user decides. The first-run notice of the price fetch keeps its own sentence.
 
-## Amended 17.12.2026 (owner request, #671): a second search for the alternative name, and every fitting product is kept
+## Amended 17.12.2026 (owner request, #671): every fitting product of an answer is kept
 
 Owner request of Jakob Bolenbach, 17.12.2026 (issue #671: the REWE prices note stays small and the list has gaps where a REWE price is expected). The choices below are **Engineer choices, for the owner to confirm**.
 
-### What changes
-
-- **A second request per item, at most.** Until now an item cost one request, for its first buy name; "the second buy name of ADR 0012 is not tried for REWE" (decision 1 of 07.12.2026). When that search gives no product that fits the item and the item has an alternative buy name ("Parmesan oder Pecorino" has "Pecorino"), the product search is asked once more, for the first alternative. Never a third request. The request is the same path with the same data (the market number, the plain name of the alternative, the IP address); no new host, no new kind of data.
-- **A miss means every name was searched.** An item is remembered as "not found" (30 days) only after its first name and, if it has one, its alternative found nothing. Before, a miss was written after the first name alone and hid an alternative that was never asked for 30 days. An answer that cannot be read still ends the item without a miss.
-- **The limit stays.** The general limit of 100 requests per chain and run (ADR 0012) counts all requests of the run together, the second searches included; items beyond it wait for the next due day, those without any price first. A second search costs one request more only for an item that found nothing.
-- **Every fitting product of an answer is kept**, not only the best three score bands (the answer holds about twelve products, so at most twelve rows per item). The plan counts the bands itself and needs the other fitting packs to choose a usable one; a pack that was cut here could never be chosen there. The facts stored are the same.
+- **Every fitting product of an answer is kept**, not only the best three score bands, so the plan has more packs to choose from. The answer holds about twelve products, so the note gets at most as many rows per item as the answer has fitting products. The facts stored are the same.
+- **The answer is matched against all buy names of the item**, the main name and its alternatives ("Parmesan oder Pecorino"); the fitting products of all names are kept together. An item is a miss, as before, when no name fits.
 
 ### Not changed
 
-The hosts, the two paths, the headers (none of ours), the pause of half a second, the order of the items, the refusal rules and "Errors" stay as decided. The README list "Network use, accounts and privacy" and `docs/architecture.md` carry the same change.
+One request per due item, for its first buy name; the second buy name of ADR 0012 is still not asked for REWE (decision 1 of 07.12.2026, the owner's line of 08.12.2026 of as few requests as possible). Whether an alternative name may get a second request is a question for the owner and is not decided here. The hosts, the two paths, the headers, the limit of 100 requests per chain and run, the order of the items and the rules for refusals and unreadable answers stay as decided.
