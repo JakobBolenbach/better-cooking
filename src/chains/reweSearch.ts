@@ -2,15 +2,15 @@
 // one request per list item (every due item in one run, the plan puts the items without any price first), answers JSON `{ products: [...] }` with about twelve products of that
 // market's shelf. A product is read for: `id` (the article number, no GTIN), `title`, `pricing.current` and `pricing.regular` (cents), `pricing.refund` (deposit, cents),
 // `pricing.grammage` (the pack, "500ml (1 l = 1,98 €)") and `pricing.base` (unit price in cents with `quantity` and `unit` "KG" or "L"). Not read, not stored: the image address, the brand
-// text, the commodity group, `availableInOnlineShop`. Only the first buy name of an item is searched (no second try). The products are matched against the item by `productMatch`, at most
-// three per item. The regular price is stored as the product's regular row; when `current` is below `regular` the lower price is a day offer (`ChainOutcome.dayOffers`, valid on the fetch
+// text, the commodity group, `availableInOnlineShop`. Only the first buy name of an item is searched (no second try). The products are matched against the item by `productMatch` for the buy name and for its alternatives
+// (#671), and every fitting product of the answer is kept (the answer holds about twelve products). The regular price is stored as the product's regular row; when `current` is below `regular` the lower price is a day offer (`ChainOutcome.dayOffers`, valid on the fetch
 // day only, REWE gives no end day) so the plan does not carry an unknown end into the next week. A refusal (also a web page where JSON is expected) is `blocked` and stops the run; a 404 or
 // 410 (the market is gone) is `error` with the hint to search for the market again; an answer of another shape is unreadable (a price field in euro instead of cents is no price): the first one with none read before is `changed`
 // (nothing is written, the old prices stay), one among readable answers is skipped (`partial`), and the run is `changed` once more answers were unreadable than readable. Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
-import { TOP_PER_STORE } from "../productMatch";
-import { matchProductsLight } from "../productSubstitute";
+import { MAX_PER_STORE, prepareCatalog, type MatchNeed } from "../productMatch";
+import { matchLight } from "../productSubstitute";
 import {
   asRecord,
   MAX_SIZE_TEXT,
@@ -27,6 +27,8 @@ import { FetchFailure, type ChainOutcome, type FetchedProduct, type Get, type Ma
 
 /** More products than this in one answer are not read (the service gave 12). */
 const MAX_PRODUCTS = 40;
+/** Score bands asked of the matcher so that every fitting product of an answer is kept (the answer holds about twelve, the matcher caps the result at MAX_PER_STORE). */
+const ALL_BANDS = MAX_PER_STORE;
 const ARTICLE = /^\d{1,12}$/;
 /** A price field in whole cents. A fraction is not cents (a service that moved to euro would write 1.79, which would read as 0,02 EUR), so it is no price. */
 const cents = (v: unknown): number | undefined =>
@@ -125,20 +127,15 @@ const GONE: Omit<ChainOutcome, "urls"> = {
   note: "REWE: the product search of this market is gone; search for the market again.",
 };
 
-/** One list item: the search for its first buy name and the match. Returns an outcome only when the run ends (`changed`, or `error` for a market that is gone). An unreadable answer ends the item without a miss. */
-async function searchItem(
-  item: WantedItem,
+/** The answer to one search: the products it read, an outcome that ends the run, or nothing when the answer could not be read (counted in `run.unreadable`). */
+async function ask(
+  term: string,
   id: string,
   left: number,
   get: Get,
   run: Run,
   today: string,
-): Promise<ChainOutcome | undefined> {
-  const term = searchTerm(item.name);
-  if (!term) {
-    run.misses.push(item.key);
-    return undefined;
-  }
+): Promise<ReweHit[] | ChainOutcome | undefined> {
   const url = `${ORIGIN}${searchPath(id, term)}`;
   run.urls.push(url);
   const res = await get(url, { ahead: left });
@@ -152,20 +149,43 @@ async function searchItem(
     return run.unreadable > run.parsed ? changed(run.urls, gone) : undefined;
   }
   run.parsed++;
-  const byId = new Map(hits.map((h) => [h.product.id, h]));
-  const fits = matchProductsLight(
-    item.name,
-    hits.map((h) => h.product),
-    TOP_PER_STORE,
-    { unit: item.container ?? item.unit },
-  ).slice(0, TOP_PER_STORE);
+  return hits;
+}
+
+/** The fitting products of an answer for all buy names of the item (the main name and its alternatives), united, the best of each name first; every fit is kept, not only the best score bands. */
+function fitsOf(names: readonly string[], hits: readonly ReweHit[], need: MatchNeed<FetchedProduct>): FetchedProduct[] {
+  const ready = prepareCatalog(hits.map((h) => h.product));
+  const out = new Map<string, FetchedProduct>();
+  for (const name of names)
+    for (const f of matchLight(name, ready, ALL_BANDS, need))
+      if (!out.has(f.product.id)) out.set(f.product.id, f.product);
+  return [...out.values()];
+}
+
+/**
+ * One list item: one search for its first buy name, and the match of the answer against all its buy names (the alternatives too, "Parmesan oder Pecorino"). No fitting product is a miss.
+ * Returns an outcome only when the run ends (`changed`, or `error` for a market that is gone). An unreadable answer ends the item without a miss.
+ */
+async function searchItem(
+  item: WantedItem,
+  id: string,
+  left: number,
+  get: Get,
+  run: Run,
+  today: string,
+): Promise<ChainOutcome | undefined> {
+  const term = searchTerm(item.name);
+  const answer = term ? await ask(term, id, left, get, run, today) : [];
+  if (!Array.isArray(answer)) return answer;
+  const fits = fitsOf([item.name, ...(item.alt ?? [])], answer, { unit: item.container ?? item.unit });
   if (!fits.length) {
     run.misses.push(item.key);
     return undefined;
   }
+  const byId = new Map(answer.map((h) => [h.product.id, h]));
   for (const f of fits) {
-    if (!run.products.has(f.product.id)) run.products.set(f.product.id, f.product);
-    const offer = byId.get(f.product.id)?.offer;
+    if (!run.products.has(f.id)) run.products.set(f.id, f);
+    const offer = byId.get(f.id)?.offer;
     if (offer && !run.offers.has(offer.id)) run.offers.set(offer.id, offer);
   }
   return undefined;

@@ -137,11 +137,62 @@ describe("fetchReweRegular", () => {
     expect(out.products.map((p) => p.id)).toEqual(["1000101"]);
     expect(out.misses).toEqual([]);
   });
-  it("does not try the second buy name", async () => {
-    const { get, calls } = fakeGet({ [path("Butter")]: searchAnswer([]) }, ORIGIN);
+  it("asks once per item, also with an alternative buy name, and keeps the products that fit the alternative (#671)", async () => {
+    const SAHNE: FxProduct[] = [
+      { id: "1000301", title: "Beispiel Margarine 250g", current: 99 },
+      { id: "1000302", title: "Probe Joghurt 500g", current: 89 },
+    ];
+    const { get, calls } = fakeGet({ [path("Butter")]: searchAnswer(SAHNE) }, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [{ ...want("a", "Butter"), alt: ["Margarine"] }], get, TODAY);
+    expect(calls).toHaveLength(1);
+    expect(out).toMatchObject({ status: "ok", misses: [], asked: ["a"] });
+    expect(out.products.map((p) => p.id)).toEqual(["1000301"]);
+  });
+  it("unites the products of the main name and of the alternative", async () => {
+    const MIXED: FxProduct[] = [
+      { id: "1000311", title: "Beispiel Parmesan 100g", current: 199 },
+      { id: "1000312", title: "Beispiel Pecorino 100g", current: 249 },
+      { id: "1000313", title: "Probe Joghurt 500g", current: 89 },
+    ];
+    const { get, calls } = fakeGet({ [path("Parmesan")]: searchAnswer(MIXED) }, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [{ ...want("a", "Parmesan"), alt: ["Pecorino"] }], get, TODAY);
+    expect(calls).toHaveLength(1);
+    expect(out.products.map((p) => p.id).sort()).toEqual(["1000311", "1000312"]);
+  });
+  it("is a miss when no buy name fits, after the one request", async () => {
+    const { get, calls } = fakeGet({ [path("Butter")]: searchAnswer(MILCH) }, ORIGIN);
     const out = await fetchReweRegular(MARKET, [{ ...want("a", "Butter"), alt: ["Margarine"] }], get, TODAY);
     expect(calls).toHaveLength(1);
     expect(out).toMatchObject({ status: "ok", products: [], misses: ["a"] });
+  });
+  it("sends nothing and is a miss for an item whose main name has no search words, as before", async () => {
+    const { get, calls } = fakeGet({}, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [{ ...want("a", "()"), alt: ["Margarine"] }], get, TODAY);
+    expect(calls).toEqual([]);
+    expect(out).toMatchObject({ products: [], misses: ["a"] });
+  });
+  it("keeps every fitting product of the answer, not only the best three products (#671)", async () => {
+    const ONIONS: FxProduct[] = [
+      { id: "1000401", title: "Zwiebeln 1,5kg", current: 199 },
+      { id: "1000402", title: "Gemüsezwiebeln 750g im Netz", current: 149 },
+      { id: "1000403", title: "Zwiebel rot 500g im Netz", current: 129 },
+      { id: "1000404", title: "Bio Demeter Speisezwiebeln 500g im Netz", current: 159 },
+      { id: "1000405", title: "Süße Zwiebeln ca. 300g", current: 249 },
+      { id: "1000406", title: "Probe Joghurt 500g", current: 89 },
+    ];
+    const { get } = fakeGet({ [path("Zwiebeln")]: searchAnswer(ONIONS) }, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [want("z", "Zwiebeln")], get, TODAY);
+    expect(out.products.map((p) => p.id).sort()).toEqual(["1000401", "1000402", "1000403", "1000404", "1000405"]);
+  });
+  it("keeps a product that falls into the fourth score band or lower (guards ALL_BANDS, #671)", async () => {
+    // For "Zwiebeln": the first scores 100, the second 56 (three extra words and a compound), so its band is floor(44 / 12) = 3, behind the best three.
+    const DEEP: FxProduct[] = [
+      { id: "1000501", title: "Zwiebeln 1,5kg", current: 199 },
+      { id: "1000502", title: "Frische Bio Demeter Gemüsezwiebeln aus regionalem Anbau 500g", current: 179 },
+    ];
+    const { get } = fakeGet({ [path("Zwiebeln")]: searchAnswer(DEEP) }, ORIGIN);
+    const out = await fetchReweRegular(MARKET, [want("z", "Zwiebeln")], get, TODAY);
+    expect(out.products.map((p) => p.id).sort()).toEqual(["1000501", "1000502"]);
   });
   it("remembers an item no product fits as a miss, and sends only the search words", async () => {
     const { get, calls } = fakeGet({ [path("Kardamom")]: searchAnswer(BUTTER) }, ORIGIN);

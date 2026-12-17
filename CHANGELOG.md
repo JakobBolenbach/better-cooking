@@ -19,10 +19,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **The REWE note keeps every fitting product of an answer (#671, ADR 0018).** Before, only the best three products of an answer were written, and only the first name of an item was matched. Now every fitting product of the answer is kept, for the item's alternative names too, so the plan has more packs to choose from. Still one request per item. Gaps that an earlier run remembered as "not found" stay for up to 30 days; **Fetch again** fills them at once, also for items with a REWE price younger than 30 days.
 - **The short help text of a setting showed twice (#657).** In the settings, the sentence under a field came again behind **More** for the number settings of the price comparison (for example how long ago a regular price counts as old), the button that opens Stores & prices, the price comparison switch, the switch that opens Better Cooking at start, and the look setting. **More** now exists only where there is something to add; the settings tab of Obsidian shows the same sentence once.
-
-### Fixed
-
 - **Aldi Süd is found more often (#660).** The store search asked OpenStreetMap with a case-insensitive text search over the brand and name of every supermarket in your radius, which often ended with "Timeout". It now asks for exact values only (the Wikidata item of Aldi Süd and the exact spellings "ALDI SÜD", "Aldi Süd" and "ALDI SUED" in the brand and in the name), which the server looks up directly. Same host, same data sent (your place to 2 decimals and the radius); what comes back is checked as before. This one request may take up to a minute (the public server queues requests when it is busy; every other request keeps 30 seconds), so Aldi Süd is read last: the other chains are read first, and if you cancel while only Aldi Süd is still waiting, the stores the other chains found are kept and Aldi Süd is reported as cancelled.
 
 ## [1.4.0] - 2026-12-16
