@@ -102,7 +102,7 @@ describe("a store written as a branch or stop name (#659)", () => {
   const BRANCHES =
     "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi Markt | | | | yes |\n";
   const hand = `${BRANCHES}\n## Product choices\n\n${TABLE}| Milk | Aldi Markt |  | buy here |\n`;
-  it("'As the plan' removes a row whose store cell is the branch name, though the page names the chain", () => {
+  it("'Automatic' removes a row whose store cell is the branch name, though the page names the chain", () => {
     expect(parseItemPins(hand)).toEqual([{ item: "Milk", store: "Aldi Markt" }]);
     const out = editItemPin(hand, { kind: "remove", item: "Milk", store: "Aldi Nord" }, "en");
     expect(out.reason).toBe("written");

@@ -13,7 +13,7 @@ import { useShoppingEdits } from "./useShoppingEdits";
 import { language, tr } from "../i18n";
 import { PlanLine } from "./shoppingByStore";
 import { PriceSheet } from "./priceSheet";
-import { buyAtOf, noPriceNote, ownChoiceAt, useMovedFocus } from "./buyAt";
+import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { ListPlanKit } from "./useListPlan";
 import { useStorePlan } from "./useStorePlan";
 import type { Contributions } from "../listRecipes";
@@ -139,7 +139,6 @@ export function ShoppingPage(p: {
         <PriceSheet
           store={sheet.store}
           line={sheet.line}
-          {...(plan?.view && ownChoiceAt(plan.view, sheet.item, sheet.store) ? { own: true } : {})}
           name={plan?.view.itemNames[sheet.item]}
           note={plan ? noPriceNote(plan.view, sheet.item) : undefined}
           buy={plan ? buyAtOf(plan.view, sheet.item, pin, { remember, rows: true }) : undefined}

@@ -22,7 +22,7 @@ import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
 import { PriceSheet } from "./priceSheet";
-import { buyAtOf, noPriceNote, ownChoiceAt, useMovedFocus } from "./buyAt";
+import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
 import { useSheetLine } from "./useSheetLine";
 import { useOtherPrimary } from "./useOtherPrimary";
@@ -222,7 +222,6 @@ export function ShopPlanPage(p: {
             <PriceSheet
               store={sheet.store}
               line={sheet.line}
-              {...(view && ownChoiceAt(view, sheet.item, sheet.store) ? { own: true } : {})}
               name={view?.itemNames[sheet.item]}
               note={view ? noPriceNote(view, sheet.item) : undefined}
               buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }) : undefined}

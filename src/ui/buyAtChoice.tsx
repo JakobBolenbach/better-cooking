@@ -61,7 +61,9 @@ export function BuyAtChoice({ buy }: { buy: BuyAt }) {
           openLabel={tr("shopBuyLess")}
           startOpen={inFold}
         >
-          <div class="rz-kaufen-liste">{buy.others.map(store)}</div>
+          <div class="rz-kaufen-liste" role="group" aria-label={tr("shopBuyMore")}>
+            {buy.others.map(store)}
+          </div>
         </Disclosure>
       )}
       <p class="rz-leise rz-kaufen-hinweis">{tr("shopBuyKeeps")}</p>

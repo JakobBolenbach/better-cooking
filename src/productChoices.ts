@@ -172,7 +172,7 @@ export interface Chosen<T> {
   marked: T[];
 }
 
-/** The choice for a product title ("Not this product" is `no`, the AI's is `ai-no`) for the item at the store; looked up once per item and store. */
+/** The choice for a product title (the user's refusal is `no`, the AI's is `ai-no`) for the item at the store; looked up once per item and store. */
 export function choiceFor(
   choices: readonly ProductChoice[],
   item: string,

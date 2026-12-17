@@ -77,25 +77,40 @@ describe("a choice on a part of a mix", () => {
 });
 
 describe("a choice written in the note by hand still counts (#673)", () => {
+  const EXTRA = [...ROWS, regular("Puderzucker Teuer", "p3", 5, "250 g")];
   function view(stores: string) {
     const input = planInput("- [ ] 750 g Puderzucker\n", stores, {
-      catalogs: { "aldi-nord": formatCatalog(catalog(ROWS), "Aldi", "en") },
+      catalogs: { "aldi-nord": formatCatalog(catalog(EXTRA), "Aldi", "en") },
       today: TODAY,
     });
     const req = { today: TODAY, mode: "atMost" as const };
     return planView(runPlan(input, req), input, req);
   }
-  it("a `yes` on the dearer product forces it, and the view says it is the user's choice, with what it costs more", () => {
+  it("a `yes` that forces the dearer product is named with the line, next to what it costs more", () => {
     const v = view(choose("Puderzucker Gross", "yes"));
     const [l] = v?.stores[0].lines ?? [];
     expect(l.product).toBe("Puderzucker Gross");
     expect(l.cheaper).toMatchObject({ product: "Puderzucker Klein" });
-    expect(v?.ownChoices).toEqual({ 0: ["Aldi Nord"] });
+    expect(l.ownChoice).toBe(true);
     expect(v?.storePrices[0]["Aldi Nord"].price).toBe(l.price);
   });
-  it("no choice of the user without a row, and the choices of the AI are not the user's", () => {
-    expect(view(STORES)?.ownChoices).toEqual({});
-    expect(view(choose("Puderzucker Gross", "yes").replace("| yes |", "| ai-yes |"))?.ownChoices).toEqual({});
+  it("no hint when the `yes` product is not on sale this week (the line is not that product)", () => {
+    const [l] = view(choose("Puderzucker Fehlt", "yes"))?.stores[0].lines ?? [];
+    expect(l.ownChoice).toBeUndefined();
+  });
+  it("no hint for a `no`, also on a product the plan would not buy anyway", () => {
+    expect(view(choose("Puderzucker Teuer", "no"))?.stores[0].lines[0].ownChoice).toBeUndefined();
+    expect(view(choose("Puderzucker Gross", "no"))?.stores[0].lines[0].ownChoice).toBeUndefined();
+  });
+  it("no hint without a row, and none for a choice of the AI", () => {
+    expect(view(STORES)?.stores[0].lines[0].ownChoice).toBeUndefined();
+    const ai = choose("Puderzucker Gross", "yes").replace(/\| yes \|\n$/, "| ai-yes |\n");
+    expect(view(ai)?.stores[0].lines[0].ownChoice).toBeUndefined();
+  });
+  it("a mix names the hint when one of its parts is the user's `yes`", () => {
+    const [l] =
+      view(choose("Puderzucker Klein", "yes").replace("Puderzucker Klein", "Puderzucker Klein"))?.stores[0].lines ?? [];
+    expect(l.ownChoice).toBe(true);
   });
 });
 

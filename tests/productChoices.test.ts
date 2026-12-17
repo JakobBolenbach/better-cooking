@@ -6,7 +6,8 @@ import {
   parseProductChoices,
   type ProductChoice,
 } from "../src/productChoices";
-import { applyStoresEdit } from "../src/storesEdit";
+import { applyStoresEdit, reservedStoreName } from "../src/storesEdit";
+import { parseStoresNote } from "../src/storesNote";
 
 describe("duplicates and stores", () => {
   const table = (rows: string) =>
@@ -27,12 +28,60 @@ describe("duplicates and stores", () => {
 });
 
 describe("reading", () => {
+  const NOTE = `# Stores
+
+## Lidl
+- Place: Berlin
+
+## Prices
+
+| Store | Item | Price |
+| --- | --- | --- |
+| Lidl | Milk | 1,09 |
+
+## Product choices
+
+| Item | Store | Product | Choice |
+| --- | --- | --- | --- |
+| Zwiebeln | Lidl | Gemüsezwiebeln 2 kg | yes |
+`;
+  it("the heading is a reserved store name, in both languages", () => {
+    expect(reservedStoreName("Produktwahl")).toBe(true);
+    expect(reservedStoreName("product choices")).toBe(true);
+  });
+  it("the section is no store and leaves the stores and the price book as they are", () => {
+    const parsed = parseStoresNote(NOTE);
+    expect(parsed.stores.map((x) => x.name)).toEqual(["Lidl"]);
+    expect(parsed.prices.map((p) => p.row)).toHaveLength(1);
+    expect(parseStoresNote(NOTE.replace(/## Product choices[\s\S]*$/, "")).prices.map((p) => p.row)).toEqual(
+      parsed.prices.map((p) => p.row),
+    );
+  });
+  it("an empty section of the heading alone is no store either", () => {
+    expect(parseStoresNote("# Stores\n\n## Lidl\n\n## Product choices\n").stores.map((x) => x.name)).toEqual(["Lidl"]);
+  });
+  it("reads a table in its own column order, with an extra column", () => {
+    const t =
+      "## Product choices\n\n| Choice | Product | Store | Item | Note |\n| --- | --- | --- | --- | --- |\n| no | Weizenmehl | Lidl | Mehl | mine |\n";
+    expect(parseProductChoices(t)).toEqual([{ item: "Mehl", store: "Lidl", product: "Weizenmehl", choice: "no" }]);
+  });
+  it("the choice of the user beats one of the AI in any order of duplicate rows", () => {
+    for (const rows of [
+      "| Mehl | Lidl | Mehl 1 kg | ki-nein |\n| Mehl | Lidl | Mehl 1 kg | ja |\n",
+      "| Mehl | Lidl | Mehl 1 kg | ja |\n| Mehl | Lidl | Mehl 1 kg | ki-nein |\n",
+    ]) {
+      const t = `## Produktwahl\n\n| Artikel | Laden | Produkt | Wahl |\n| --- | --- | --- | --- |\n${rows}`;
+      expect(Object.fromEntries(effectiveChoices(parseProductChoices(t), "Mehl", "Lidl"))).toEqual({
+        "mehl 1 kg": "yes",
+      });
+    }
+  });
   it("reads German headers and words, and CRLF endings", () => {
     const t =
       "## Produktwahl\r\n\r\n| Artikel | Laden | Produkt | Wahl |\r\n| --- | --- | --- | --- |\r\n| Mehl | Lidl | Mehl 1 kg | ja |\r\n";
     expect(parseProductChoices(t)).toEqual([{ item: "Mehl", store: "Lidl", product: "Mehl 1 kg", choice: "yes" }]);
   });
-  it("ignores a table inside a code fence, and a pin row", () => {
+  it("ignores a table inside a code fence", () => {
     const t =
       "```\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| A | Lidl | B | yes |\n```\n";
     expect(parseProductChoices(t)).toEqual([]);

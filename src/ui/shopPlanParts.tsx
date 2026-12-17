@@ -30,7 +30,7 @@ function offerText(p: Pick<LineView, "offer" | "from" | "until">): string {
 }
 
 /** What is worth knowing about a price: brand, the general item, offer dates, app only, and its age (small for a regular price). */
-export function lineFacts(l: LineView, own?: boolean): string {
+export function lineFacts(l: LineView): string {
   // A mixed buy names offers per part.
   const offer = l.parts ? "" : offerText(l);
   // A mixed buy names offers and age per part.
@@ -70,7 +70,7 @@ export function lineFacts(l: LineView, own?: boolean): string {
     l.unchecked ? tr("shopPlanUnchecked") : "",
     l.brand,
     l.cheaper ? tr("shopPlanCostsMore", { extra: money(l.cheaper.extra), product: l.cheaper.product }) : "",
-    own ? tr("shopPlanOwnChoice") : "",
+    l.ownChoice ? tr("shopPlanOwnChoice") : "",
     l.earlier ? tr("shopPlanEarlier") : "",
     l.aiNo ? tr("shopPlanAiNo") : "",
     l.substitute ? tr("shopPlanSubstitute", { product: l.product ?? "" }) : "",
@@ -131,8 +131,8 @@ const partFacts = (p: PartView): string =>
     .join(" · ");
 
 /** What the plan says about one line: its title, the product, the facts, the packs of a mixed buy (the sheet of the price, on the page and on the shopping list). */
-export function LineBody({ l, own }: { l: LineView; own?: boolean }) {
-  const facts = lineFacts(l, own);
+export function LineBody({ l }: { l: LineView }) {
+  const facts = lineFacts(l);
   return (
     <span class="rz-sp-text">
       <span class="rz-sp-name">{l.title}</span>

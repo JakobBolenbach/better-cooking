@@ -6,7 +6,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { tr } from "../i18n";
 import type { PlanView } from "../shopPlanView";
 import type { StorePrice } from "../shopPlanStorePrices";
-import { mainStore } from "../shoppingByStore";
+import { isEstimate, mainStore } from "../shoppingByStore";
 
 /** Where the focus goes after a choice: found in the page once the plan is drawn again. */
 export type FindFocus = (doc: Document) => HTMLElement | null;
@@ -86,12 +86,23 @@ export function autoOf(view: PlanView, item: number): { store: string; noPrice?:
   const at = view.stores.find((s) => !s.nothingToBuy && s.lines.some((l) => l.item === item));
   if (at) return { store: at.name };
   const home = mainStore(view);
-  return home ? { store: home, noPrice: true } : undefined;
+  // A store visited only for the items chosen by hand is not where the list puts an item without a price: say nothing.
+  return home && !view.stores.find((st) => st.name === home)?.pinOnly ? { store: home, noPrice: true } : undefined;
 }
 
-/** Does a product choice of the user in the Stores note apply to the item at this store (it is shown with the line, as the one reason the product is the one it is)? */
-export const ownChoiceAt = (view: PlanView, item: number, store: string): boolean =>
-  view.ownChoices[item]?.includes(store) ?? false;
+/** The item's price per store as the sheet shows it: the lookup's usable price, and for a store whose line carries the item the price of that line, so the sheet and the row say the same ("ca." included). */
+function pricesAt(view: PlanView, item: number): Record<string, StorePrice> {
+  const out = { ...(view.storePrices[item] ?? {}) };
+  for (const st of view.stores) {
+    const lines = st.lines.filter((l) => l.item === item);
+    if (lines.length === 0) continue;
+    out[st.name] = {
+      price: lines.reduce((t, l) => t + l.price, 0),
+      ...(lines.some((l) => isEstimate(l)) ? { estimate: true as const } : {}),
+    };
+  }
+  return out;
+}
 
 /** The choice of an item: the stops of the plan (where it buys something, or where an item was chosen), then every other used store. */
 export function buyAtOf(
@@ -110,7 +121,7 @@ export function buyAtOf(
     others: [...view.stores.filter((s) => s.nothingToBuy).map((s) => s.name), ...view.otherStores],
     ...(current ? { current } : {}),
     ...(auto ? { auto } : {}),
-    prices: view.storePrices[item] ?? {},
+    prices: pricesAt(view, item),
     pick: (store) => {
       if (focus && (store !== undefined || focus.rows)) focus.remember(movedFocus(item, store));
       write(name, store ?? null, current);

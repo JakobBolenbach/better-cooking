@@ -1,11 +1,12 @@
 // What the price sheet of an item knows about every used store (#673): the price the plan itself can use there (the same lookup the plan is made from, `priceLookup`), whether it is an
-// estimate, and the stores where the user's own choice of a product (`yes` or `no` in the Stores note, src/productChoices.ts) applies to the item. Pure, no Obsidian.
-// Tested in tests/shopPlanStorePrices.test.ts.
-import { needConverted } from "./shopPlanBuild";
+// estimate, and whether a line is there because of the user's own `yes` in the Stores note (src/productChoices.ts). Pure, no Obsidian.
+// Tested in tests/shopPlanView.test.ts and tests/shopMixedChoices.test.ts.
+import { lineOf } from "./shopPlanBuild";
+import { lineView } from "./shopPlanLineView";
+import type { PlanLine } from "./shopPlanTypes";
 import type { Prices } from "./shopPlanMissing";
 import type { PlanInput } from "./shopPlanItems";
-import { hasChoices } from "./productChoices";
-import { isSubstitutePrice } from "./shopPrices";
+import { choiceFor } from "./productChoices";
 import { isEstimate } from "./shoppingByStore";
 
 /** The usable price of an item at a store; `estimate` when it is shown with "ca." (a substitute product, a guess from piece weights, a conversion). */
@@ -22,13 +23,8 @@ export function storePricesOf(input: PlanInput, prices: Prices): Record<number, 
       const per = input.stores.flatMap((st) => {
         const p = known.get(st.id);
         if (!p) return [];
-        const estimate = isEstimate({
-          substitute: isSubstitutePrice(p),
-          estimated: p.estimated,
-          estimatedAll: p.pieces,
-          unchecked: p.unchecked,
-          converted: needConverted(p, it),
-        });
+        // The same way as the plan's own line (`lineOf`, `lineView`), so a price is an estimate here exactly when it is on the page ("ca.").
+        const estimate = isEstimate(lineView(lineOf(it, p)));
         return [[st.name, { price: p.price, ...(estimate ? { estimate: true as const } : {}) }] as const];
       });
       return [i, Object.fromEntries(per)];
@@ -36,14 +32,13 @@ export function storePricesOf(input: PlanInput, prices: Prices): Record<number, 
   );
 }
 
-/** Per item the stores where a `yes` or `no` of the user applies to it (the choices of the AI are not the user's). Only items that have one are there. */
-export function ownChoicesOf(input: PlanInput): Record<number, string[]> {
+/** Is the product of this line there because of a `yes` of the user in the Stores note (for a mixed buy: any of its parts)? Not for a `no`, the AI's choices, or a `yes` for a product that is not on sale this week (the line is not that product then). */
+export function ownYesFor(input: PlanInput, l: PlanLine, store: string): boolean {
+  const it = l.item === undefined ? undefined : input.items[l.item];
+  if (!it) return false;
   const own = input.choices.filter((c) => c.choice === "yes" || c.choice === "no");
-  if (own.length === 0) return {};
-  return Object.fromEntries(
-    input.items.flatMap((it, i) => {
-      const at = input.stores.filter((st) => hasChoices(own, it.name, st.name)).map((st) => st.name);
-      return at.length ? [[i, at] as const] : [];
-    }),
-  );
+  if (own.length === 0) return false;
+  const kind = choiceFor(own, it.name, store);
+  const products = l.parts ? l.parts.map((p) => p.product) : [l.product];
+  return products.some((t) => t !== undefined && kind(t) === "yes");
 }

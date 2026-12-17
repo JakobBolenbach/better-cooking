@@ -59,6 +59,8 @@ export interface LineView {
   /** Day the price was seen. */
   seen?: string;
   old: boolean;
+  /** The product is there because of a `yes` row of the user in the Stores note (#673): the sheet says so, next to "costs more". */
+  ownChoice?: true;
   /** A fallback price: the store has a price of its own for the item, but it is not valid today. */
   ownExpired?: boolean;
 }
