@@ -9,7 +9,7 @@ import type { ChainSource } from "./chains/types";
 import type { ProductChoice } from "./productChoices";
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";
-import { isUsed, placeOfText } from "./chainUse";
+import { isUsed, placeOfText, stopChainId } from "./chainUse";
 import { planStops } from "./stopsPlan";
 
 /** The chain a store name stands for: its id and the name that keys prices (the display name of a built chain, else the chain text of the stop). */
@@ -26,6 +26,12 @@ export interface ChainKeyer {
   chains: ReadonlyMap<string, ChainRef & { stops: number; used: number; denied: number }>;
 }
 
+/** Did the user switch the chain off: it has stops and all of them are set to `no` (ADR 0012 D8 (b)); it holds for every place, so the plan and the list read it alike. */
+export const switchedOff = (keyer: ChainKeyer, chainId: string): boolean => {
+  const c = keyer.chains.get(chainId);
+  return !!c && c.stops > 0 && c.denied === c.stops;
+};
+
 const key = (name: string): string => foldName(cleanStoreName(name));
 
 /** The keyer of a Stores note: stops of the table and legacy store sections with a chain, then the chains' own names. */
@@ -35,8 +41,9 @@ export function keyerOf(storesText: string): ChainKeyer {
   const place = placeOfText(storesText);
   for (const { stop } of planStops(storesText).stops) {
     if (!stop.chainId) continue;
-    const built = chainOf(stop.chainId) ?? chainOf(stop.chain);
-    const id = built?.id ?? stop.chainId;
+    const id = stopChainId(stop);
+    if (!id) continue;
+    const built = chainOf(id);
     const ref: ChainRef = { id, name: built?.name ?? (stop.chain || id), ...(built ? { chain: built } : {}) };
     const entry = chains.get(id) ?? { ...ref, stops: 0, used: 0, denied: 0 };
     entry.stops++;
