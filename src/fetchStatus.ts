@@ -175,7 +175,6 @@ function entryLine(e: RunEntry, lang: Lang): string {
       second: "fetchLargeSecond",
       busy: "fetchLargeBusy",
       noFlyer: "fetchLargeNoFlyer",
-      flyerChanged: "fetchLargeFlyerChanged",
       spentBody: "fetchLargeSpentBody",
       spentRefused: "fetchLargeSpentRefused",
       spentTooLarge: "fetchLargeSpentTooLarge",

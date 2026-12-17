@@ -129,14 +129,27 @@ describe("fetchLidlOffers", () => {
     });
     expect(again.downloads).toEqual([]);
     expect(out).toMatchObject({ status: "partial", products: [] });
-    expect(out.note).toContain("read the flyer again");
-    // another parser version tries again, and so does a forced fetch (it passes no `known`)
+    expect(out.note).toContain("fetch again");
+    // another parser version tries again, and so does a forced fetch (`again`: a flyer read before and not accepted is read anew)
     const next = setup();
     await fetchLidlOffers(MARKET, next.fake.get, TODAY, { ...next.extras, known: { tried: `${FLYER_SLUG}@lidl@0` } });
     expect(next.downloads).toHaveLength(1);
     const forced = setup();
-    await fetchLidlOffers(MARKET, forced.fake.get, TODAY, { ...forced.extras, known: {} });
+    await fetchLidlOffers(MARKET, forced.fake.get, TODAY, {
+      ...forced.extras,
+      known: { tried: HELD.tried, offers: 0 },
+      again: true,
+    });
     expect(forced.downloads).toHaveLength(1);
+    // but a flyer whose offers the note holds is not read anew, forced or not
+    const held = setup();
+    const same = await fetchLidlOffers(MARKET, held.fake.get, TODAY, {
+      ...held.extras,
+      known: { ...HELD, offers: 5 },
+      again: true,
+    });
+    expect(held.downloads).toEqual([]);
+    expect(same).toMatchObject({ status: "ok", same: true });
   });
 
   it("takes the national flyer for a store without an offer region, and says so when the region has no flyer", async () => {

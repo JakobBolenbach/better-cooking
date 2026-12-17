@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The real way a user goes (#238, ADR 0012 "fetched prices"): the buttons of the "Fetch prices" bar over the real fetcher, with fake transports. A flyer that
-// was read and not accepted is not loaded again by the first button, says why and how to read it anew, and "Read the flyer again" loads it anew.
+// The real way a user goes (#238, ADR 0012 "fetched prices"): the buttons of the "Fetch prices" bar over the real fetcher, with fake transports. The flyer
+// is read by the normal button without a question (#676); one that was read and not accepted is not loaded again by it, says why and how to read it anew, and "Fetch again" loads it anew.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
@@ -39,57 +39,52 @@ const LIDL =
   "# Stores\n\n## Lidl\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
 
 describe("the bar over the real fetcher", () => {
-  it("a tap reads the flyer; after a flyer that was discarded the first button skips it and says so, and 'Read the flyer again' loads it anew", async () => {
+  it("the normal button reads the flyer without a question; a flyer that was discarded is skipped by it and says so, and 'Fetch again' loads it anew", async () => {
     expect(STORES).toContain("Lidl");
-    const r = setup({ stores: LIDL, pages: () => [[header()]] });
+    let told: unknown;
+    const r = setup({
+      stores: LIDL,
+      pages: () => [[header()]],
+      host: { lidlNote: { load: () => told, save: (v) => void (told = v) } },
+    });
     const id = parseStoresNote(LIDL).stores[0].id;
     const draw = (): void =>
       void act(() => {
         const catalogs = { [id]: r.texts.get("Prices/Lidl.md") ?? "" };
         render(h(FetchPricesBar, { api: r.fetcher, stores: LIDL, catalogs }), g.root);
       });
-    const finished = async (before: unknown) => {
+    const tap = async (label: string) => {
+      const before = r.fetcher.state().entries;
+      click(button(label));
       await vi.waitFor(() => expect(r.fetcher.state().entries).not.toBe(before));
       await vi.waitFor(() => expect(r.fetcher.state().running).toBe(false));
       await act(async () => undefined);
       draw();
     };
-    const tapYes = async (first: string) => {
-      const before = r.fetcher.state().entries;
-      click(button(first));
-      await sized();
-      click(button("Yes, download the flyer (70 MB)"));
-      await finished(before);
-    };
-    const sized = () =>
-      vi.waitFor(async () => {
-        await act(async () => undefined);
-        expect(button("Yes, download the flyer (70 MB)")).toBeTruthy();
-      });
-    const buttons = () => [...g.root.querySelectorAll("button")].map((b) => b.textContent?.trim());
     draw();
-    expect(button("Read the flyer again")).toBeUndefined();
+    // no button of its own and no line about one: the one button is the normal one
+    expect(button("Fetch the Lidl flyer")).toBeUndefined();
+    expect(g.root.textContent).not.toContain("never by itself");
 
-    // the first tap names the real size (read from the small documents) and downloads nothing; the yes downloads
-    click(button("Fetch the Lidl flyer"));
-    await sized();
-    expect(r.downloads).toHaveLength(0);
-    expect(g.root.textContent).toContain("a PDF of 70 MB");
-    click(button("Not now"));
-    await tapYes("Fetch the Lidl flyer");
+    // the tap downloads at once (the device confirmed the notice; no question, no size to confirm) and says so once
+    await tap("Fetch prices");
     expect(r.downloads).toHaveLength(1);
     expect(g.root.textContent).toContain("the flyer was read, but not enough offers");
+    expect(g.root.textContent).toContain(
+      "The Lidl flyer now comes with the normal price fetch, about 70 to 85 MB a week.",
+    );
 
-    // on the day it was read there is no button at all (a file that arrived is not loaded twice in a day), and no wrong hint
-    expect(buttons()).toEqual([]);
-    expect(g.root.textContent).toContain("A new try is possible tomorrow");
-    expect(g.root.textContent).not.toContain("read already");
-    // on a later day of the same week there is exactly one button, 'read again', and it loads the flyer anew
+    // the same day a tap downloads nothing (the file arrived today); on a later day of the week the discarded flyer is skipped and the line says how to read it anew
+    await tap("Fetch prices");
+    expect(r.downloads).toHaveLength(1);
     r.setNow(new Date(2026, 11, 3, 9, 30));
     vi.setSystemTime(new Date(2026, 11, 3, 9, 30));
     draw();
-    expect(buttons()).toEqual(["Read the flyer again"]);
-    await tapYes("Read the flyer again");
+    await tap("Fetch prices");
+    expect(r.downloads).toHaveLength(1);
+    expect(g.root.textContent).toContain("Fetch again");
+    expect(g.root.textContent).not.toContain("The Lidl flyer now comes");
+    await tap("Fetch again");
     expect(r.downloads).toHaveLength(2);
   });
 });

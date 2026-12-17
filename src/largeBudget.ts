@@ -53,7 +53,7 @@ export function readLargeTries(raw: unknown, today: string): LargeTries {
   return out;
 }
 
-/** May the file be downloaded now; `second` says that this is the repeat after a transfer without a body (the question names "up to 2 downloads"). */
+/** May the file be downloaded now; `second` says that this is the repeat after a transfer without a body (the second of the day: up to 2 downloads). */
 export function verdict(tries: LargeTries, file: string, today: string): Verdict {
   const t = tries[file];
   if (!t || t.day !== today) return { ok: true, second: false };

@@ -102,7 +102,7 @@ export const withRequest = (stores: readonly StoreProgress[], id: string, e: Req
 export function withStep(
   stores: readonly StoreProgress[],
   id: string,
-  to: { step: StoreProgress["step"]; since: number; later?: boolean },
+  to: { step: StoreProgress["step"]; since: number; later?: boolean; mb?: number },
 ): StoreProgress[] {
   return stores.map((s) => {
     if (s.id !== id) return s;
@@ -121,6 +121,8 @@ export function withStep(
       since: to.step === "late" ? (s.since ?? to.since) : to.since,
       ...(to.step === "done" ? { until: to.since } : {}),
       ...(to.later !== undefined ? { later: to.later } : {}),
+      // The size the flyer states, shown with the step of its download.
+      ...(to.mb !== undefined ? { mb: to.mb } : {}),
     };
   });
 }

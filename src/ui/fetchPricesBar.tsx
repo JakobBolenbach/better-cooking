@@ -8,17 +8,7 @@ import { barModel, needsFetch } from "../fetchBar";
 import type { PricesApi } from "../fetchProgress";
 import { tr } from "../i18n";
 import { todayIso } from "../parse";
-import {
-  AutoSwitch,
-  LargeAsk,
-  MoreMenu,
-  NoChain,
-  Progress,
-  StatusLines,
-  useAskLarge,
-  useFetchState,
-} from "./fetchBarParts";
-import { LargeLine } from "./fetchLarge";
+import { AutoSwitch, MoreMenu, NoChain, Progress, StatusLines, useFetchState } from "./fetchBarParts";
 import { Notice, useNotice } from "./fetchNotice";
 import { useGate } from "./useGate";
 import { useSearchVersion } from "./useSearchVersion";
@@ -44,26 +34,14 @@ export function FetchPricesBar(p: {
   // Whoever holds the gate (a store search, also of a panel that is gone, or a fetch in its pre-phase) switches the buttons off and the bar says why (#300).
   const holder = useGate(api.requests);
   const locked = holder !== null;
-  // While a run is on the bar shows only the progress: the day ledger is not read at every drawing of the counts.
-  const closed = state.running ? true : (api.largeClosed?.() ?? true);
   // The answers of the store searches are read from the device, not from the props: a search that changes one (the note stays) and the day (a page left open over midnight) draw the model again.
   const searched = useSearchVersion(api);
   const day = todayIso();
   const model = useMemo(
-    () =>
-      barModel(
-        p.stores,
-        p.catalogs ?? {},
-        day,
-        closed,
-        api.searches?.(p.stores),
-        api.foundRegions?.(p.stores),
-        p.visited,
-      ),
-    [p.stores, p.catalogs, closed, api, searched, day, p.visited],
+    () => barModel(p.stores, p.catalogs ?? {}, day, api.searches?.(p.stores), api.foundRegions?.(p.stores), p.visited),
+    [p.stores, p.catalogs, api, searched, day, p.visited],
   );
   const notice = useNotice(api, p.stores, p.catalogs, visited);
-  const large = useAskLarge(api, model, visited);
   useEffect(() => {
     if (!p.openBack) return;
     notice.back();
@@ -99,7 +77,6 @@ export function FetchPricesBar(p: {
     );
   // The notice comes first: the way back from the plan page asks also where there is no chain to fetch for.
   if (model.withChain === 0) return <NoChain model={model} hint={p.hint} onPlace={p.onPlace} />;
-  if (large.asking && model.large) return <LargeAsk api={api} model={model} ask={large} />;
   const need = needsFetch(model);
   return (
     <section class={`rz-holen${need ? " rz-holen-alt" : ""}`} aria-label={tr("fetchButton")}>
@@ -122,7 +99,7 @@ export function FetchPricesBar(p: {
           />
         </div>
       )}
-      {locked && (model.fetchable > 0 || model.large) && (
+      {locked && model.fetchable > 0 && (
         <p
           class="rz-hinweis"
           role="status"
@@ -132,7 +109,6 @@ export function FetchPricesBar(p: {
           {tr(holder === "search" ? "fetchSearchOn" : "fetchStarting")}
         </p>
       )}
-      {model.large && <LargeLine large={model.large} disabled={locked} onTap={large.ask} />}
     </section>
   );
 }

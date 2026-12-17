@@ -6,7 +6,6 @@ import { chainTargets, isUsed, placeOfText } from "./chainUse";
 import { chainOf } from "./chains";
 import { planStops } from "./stopsPlan";
 import { currentCatalog, headersOf } from "./fetchMerge";
-import { largeStateOf } from "./fetchLarge";
 import { newWeekSince, offersFresh, pausedUntil } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
@@ -26,8 +25,6 @@ export interface BarModel {
   stale?: { week: DayRange; since: string };
   /** Offers are not fresh but there is no week to name (a note with only an attempt). */
   staleNoWeek: boolean;
-  /** The chains with one big download (Lidl's flyer): fetched only by their own button (src/fetchLarge.ts), so they are not in `fetchable`. */
-  large?: LargeModel;
   /** Chains a refusal or a changed page has paused, with the day until which nothing is tried automatically; the bar says so while the automatic fetch is on. */
   paused: { name: string; until: string }[];
   /** Chains in use whose markets are all out of the chain's list (the `unlisted` entries of the note, for 7 days): "Find stores" fixes it, a fetch cannot. */
@@ -36,25 +33,6 @@ export interface BarModel {
   idle: string[];
   /** The same, but the place is known and the chain's `auto` rows have no coordinates of their own, so no distance can be measured: the rows have to be added again with "Find stores". */
   idleRows: string[];
-}
-
-export interface LargeModel {
-  /** The chain's name, the approximate size for the line before the tap (MB; the question names the real one), the hosts. */
-  names: string[];
-  mb: number;
-  hosts: string[];
-  /** A flyer is due: this week's was not read yet and the note holds no fresh offers. The main button is shown. */
-  due: boolean;
-  /**
-   * This week's flyer was read (by the current parser) on an earlier day and no usable offers were taken from it: "read again" is offered, and the main
-   * button is not (it would ask for 70 MB and download nothing). A flyer that was read and accepted ends the matter for the week (ADR 0012 D13), so it
-   * gets no button, and neither does one that was read today.
-   */
-  again: boolean;
-  /** This week's flyer was read today and gave nothing usable: no button, a line says a new try is possible tomorrow. */
-  today: boolean;
-  /** The one chain the button, the question and the run are about (its id): the one that is due, else the one to read again. */
-  target?: string;
 }
 
 /**
@@ -80,7 +58,6 @@ export function barModel(
   storesText: string,
   catalogs: Record<string, string | undefined>,
   today: string,
-  closedToday = true,
   searches: Readonly<Record<string, SearchState | undefined>> = {},
   found: RegionsByChain = {},
   visited: Readonly<Record<string, string>> = {},
@@ -98,8 +75,6 @@ export function barModel(
     idle: idle.place,
     idleRows: idle.rows,
   };
-  let dueId: string | undefined;
-  let againId: string | undefined;
   for (const t of targets) {
     if (t.status === "marketGone") {
       // Every market of the chain is out of its list: "Find stores" fixes it, a fetch cannot. No reason for the red bar.
@@ -108,26 +83,6 @@ export function barModel(
     }
     if (t.status !== "ready" || !t.chain) continue;
     const text = ownValue(catalogs, t.id);
-    if (t.chain.large) {
-      const big = (model.large ??= {
-        names: [],
-        mb: t.chain.large.mb,
-        hosts: [...t.chain.hosts],
-        due: false,
-        again: false,
-        today: false,
-      });
-      big.names.push(t.name);
-      const state = largeStateOf(text, t.chain, today, closedToday, t.market);
-      if (state === "due") {
-        big.due = true;
-        dueId ??= t.id;
-      } else if (state === "again") {
-        big.again = true;
-        againId ??= t.id;
-      } else if (state === "today") big.today = true;
-      continue;
-    }
     model.fetchable++;
     const read = text?.trim() ? parseCatalog(text) : undefined;
     if (!read?.ok) {
@@ -151,12 +106,6 @@ export function barModel(
     if (held?.week && since) model.stale ??= { week: held.week, since };
     else if (!model.stale) model.staleNoWeek = true;
   }
-  // One button at most: "read again" and the line wait for a flyer that is due.
-  if (model.large?.due) model.large.again = model.large.today = false;
-  else if (model.large?.again) model.large.today = false;
-  // The one button, the question and the run refer to one chain: the one that is due, else the one to read again.
-  const target = model.large?.due ? dueId : model.large?.again ? againId : undefined;
-  if (model.large && target) model.large.target = target;
   return model;
 }
 

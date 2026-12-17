@@ -104,7 +104,7 @@ describe("the bar's model", () => {
     });
     it("so does a chain-wide Aldi Nord (its search failed, no stop) with a reference note", () => {
       const front = "---\nplace: Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n";
-      const m = barModel(front, { "aldi-nord": referenceNote() }, "2026-12-12", true, { "aldi-nord": "failed" });
+      const m = barModel(front, { "aldi-nord": referenceNote() }, "2026-12-12", { "aldi-nord": "failed" });
       expect(m.fetchable).toBe(1);
       expect(m.staleNoWeek).toBe(true);
     });

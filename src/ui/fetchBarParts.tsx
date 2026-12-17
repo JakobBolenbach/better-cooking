@@ -1,10 +1,9 @@
 // Parts of the "Fetch prices" bar (src/ui/fetchPricesBar.tsx): the progress, the status and hint lines and the ⋯ menu.
 import { useEffect, useState } from "preact/hooks";
 import { shortDay, weekdayOf, type BarModel } from "../fetchBar";
-import type { LargeSize, PricesApi } from "../fetchProgress";
+import type { PricesApi } from "../fetchProgress";
 import { summarizeRun } from "../fetchStatus";
 import { language, tr } from "../i18n";
-import { LargeNotice, type AskedSize } from "./fetchLarge";
 import { ProgressList } from "./fetchProgressList";
 
 /** The state of the fetcher, drawn again after every change. */
@@ -14,32 +13,27 @@ export function useFetchState(api: PricesApi) {
   return api.state();
 }
 
+/** The one-time line: the Lidl flyer comes with the normal fetch (about 70 to 85 MB a week); on a phone or tablet it says what that costs in memory (ADR 0012 D13, #676). */
+export function LidlNote({ mobile }: { mobile: boolean }) {
+  return (
+    <p class="rz-leise rz-holen-hinweis" role="status" data-lidl-note>
+      {tr("fetchLidlNote")}
+      {mobile && ` ${tr("fetchLargeMemory")}`}
+    </p>
+  );
+}
+
 export function Progress({ api }: { api: PricesApi }) {
   const state = api.state();
   return (
     <section class="rz-holen" aria-label={tr("fetchRunning")}>
       <ProgressList stores={state.stores} />
+      {state.lidlNote && <LidlNote mobile={api.mobile === true} />}
       <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => api.cancel()}>
         {tr("fetchCancel")}
       </button>
     </section>
   );
-}
-
-/** The first tap reads the small documents and the question then names the size the flyer states (a stub api without it names the approximate one). */
-export function useAskLarge(api: PricesApi, model: BarModel, visited?: Record<string, string>) {
-  const [asking, setAsking] = useState<{ force: boolean; size: AskedSize } | null>(null);
-  const ask = (force: boolean) => {
-    const store = model.large?.target;
-    if (!store) return;
-    const mb = model.large?.mb ?? 0;
-    setAsking({ force, size: "loading" });
-    const sized =
-      api.largeSize?.(store, visited) ??
-      Promise.resolve<LargeSize>({ kind: "size", mb, second: false, store, slug: "" });
-    void sized.then((size) => setAsking((now) => (now?.size === "loading" ? { force, size } : now)));
-  };
-  return { asking, setAsking, ask, visited };
 }
 
 /** The hints of the stores without a chain or without rows (the places where the bar is a hint only). */
@@ -103,7 +97,8 @@ export function StatusLines(p: {
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
       {(model.idle.length > 0 || model.idleRows.length > 0) && <IdleLines model={model} onPlace={p.onPlace} />}
-      {model.fetchable === 0 && !model.large && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
+      {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
+      {p.api.state().lidlNote && <LidlNote mobile={p.api.mobile === true} />}
       {entries && (
         <p class="rz-holen-ergebnis" role="status">
           {summarizeRun(entries, lang)}
@@ -132,32 +127,6 @@ export function MoreMenu(p: { locked?: boolean; again: () => void; back?: () => 
         )}
       </div>
     </details>
-  );
-}
-
-/** The question before the flyer is read (names the size); "No" while the size loads cancels that request. */
-export function LargeAsk(p: { api: PricesApi; model: BarModel; ask: ReturnType<typeof useAskLarge> }) {
-  const { api, ask } = p;
-  const large = p.model.large;
-  if (!ask.asking || !large) return null;
-  const { size, force } = ask.asking;
-  return (
-    <LargeNotice
-      large={large}
-      size={size}
-      mobile={api.mobile === true}
-      onYes={() => {
-        ask.setAsking(null);
-        if (size !== "loading" && size.kind === "size")
-          void api.run({
-            large: size.store,
-            ...(size.slug ? { flyer: size.slug } : {}),
-            ...(force ? { force } : {}),
-            ...(ask.visited ? { visited: ask.visited } : {}),
-          });
-      }}
-      onNo={() => (size === "loading" && api.cancel(), ask.setAsking(null))}
-    />
   );
 }
 

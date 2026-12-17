@@ -33,7 +33,7 @@ export interface StepDeps {
   gate: RequestGate;
   regionDeps: RegionDeps;
   /** Marks the chain's progress step. */
-  step: (id: string, step: StoreProgress["step"], later?: boolean) => void;
+  step: (id: string, step: StoreProgress["step"], later?: boolean, mb?: number) => void;
   /** Counts a request of the chain's guarded fetch (the bar shows the counts). */
   request: (id: string, event: RequestEvent) => void;
   /** The plugin is unloading: nothing more is written. */
@@ -117,15 +117,14 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
     const wanted = target.reference ? ctx.referenceWanted : target.wide ? [] : ctx.wanted;
     let market = target.market;
     let plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, options);
-    // What the note says about the chain's document; a forced fetch ("fetch again") passes nothing, so the document is read anew.
+    // What the note says about the chain's document. A forced fetch ("fetch again") reads a document that was read before and not accepted anew
+    // (`again`), but never one whose offers the note holds: a week's flyer is downloaded once (ADR 0012 D13).
     const here = currentCatalog(note, chain, market);
-    const known: KnownDocument = ctx.force
-      ? {}
-      : {
-          ...(here?.header.flyer ? { flyer: here.header.flyer } : {}),
-          ...(here?.header.tried ? { tried: here.header.tried } : {}),
-          offers: here?.offers.length ?? 0,
-        };
+    const known: KnownDocument = {
+      ...(here?.header.flyer ? { flyer: here.header.flyer } : {}),
+      ...(here?.header.tried ? { tried: here.header.tried } : {}),
+      offers: here?.offers.length ?? 0,
+    };
     // After a cancel or a timeout of this chain nothing more is sent: no attempt is recorded for a chain that was never asked.
     if (get.ended() && (plan.offers || plan.wanted.length > 0)) return skipped(target.name, "cancelled");
     // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).
@@ -148,10 +147,10 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       stamp,
       ...(regularBudgetOf(target, ctx) !== undefined ? { regularBudget: regularBudgetOf(target, ctx) } : {}),
       known,
+      ...(ctx.force ? { again: true } : {}),
       pdf: ctx.pdf,
-      ...(ctx.flyer !== undefined ? { flyer: ctx.flyer } : {}),
       ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
-      onStep: (step, later) => d.step(target.id, step, later),
+      onStep: (step, later, mb) => d.step(target.id, step, later, mb),
     });
     return await commitChain(d, target, note, {
       ...run,

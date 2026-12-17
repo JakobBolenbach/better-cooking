@@ -17,6 +17,7 @@ export class DeviceChoices {
     private autoSwitch?: LocalStore,
     private reference?: LocalStore,
     private version?: LocalStore,
+    private lidl?: LocalStore,
   ) {}
 
   /** The notice was confirmed, in its current version (without a store for the version, the confirmation alone counts). */
@@ -66,6 +67,23 @@ export class DeviceChoices {
       this.reference?.save(on);
     } catch {
       /* the box is shown again next time */
+    }
+  }
+
+  /** This device was told that the Lidl flyer comes with the normal fetch (the one-time line of the bar, or the first-run notice that names the size). */
+  lidlTold(): boolean {
+    try {
+      return this.lidl?.load() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  tellLidl(): void {
+    try {
+      this.lidl?.save(true);
+    } catch {
+      /* the line is shown once more */
     }
   }
 

@@ -86,27 +86,13 @@ it("Aldi Nord chain-wide (its search failed) with a reference note: the run fetc
     searchRecord: () => record,
     transport,
   });
-  const before = barModel(
-    STORES,
-    await catalogs.readTexts(),
-    "2026-12-08",
-    true,
-    f.searches(STORES),
-    f.foundRegions(STORES),
-  );
+  const before = barModel(STORES, await catalogs.readTexts(), "2026-12-08", f.searches(STORES), f.foundRegions(STORES));
   expect(before.staleNoWeek).toBe(true);
   await f.run();
   const text = v.texts.get("Preise/Aldi Nord.md") ?? "";
   expect(text).not.toContain("reference: true");
   expect(text).toContain("fetched: 2026-12-08");
-  const after = barModel(
-    STORES,
-    await catalogs.readTexts(),
-    "2026-12-08",
-    true,
-    f.searches(STORES),
-    f.foundRegions(STORES),
-  );
+  const after = barModel(STORES, await catalogs.readTexts(), "2026-12-08", f.searches(STORES), f.foundRegions(STORES));
   expect(after).toMatchObject({ staleNoWeek: false });
   expect(after.stale).toBeUndefined();
 });

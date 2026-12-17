@@ -23,6 +23,8 @@ export interface FetchHost {
   /** Where the version of the confirmed notice is kept (src/fetchDevice.ts, NOTICE_VERSION). Unset: the confirmation alone counts. */
   hostsConfirmation?: LocalStore;
   autoTries?: LocalStore;
+  /** Where "this device was told that the Lidl flyer comes with the normal fetch" is kept (a stored `true`): not synchronised. Unset: the line is shown at every run with the flyer. */
+  lidlNote?: LocalStore;
   /** The budget of the day for a big download per file (src/largeBudget.ts), kept on this device only. */
   largeTries?: LocalStore;
   now?: () => Date;
@@ -46,7 +48,7 @@ export interface FetchHost {
   searchRecord?: () => unknown;
   /** Follows the writes of that record (src/localStore.ts `watched`), so a bar drawn earlier is worked out again when a search changes the answers. Unset: no following. */
   searchWatch?: { version(): number; subscribe(fn: () => void): () => void };
-  /** The device is a phone or tablet (Platform.isMobile): the question before the Lidl flyer adds a word about memory. */
+  /** The device is a phone or tablet (Platform.isMobile): the one-time line about the Lidl flyer and the first-run notice add a word about memory. */
   mobile?: boolean;
   /** A move of the notes is unfinished (ADR 0015, the Stores note and the prices folder are split): no fetch starts. `say` tells the user once, on their own tap. */
   moveOpen?: () => boolean;

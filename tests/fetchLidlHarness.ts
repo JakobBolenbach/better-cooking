@@ -13,9 +13,15 @@ import { fakeVault } from "./vaultFake";
 
 export const FLYER_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
 export const NATIONAL_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
+/** One Lidl store; the normal run reads its flyer like any chain's offers (#676). */
 export const STORES =
-  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
-/** The id of the chain Lidl (the run, the question and the progress are per chain). */
+  "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+/** The same with an Aldi Nord row: a run reads both chains. */
+export const WITH_ALDI = STORES.replace(
+  "# Stores\n\n",
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n",
+);
+/** The id of the chain Lidl (the run and the progress are per chain). */
 export const LIDL_ID = "lidl";
 export const TODAY = new Date(2026, 11, 2, 9, 30);
 export const MARK = 0x5a;
@@ -139,7 +145,7 @@ export function setup(
     /** Moves the clock of the service (a later day, to read a flyer anew). */
     setNow: (d: Date) => void (now = d),
     tries: () => tries,
-    /** A transfer ended without a body today: the next download is the second of the day (read from the device's record, as the question does). */
+    /** A transfer ended without a body today: the next download is the second of the day. */
     repeat: (): boolean => {
       const day = todayIso(now);
       return repeatable(

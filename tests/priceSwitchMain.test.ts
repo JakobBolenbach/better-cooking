@@ -59,7 +59,6 @@ describe("the plugin's switch", () => {
 
   it("sends nothing from the price services while off, and saving the setting off ends what is on", async () => {
     const plugin = new BetterCookingPlugin(app as never, { version: "1.3.0" } as never);
-    expect(await plugin.priceFetch.largeSize("lidl")).toEqual({ kind: "none" });
     expect((await plugin.radius.geocode("50667 Köln")).status).toBe("failed");
     const stop = [vi.spyOn(plugin.priceFetch, "cancel"), vi.spyOn(plugin.radius, "cancel")];
     vi.spyOn(plugin.lists, "pinBeside").mockImplementation((c) => c);

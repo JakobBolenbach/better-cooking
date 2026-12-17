@@ -50,7 +50,7 @@ import { previewMigration } from "./previewMigrate";
 import { productsStores, routeStores } from "./previewRoute";
 import { variantsPreview } from "./previewVariants";
 import { placeholderFetch } from "./previewMapTiles";
-import { lidlReadNote, marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
+import { marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
 import { unitsList } from "./previewUnits";
 import type { NearApi } from "../src/nearApi";
 import { previewNear } from "./previewNear";
@@ -239,7 +239,7 @@ const storesNote = previewStores(
   q.get("laeden") === "leer",
   () => renderPreview(),
   q.get("einkaufsplan") === "ohneweg",
-  q.get("lidl") === "1" || q.get("lidl") === "gelesen" || q.get("lidl") === "heute",
+  q.get("lidl") === "1",
   q.get("markt") === "1",
   q.get("nahe"),
 );
@@ -596,10 +596,6 @@ function renderPreview() {
           q.has("veraltet") ? 7 : 0,
           q.get("einheiten") === "1",
         ),
-        // ?lidl=gelesen: a flyer was read for the Lidl store (the button "Read the flyer again" appears).
-        ...(q.get("lidl") === "gelesen" ? lidlReadNote(noteLang, todayIso()) : {}),
-        // ?lidl=heute: today's try for the Lidl store ended in a refusal (the day is closed: the line says so, no button).
-        ...(q.get("lidl") === "heute" ? lidlReadNote(noteLang, todayIso(), true) : {}),
         ...(q.get("markt") === "1" ? marketStateCatalogs(todayIso()) : {}),
         // ?varianten=ersatz: the note of Globus with a substitute product for the onions.
         ...(variantsDemo?.catalogs ?? {}),

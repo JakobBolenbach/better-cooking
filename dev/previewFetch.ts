@@ -1,5 +1,5 @@
 // Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=referenz the question about the reference host alone (Aldi Nord, own box), ?holen=abgelehnt a device that said no to the reference box (the menu has the way back), ?holen=frage with the
-// notice still to confirm (tap the button), ?holen=sucht a store search that holds the request gate (the buttons wait and the bar says why, #300), ?holen=lauf a run frozen half-way, ?holen=zaehlt (and zaehlt2) the same with the requests, seconds and time left of each chain, ?holen=fertig the summary of a finished run, ?holen=lidlzu the line of a flyer that gave nothing usable (with ?lidl=gelesen the button "Read the flyer again"), ?holen=lidlwechsel the line when Lidl lists another flyer than the one asked about, ?lidl=heute a Lidl store whose day is closed after a refusal (the line "for today done", no button), ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way (with ?lidl=1 the Stores note has a Lidl store and its button runs a pretend download). ?veraltet=1 (with
+// notice still to confirm (tap the button), ?holen=sucht a store search that holds the request gate (the buttons wait and the bar says why, #300), ?holen=lauf a run frozen half-way, ?holen=zaehlt (and zaehlt2) the same with the requests, seconds and time left of each chain, ?holen=fertig the summary of a finished run, ?holen=lidlzu the line of a flyer that gave nothing usable, ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way with the size it states and the one-time line that it comes with the normal fetch (#676; add ?mobil for the word about memory), ?holen=lidlfertig the summary after that run with the line still under it (with ?lidl=1 the Stores note has a Lidl store and the notice names the size). ?veraltet=1 (with
 // ?preise=1) makes the note of Aldi a week old. A tap on the button runs a pretend fetch (no network): offers, then regular prices.
 import { chainOf } from "../src/chains";
 import type { ChainInUse, FetchState, PricesApi } from "../src/fetchProgress";
@@ -39,19 +39,20 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
   if (mode === "lidl")
     state = {
       running: true,
-      stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "flyer", since: Date.now() - 23_000 }],
+      stores: [{ id: "lidl", name: "Lidl", step: "flyer", since: Date.now() - 23_000, mb: 75 }],
       entries: null,
+      lidlNote: true,
     };
+  if (mode === "lidlfertig")
+    state = { running: false, stores: [], entries: [{ ...ok("Lidl", 159, 0), dropped: 280 }], lidlNote: true };
   // ?holen=lidlspaet: the download has run for 200 s ("takes longer than 180 s and keeps running").
   if (mode === "lidlspaet")
     state = {
       running: true,
-      stores: [{ id: "lidl", name: "Lidl Musterstadt", step: "late", since: Date.now() - 200_000 }],
+      stores: [{ id: "lidl", name: "Lidl", step: "late", since: Date.now() - 200_000 }],
       entries: null,
     };
   if (mode === "lidlzu") state = { running: false, stores: [], entries: [lidlEntry("unusable", "changed")] };
-  // ?holen=lidlwechsel: Lidl lists another flyer now than the one the question named (nothing was downloaded; the entry a real run writes).
-  if (mode === "lidlwechsel") state = { running: false, stores: [], entries: [lidlEntry("flyerChanged", "partial")] };
   if (mode === "lauf")
     state = {
       running: true,
@@ -119,23 +120,9 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
   return {
     requests: gate,
     mobile: new URLSearchParams(window.location.search).has("mobil"),
-    largeSize: (store) => Promise.resolve({ kind: "size" as const, mb: 83, second: false, store, slug: "preview" }),
     state: () => state,
     subscribe: (l) => (listeners.add(l), () => void listeners.delete(l)),
-    run: (request) => {
-      if (request?.large) {
-        const lidl = { id: "lidl", name: "Lidl Musterstadt" };
-        set({ running: true, stores: [{ ...lidl, step: "flyer", since: Date.now() }], entries: state.entries });
-        window.setTimeout(
-          () => set({ running: true, stores: [{ ...lidl, step: "reading", since: Date.now() }], entries: null }),
-          4000,
-        );
-        window.setTimeout(
-          () => set({ running: false, stores: [], entries: [{ ...ok("Lidl Musterstadt", 159, 0), dropped: 280 }] }),
-          5500,
-        );
-        return Promise.resolve();
-      }
+    run: () => {
       const stores = [{ id: "aldi", name: "Aldi", step: "offers" as const }];
       set({ running: true, stores, entries: state.entries });
       window.setTimeout(() => set({ running: true, stores: [{ ...stores[0], step: "regular" }], entries: null }), 800);
@@ -153,6 +140,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
       ),
     referenceAsk: () => !referenceTicked && !answered,
     referenceDeclined: () => answered && !referenceTicked,
+    confirmLidl: () => undefined,
     confirmReference: (on) => void ((referenceTicked = on), (answered = true)),
     autoOn: () => confirmed && auto,
     autoStored: () => undefined,
@@ -162,7 +150,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
       const own: ChainInUse[] = parseStoresNote(text)
         .stores.flatMap((s) => {
           const c = chainOf(s.chain);
-          return c ? [{ name: c.name, hosts: [...c.hosts] }] : [];
+          return c ? [{ name: c.name, hosts: [...c.hosts], ...(c.large ? { large: true as const } : {}) }] : [];
         })
         .filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i);
       const ref: ChainInUse[] =

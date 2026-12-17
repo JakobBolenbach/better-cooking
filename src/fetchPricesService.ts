@@ -5,10 +5,9 @@
 // background. The first-run notice is confirmed per device (`localStore`). Tested in tests/fetchPricesService.test.ts; the pure parts in
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
-import { chainsWithOldNotes } from "./chainNotes";
 import { visitedOf } from "./fetchVisited";
 import { chainTargets, foundRegionsOfText, notFoundOfText, searchesOfText, type ChainTarget } from "./chainUse";
-import { idleAnswer, isLarge, largeStatesOf, targetsForRun } from "./fetchLarge";
+import { lidlNoteDue } from "./fetchLidlNote";
 import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import { RequestGate, type GateView } from "./requestGate";
@@ -18,7 +17,6 @@ import {
   IDLE,
   type ChainInUse,
   type FetchState,
-  type LargeSize,
   type PricesApi,
   type RequestEvent,
   type RunRequest,
@@ -26,12 +24,10 @@ import {
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { skipped, type RunContext } from "./fetchRunContext";
-import { closedToday, ledgerOver } from "./largeBudget";
-import { largeSizeOf } from "./fetchLargeSize";
-import { commitChain, fetchChain, getOf, type StepDeps } from "./fetchChainStep";
+import { commitChain, fetchChain, type StepDeps } from "./fetchChainStep";
 import { readPdfText } from "./pdfText";
 import { todayIso } from "./parse";
-import { OFFER_BUDGET_BYTES, type PriceGet } from "./priceFetch";
+import type { PriceGet } from "./priceFetch";
 import { withRequest, withStep } from "./fetchCounts";
 import { Tell } from "./fetchTell";
 import { referenceTarget } from "./fetchReference";
@@ -66,6 +62,7 @@ export class PriceFetcher implements PricesApi {
       host.autoSwitch,
       host.referenceConfirmation,
       host.hostsConfirmation,
+      host.lidlNote,
     );
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
@@ -80,7 +77,7 @@ export class PriceFetcher implements PricesApi {
       host: this.host,
       gate: this.gate,
       regionDeps: this.regionDeps,
-      step: (id, step, later) => this.step(id, step, later),
+      step: (id, step, later, mb) => this.step(id, step, later, mb),
       request: (id, event) => this.counted(id, event),
       closed: () => this.closed,
       cancelled: () => this.cancelled,
@@ -89,63 +86,6 @@ export class PriceFetcher implements PricesApi {
 
   get mobile(): boolean {
     return this.host.mobile === true;
-  }
-
-  largeClosed(): boolean {
-    const today = todayIso((this.host.now ?? (() => new Date()))());
-    return closedToday(ledgerOver(this.host.largeTries, today).read(), today);
-  }
-
-  /**
-   * The size the question before the Lidl flyer names, for exactly one chain (the one the button is about): the small documents are read (the shared
-   * queue is held for that), nothing big. Not while a run or the store search is on (`busy`: a second tap while the host is held starts nothing).
-   */
-  async largeSize(chainId: string, visited?: Record<string, string>): Promise<LargeSize> {
-    if (!this.host.enabled()) return { kind: "none" };
-    if (this.starting || this.current.running) return { kind: "busy" };
-    const release = this.gate.acquire("fetch");
-    if (!release) return { kind: "busy" };
-    this.starting = true;
-    this.cancelled = false;
-    const gets = new Map<string, PriceGet>();
-    this.active = gets;
-    try {
-      const day = todayIso((this.host.now ?? (() => new Date()))());
-      const [storesText, texts, old, shopping] = await Promise.all([
-        this.host.storesText(),
-        this.host.catalogs.readTexts(),
-        this.host.catalogs.readOld(),
-        this.host.shoppingText(),
-      ]);
-      // A chain with a note per store of the beta waits for the switch: no request, no question about a download that the run would refuse.
-      if (chainsWithOldNotes(old, texts).has(chainId)) return { kind: "migrate" };
-      const all = chainTargets(
-        storesText,
-        headersOf(texts),
-        day,
-        false,
-        this.searches(storesText),
-        this.foundRegions(storesText),
-        visitedOf(this.host, visited, shopping, storesText, texts, day),
-      );
-      const tries = ledgerOver(this.host.largeTries, day).read();
-      const states = largeStatesOf(texts, tries, day);
-      // A chain that is unknown or no big-download one has nothing to name; one whose flyer is current or closed for today has nothing to ask for (no request).
-      const target = all.find((t) => t.id === chainId && isLarge(t));
-      if (!target) return { kind: "none" };
-      if (!targetsForRun(all, chainId, states).length) return idleAnswer(states(target), tries, day);
-      return await largeSizeOf(
-        target,
-        (chain) => getOf(this.deps, chain, gets).budget(OFFER_BUDGET_BYTES),
-        ledgerOver(this.host.largeTries, day),
-      );
-    } catch {
-      return { kind: "error" };
-    } finally {
-      this.active = new Map();
-      this.starting = false;
-      release();
-    }
   }
 
   /** The shared gate as the pages see it (`PricesApi.requests`). */
@@ -168,7 +108,7 @@ export class PriceFetcher implements PricesApi {
 
   /** A request of a chain was sent or ended: the count of its line, drawn at most 4 times a second. */
   private counted(id: string, event: RequestEvent): void {
-    // Only a run that is on counts: the lines of the last run stay as they were (a size query of the Lidl flyer sends requests too).
+    // Only a run that is on counts: the lines of the last run stay as they were (the store search sends requests too).
     if (!this.current.running || !this.current.stores.some((s) => s.id === id)) return;
     this.current = { ...this.current, stores: withRequest(this.current.stores, id, event) };
     this.tell.tell(true);
@@ -190,6 +130,8 @@ export class PriceFetcher implements PricesApi {
     !this.device.referenceOk() &&
     this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   confirmReference = (on: boolean): void => this.device.setReference(on);
+  /** The first-run notice that named the size of the Lidl flyer was confirmed: the one-time line of the bar is not shown then (#676). */
+  confirmLidl = (): void => this.device.tellLidl();
   autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
   autoChosen = (): boolean => this.device.autoChosen();
@@ -257,7 +199,7 @@ export class PriceFetcher implements PricesApi {
       this.foundRegions(storesText),
     );
     const own = targets.flatMap((t) =>
-      t.chain && !t.chain.large ? [{ name: t.name, hosts: [...t.chain.hosts] }] : [],
+      t.chain ? [{ name: t.name, hosts: [...t.chain.hosts], ...(t.chain.large ? { large: true as const } : {}) }] : [],
     );
     // The reference fetch asks Aldi Nord too when no store of it is in use: the notice names it.
     const ref = referenceTarget(this.host.reference?.() === true, targets);
@@ -275,12 +217,17 @@ export class PriceFetcher implements PricesApi {
     this.cancel();
   }
 
-  private step(id: string, step: StoreProgress["step"], later?: boolean): void {
+  private step(id: string, step: StoreProgress["step"], later?: boolean, mb?: number): void {
     const since = (this.host.now ?? (() => new Date()))().getTime();
     // `late` is the same download as `flyer`, still running: its seconds go on counting from the start.
     this.set({
       ...this.current,
-      stores: withStep(this.current.stores, id, { step, since, ...(later !== undefined ? { later } : {}) }),
+      stores: withStep(this.current.stores, id, {
+        step,
+        since,
+        ...(later !== undefined ? { later } : {}),
+        ...(mb !== undefined ? { mb } : {}),
+      }),
     });
   }
 
@@ -311,8 +258,6 @@ export class PriceFetcher implements PricesApi {
   async run(request: RunRequest = {}): Promise<void> {
     // The price comparison is off (ADR 0020): no run of any kind, the user's tap and the automatic try alike.
     if (!this.host.enabled()) return;
-    // The big download is never automatic, on any device: nothing is asked, whatever a caller passes.
-    if (request.large !== undefined && request.auto) return;
     // The notes are split between two places until the command is run again: a fetch would make a second prices folder and lose the day's state.
     if (this.host.moveOpen?.()) {
       if (!request.auto) this.host.say?.();
@@ -338,15 +283,18 @@ export class PriceFetcher implements PricesApi {
       const loaded = await loadRun(this.host, request, day, {
         referenceAllowed: this.referenceAllowed(),
         abandoned: () => this.abandonAuto,
-        show: (state) => this.set(state),
       });
       if (!loaded) return;
       const { items, referenceWanted, choices, targets, texts, migrate } = loaded;
       shown = true;
+      // The Lidl flyer comes with the normal fetch (ADR 0012 D13, #676): a device that was not told yet sees one line about it, with this first run that reads it.
+      const lidl = !this.device.lidlTold() && lidlNoteDue(targets, texts, day, request.force === true, migrate);
+      if (lidl) this.device.tellLidl();
       this.set({
         running: true,
         stores: targets.map((t) => ({ id: t.id, name: t.name, step: "waiting" })),
         entries: this.current.entries,
+        ...(lidl ? { lidlNote: true as const } : {}),
       });
       const ctx: RunContext = {
         wanted: items,
@@ -359,7 +307,6 @@ export class PriceFetcher implements PricesApi {
         lists: new Map(),
         listGets: new Map(),
         pdf: this.host.pdf ?? readPdfText,
-        ...(request.flyer !== undefined ? { flyer: request.flyer } : {}),
       };
       // The chains side by side, the cheapest first (src/fetchSideBySide.ts); the reference step after all of them (ADR 0012 D9).
       // A chain whose own code throws (a listener, a storage error) becomes an error line; the lines of the other chains stay.
@@ -382,7 +329,13 @@ export class PriceFetcher implements PricesApi {
     } finally {
       this.active = new Map();
       this.starting = false;
-      if (shown) this.set({ running: false, stores: this.current.stores, entries });
+      if (shown)
+        this.set({
+          running: false,
+          stores: this.current.stores,
+          entries,
+          ...(this.current.lidlNote ? { lidlNote: true as const } : {}),
+        });
       release();
     }
   }

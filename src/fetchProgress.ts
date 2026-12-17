@@ -19,6 +19,8 @@ export interface StoreProgress {
   until?: number;
   /** The requests of the chain so far (src/fetchCounts.ts); absent before its first request. */
   requests?: RequestCount;
+  /** The size the flyer states, in MB, while its download is on (Lidl). */
+  mb?: number;
   /** What is known of the chain's later parts: true when one is still planned (the regular prices after the offers), false when the part that runs is the last. Absent: unknown. */
   later?: boolean;
 }
@@ -33,12 +35,16 @@ export interface FetchState {
   stores: StoreProgress[];
   /** The lines of the last run (one per store); null before the first run of this session. */
   entries: RunEntry[] | null;
+  /** The run reads the big Lidl flyer and this device was not told yet that it comes with the normal fetch: the bar says it once (ADR 0012 D13, #676). */
+  lidlNote?: true;
 }
 
 /** A chain a run would ask: its name and the hosts it may reach (the first-run notice lists them). */
 export interface ChainInUse {
   name: string;
   hosts: string[];
+  /** The chain's offers are one big file (Lidl's flyer, about 70 to 85 MB a week): the first-run notice names the size. */
+  large?: true;
   /** The chain is only asked for reference prices (the setting "Fetch reference prices"), not because a store of it is in use. */
   reference?: true;
 }
@@ -46,24 +52,11 @@ export interface ChainInUse {
 export interface RunRequest {
   /** "Fetch again": ignore freshness and remembered misses. */
   force?: boolean;
-  /**
-   * Fetch the chain with one big download (Lidl's flyer, `ChainSource.large`), by its id; no other. Set only by the user's own tap on the button that names the size of that chain's flyer; a run without it (the button "Fetch prices", an
-   * automatic fetch) never touches those stores. `force` then reads that flyer anew.
-   */
-  large?: string;
-  /** With `large`: the flyer the question named (`LargeSize.slug`). If the chain lists another one when the run starts, nothing is downloaded and the line says so. */
-  flyer?: string;
   /** An automatic try (the user opened the shopping plan): only the stores that may be asked, the smaller regular budget, no summary line for the others. */
   auto?: boolean;
   /** The stop ids the plan the user sees visits, by chain id (src/visitedMarkets.ts `visitedFrom`): the markets the run asks (ADR 0012 D1, #628). Unset: the default plan's. */
   visited?: Record<string, string>;
 }
-
-/** What the small documents say before a big download: its size (and whether it is the second try of the day), or why nothing is offered. */
-export type LargeSize =
-  | { kind: "size"; mb: number; second: boolean; store: string; slug: string }
-  | { kind: "spent"; why: "body" | "refused" | "tooLarge" | "twice" }
-  | { kind: "none" | "unsized" | "unreadable" | "tooLarge" | "busy" | "current" | "error" | "migrate" };
 
 /** What the page "Shopping plan" and the page "Stores & prices" get to fetch prices. */
 export interface PricesApi {
@@ -73,12 +66,8 @@ export interface PricesApi {
   /** Calls back after every change of the state; returns the way to stop. */
   subscribe(listener: () => void): () => void;
   run(request?: RunRequest): Promise<void>;
-  /** The device is a phone or tablet; the question before a big download adds what that costs in memory. */
+  /** The device is a phone or tablet; the one-time line about the Lidl flyer adds what that costs in memory. */
   readonly mobile?: boolean;
-  /** A big file is closed for today on this device by an answer (a body, a refusal, a body over the cap, or two transfers without an answer): it is read again tomorrow, not today. */
-  largeClosed?(): boolean;
-  /** Reads the small documents of the big download of one store (Lidl's overview and flyer JSON) and gives the size the question names, with the store and the flyer. Nothing big is requested. */
-  largeSize?(store: string, visited?: Record<string, string>): Promise<LargeSize>;
   /** The stop ids the default plan visits by chain id, for a page that has no plan of its own (the Stores page): the same ones a run without `RunRequest.visited` asks. Unset: none. */
   visited?(
     shoppingText: string,
@@ -94,6 +83,8 @@ export interface PricesApi {
   referenceDeclined?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
   /** The setting for reference prices is on, the run would ask for them (Aldi Nord is no chain in use) and this device has not ticked its separate box: the notice asks again, only for that (ADR 0012 D9). Unset: never. */
   referenceAsk?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
+  /** The first-run notice that named the size of the Lidl flyer was confirmed on this device: the one-time line is not shown then. Unset: never. */
+  confirmLidl?(): void;
   /** Remembers the box for reference prices on this device (the notice that came after the first one). */
   confirmReference?(on: boolean): void;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */

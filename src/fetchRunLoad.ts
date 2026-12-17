@@ -4,25 +4,22 @@
 // tests/fetchPricesService.test.ts.
 
 import { chainsWithOldNotes } from "./chainNotes";
-import { chainTargets, foundRegionsOfText, searchesOfText } from "./chainUse";
-import { closedEntry, largeStatesOf, targetsForRun } from "./fetchLarge";
+import { chainTargets, foundRegionsOfText, searchesOfText, type ChainTarget } from "./chainUse";
 import { autoChains, triesFrom } from "./fetchAuto";
 import { keyChoices, keyerOf } from "./chainKeys";
 import { headersOf } from "./fetchMerge";
 import { wantedOf } from "./fetchPlan";
-import type { FetchState, RunRequest } from "./fetchProgress";
+import type { RunRequest } from "./fetchProgress";
 import type { FetchHost } from "./fetchPricesService";
-import { ledgerOver } from "./largeBudget";
 import { visitedOf } from "./fetchVisited";
 import { referenceItems, referenceTarget } from "./fetchReference";
 import { shopItemsFromList } from "./shopPlanItems";
 import { parseProductChoices } from "./productChoices";
 
-/** What the service tells the load besides the host: whether the reference box is ticked, whether the user's tap took over, and where to show a closed day. */
+/** What the service tells the load besides the host: whether the reference box is ticked and whether the user's tap took over. */
 export interface LoadDeps {
   referenceAllowed: boolean;
   abandoned: () => boolean;
-  show: (state: FetchState) => void;
 }
 
 /** The text of a chain's note as it is now (the reference step reads the notes the chains of the run just wrote). */
@@ -53,8 +50,6 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
   ]);
   const searches = searchesOfText(host.searchRecord?.(), storesText);
   const migrate = chainsWithOldNotes(old, texts);
-  // The chains of big downloads (Lidl) only on the user's own tap with the size shown (`request.large`), never in an automatic try.
-  const largeTries = ledgerOver(host.largeTries, day).read();
   const all = chainTargets(
     storesText,
     headersOf(texts),
@@ -64,18 +59,11 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
     foundRegionsOfText(host.searchRecord?.(), storesText),
     visitedOf(host, request.visited, shopping, storesText, texts, day),
   );
-  const states = request.large === undefined ? undefined : largeStatesOf(texts, largeTries, day);
-  let targets = targetsForRun(all, request.large, states);
-  // A tap that names a chain that is gone, current or closed for today (the note or the day changed since the button was drawn) runs nothing and makes no request; a closed day says so.
-  if (request.large !== undefined && !targets.length) {
-    const entry = states && closedEntry(all, request.large, states, largeTries, day);
-    if (entry) d.show({ running: false, stores: [], entries: [entry] });
-    return undefined;
-  }
+  let targets: ChainTarget[] = all;
   const items = wantedOf(shopItemsFromList(shopping));
   const choices = keyChoices(parseProductChoices(storesText), keyerOf(storesText));
-  // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on and never in a run of the big download.
-  const ref = request.large === undefined ? referenceTarget(d.referenceAllowed, targets) : undefined;
+  // The reference target (ADR 0012 D9): Aldi Nord's regular prices for the items no chain of the plan prices, only when the setting is on.
+  const ref = referenceTarget(d.referenceAllowed, targets);
   // What the plan lacks before the run: it only decides whether the reference target takes part; the items it asks for are worked out after the chains (`referenceAfter`).
   const referenceWanted = ref
     ? referenceItems(shopping, storesText, texts, day, host.shopSettings?.(), host.searchRecord?.())
