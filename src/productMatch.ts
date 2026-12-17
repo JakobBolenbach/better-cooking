@@ -62,6 +62,8 @@ export interface MatchNeed<T extends MatchProduct = MatchProduct> {
   compare?: (a: T, b: T) => number;
   /** Leaves a product out before the bands are counted (a variant must not push a real product out of the top bands). */
   skip?: (product: T, prepared: PreparedProduct) => boolean;
+  /** Leaves a scored product out before the bands are counted (a product the store cannot price for the need, one the user refused): it fills no band, so it never pushes a usable one out. Called for scored products only. */
+  keep?: (product: T) => boolean;
 }
 
 /** How many score bands are kept per store (all products of a band stay, up to `MAX_PER_STORE`). */
@@ -344,7 +346,7 @@ export function matchPrepared<T extends MatchProduct>(
   for (const { product, prepared } of catalog) {
     if (need?.skip?.(product, prepared)) continue;
     const score = scoreProduct(wanted, prepared);
-    if (score !== null) found.push({ product, score });
+    if (score !== null && (!need?.keep || need.keep(product))) found.push({ product, score });
   }
   // Scores within one band (one extra word wide, counted down from the best) are as good as equal: the caller's `compare` (the cheapest
   // first) orders them before the cap, so a cheap generic product is not cut off by a fine score difference. Without it the score does.
