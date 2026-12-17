@@ -202,3 +202,16 @@ _(Confirmed by the owner 16.12.2026, after the test of 1.4.1-beta.2.)_
 
 - The note also says what the price fetch then does, the automatic one too: it sends the market number and the name of every item of the list to `www.rewe.de` (the first-run notice of the price fetch is not shown again).
 - **The sentence on own responsibility moved into the note** ("REWE has not agreed. You ask at your own risk."). It replaces the sentence of 07.12.2026 that stood where the market is picked and later at the tick ("We found no rule on automated reading in REWE's terms of use, but REWE has not agreed ..."), so REWE's missing agreement stays said where the user decides. The first-run notice of the price fetch keeps its own sentence.
+
+## Amended 17.12.2026 (owner request, #671): every fitting product of an answer is kept
+
+Owner request of Jakob Bolenbach, 17.12.2026 (issue #671: the REWE prices note stays small and the list has gaps where a REWE price is expected). The choices below are **Engineer choices, for the owner to confirm**.
+
+- **Every fitting product of an answer is kept**, not only the best three products, so the plan has more packs to choose from. The answer holds about twelve products, so the note gets at most as many rows per item as the answer has fitting products. The facts stored are the same.
+- **The note reaches its limit sooner.** With up to about 12 instead of 3 rows per item, the note reaches `MAX_ROWS` (1500) after about 125 different items; the rows seen longest ago then drop out by `seen` and become due again.
+- **More stored rows also make more other items count as fresh** through matching rows that belong to other items (the gap accepted on 08.12.2026). Whether only usable rows should count as fresh is an open question for the owner and not part of this change.
+- **The answer is matched against all buy names of the item**, the main name and its alternatives ("Parmesan oder Pecorino"); the fitting products of all names are kept together. An item is a miss, as before, when no name fits.
+
+### Not changed
+
+One request per due item, for its first buy name; the second buy name of ADR 0012 is still not asked for REWE (decision 1 of 07.12.2026, the owner's line of 08.12.2026 of as few requests as possible). Whether an alternative name may get a second request is a question for the owner and is not decided here. The hosts, the two paths, the headers, the limit of 100 requests per chain and run, the order of the items and the rules for refusals and unreadable answers stay as decided.
