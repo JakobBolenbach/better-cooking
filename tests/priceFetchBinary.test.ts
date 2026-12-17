@@ -152,6 +152,25 @@ describe("the binary path", () => {
     }
   });
 
+  it("a cancel that wins the race against an answer that is already in still tells that body (it was delivered)", async () => {
+    let cancel: () => void = () => undefined;
+    const s = setup(() => {
+      cancel();
+      return bin(70_000_000);
+    });
+    cancel = () => s.cancel();
+    const ends: string[] = [];
+    const out = await s
+      .binary(undefined, { onLate: (e) => ends.push(e) })(URL1)
+      .then(
+        () => "ok",
+        (e: unknown) => e,
+      );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(out).not.toBe("ok");
+    expect(ends).toEqual(["body"]);
+  });
+
   it("tells nothing late of a transfer that ended before the run gave up", async () => {
     const s = setup(() => bin(70_000_000));
     const ends: string[] = [];

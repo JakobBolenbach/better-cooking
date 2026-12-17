@@ -200,7 +200,7 @@ describe("a chain whose stop drops out of the plan within the week", () => {
   ];
   it.each(cases)("stays with the note's market (B, not the nearest A) and nothing is due: %s", (_name, v) => {
     expect(targetOf(text, fresh, v)?.market?.id).toBe("DE1002");
-    const model = barModel(text, fresh, TODAY, true, {}, {}, v);
+    const model = barModel(text, fresh, TODAY, {}, {}, v);
     expect(model.stale).toBeUndefined();
     expect(model.staleNoWeek).toBe(false);
   });
@@ -213,13 +213,13 @@ describe("a chain whose stop drops out of the plan within the week", () => {
     const run = await loadRun(host, { visited: {} }, TODAY, {
       referenceAllowed: false,
       abandoned: () => false,
-      show: () => undefined,
+      largeConfirmed: true,
     });
     expect(run?.targets.find((t) => t.id === "kaufland")?.market?.id).toBe("DE1002");
   });
   it("a stale note still names the week of the offers it holds when the run asks the visited stop", () => {
     const c = catalogs({}, "DE1002");
-    const model = barModel(text, c, TODAY, true, {}, {}, { kaufland: "DE1001" });
+    const model = barModel(text, c, TODAY, {}, {}, { kaufland: "DE1001" });
     expect(model.stale?.week).toEqual({ from: "2026-12-07", until: "2026-12-13" });
     expect(model.staleNoWeek).toBe(false);
   });
@@ -246,12 +246,12 @@ describe("the fetch bar and the run", () => {
   it("keeps the banner that names the week of the offers it holds, whichever stop the plan visits", () => {
     const c = catalogs();
     const plain = barModel(text, c, TODAY);
-    const withRoute = barModel(text, c, TODAY, true, {}, {}, { kaufland: "DE1002", penny: "100001" });
+    const withRoute = barModel(text, c, TODAY, {}, {}, { kaufland: "DE1002", penny: "100001" });
     expect(plain.stale).toEqual({ week: { from: "2026-12-07", until: "2026-12-13" }, since: "2026-12-14" });
     expect(withRoute).toEqual(plain);
   });
   it("shows nothing due right after a run: fresh offers, whichever stop the plan visits", () => {
-    const model = barModel(text, catalogs({ fresh: true }), TODAY, true, {}, {}, { kaufland: "DE1002" });
+    const model = barModel(text, catalogs({ fresh: true }), TODAY, {}, {}, { kaufland: "DE1002" });
     expect(model.stale).toBeUndefined();
     expect(model.staleNoWeek).toBe(false);
   });
@@ -261,7 +261,7 @@ describe("the fetch bar and the run", () => {
       storesText: async () => stores,
       catalogs: { readTexts: async () => c, readOld: async () => [] },
     }) as unknown as FetchHost;
-  const deps = { referenceAllowed: false, abandoned: () => false, show: () => undefined };
+  const deps = { referenceAllowed: false, abandoned: () => false, largeConfirmed: true };
   const marketOfRun = async (request: Parameters<typeof loadRun>[1], c = catalogs()) =>
     (await loadRun(host(LIST, c), request, TODAY, deps))?.targets.find((t) => t.id === "kaufland")?.market?.id;
   it("a run asks the market of the default plan's route, not the nearest", async () => {

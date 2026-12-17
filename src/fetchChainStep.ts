@@ -14,7 +14,7 @@ import { regionDue, regionStep, type RegionDeps } from "./fetchRegionStep";
 import { skipped, stampOf, type RunContext } from "./fetchRunContext";
 import type { RunEntry } from "./fetchStatus";
 import { chainGet, runChain } from "./fetchChainRun";
-import { ledgerOver } from "./largeBudget";
+import { holdOver, ledgerOver } from "./largeBudget";
 import { todayIso } from "./parse";
 import type { CatalogWrite } from "./priceCatalogService";
 import {
@@ -33,7 +33,7 @@ export interface StepDeps {
   gate: RequestGate;
   regionDeps: RegionDeps;
   /** Marks the chain's progress step. */
-  step: (id: string, step: StoreProgress["step"], later?: boolean) => void;
+  step: (id: string, step: StoreProgress["step"], later?: boolean, mb?: number) => void;
   /** Counts a request of the chain's guarded fetch (the bar shows the counts). */
   request: (id: string, event: RequestEvent) => void;
   /** The plugin is unloading: nothing more is written. */
@@ -117,15 +117,14 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
     const wanted = target.reference ? ctx.referenceWanted : target.wide ? [] : ctx.wanted;
     let market = target.market;
     let plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, options);
-    // What the note says about the chain's document; a forced fetch ("fetch again") passes nothing, so the document is read anew.
+    // What the note says about the chain's document: a document the note holds, or read before and not accepted, is not downloaded again, "fetch again" included
+    // (another parser version reads it anew): a week's flyer is downloaded once (ADR 0012 D13).
     const here = currentCatalog(note, chain, market);
-    const known: KnownDocument = ctx.force
-      ? {}
-      : {
-          ...(here?.header.flyer ? { flyer: here.header.flyer } : {}),
-          ...(here?.header.tried ? { tried: here.header.tried } : {}),
-          offers: here?.offers.length ?? 0,
-        };
+    const known: KnownDocument = {
+      ...(here?.header.flyer ? { flyer: here.header.flyer } : {}),
+      ...(here?.header.tried ? { tried: here.header.tried } : {}),
+      offers: here?.offers.length ?? 0,
+    };
     // After a cancel or a timeout of this chain nothing more is sent: no attempt is recorded for a chain that was never asked.
     if (get.ended() && (plan.offers || plan.wanted.length > 0)) return skipped(target.name, "cancelled");
     // The region is looked up only when offers are to be read, and not when this week's region is known (a fetch of this week, or a search).
@@ -149,9 +148,15 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       ...(regularBudgetOf(target, ctx) !== undefined ? { regularBudget: regularBudgetOf(target, ctx) } : {}),
       known,
       pdf: ctx.pdf,
-      ...(ctx.flyer !== undefined ? { flyer: ctx.flyer } : {}),
-      ...(chain.large ? { ledger: ledgerOver(d.host.largeTries, today) } : {}),
-      onStep: (step, later) => d.step(target.id, step, later),
+      ...(chain.large
+        ? {
+            ledger: ledgerOver(d.host.largeTries, today),
+            hold: holdOver(d.host.largeHold),
+            auto: ctx.auto,
+            region: market?.region ?? "",
+          }
+        : {}),
+      onStep: (step, later, mb) => d.step(target.id, step, later, mb),
     });
     return await commitChain(d, target, note, {
       ...run,

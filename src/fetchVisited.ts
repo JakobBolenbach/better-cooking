@@ -1,5 +1,5 @@
 // The visited markets a run works with (ADR 0012 D1 as amended 14.12.2026, #628): the ones the page's plan gave with the request (the plan the user sees), else
-// the default plan's (src/visitedMarkets.ts). One place for the run, the question before the big download and the bars.
+// the default plan's (src/visitedMarkets.ts). One place for the run and the bars.
 
 import type { FetchHost } from "./fetchHost";
 import { defaultVisited } from "./visitedMarkets";

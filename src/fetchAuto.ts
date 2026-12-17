@@ -49,7 +49,8 @@ export function markTriedIn(store: LocalStore | undefined, id: string, today: st
 }
 
 /** Why a chain is not asked by an automatic try; undefined when it may be. */
-export type AutoSkip = "not-ours" | "unavailable" | "migrate" | "tried" | "attempted" | "paused" | "nothing-due";
+export type AutoSkip =
+  "not-ours" | "unavailable" | "migrate" | "tried" | "attempted" | "paused" | "nothing-due" | "large-off";
 
 /**
  * May an automatic try ask this chain today, and if not, why. `note` is the text of the chain's prices note ("" when there is none); `old` are the
@@ -63,8 +64,11 @@ export function autoSkip(
   tries: AutoTries,
   options: PlanOptions = {},
   old: ReadonlySet<string> = new Set(),
+  largeOff = false,
 ): AutoSkip | undefined {
   if (target.status !== "ready" || !target.chain) return "unavailable";
+  // A chain with one big download (Lidl's flyer) is no part of the automatic fetch on a phone or tablet, nor on a device whose confirmed notice did not have its paragraph, nor while its flyer is held after an unfinished transfer (#676).
+  if (largeOff && target.chain.large) return "large-off";
   const kind = noteKind(note);
   if (kind === "foreign") return "not-ours";
   if (kind === "old" || old.has(target.id)) return "migrate";
@@ -89,11 +93,20 @@ export function autoChains<T extends ChainTarget>(
   tries: AutoTries,
   choices: PlanOptions["choices"],
   old: ReadonlySet<string> = new Set(),
-  extra: Pick<PlanOptions, "regularOnly"> = {},
+  extra: Pick<PlanOptions, "regularOnly"> & { largeOff?: (target: T) => boolean } = {},
 ): T[] {
+  const { largeOff, ...plan } = extra;
   return targets.filter(
     (t) =>
-      autoSkip(t, ownValue(texts, t.id) ?? "", items, today, tries, { choices, store: t.name, ...extra }, old) ===
-      undefined,
+      autoSkip(
+        t,
+        ownValue(texts, t.id) ?? "",
+        items,
+        today,
+        tries,
+        { choices, store: t.name, ...plan },
+        old,
+        largeOff?.(t) === true,
+      ) === undefined,
   );
 }

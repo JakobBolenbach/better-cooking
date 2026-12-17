@@ -126,7 +126,6 @@ export const shopPlanDe = {
   shopPlanSrcCreates: "„Preise holen“ legt sie an",
   shopPlanSrcForeign: "am Pfad der Preisnotiz liegt ein anderer Text, dort wird nichts geschrieben",
   shopPlanSrcRegionUnknown: "Region unbekannt, daher nationaler Prospekt (siehe Hinweis unter „{where}“)",
-  shopPlanSrcLargeButton: "„{button}“ holt die Preise",
   shopPlanSrcNotTarget: "wird nicht abgefragt, Stand der Notiz",
   shopPlanSrcDamaged: "Preisnotiz beschädigt",
   shopPlanSrcRewrites: "„Preise holen“ schreibt sie neu",

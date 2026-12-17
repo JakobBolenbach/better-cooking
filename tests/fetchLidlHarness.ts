@@ -7,15 +7,21 @@ import type { BinaryResponse, TextItem } from "../src/chains/types";
 import { normalWeek } from "./chains/aldiNordFixtures";
 import { header, sideTile } from "./chains/lidlFixtures";
 import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
-import { ledgerOver, repeatable } from "../src/largeBudget";
+import { ledgerOver } from "../src/largeBudget";
 import { todayIso } from "../src/parse";
 import { fakeVault } from "./vaultFake";
 
 export const FLYER_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-reg901";
 export const NATIONAL_SLUG = "aktionsprospekt-30-11-2026-05-12-2026-nat001";
+/** One Lidl store; the normal run reads its flyer like any chain's offers (#676). */
 export const STORES =
-  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
-/** The id of the chain Lidl (the run, the question and the progress are per chain). */
+  "# Stores\n\n## Lidl Musterstadt\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+/** The same with an Aldi Nord row: a run reads both chains. */
+export const WITH_ALDI = STORES.replace(
+  "# Stores\n\n",
+  "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n\n",
+);
+/** The id of the chain Lidl (the run and the progress are per chain). */
 export const LIDL_ID = "lidl";
 export const TODAY = new Date(2026, 11, 2, 9, 30);
 export const MARK = 0x5a;
@@ -112,6 +118,8 @@ export function setup(
   let now = TODAY;
   // The budget of the day, kept the way the device keeps it (a value that survives the run).
   let tries: unknown;
+  // The files whose last transfer was left unfinished, kept the way the device keeps them.
+  let held: unknown;
   const fetcher = new PriceFetcher({
     shoppingText: async () => opts.shopping ?? "# List\n",
     enabled: () => true,
@@ -120,6 +128,7 @@ export function setup(
     confirmation: { load: () => true, save: () => undefined },
     now: () => now,
     largeTries: { load: () => tries, save: (v) => void (tries = v) },
+    largeHold: { load: () => held, save: (v) => void (held = v) },
     transport,
     binaryTransport,
     pdf,
@@ -139,13 +148,20 @@ export function setup(
     /** Moves the clock of the service (a later day, to read a flyer anew). */
     setNow: (d: Date) => void (now = d),
     tries: () => tries,
-    /** A transfer ended without a body today: the next download is the second of the day (read from the device's record, as the question does). */
+    /** The two device values of the budget, to hand to a second `setup` (a restart of Obsidian on the same device). */
+    device: () => ({
+      largeTries: { load: () => tries, save: (v: unknown) => void (tries = v) },
+      largeHold: { load: () => held, save: (v: unknown) => void (held = v) },
+    }),
+    held: () => held,
+    /** A transfer ended without a body today: the next download is the second of the day (the one repeat). */
     repeat: (): boolean => {
       const day = todayIso(now);
-      return repeatable(
-        ledgerOver(opts.host?.largeTries ?? { load: () => tries, save: (x) => void (tries = x) }, day).read(),
+      const record = ledgerOver(
+        opts.host?.largeTries ?? { load: () => tries, save: (x) => void (tries = x) },
         day,
-      );
+      ).read();
+      return Object.values(record).some((t) => t.transfers === 1 && t.ended === "none");
     },
   };
 }

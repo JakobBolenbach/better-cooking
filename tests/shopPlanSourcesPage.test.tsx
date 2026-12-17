@@ -98,17 +98,11 @@ describe("the summary of what was searched", () => {
     expect(missing()).not.toContain("no source");
   });
 
-  it("a chain with one big download names its own button, never “Fetch prices”", () => {
-    const lidl = { id: "lidl", name: "Lidl", earlier: false, fetch: "large", regular: "none" } as const;
-    expect(chainWhat({ ...lidl, noNote: true }, true, true)).toBe(
-      "no prices note yet, “Fetch the Lidl flyer” fetches the prices",
-    );
-    expect(chainWhat({ ...lidl, damaged: true }, true, true)).toBe(
-      "prices note damaged, “Fetch the Lidl flyer” fetches the prices",
-    );
-    // the button is not on the page: no promise
-    expect(chainWhat({ ...lidl, noNote: true }, true, false)).toBe("no prices note yet");
-    expect(chainWhat({ ...lidl, damaged: true }, false, false)).toBe("prices note damaged");
+  it("Lidl is a chain the fetch can ask like the others: no promise of an own button", () => {
+    const lidl = { id: "lidl", name: "Lidl", earlier: false, fetch: "ready", regular: "none" } as const;
+    expect(chainWhat({ ...lidl, noNote: true })).toBe("no prices note yet, “Fetch prices” creates it");
+    expect(chainWhat({ ...lidl, damaged: true })).toBe("prices note damaged, “Fetch prices” rewrites it");
+    expect(chainWhat({ ...lidl, noNote: true }, false)).toBe("no prices note yet");
   });
 
   it("a chain without an offers page never says offers, and a blocked fetch promises nothing", () => {
@@ -157,14 +151,14 @@ describe("the summary of what was searched", () => {
       id: "lidl",
       name: "Lidl",
       earlier: false,
-      fetch: "large",
+      fetch: "ready",
       regular: "none",
       regionUnknown: true,
     } as const;
-    expect(chainWhat({ ...base, noNote: true }, true, true)).toBe(
-      "no prices note yet, “Fetch the Lidl flyer” fetches the prices, region unknown, so the national flyer is used (see the hint under “Where do you shop?”)",
+    expect(chainWhat({ ...base, noNote: true })).toBe(
+      "no prices note yet, “Fetch prices” creates it, region unknown, so the national flyer is used (see the hint under “Where do you shop?”)",
     );
-    expect(chainWhat({ ...base, regionUnknown: undefined, noNote: true }, true, true)).not.toContain("region unknown");
+    expect(chainWhat({ ...base, regionUnknown: undefined, noNote: true })).not.toContain("region unknown");
   });
 
   it("promises what “Fetch prices” does only for a chain it can ask", () => {
@@ -317,14 +311,13 @@ const LIDL_ONLY =
   "# Stores\n\n## Lidl Muster\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n";
 const chainLines = () => g.root.querySelector(".rz-sp-liste")?.textContent ?? "";
 
-describe("a chain with one big download on the page", () => {
-  it("with a market and no note: names the flyer button and never promises “Fetch prices”", () => {
+describe("a chain with one big download (Lidl) on the page", () => {
+  it("with a market and no note: “Fetch prices” creates it, like for any chain", () => {
     mount({ reference: false, declined: false, stores: LIDL_ONLY, catalogs: {} });
-    expect(chainLines()).toContain("Lidl: no prices note yet, “Fetch the Lidl flyer” fetches the prices");
-    expect(chainLines()).not.toContain("“Fetch prices”");
+    expect(chainLines()).toContain("Lidl: no prices note yet, “Fetch prices” creates it");
   });
 
-  it("beside a chain the button fetches, each line names its own button", () => {
+  it("beside another chain each line says the same", () => {
     const aldi =
       "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Aldi Nord | Aldi | | | | yes |\n";
     mount({
@@ -334,6 +327,6 @@ describe("a chain with one big download on the page", () => {
       catalogs: {},
     });
     expect(chainLines()).toContain("Aldi Nord: no prices note yet, “Fetch prices” creates it");
-    expect(chainLines()).toContain("Lidl: no prices note yet, “Fetch the Lidl flyer” fetches the prices");
+    expect(chainLines()).toContain("Lidl: no prices note yet, “Fetch prices” creates it");
   });
 });

@@ -49,11 +49,10 @@ describe("while it is off", () => {
     });
     return { f, transport, shoppingText, storesText };
   };
-  it("a fetch, an automatic try and the size question read nothing and ask nothing", async () => {
+  it("a fetch and an automatic try read nothing and ask nothing", async () => {
     const { f, transport, shoppingText, storesText } = fetcher(false);
     await f.run();
     await f.auto();
-    expect(await f.largeSize("lidl")).toEqual({ kind: "none" });
     expect(shoppingText).not.toHaveBeenCalled();
     expect(storesText).not.toHaveBeenCalled();
     expect(transport).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 // `pnpm e2e:lidl`: one real Lidl run in real Obsidian against the live sites: a Lidl store section (the market you name) written into the throwaway
-// vault (the page has no per-market search any more, see `pnpm e2e:near`), then the user's tap on "Fetch the Lidl flyer" with its confirmation, the download of the PDF (about 70 MB) and its reading with Obsidian's own
+// vault (the page has no per-market search any more, see `pnpm e2e:near`), then the user's tap on "Fetch prices" (Lidl comes with the normal fetch since #676: no own button, no question), the download of the PDF (about 70 MB) and its reading with Obsidian's own
 // pdf.js. Prints the download time, the reading time, the rows kept and dropped, the peak memory of Obsidian's processes (RSS from /proc) and writes
-// screenshots of the question, the progress, the summary and the shopping plan with Lidl rows to dev/e2e/.run/lidl. Local dev tool, not part of CI and not part
+// screenshots of the first-run notice, the progress, the summary and the shopping plan with Lidl rows to dev/e2e/.run/lidl. Local dev tool, not part of CI and not part
 // of `pnpm e2e`; it downloads the flyer once per run. Env: BC_E2E_PORT (default 9418), UI_LANG, HEADLESS=0, SKIP_BUILD=1, LIDL_MARKET (required: the market line of the store, e.g. `DE12345 · Lidl, Beispielweg 1, 12345 Ort`, in the offer region you want to check; its id is in the stops table of a store search), LIMIT_S (default 400).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -159,25 +159,23 @@ try {
   await shot("1-found");
   const stores = fs.readFileSync(path.join(vault, de ? "Läden.md" : "Stores.md"), "utf8");
   console.log("STORES NOTE:\n" + stores);
-  // 2. the question, with the size
-  const button = view.getByRole("button", { name: /^(Fetch the Lidl flyer|Lidl-Prospekt holen)/ });
+  // 2. the normal button; the first-run notice (it names the size of the flyer) is confirmed, then the run reads the flyer without a question
+  const button = view.getByRole("button", { name: /^(Fetch prices|Preise holen)$/ });
   await button.scrollIntoViewIfNeeded();
   await shot("2-button");
   await button.click();
-  // the first tap reads the small documents; the question names the size the flyer states
-  await view
-    .getByRole("button", { name: /^(Yes, download the flyer|Ja, Prospekt laden)/ })
-    .waitFor({ timeout: 30_000 });
-  await shot("3-question");
-  const question = await view.locator("#rz-gross-titel").locator("..").textContent();
-  console.log("QUESTION:", question?.replace(/\s+/g, " ").trim());
+  const confirm = view.getByRole("button", { name: /^(Got it, fetch prices|Verstanden, Preise holen)/ });
+  await confirm.waitFor({ timeout: 10_000 });
+  await shot("3-notice");
+  const notice = await view.locator("[data-lidl-size]").textContent();
+  console.log("NOTICE (Lidl):", notice?.replace(/\s+/g, " ").trim());
   Object.assign(baseline, memory());
   console.log(
     "MEMORY before (MB):",
     JSON.stringify({ renderer: Math.round(baseline.renderer), total: Math.round(baseline.total) }),
   );
   startSampling();
-  await view.getByRole("button", { name: /^(Yes, download the flyer|Ja, Prospekt laden)/ }).click();
+  await confirm.click();
   const t1 = Date.now();
   let shots = 0;
   while (Date.now() - t1 < limit && !(await view.locator(".rz-holen-ergebnis").count())) {
@@ -233,20 +231,20 @@ try {
   await shot("7-plan-390");
   const planText = await page.locator(VIEW).first().textContent();
   console.log("PLAN TEXT:", planText?.replace(/\s+/g, " ").slice(0, 900));
-  // 4. the day the flyer was read there is no Lidl button at all (a file that arrived is not loaded twice in a day): no second download is possible
+  // 4. a second tap the same day makes no second download (a file that arrived is not loaded twice in a day, and this week's flyer is read)
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.evaluate((id) => app.plugins.plugins[id].open({ page: "stores" }), ID);
   await page.waitForTimeout(1500);
+  await view.getByRole("button", { name: /^(Fetch prices|Preise holen)$/ }).click();
+  await page.waitForTimeout(8000);
+  // "Fetch again" (the menu next to the button) does not download a flyer that was read either
+  await view.locator(".rz-holen-mehr summary").click();
+  await view.getByRole("button", { name: /^(Fetch again|Erneut holen)$/ }).click();
+  await page.waitForTimeout(8000);
   const downloads = await page.evaluate(() => window.__asked.filter((r) => r.binary).length);
-  const buttons = await view
-    .getByRole("button", {
-      name: /^(Fetch the Lidl flyer|Lidl-Prospekt holen|Read the flyer again|Prospekt neu laden)/,
-    })
-    .count();
-  const readLine = await view.locator(".rz-holen-gross").first().textContent();
-  console.log("AFTER THE READ: Lidl buttons", buttons, "| downloads", downloads, "|", readLine);
-  if (buttons !== 0 || downloads !== 1) {
-    console.error("expected no Lidl button and exactly one download on the day of the read");
+  console.log("AFTER THE SECOND TAP AND 'FETCH AGAIN': downloads", downloads);
+  if (downloads !== 1) {
+    console.error("expected exactly one download on the day of the read, also after a tap and 'Fetch again'");
     failed = 1;
   }
   fs.writeFileSync(

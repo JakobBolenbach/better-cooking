@@ -6,7 +6,7 @@ import { chainSeconds, doneText, remainingSeconds, remainingText, requestsText }
 import type { Step, StoreProgress } from "../fetchProgress";
 import { language, tr } from "../i18n";
 import { FETCH_GAP_MS } from "../hostPace";
-import { Elapsed, timed } from "./fetchLarge";
+import { Elapsed, timed } from "./fetchElapsed";
 
 const STEP = {
   waiting: "fetchStepWaiting",
@@ -17,6 +17,10 @@ const STEP = {
   regular: "fetchStepRegular",
   done: "fetchStepDone",
 } as const satisfies Record<Step, string>;
+
+/** The step's words; the download of the flyer names the size the flyer states ("Lidl flyer (75 MB) …"). */
+const stepText = (s: StoreProgress): string =>
+  s.step === "flyer" && s.mb !== undefined ? tr("fetchStepFlyerSize", { mb: s.mb }) : tr(STEP[s.step]);
 
 /** The time now in ms, drawn again every second while the component is shown. */
 function useSecond(): number {
@@ -40,7 +44,7 @@ function Detail({ s, now }: { s: StoreProgress; now: number }) {
     : [requestsText(s.requests, lang, s.later === false || s.step === "done"), secondsText(chainSeconds(s, now))];
   return (
     <span class="rz-leise rz-holen-zahlen">
-      {[tr(STEP[s.step]), ...parts.filter(Boolean)].join(" · ")}
+      {[stepText(s), ...parts.filter(Boolean)].join(" · ")}
       {timed(s) && <Elapsed since={s.since} />}
     </span>
   );

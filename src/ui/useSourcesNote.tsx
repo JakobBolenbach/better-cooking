@@ -50,12 +50,12 @@ export function useSourcesNote(
   const { prices } = k;
   const sources = pageSources(inPlan, empty, input, reference, k.today);
   const hint = sources?.hint;
-  // What the bar shows: worked out only where a line needs it (the hint's step, a note that "Fetch prices" or the flyer button would write); it parses every note.
+  // What the bar shows: worked out only where a line needs it (the hint's step, a note that "Fetch prices" would write); it parses every note.
   const needsBar =
     !!prices &&
     (hint === "notFetched" ||
       hint === "paused" ||
-      !!sources?.chains.some((c) => (c.noNote || c.damaged) && (c.fetch === "ready" || c.fetch === "large")));
+      !!sources?.chains.some((c) => (c.noNote || c.damaged) && c.fetch === "ready"));
   // The answers of the store searches live on the device: a search that changes one (the Stores note stays) works the model out again.
   const searched = useSearchVersion(prices);
   const bar = useMemo(
@@ -65,7 +65,6 @@ export function useSourcesNote(
             k.stores,
             k.catalogs ?? {},
             k.today,
-            true,
             prices?.searches?.(k.stores),
             prices?.foundRegions?.(k.stores),
             k.visited,
@@ -85,7 +84,6 @@ export function useSourcesNote(
       sources={sources}
       step={step}
       canFetch={!!prices && (bar?.fetchable ?? 0) > 0}
-      canLarge={bar?.large?.due === true}
       onSettings={k.onSettings}
       onAllow={prices?.referenceDeclined ? () => setBackAsk((n) => n + 1) : undefined}
     />
