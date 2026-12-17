@@ -1,7 +1,10 @@
 // The maximum of stores against the stores chosen by hand (#675, ADR 0012 amended 17.12.2026): the plan counts the chosen stores in the maximum and picks only the difference itself, never
 // goes over the maximum on its own, and when more stores are chosen than the maximum allows it keeps them all and the page says so. Fixed data, no clock.
 import { describe, expect, it } from "vitest";
-import { maxNotice, pinTarget, pinnedCount } from "../src/shopMaxNotice";
+import { clampMax, maxNotice, pinnedCount, pinnedStops, sheetOf, wouldExceed } from "../src/shopMaxNotice";
+import { planInput, runPlan } from "../src/shopPlanItems";
+import { planView } from "../src/shopPlanView";
+import { applyStoresEdit } from "../src/storesEdit";
 import { planShopping } from "../src/shopPlan";
 import { variantChoices } from "../src/shopVariants";
 import type { PlanRequest, PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
@@ -29,7 +32,7 @@ const used = (r: ReturnType<typeof planShopping>) =>
     .map((s) => s.name)
     .sort();
 
-describe("the stores chosen by hand count in the maximum", () => {
+describe("pins current behaviour: the stores chosen by hand count in the maximum", () => {
   it("fewer chosen stores than the maximum: the plan picks only the difference itself", () => {
     const items = [item("a1", "Markt A"), ...KEYS.slice(1).map((k) => item(k))];
     const r = planShopping(items, stores, rows, plan(3));
@@ -37,6 +40,12 @@ describe("the stores chosen by hand count in the maximum", () => {
     expect(used(r)).toContain("Markt A");
     // The sets tried hold the chosen store plus at most two others: no variant has more than 3 stores.
     expect(r.byStoreCount).toHaveLength(3);
+  });
+
+  it("never goes above the maximum on its own: one chosen store and a maximum of 2 give at most 2 stores, and 1 gives the chosen store alone", () => {
+    const items = [item("a1", "Markt A"), ...KEYS.slice(1).map((k) => item(k))];
+    expect(used(planShopping(items, stores, rows, plan(2)))).toHaveLength(2);
+    expect(used(planShopping(items, stores, rows, plan(1)))).toEqual(["Markt A"]);
   });
 
   it("as many chosen stores as the maximum: no store of its own is added", () => {
@@ -101,13 +110,90 @@ describe("the sentence about too many chosen stores", () => {
     expect(pinnedCount({})).toBe(0);
   });
 
-  it("leads to the first item chosen by hand: its line, else the item without a price", () => {
+  it("names the chosen stores with an item each, and the sheet of an item: its line, else an item without a price", () => {
     const shown = [
       { name: "Markt A", lines: [{ item: 2 }, { item: 4 }] },
       { name: "Markt B", lines: [] },
     ];
-    expect(pinTarget({ pins: { 4: "Markt A", 2: "Markt A" }, stores: shown })).toEqual({ store: "Markt A", item: 2 });
-    expect(pinTarget({ pins: { 1: "Markt B" }, stores: shown })).toEqual({ store: "", item: 1, unpriced: true });
-    expect(pinTarget({ pins: {}, stores: shown })).toBeNull();
+    const view = {
+      pins: { 4: "Markt A", 2: "Markt A", 1: "Markt B" },
+      itemNames: ["a", "Milch", "Brot", "d", "Eier"],
+      stores: shown,
+    };
+    expect(pinnedStops(view)).toEqual([
+      { store: "Markt B", item: 1, name: "Milch" },
+      { store: "Markt A", item: 2, name: "Brot" },
+    ]);
+    expect(sheetOf(shown, 2)).toEqual({ store: "Markt A", item: 2 });
+    expect(sheetOf(shown, 1)).toEqual({ store: "", item: 1, unpriced: true });
+    expect(pinnedStops({ ...view, pins: {} })).toEqual([]);
+  });
+
+  it("says when a choice would go over the maximum: only for a store new to the others' choices", () => {
+    const pins = { 0: "Markt A", 1: "Markt B", 2: "Markt C" };
+    expect(wouldExceed(pins, 3, "Markt D", 3)).toBe(4);
+    expect(wouldExceed(pins, 3, "Markt A", 3)).toBeNull();
+    // the item's own store does not count against it: moving item 2 from C to D keeps three
+    expect(wouldExceed(pins, 2, "Markt D", 3)).toBeNull();
+    expect(wouldExceed(pins, 2, "Markt D", 2)).toBe(3);
+    expect(wouldExceed({}, 0, "Markt A", 1)).toBeNull();
+    // the store the item is chosen at now is no new choice, even when it alone is over the maximum
+    expect(wouldExceed({ ...pins, 3: "Markt D" }, 3, "Markt D", 3)).toBeNull();
+  });
+
+  it("keeps the maximum between 1 and 4", () => {
+    expect([0, 1, 2.7, 4, 5, -3].map(clampMax)).toEqual([1, 1, 2, 4, 4, 1]);
+  });
+});
+
+describe("the number of chosen stores of a plan view", () => {
+  const TODAY2 = "2026-12-01";
+  const HEAD = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+  const PRICES = [
+    "## Prices",
+    "",
+    "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Penny | Milch |  | 1 |  |  |  | 2026-11-30 | manual |",
+    "| Penny | Brot |  | 1 |  |  |  | 2026-11-30 | manual |",
+    "| Penny | Mehl |  | 1 |  |  |  | 2026-11-30 | manual |",
+  ].join("\n");
+  const NOTE = `---\nplace: 50667 Musterstadt\nplace-coordinates: [51, 7]\nradius: 15\n---\n# Stores\n\n## Branches\n\n${HEAD}| Penny | Penny Nord | Weg 1, 50667 Musterstadt | 51.00100, 7.00000 | 1 | yes |\n| Kaufland | Kaufland Ost | Weg 2, 50667 Musterstadt | 51.00200, 7.00000 | 2 | no |\n| Aldi Süd | Aldi Süd West | Weg 3, 50667 Musterstadt |  | 3 | yes |\n| Rewe | Rewe Mitte | Weg 4, 50667 Musterstadt | 51.00300, 7.00000 | 4 | yes |\n\n${PRICES}\n`;
+  const LIST = "# Shopping list\n\n- [ ] Milch\n- [ ] Brot\n- [ ] Mehl\n";
+  const countFor = (pins: [string, string][], mode: "atMost" | "chosen" = "atMost") => {
+    const note = pins.reduce(
+      (t, [it, st]) => applyStoresEdit(t, { kind: "pin", edit: { kind: "set", item: it, store: st } }, "en"),
+      NOTE,
+    );
+    const input = planInput(LIST, note, { catalogs: {}, today: TODAY2 });
+    const req = { today: TODAY2, mode, chosen: ["penny"], settings: { maxStores: 2 } };
+    const view = planView(runPlan(input, req), input, req);
+    return view ? pinnedCount(view.pins) : -1;
+  };
+
+  it("counts a store with no price that is off the route, and every store once", () => {
+    expect(
+      countFor([
+        ["Milch", "Penny"],
+        ["Brot", "Penny"],
+      ]),
+    ).toBe(1);
+    // Aldi Süd has no price and no position: it is visited all the same and counts
+    expect(
+      countFor([
+        ["Milch", "Aldi Süd"],
+        ["Brot", "Penny"],
+        ["Mehl", "Penny"],
+      ]),
+    ).toBe(2);
+  });
+
+  it("does not count a choice for a store set to no: the planner ignores it", () => {
+    expect(
+      countFor([
+        ["Milch", "Kaufland"],
+        ["Brot", "Penny"],
+      ]),
+    ).toBe(1);
   });
 });

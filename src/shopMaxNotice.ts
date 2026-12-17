@@ -23,15 +23,43 @@ export function maxNotice(pinned: number, max: number, mode: "atMost" | "chosen"
   return { pinned, max, raiseTo: pinned <= MAX_STORES ? pinned : null };
 }
 
-/** Where "take a choice back" leads: the price sheet of the first item chosen by hand, at the store the plan buys it (or, without a line, as an item without a price). Null when no item is chosen. */
-export function pinTarget(view: {
-  pins: Readonly<Record<number, string>>;
-  stores: readonly { name: string; lines: readonly { item?: number }[] }[];
-}): { store: string; item: number; unpriced?: true } | null {
-  const item = Object.keys(view.pins)
-    .map(Number)
-    .sort((a, b) => a - b)[0];
-  if (item === undefined) return null;
-  const at = view.stores.find((st) => st.lines.some((l) => l.item === item));
+type Pins = Readonly<Record<number, string>>;
+type Stops = readonly { name: string; lines: readonly { item?: number }[] }[];
+
+/** The sheet of an item: its line at the store the plan buys it, else, without a line, as an item without a price. */
+export function sheetOf(stores: Stops, item: number): { store: string; item: number; unpriced?: true } {
+  const at = stores.find((st) => st.lines.some((l) => l.item === item));
   return at ? { store: at.name, item } : { store: "", item, unpriced: true };
 }
+
+/** One entry per store the items are chosen at (in the order of the first item): the store, and the first item chosen there, so "take a choice back" can name the store to give up and open an item of it. */
+export function pinnedStops(view: { pins: Pins; itemNames: readonly string[]; stores: Stops }): {
+  store: string;
+  item: number;
+  name: string;
+}[] {
+  const seen = new Set<string>();
+  return Object.keys(view.pins)
+    .map(Number)
+    .sort((a, b) => a - b)
+    .flatMap((item) => {
+      const store = view.pins[item];
+      if (seen.has(store)) return [];
+      seen.add(store);
+      return [{ store, item, name: view.itemNames[item] ?? "" }];
+    });
+}
+
+/**
+ * The number of stores items would be chosen at if `item` were chosen at `store`, when that is more than `max` and `store` is new to the stores chosen by hand for the other items
+ * (a store that is chosen already adds none); else null. The sheet "Buy at" says it quietly beside the row.
+ */
+export function wouldExceed(pins: Pins, item: number, store: string, max: number): number | null {
+  const others = new Set(Object.entries(pins).flatMap(([i, st]) => (Number(i) === item ? [] : [st])));
+  // The store the item is chosen at now is no new choice.
+  if (others.has(store) || pins[item] === store) return null;
+  return others.size + 1 > max ? others.size + 1 : null;
+}
+
+/** The maximum the setting can hold: a whole number from 1 to `MAX_STORES`. */
+export const clampMax = (n: number): number => Math.min(MAX_STORES, Math.max(1, Math.floor(n)));

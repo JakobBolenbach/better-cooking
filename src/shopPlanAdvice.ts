@@ -3,6 +3,7 @@
 // plan view, no Obsidian, no network, no clock. The numbers are the ones the page already has (`PlanView`, the ranking of the variants of src/shopVariants.ts);
 // nothing is worked out again. Tested in tests/shopPlanAdvice.test.ts.
 import { EPS } from "./money";
+import { maxNotice, pinnedCount } from "./shopMaxNotice";
 import { formatEuro } from "./storesView";
 import { locale, tr } from "./i18n";
 import type { LineTotals } from "./shoppingByStore";
@@ -17,7 +18,11 @@ export type PlanAdvice =
       /** Stores visited only for items the user chose by hand (#659), not ticked. */ also?: string[];
     }
   /** The user chose the store of items by hand (#659) at two or more stores: those stores are in every plan, so no sentence about how many stores suffice is true. */
-  | { kind: "pinned"; stores: string[] }
+  | {
+      kind: "pinned";
+      stores: string[];
+      /** More stores are chosen than the maximum (#675): the sentence says so. */ over?: number;
+    }
   /** Fewer than two variants are worth showing. `why`: only one store has prices ("one"), the user's limit is one store ("limit"), a second store saves nothing ("nosaving"), or the plan needs several stores and there is no other plan ("plain"). */
   | { kind: "alone"; stores: string[]; why: "one" | "limit" | "nosaving" | "plain" }
   /** The variant with the fewest stores is shown and the user's minimum saving makes it the pick: `more` stores (0: none) save only `saving`. */
@@ -58,6 +63,8 @@ export function planAdvice(view: PlanView, mode: "atMost" | "chosen"): PlanAdvic
     return ticked.length ? { kind: "chosen", stores: ticked, also } : { kind: "pinned", stores: also };
   }
   const pinned = stores.filter((n) => Object.values(view.pins).includes(n));
+  if (maxNotice(pinnedCount(view.pins), view.search.maxStores, mode))
+    return { kind: "pinned", stores: pinned, over: view.search.maxStores };
   // Fewer than two variants: no sentence about how many stores suffice can be true with the pinned stores in every plan. With variants the normal sentences stand: the variants hold the pinned stores.
   if (pinned.length >= 2 && view.variants.length < 2) return { kind: "pinned", stores: pinned };
   const { variants } = view;
@@ -142,7 +149,9 @@ export function adviceText(a: PlanAdvice): string {
         ? tr("shopAdviceChosenAlso", { stores: joinNames(a.stores), also: joinNames(a.also) })
         : tr("shopAdviceChosen", { stores: joinNames(a.stores) });
     case "pinned":
-      return tr("shopAdvicePinned", { stores: joinNames(a.stores) });
+      return a.over === undefined
+        ? tr("shopAdvicePinned", { stores: joinNames(a.stores) })
+        : tr("shopAdvicePinnedOver", { stores: joinNames(a.stores), max: a.over });
     case "alone":
       return tr(ALONE[a.why], { stores: joinNames(a.stores) });
     case "enough":

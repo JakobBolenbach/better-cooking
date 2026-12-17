@@ -6674,14 +6674,24 @@ h2.rz-bon-folge-titel {
 .rz-sp-steuer .rz-vorzurueck {
   margin-bottom: 0;
 }
-.rz-sp-max {
-  flex-direction: column;
-  align-items: flex-start;
+.rz-kaufen-zusatz {
+  display: block;
+  font-size: 12px;
+}
+.rz-sp-max-knopf {
+  margin: 0 0 16px;
+}
+.rz-sp-max-zurueck {
   margin: 0 0 12px;
 }
-.rz-sp-max p {
-  margin: 0;
+.rz-sp-max-liste {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.rz-root .rz-sp-max .rz-knopf {
-  min-height: 44px;
+.rz-sp-satz:focus:not(:focus-visible) {
+  outline: none;
 }

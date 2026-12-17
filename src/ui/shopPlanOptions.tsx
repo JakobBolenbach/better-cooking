@@ -13,13 +13,21 @@ function Controls(p: {
   onMode: (m: PlanMode) => void;
   max: number;
   /** Sets the maximum of stores (the setting); unset: the plan page shows no stepper. */
-  onMax?: (n: number) => void;
+  onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
   chosen: string[];
   onToggle: (id: string) => void;
 }) {
   const modes: [PlanMode, string][] = [
-    ["atMost", tr("shopPlanModeBest", { n: p.max })],
+    // With the stepper beside it the number is said once, there.
+    [
+      "atMost",
+      p.onMax
+        ? tr("shopPlanModeBestPlain")
+        : p.max === 1
+          ? tr("shopPlanModeBestOne")
+          : tr("shopPlanModeBest", { n: p.max }),
+    ],
     ["chosen", tr("shopPlanModeChosen")],
   ];
   return (
@@ -58,7 +66,7 @@ export function PlanOptions(p: {
   mode: PlanMode;
   onMode: (m: PlanMode) => void;
   max: number;
-  onMax?: (n: number) => void;
+  onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
   chosen: string[];
   onToggle: (id: string) => void;

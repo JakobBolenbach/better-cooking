@@ -34,6 +34,8 @@ import type { MigrateApi } from "../migrateService";
 import { CardsPage } from "./cardsPage";
 import type { CardsApi, CardsUi } from "./cardsUi";
 import type { ReceiptSession } from "../receiptSession";
+import { clampMax } from "../shopMaxNotice";
+import { shopSettingsOf } from "../shopPlanItems";
 import { ReceiptsPage } from "./receiptsPage";
 import type { PickedFile, ReceiptsApi } from "./receiptsUi";
 import { ReceiptHistoryPage } from "./receiptHistoryPage";
@@ -145,6 +147,10 @@ export interface SubPageState {
   setup?: SetupPageProps;
 }
 
+/** The plan page's stepper and button: the new maximum is worked out from the setting as it is now, not from what the page drew a moment ago. */
+const writeMax = (store: SettingsStore | undefined, next: (current: number) => number) =>
+  store?.save({ shopMaxStores: clampMax(next(shopSettingsOf(store.settings()).maxStores)) });
+
 export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & SubPageState) {
   const key = pageLabelKey(p.leaveTo);
   const backLabel = key ? tr(key) : undefined;
@@ -178,7 +184,7 @@ export function SubPage(p: { page: Exclude<Page, "overview"> } & SubPageProps & 
         migration={p.migration}
         onEdit={p.onStoresEdit}
         settings={p.settings?.settings() ?? DEFAULTS}
-        onMaxStores={p.settings ? (n) => p.settings?.save({ shopMaxStores: n }) : undefined}
+        onMaxStores={p.settings ? (next) => writeMax(p.settings, next) : undefined}
         ui={p.shopPlanUi}
         sheet={p.shoppingUi.sheet}
         onSheet={p.shoppingUi.setSheet}

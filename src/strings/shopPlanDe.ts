@@ -3,6 +3,8 @@ export const shopPlanDe = {
   shopPlanTitle: "Einkaufsplan",
   shopPlanButton: "Plan",
   shopPlanModeBest: "Bester Plan (höchstens {n} Läden)",
+  shopPlanModeBestOne: "Bester Plan (höchstens 1 Laden)",
+  shopPlanModeBestPlain: "Bester Plan",
   shopPlanModeChosen: "Nur diese Läden",
   shopPlanModes: "Art des Plans",
   shopVariants: "Pläne nach Zahl der Läden",
@@ -157,15 +159,15 @@ export const shopPlanDe = {
   shopPlanRefStepAsk: "„Preise holen“ fragt dich vorher, ob sie geholt werden dürfen.",
   shopPlanRefSetting: "Einstellung öffnen",
   shopPlanRefAllow: "Richtpreise erlauben …",
-  shopMaxOver:
-    "Du hast Artikel bei {pinned} Läden gewählt, dein Maximum ist {max}. Der Plan besucht die gewählten Läden trotzdem und nimmt keinen weiteren dazu.",
   shopMaxRaise: "Maximum auf {n} erhöhen",
+  shopMaxRaised: "Das Maximum ist jetzt {n}.",
   shopMaxTakeBack:
-    "Mehr als {top} Läden lässt die Einstellung nicht zu. Nimm bei einem Artikel die Wahl zurück, dann passt der Plan sich an.",
-  shopMaxTakeBackGo: "Gewählten Artikel öffnen",
+    "Die Einstellung lässt höchstens {top} Läden zu. Welchen Laden gibst du auf? Nimm dort die Wahl zurück:",
+  shopMaxTakeBackStore: "{store}: {item}",
   shopMaxLabel: "Höchstens",
   shopMaxOne: "1 Laden",
   shopMaxMany: "{n} Läden",
   shopMaxLess: "Weniger Läden",
   shopMaxMore: "Mehr Läden",
+  shopMaxWould: "wäre dein {n}. Laden, Maximum {max}",
 };

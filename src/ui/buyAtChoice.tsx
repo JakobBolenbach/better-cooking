@@ -11,7 +11,7 @@ import type { BuyAt } from "./buyAt";
 /** More used stores than this are folded under "More stores" (a phone has no room for a long list). */
 const FOLD_OVER = 4;
 
-function Row(p: { label: string; extra?: string; price?: string; on: boolean; pick: () => void }) {
+function Row(p: { label: string; extra?: string; note?: string; price?: string; on: boolean; pick: () => void }) {
   return (
     <button type="button" aria-pressed={p.on} class={`rz-kaufen-zeile${p.on ? " an" : ""}`} onClick={p.pick}>
       <span class="rz-kaufen-haken" aria-hidden="true">
@@ -20,6 +20,7 @@ function Row(p: { label: string; extra?: string; price?: string; on: boolean; pi
       <span class="rz-kaufen-name">
         {p.label}
         {p.extra && <span class="rz-leise"> · {p.extra}</span>}
+        {p.note && <span class="rz-leise rz-kaufen-zusatz">{p.note}</span>}
       </span>
       {p.price && <span class="rz-kaufen-preis">{p.price}</span>}
     </button>
@@ -35,7 +36,14 @@ export function BuyAtChoice({ buy }: { buy: BuyAt }) {
     return p ? priceWords(p.price, !!p.estimate) : tr("shopBuyNoPrice");
   };
   const store = (name: string) => (
-    <Row key={name} label={name} price={priceOf(name)} on={name === buy.current} pick={() => buy.pick(name)} />
+    <Row
+      key={name}
+      label={name}
+      price={priceOf(name)}
+      {...(buy.over[name] ? { note: buy.over[name] } : {})}
+      on={name === buy.current}
+      pick={() => buy.pick(name)}
+    />
   );
   const auto = buy.auto;
   return (

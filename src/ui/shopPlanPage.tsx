@@ -1,9 +1,9 @@
 // The page "Shopping plan" (#238, ADR 0012), a short decision since #647 (ADR 0016, amendment of 15.12.2026): the sentence, the one total and the button "Zur Liste nach Laden",
 // "Andere Varianten", the route, a compact row per item and store (a tap opens the price sheet), the folded missing items and notes. A cheap plan for the open items of the
-// shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`).
+// shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`) or a setting (the stepper of the maximum of stores, #675, goes through `onMaxStores`).
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { listItems, shopSettingsOf } from "../shopPlanItems";
@@ -21,7 +21,7 @@ import { Missing, Notes, StateNotes } from "./shopPlanParts";
 import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
-import { MaxNotice } from "./shopPlanMax";
+import { MaxOver, type SetMax } from "./shopPlanMax";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -36,7 +36,6 @@ import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
 import type { ShopPlanUi } from "./shopPlanUi";
 import { ownValue } from "../ownKeys";
-import { MAX_STORES } from "../shopPrices";
 
 /** No fetched-prices notes: one object, so the plan is not worked out again at every drawing (the sheet of a row closes when the plan is replaced). */
 const NO_CATALOGS: Record<string, string> = {};
@@ -97,7 +96,7 @@ export function ShopPlanPage(p: {
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
   /** Writes the setting "Stores per plan" (the same one the settings page writes); unset: no stepper and no button to raise it. */
-  onMaxStores?: (n: number) => Promise<unknown> | void;
+  onMaxStores?: (next: (current: number) => number) => Promise<unknown> | void;
   ui: ShopPlanUi;
   /** The map and the link of the route (#337): the version for the tiles' User-Agent, the tile transport, phone or computer. Unset: no map. */
   routeKit?: RouteKit;
@@ -122,12 +121,16 @@ export function ShopPlanPage(p: {
   conflict?: ComponentChildren;
 }) {
   const { mode } = p.ui;
-  // The settings are read at every drawing; a write of the maximum asks for one more, so the plan is worked out again at once.
-  const [, redraw] = useState(0);
-  const setMax = p.onMaxStores
-    ? (n: number) => {
-        const next = Math.min(MAX_STORES, Math.max(1, Math.floor(n)));
-        void Promise.resolve(p.onMaxStores?.(next)).then(() => redraw((k) => k + 1));
+  // The setting is written through the host; the app draws the page again with the new settings (like after a write in the settings page), and the plan follows.
+  const [said, say] = useState<string>();
+  const focusSentence = useRef(false);
+  const setMax: SetMax | undefined = p.onMaxStores
+    ? (next, focus) => {
+        p.ui.clearStoreCount();
+        if (focus) focusSentence.current = true;
+        say(undefined);
+        // A write that fails leaves the setting as it was (the stepper then shows the old value); nothing else to do here.
+        void Promise.resolve(p.onMaxStores?.(next)).catch(() => undefined);
       }
     : undefined;
   const today = todayIso();
@@ -165,6 +168,13 @@ export function ShopPlanPage(p: {
     [view, input.items.length],
   );
   const root = useRef<HTMLDivElement>(null);
+  // After "Raise the maximum to N" the button is gone: the sentence takes the focus once the plan is drawn again, and the new maximum is said.
+  useEffect(() => {
+    if (!focusSentence.current) return;
+    focusSentence.current = false;
+    say(tr("shopMaxRaised", { n: settings.maxStores }));
+    root.current?.querySelector<HTMLElement>(".rz-sp-satz")?.focus();
+  }, [settings.maxStores]);
   const loud = !useOtherPrimary(root);
   const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
@@ -197,8 +207,15 @@ export function ShopPlanPage(p: {
           {view && totals && !why && (
             <>
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
-              <MaxNotice view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />
-              <Recommendation view={view} mode={mode} totals={totals} onList={p.onList} loud={loud} />
+              <Recommendation
+                view={view}
+                mode={mode}
+                totals={totals}
+                onList={p.onList}
+                loud={loud}
+                said={said}
+                extra={<MaxOver view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />}
+              />
               <StateNotes view={view} sourced={!!sources.note} />
             </>
           )}
@@ -238,7 +255,7 @@ export function ShopPlanPage(p: {
               line={sheet.line}
               name={view?.itemNames[sheet.item]}
               note={view ? noPriceNote(view, sheet.item) : undefined}
-              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }) : undefined}
+              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }, mode) : undefined}
               onClose={() => p.onSheet?.(null)}
             />
           )}

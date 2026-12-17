@@ -1,6 +1,7 @@
 // The top of the short page "Shopping plan" (#647): the one sentence, the one total ("ca. 11,36 €", the plan total, with "5 von 6 Artikeln mit Preis" under it, the same
 // number and count as the plan line of the shopping list), what the plan costs in all behind a tap, and the one primary action. Display only; the sentence and the numbers come from src/shopPlanAdvice.ts and
 // src/shoppingByStore.ts. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
+import type { ComponentChildren } from "preact";
 import { tr } from "../i18n";
 import { adviceText, breakdown, headlineCount, headlineText, planAdvice } from "../shopPlanAdvice";
 import type { PlanView } from "../shopPlanView";
@@ -60,15 +61,25 @@ export function Recommendation(p: {
   totals: LineTotals;
   onList?: () => void;
   loud: boolean;
+  /** Under the sentence, before the breakdown: what the sentence offers to do (the maximum of stores, #675). */
+  extra?: ComponentChildren;
+  /** Said to a screen reader in the live region once, not shown (the maximum was raised). */
+  said?: string;
 }) {
   const advice = planAdvice(p.view, p.mode);
   return (
     <section class="rz-sp-rat">
       <div role="status" aria-live="polite" aria-atomic="true" class="rz-sp-rat-kopf">
-        {advice && <p class="rz-sp-satz">{adviceText(advice)}</p>}
+        {advice && (
+          <p class="rz-sp-satz" tabIndex={-1}>
+            {adviceText(advice)}
+          </p>
+        )}
+        {p.said && <p class="rz-sr">{p.said}</p>}
         <p class="rz-sp-gesamt-summe">{headlineText(p.totals)}</p>
         <p class="rz-leise rz-sp-anzahl">{headlineCount(p.totals)}</p>
       </div>
+      {p.extra}
       <Breakdown view={p.view} />
       {p.onList && (
         <button

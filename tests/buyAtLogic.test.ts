@@ -15,6 +15,7 @@ const view = (over: Record<string, unknown> = {}): PlanView =>
     stores: [store("Aldi Nord", [0, 1]), store("REWE", [2])],
     otherStores: ["Lidl"],
     pins: {},
+    search: { counts: 1, maxStores: 3, minSaving: 0 },
     storePrices: { 0: { "Aldi Nord": { price: 1 } } },
     missing: [],
     ...over,
