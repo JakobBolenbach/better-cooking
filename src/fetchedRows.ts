@@ -16,6 +16,11 @@
 //   null; a pack of unknown size, `priceNeedAny`, never does), and only a hand row that fits that need; a hand row stays for the other needs of its key. Offers are never superseded.
 // - A `yes` (or `ai-yes`) choice applies only to a product that passes the matching for the need, not to any product of the store.
 //   An `ai-no` candidate is ranked last and marked (`aiNo`), taken only when no other candidate is usable.
+// - A product that fills no score band (#670), in steps: first one the store cannot price for the need, one the user refused (`no`), the AI refused (`ai-no`) and, outside a
+//   reference chain, a "statt" price; when that finds nothing only the first two; then none. With `regularOnly` (a reference chain) an offer or a "statt" price never counts.
+//   Bands are counted from the best product that is left, so rows that cannot stand for the item never push an earlier price out of the candidates.
+//   A second search, which lets a "statt" price fill bands, runs when the first found products but no regular one (also a variant or a substitute), outside a reference chain.
+//   The brand setting acts later, in the planner. Tested in tests/keepEarlierPrice.test.ts.
 // - A note that cannot be read is treated as missing for the plan (`damaged`), a note of another kind is ignored.
 // - A row without a readable amount is a price per pack of one ("1"): it fits an item without amount, never a weight.
 // Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchedRows.test.ts.
@@ -23,7 +28,7 @@
 import { kindOf } from "./chains/brandKinds";
 import { isCatalogText, parseCatalog, type OfferRow, type PriceCatalog, type RegularRow } from "./priceCatalog";
 import { buyNames, containerOf } from "./buyName";
-import { chooseCandidates, hasChoices, type ProductChoice } from "./productChoices";
+import { chooseCandidates, choiceFor, hasChoices, type ProductChoice } from "./productChoices";
 import {
   TOP_PER_STORE,
   prepareCatalog,
@@ -56,6 +61,8 @@ export interface FetchedInput {
   today: string;
   /** The plan's setting; an app-only price is left out when false. Default true. */
   includeAppOnly?: boolean;
+  /** Only rows of Kind `regular` are candidates (a reference chain: no offer, no "statt" price, ADR 0012 D9). */
+  regularOnly?: boolean;
 }
 
 export interface FetchedResult {
@@ -199,7 +206,12 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
  * fetch (`wantedOf`), and the fetch keeps what passes for the light readings too (src/productSubstitute.ts), so what was fetched for an item is what the plan matches it with. Only when no name has a real product does a
  * substitute price the item (src/productSubstitute.ts); `substitute` says so.
  */
-function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usable: (e: Entry) => boolean) {
+function firstMatch(
+  item: ShopItem,
+  ready: readonly CatalogEntry<Entry>[],
+  usable: (e: Entry) => boolean,
+  strict: (e: Entry) => boolean,
+) {
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
   const hint = item.container ?? containerOf(item.name) ?? item.packet ?? item.unit;
   const names = buyNames(item.name, false);
@@ -210,6 +222,7 @@ function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usabl
     need,
     TOP_PER_STORE,
     usable,
+    strict,
   );
 }
 
@@ -224,7 +237,23 @@ function rowsFor(
   // The container tells the aisle ("2 Dosen Tomaten" is tinned, "500 g Tomaten" is fresh); the unit alone does not.
   // The name itself first; an alternative ("..., ersatzweise normale Walnusskerne") only when the store has nothing for the one before.
   const fits = usableFor(item);
-  const { wanted, auto, substitute } = firstMatch(item, ready, fits);
+  // A product that fills no score band, in steps (#670): first one the store cannot price for the need, one the user refused ("Not this product"), one
+  // the AI refused (`ai-no`) and, outside a reference chain, a "statt" price; then only the first two (the rest may stand in when nothing else is
+  // left, as `chooseCandidates` ranks them); then none. For a reference chain an offer or a "statt" price never counts. The brand setting is only
+  // known to the planner (`qualifies`), not here.
+  const choice = choiceFor(input.choices, item.name, store.name);
+  const usable = (e: Entry) => fits(e) && choice(e.title) !== "no" && (!input.regularOnly || e.kind === "regular");
+  const strict = (e: Entry) => choice(e.title) !== "ai-no" && e.kind !== "earlier";
+  let found = firstMatch(item, ready, usable, strict);
+  // A "statt" price is a stopgap that counts only where no regular price is found (see `keep` below), so it may fill a band then (next to an offer, or
+  // before a variant or a substitute). Not in a reference chain, and not for an item without any product.
+  if (
+    !input.regularOnly &&
+    found.auto.length > 0 &&
+    (found.substitute || !found.auto.some((m) => m.product.kind === "regular"))
+  )
+    found = firstMatch(item, ready, usable, (e) => choice(e.title) !== "ai-no");
+  const { wanted, auto, substitute } = found;
   const {
     picked: chosen,
     passed,
