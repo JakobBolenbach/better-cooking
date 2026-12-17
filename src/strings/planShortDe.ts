@@ -15,6 +15,8 @@ export const planShortDe = {
   shopAdviceChosen: "Du kaufst nur bei {stores} ein.",
   shopAdviceChosenAlso: "Du kaufst bei {stores} ein und für deine gewählten Artikel bei {also}.",
   shopAdvicePinned: "Du hast Artikel bei {stores} gewählt.",
+  shopAdvicePinnedOver:
+    "Du hast Artikel bei {stores} gewählt, mehr als dein Maximum von {max}. Der Plan nimmt keinen weiteren Laden dazu.",
   shopAdviceEnoughOne: "1 Laden reicht",
   shopAdviceEnoughMany: "{n} Läden reichen",
   shopAdviceEnoughNone: "{head}: Mehr Läden sparen nichts.",

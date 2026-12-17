@@ -111,6 +111,9 @@ function mount(
     readOnly?: boolean;
     /** Edits of the Stores note change its text, like the plugin does. */
     liveStores?: boolean;
+    /** The setting "Stores per plan", and the kind of plan of the page. */
+    maxStores?: number;
+    mode?: "chosen";
   } = {},
 ) {
   const onEdit = o.onEdit ?? vi.fn(async (_e: StoresEdit) => "written");
@@ -130,6 +133,7 @@ function mount(
     };
     const ui = useShoppingUi(o.sortStore);
     const planUi = useShopPlanUi();
+    if (o.mode && planUi.mode !== o.mode) planUi.setMode(o.mode);
     const plan: ListPlanKit | undefined =
       o.plan === false
         ? undefined
@@ -139,6 +143,7 @@ function mount(
             settings: {
               ...DEFAULTS,
               shopMinSaving: 0,
+              ...(o.maxStores ? { shopMaxStores: o.maxStores } : {}),
               shopStoreCost: o.storeCost ?? 0,
               shopKmCost: 0,
               shopAppPrices: !!o.appPrices,
@@ -271,6 +276,32 @@ describe("the price sheet", () => {
     await open();
     await click(g.root.querySelector(".rz-fenster-kopf button"));
     expect(g.root.querySelector(".rz-fenster")).toBeNull();
+  });
+});
+
+describe("the maximum of stores in the sheet (#675)", () => {
+  // Mehl is chosen at Lidl and the maximum is 1: choosing Aldi for the milk would be the second chosen store.
+  const PINNED = applyStoresEdit(STORES, { kind: "pin", edit: { kind: "set", item: "Mehl", store: "Lidl" } }, "en");
+  const rows = async (mode?: "chosen") => {
+    mount({ stores: PINNED, maxStores: 1, ...(mode ? { mode } : {}) });
+    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+    const milk = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-preis")].find((b) =>
+      b.closest("li")?.textContent?.includes("Milch"),
+    );
+    await click(milk);
+    return radioRows(g.root).map((r) => r.textContent ?? "");
+  };
+
+  it("says quietly beside the store whose choice would go over the maximum", async () => {
+    const list = await rows();
+    expect(list.find((r) => r.includes("Aldi"))).toContain("your 2nd chosen store, maximum 1");
+    expect(list.find((r) => r.includes("Lidl")) ?? "").not.toContain("maximum");
+  });
+
+  it("is silent in 'Only these stores', also on the list by store", async () => {
+    const list = await rows("chosen");
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.join(" ")).not.toContain("chosen store");
   });
 });
 

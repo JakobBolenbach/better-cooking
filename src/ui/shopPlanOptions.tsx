@@ -5,18 +5,29 @@ import { tr } from "../i18n";
 import type { VariantView } from "../shopVariants";
 import { Disclosure } from "./disclosure";
 import { PlanVariants } from "./shopPlanVariants";
+import { MaxStepper } from "./shopPlanMax";
 import type { PlanMode } from "./shopPlanUi";
 
 function Controls(p: {
   mode: PlanMode;
   onMode: (m: PlanMode) => void;
   max: number;
+  /** Sets the maximum of stores (the setting); unset: the plan page shows no stepper. */
+  onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
   chosen: string[];
   onToggle: (id: string) => void;
 }) {
   const modes: [PlanMode, string][] = [
-    ["atMost", tr("shopPlanModeBest", { n: p.max })],
+    // With the stepper beside it the number is said once, there.
+    [
+      "atMost",
+      p.onMax
+        ? tr("shopPlanModeBestPlain")
+        : p.max === 1
+          ? tr("shopPlanModeBestOne")
+          : tr("shopPlanModeBest", { n: p.max }),
+    ],
     ["chosen", tr("shopPlanModeChosen")],
   ];
   return (
@@ -35,6 +46,7 @@ function Controls(p: {
           </button>
         ))}
       </div>
+      {p.mode === "atMost" && p.onMax && <MaxStepper max={p.max} onSet={p.onMax} />}
       {p.mode === "chosen" && (
         <fieldset class="rz-sp-laeden">
           <legend class="rz-leise">{tr("shopPlanPick")}</legend>
@@ -54,6 +66,7 @@ export function PlanOptions(p: {
   mode: PlanMode;
   onMode: (m: PlanMode) => void;
   max: number;
+  onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
   chosen: string[];
   onToggle: (id: string) => void;

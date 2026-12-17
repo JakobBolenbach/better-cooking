@@ -227,7 +227,7 @@ describe("a pinned item without a price counts as the planner counts it", () => 
 describe("the sentence of the page knows the pins", () => {
   const baker: ShopStore = { id: "baker", name: "Baker", km: 1 };
   const farm: ShopStore = { id: "farm", name: "Farm shop", km: 2 };
-  it("names the stores the user chose items at, where no sentence about how many stores suffice is true (maximum 1, two stores pinned)", () => {
+  it("names the stores the user chose items at, where no sentence about how many stores suffice is true (maximum 1, two stores pinned: the sentence adds that it is more than the maximum)", () => {
     const items = [item("milch", "Markt B"), item("brot", "Markt C")];
     const prices = [price("milch", "b", 1), price("brot", "c", 1)];
     const input = { items, stores: [A, B, C], prices, choices: [], fetched: {} } as never;
@@ -235,9 +235,13 @@ describe("the sentence of the page knows the pins", () => {
     const result = planShopping(items, [A, B, C], prices, req);
     const view = planView(result, input, req)!;
     setLanguage("en");
-    expect(adviceText(planAdvice(view, "atMost")!)).toBe("You chose items at Markt B and Markt C.");
+    expect(adviceText(planAdvice(view, "atMost")!)).toBe(
+      "You chose items at Markt B and Markt C, more than your maximum of 1. The plan adds no other store.",
+    );
     setLanguage("de");
-    expect(adviceText(planAdvice(view, "atMost")!)).toBe("Du hast Artikel bei Markt B und Markt C gewählt.");
+    expect(adviceText(planAdvice(view, "atMost")!)).toBe(
+      "Du hast Artikel bei Markt B und Markt C gewählt, mehr als dein Maximum von 1. Der Plan nimmt keinen weiteren Laden dazu.",
+    );
     setLanguage("en");
   });
 

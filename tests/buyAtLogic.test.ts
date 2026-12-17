@@ -15,6 +15,7 @@ const view = (over: Record<string, unknown> = {}): PlanView =>
     stores: [store("Aldi Nord", [0, 1]), store("REWE", [2])],
     otherStores: ["Lidl"],
     pins: {},
+    search: { counts: 1, maxStores: 3, minSaving: 0 },
     storePrices: { 0: { "Aldi Nord": { price: 1 } } },
     missing: [],
     ...over,
@@ -41,12 +42,12 @@ describe("autoOf", () => {
 describe("buyAtOf", () => {
   const write = () => undefined;
   it("hands over the usable prices of the plan's own lookup and the auto store, and the chosen store when pinned", () => {
-    const buy = buyAtOf(view(), 0, write);
+    const buy = buyAtOf(view(), 0, write, undefined, "atMost");
     expect(buy?.auto).toEqual({ store: "Aldi Nord" });
     expect(buy?.prices).toEqual({ "Aldi Nord": { price: 1 } });
     expect(buy?.stops).toEqual(["Aldi Nord", "REWE"]);
     expect(buy?.others).toEqual(["Lidl"]);
-    const pinned = buyAtOf(view({ pins: { 0: "REWE" } }), 0, write);
+    const pinned = buyAtOf(view({ pins: { 0: "REWE" } }), 0, write, undefined, "atMost");
     expect(pinned?.current).toBe("REWE");
     expect(pinned?.auto).toBeUndefined();
   });
@@ -55,9 +56,12 @@ describe("buyAtOf", () => {
       stores: [store("Aldi Nord", [0], { lines: [{ item: 0, price: 2.5, bunches: 1 }] })],
       storePrices: { 0: { "Aldi Nord": { price: 9 }, Lidl: { price: 1, estimate: true } } },
     });
-    expect(buyAtOf(v, 0, write)?.prices).toEqual({ "Aldi Nord": { price: 2.5 }, Lidl: { price: 1, estimate: true } });
+    expect(buyAtOf(v, 0, write, undefined, "atMost")?.prices).toEqual({
+      "Aldi Nord": { price: 2.5 },
+      Lidl: { price: 1, estimate: true },
+    });
   });
   it("offers nothing where the page cannot write", () => {
-    expect(buyAtOf(view(), 0, undefined)).toBeUndefined();
+    expect(buyAtOf(view(), 0, undefined, undefined, "atMost")).toBeUndefined();
   });
 });

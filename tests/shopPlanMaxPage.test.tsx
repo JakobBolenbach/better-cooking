@@ -1,0 +1,273 @@
+// @vitest-environment jsdom
+// The maximum of stores on the page "Shopping plan" (#675): the stepper writes the setting and the plan is worked out again at once, and the sentence above the plan when more stores are
+// chosen by hand than the maximum, with its way out. Self-written notes.
+import { describe, expect, it, vi } from "vitest";
+import { act } from "preact/test-utils";
+import { h, render } from "preact";
+import { ShopPlanPage } from "../src/ui/shopPlanPage";
+import { useShopPlanUi } from "../src/ui/shopPlanUi";
+import { applyStoresEdit } from "../src/storesEdit";
+import { DEFAULTS } from "../src/settings";
+import { clampMax } from "../src/shopMaxNotice";
+import type { LocalStore } from "../src/localStore";
+import { useState } from "preact/hooks";
+import { setLanguage } from "../src/i18n";
+import { useGuide } from "./setupHarness";
+
+const g = useGuide();
+
+const ITEMS = ["Milch", "Brot", "Mehl", "Eier", "Käse"];
+const LIST = `# Shopping list\n\n${ITEMS.map((i) => `- [ ] ${i}`).join("\n")}\n`;
+const STORES = ["Penny", "Kaufland", "Rewe", "Edeka", "Globus"];
+// Every store is cheapest for exactly one item, so a plan with more stores is cheaper.
+const rows = STORES.flatMap((s, si) =>
+  ITEMS.map((it, ii) => `| ${s} | ${it} |  | ${ii === si ? 1 : 3} |  |  |  | 2026-11-20 | manual |`),
+);
+const NOTE = [
+  "# Stores",
+  "",
+  ...STORES.flatMap((s, i) => [`## ${s}`, `- Distance: ${i + 1} km`, ""]),
+  "## Prices",
+  "",
+  "| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  ...rows,
+  "",
+].join("\n");
+const pinned = (n: number) =>
+  STORES.slice(0, n).reduce(
+    (t, s, i) => applyStoresEdit(t, { kind: "pin", edit: { kind: "set", item: ITEMS[i], store: s } }, "en"),
+    NOTE,
+  );
+
+/** The page as the app holds it: the maximum lives in the settings, a write draws the page again with a new settings object (like `settingsViews.refresh`). */
+function mount(
+  stores: string,
+  max: number,
+  mode?: "chosen",
+  store?: LocalStore,
+  sheet?: { store: string; item: number },
+) {
+  let settings = { ...DEFAULTS, shopMaxStores: max, shopMinSaving: 0, shopKmCost: 0, shopStoreCost: 0 };
+  const written: number[] = [];
+  const onSheet = vi.fn();
+  let draw: (s: typeof settings) => void = () => undefined;
+  let setStores: (t: string) => void = () => undefined;
+  const Host = () => {
+    const [now, set] = useState(settings);
+    const [text, setText] = useState(stores);
+    setStores = setText;
+    draw = set;
+    const ui = useShopPlanUi(store);
+    if (mode && ui.mode !== mode) ui.setMode(mode);
+    return h(ShopPlanPage, {
+      shopping: LIST,
+      stores: text,
+      settings: now,
+      ui,
+      onMaxStores: (next: (current: number) => number) => {
+        const n = clampMax(next(now.shopMaxStores));
+        written.push(n);
+        settings = { ...now, shopMaxStores: n };
+        draw(settings);
+        return Promise.resolve();
+      },
+      onSheet,
+      onEdit: () => Promise.resolve(),
+      ...(sheet ? { sheet } : {}),
+      onStores: vi.fn(),
+      onBack: () => undefined,
+    });
+  };
+  void act(() => render(h(Host, {}), g.root));
+  return { written, onSheet, setStores: (t: string) => setStores(t) };
+}
+const sentence = () => g.root.querySelector(".rz-sp-satz")?.textContent ?? "";
+const over = () => sentence().includes("more than your maximum") || sentence().includes("mehr als dein Maximum");
+const stops = () => g.root.querySelectorAll(".rz-sp-laden").length;
+const value = () => g.root.querySelector(".rz-sp-max-wahl .rz-vorzurueck-wert")?.textContent;
+const click = async (el: Element | null | undefined) => {
+  await act(async () => {
+    (el as HTMLElement).click();
+    await Promise.resolve();
+  });
+};
+const buttonOf = (root: Element | null, word: RegExp) =>
+  [...(root?.querySelectorAll("button") ?? [])].find((b) => word.test(b.textContent ?? ""));
+const open = () => click(g.root.querySelector(".rz-sp-optionen > summary"));
+
+describe("the maximum on the plan page", () => {
+  it("shows the setting beside the kinds of plan, and a tap writes it and works the plan out again", async () => {
+    setLanguage("en");
+    const { written } = mount(NOTE, 2);
+    await open();
+    expect(value()).toBe("2 stores");
+    expect(stops()).toBeLessThanOrEqual(2);
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
+    expect(written).toEqual([3]);
+    expect(value()).toBe("3 stores");
+    expect(stops()).toBeGreaterThan(2);
+  });
+
+  it("does not go below 1 or above 4: the arrow at the end does nothing", async () => {
+    setLanguage("en");
+    const { written } = mount(NOTE, 4);
+    await open();
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
+    expect(written).toEqual([]);
+    expect(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]')?.getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+});
+
+describe("more stores chosen by hand than the maximum", () => {
+  it("says so in the sentence and offers to raise the maximum; the plan still visits the chosen stores", async () => {
+    setLanguage("en");
+    const { written } = mount(pinned(4), 3);
+    expect(sentence()).toContain("more than your maximum of 3");
+    expect(sentence()).toContain("The plan adds no other store");
+    expect(g.root.querySelector(".rz-sp-max")).toBeNull();
+    expect(stops()).toBe(4);
+    await click(buttonOf(g.root, /Raise the maximum to 4/));
+    expect(written).toEqual([4]);
+    expect(over()).toBe(false);
+    expect(stops()).toBe(4);
+  });
+
+  it("moves the focus to the sentence after the raise (the button is gone) and says the new maximum", async () => {
+    setLanguage("en");
+    mount(pinned(4), 3);
+    await click(buttonOf(g.root, /Raise the maximum to 4/));
+    expect(document.activeElement).toBe(g.root.querySelector(".rz-sp-satz"));
+    expect(g.root.querySelector('[role="status"]')?.textContent).toContain("The maximum is now 4.");
+  });
+
+  it("says nothing extra when the chosen stores fit the maximum", () => {
+    setLanguage("en");
+    mount(pinned(3), 3);
+    expect(over()).toBe(false);
+    expect(stops()).toBeLessThanOrEqual(3);
+  });
+
+  it("with more chosen stores than any maximum allows: no raise, a button per chosen store that opens an item chosen there", async () => {
+    setLanguage("en");
+    const { written, onSheet } = mount(pinned(5), 4);
+    expect(over()).toBe(true);
+    expect(buttonOf(g.root, /Raise/)).toBeUndefined();
+    expect(stops()).toBe(5);
+    const names = [...g.root.querySelectorAll(".rz-sp-max-liste button")].map((b) => b.textContent);
+    expect(names).toEqual(["Penny: Milch", "Kaufland: Brot", "REWE: Mehl", "EDEKA: Eier", "Globus: Käse"]);
+    await click(buttonOf(g.root, /Globus: Käse/));
+    expect(onSheet).toHaveBeenCalledWith(expect.objectContaining({ item: 4 }));
+    expect(written).toEqual([]);
+  });
+
+  it("is quiet in 'Only these stores', where the user picks the stores", () => {
+    setLanguage("en");
+    mount(pinned(4), 2, "chosen");
+    expect(over()).toBe(false);
+    expect(g.root.querySelector(".rz-sp-max-liste")).toBeNull();
+  });
+
+  it("speaks German", () => {
+    setLanguage("de");
+    mount(pinned(4), 3);
+    expect(sentence()).toContain("mehr als dein Maximum von 3");
+    expect(buttonOf(g.root, /Maximum auf 4 erhöhen/)).toBeDefined();
+  });
+});
+
+describe("the number of stores remembered on the device", () => {
+  it("is forgotten when the maximum is written, so the plan visibly follows", async () => {
+    setLanguage("en");
+    const saved: unknown[] = [];
+    const store: LocalStore = { load: () => "1", save: (v) => saved.push(v) };
+    mount(NOTE, 2, undefined, store);
+    await open();
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
+    expect(saved).toEqual([""]);
+  });
+
+  it("stays when the maximum is lowered: only a higher maximum makes it out of date", async () => {
+    setLanguage("en");
+    const saved: unknown[] = [];
+    const store: LocalStore = { load: () => "1", save: (v) => saved.push(v) };
+    mount(NOTE, 3, undefined, store);
+    await open();
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]'));
+    expect(saved).toEqual([]);
+  });
+});
+
+describe("the stepper keeps the focus", () => {
+  it("on the arrow that was tapped, and says nothing of its own (the recommendation is the live region)", async () => {
+    setLanguage("en");
+    mount(NOTE, 2);
+    await open();
+    const more = () => g.root.querySelector<HTMLElement>('.rz-sp-max-wahl [aria-label="More stores"]');
+    more()?.focus();
+    await click(more());
+    expect(document.activeElement).toBe(more());
+    expect(g.root.querySelector(".rz-sp-max-wahl [aria-live]")).toBeNull();
+  });
+
+  it("the note 'The maximum is now 4.' goes when the plan is drawn anew", async () => {
+    setLanguage("en");
+    mount(pinned(4), 3);
+    await click(buttonOf(g.root, /Raise the maximum to 4/));
+    expect(g.root.querySelector('[role="status"]')?.textContent).toContain("The maximum is now 4.");
+    await click(
+      g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]') ??
+        g.root.querySelector(".rz-sp-optionen > summary"),
+    );
+    expect(g.root.querySelector('[role="status"]')?.textContent).not.toContain("The maximum is now 4.");
+  });
+});
+
+describe("the segment and the stepper say the number once", () => {
+  it("the kind of plan has no number beside the stepper, the stepper says one store in the singular", async () => {
+    setLanguage("en");
+    mount(NOTE, 1);
+    await open();
+    expect(g.root.querySelector(".rz-segment")?.textContent).toContain("Best plan");
+    expect(g.root.querySelector(".rz-segment")?.textContent).not.toContain("at most");
+    expect(value()).toBe("1 store");
+    expect(g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]')?.getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    expect(g.root.querySelector(".rz-sp-max-wahl")?.getAttribute("role")).toBe("group");
+  });
+});
+
+describe("the sheet Buy at", () => {
+  it("says quietly beside a store that choosing it would go over the maximum, and nothing beside the others", () => {
+    setLanguage("en");
+    mount(pinned(4), 3, undefined, undefined, { store: "Penny", item: 0 });
+    const rows = [...document.querySelectorAll(".rz-kaufen-zeile")].map((r) => r.textContent ?? "");
+    const globus = rows.find((r) => r.includes("Globus")) ?? "";
+    expect(globus).toContain("your 4th chosen store, maximum 3");
+    expect(rows.find((r) => r.includes("Kaufland")) ?? "").not.toContain("maximum");
+    // Penny is where item 0 is chosen now
+    expect(rows.find((r) => r.includes("Penny")) ?? "").not.toContain("maximum");
+  });
+
+  it("is silent in 'Only these stores'", () => {
+    setLanguage("en");
+    mount(pinned(4), 3, "chosen", undefined, { store: "Penny", item: 0 });
+    expect(document.querySelectorAll(".rz-kaufen-zeile").length).toBeGreaterThan(0);
+    expect(document.querySelector(".rz-kaufen-zusatz")).toBeNull();
+  });
+});
+
+describe("the note 'The maximum is now 4.' goes with the next plan, not with a write", () => {
+  it("when the Stores note changes and the plan is drawn anew (no setMax)", async () => {
+    setLanguage("en");
+    const m = mount(pinned(4), 3);
+    await click(buttonOf(g.root, /Raise the maximum to 4/));
+    expect(g.root.querySelector('[role="status"]')?.textContent).toContain("The maximum is now 4.");
+    await act(async () => m.setStores(pinned(4) + "\n"));
+    await act(async () => m.setStores(pinned(3)));
+    expect(g.root.querySelector('[role="status"]')?.textContent).not.toContain("The maximum is now 4.");
+  });
+});

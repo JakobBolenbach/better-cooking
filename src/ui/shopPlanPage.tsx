@@ -1,6 +1,6 @@
 // The page "Shopping plan" (#238, ADR 0012), a short decision since #647 (ADR 0016, amendment of 15.12.2026): the sentence, the one total and the button "Zur Liste nach Laden",
 // "Andere Varianten", the route, a compact row per item and store (a tap opens the price sheet), the folded missing items and notes. A cheap plan for the open items of the
-// shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`).
+// shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`) or a setting (the stepper of the maximum of stores, #675, goes through `onMaxStores`).
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
 import { useMemo, useRef } from "preact/hooks";
@@ -21,6 +21,7 @@ import { Missing, Notes, StateNotes } from "./shopPlanParts";
 import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
+import { MaxOver, useMaxWrite } from "./shopPlanMax";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -94,6 +95,8 @@ export function ShopPlanPage(p: {
   /** Writes the store of an item chosen by hand to the Stores note ("Buy at" in the price sheet). */
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
+  /** Writes the setting "Stores per plan" (the same one the settings page writes); unset: no stepper and no button to raise it. */
+  onMaxStores?: (next: (current: number) => number) => Promise<unknown> | void;
   ui: ShopPlanUi;
   /** The map and the link of the route (#337): the version for the tiles' User-Agent, the tile transport, phone or computer. Unset: no map. */
   routeKit?: RouteKit;
@@ -153,6 +156,7 @@ export function ShopPlanPage(p: {
     [view, input.items.length],
   );
   const root = useRef<HTMLDivElement>(null);
+  const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root, view);
   const loud = !useOtherPrimary(root);
   const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
@@ -185,7 +189,15 @@ export function ShopPlanPage(p: {
           {view && totals && !why && (
             <>
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
-              <Recommendation view={view} mode={mode} totals={totals} onList={p.onList} loud={loud} />
+              <Recommendation
+                view={view}
+                mode={mode}
+                totals={totals}
+                onList={p.onList}
+                loud={loud}
+                said={said}
+                extra={<MaxOver view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />}
+              />
               <StateNotes view={view} sourced={!!sources.note} />
             </>
           )}
@@ -193,6 +205,7 @@ export function ShopPlanPage(p: {
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
+            onMax={setMax}
             stores={input.stores}
             chosen={chosen}
             onToggle={toggle}
@@ -224,7 +237,7 @@ export function ShopPlanPage(p: {
               line={sheet.line}
               name={view?.itemNames[sheet.item]}
               note={view ? noPriceNote(view, sheet.item) : undefined}
-              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }) : undefined}
+              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }, mode) : undefined}
               onClose={() => p.onSheet?.(null)}
             />
           )}

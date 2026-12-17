@@ -16,6 +16,8 @@ export interface ShopPlanUi {
   /** The number of stores of the chosen variant; undefined until the user taps one (and nothing is remembered on this device): the best one is shown. */
   storeCount: number | undefined;
   setStoreCount: (n: number) => void;
+  /** Forgets the number of stores of a variant, here and on this device (the maximum changed: the best plan is shown again, #675). */
+  clearStoreCount: () => void;
 }
 
 /** The remembered number of stores of this device; nothing when it is missing, damaged or the storage fails. */
@@ -39,5 +41,13 @@ export function useShopPlanUi(storeCountStore?: LocalStore): ShopPlanUi {
       // Not remembered; the choice still works for this session.
     }
   };
-  return { mode, setMode, picked, setPicked, storeCount, setStoreCount };
+  const clearStoreCount = () => {
+    setStoreCountNow(undefined);
+    try {
+      storeCountStore?.save("");
+    } catch {
+      // Not forgotten on the device; the page shows the best plan all the same.
+    }
+  };
+  return { mode, setMode, picked, setPicked, storeCount, setStoreCount, clearStoreCount };
 }

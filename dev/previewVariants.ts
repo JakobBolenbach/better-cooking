@@ -3,9 +3,10 @@
 // plan" to 2), varianten=ohneweg has no place (no km), so the buttons carry the saving only, varianten=luecke is 3 with some prices left out, so a variant
 // cannot buy every item and its button says "davon nicht in diesem Plan" (the item counted at its real price in another store), varianten=ersatz is 3 with the onions priced
 // only by a substitute product of a fourth store (Globus, the item names are German): a variant without it counts the onions at that estimate and the page
-// names it under "Nicht in diesem Plan"; varianten=aus is 3 with Aldi Süd (a store set to yes that is far cheaper for milk and butter and far dearer for the rest) without a position, so the plan marks it "not on the route" with its button to fix it (#660); varianten=light is the same with the line "Light Feta" priced by a full-fat Feta (#363).
+// names it under "Nicht in diesem Plan"; varianten=aus is 3 with Aldi Süd (a store set to yes that is far cheaper for milk and butter and far dearer for the rest) without a position, so the plan marks it "not on the route" with its button to fix it (#660); varianten=zuviele is 3 with a fourth store and one item chosen at each of the four stores, so the sentence about the maximum shows (#675); varianten=light is the same with the line "Light Feta" priced by a full-fat Feta (#363).
 import type { NoteLang } from "../src/noteFormat";
 import { formatCatalog } from "../src/priceCatalogWrite";
+import { applyStoresEdit } from "../src/storesEdit";
 
 const EN = {
   title: "# Stores",
@@ -59,13 +60,22 @@ function globusNote(today: string, product: string): string {
   return formatCatalog({ header, offers: [], regular: [row] }, "Globus", "de");
 }
 
+/** varianten=zuviele (#675): four stores and one item chosen at each, so the plan has more chosen stores than the maximum of 3. */
+function withPins(stores: string, items: string[], lang: NoteLang): string {
+  const at = ["Penny", "Kaufland", "Aldi Süd", "Globus"];
+  return at.reduce(
+    (text, store, i) => applyStoresEdit(text, { kind: "pin", edit: { kind: "set", item: items[i], store } }, lang),
+    stores,
+  );
+}
+
 /** The shopping list note, the Stores note and the notes of fetched chains; `kind` is the value of `?varianten=`. Null for any other value. */
 export function variantsPreview(
   lang: NoteLang,
   today: string,
   kind: string | null,
 ): { shopping: string; stores: string; catalogs: Record<string, string> } | null {
-  if (!["3", "2", "ohneweg", "luecke", "ersatz", "light", "aus"].includes(kind ?? "")) return null;
+  if (!["3", "2", "ohneweg", "luecke", "ersatz", "light", "aus", "zuviele"].includes(kind ?? "")) return null;
   const light = kind === "light";
   const ersatz = kind === "ersatz" || light;
   const items = light ? DE.items.map((n, i) => (i === 2 ? "Light Feta" : n)) : DE.items;
@@ -78,7 +88,9 @@ export function variantsPreview(
     `| Penny | Penny Nordring | Nordring 4, 50667 Musterstadt | 51.00000, 6.96000 | 100001 | ${use} |`,
     `| Kaufland | Kaufland Ostpark | Ostpark 12, 50668 Musterstadt | 50.94000, 7.06000 | DE1234 | ${use} |`,
     `| Aldi Süd | Aldi Süd Westend | Westendstraße 9, 50669 Musterstadt | ${kind === "aus" ? "" : "50.93000, 6.88000"} | 90001 | ${use} |`,
-    ...(ersatz ? [`| Globus | Globus Mitte | Marktplatz 1, 50667 Musterstadt | 50.95000, 6.97000 | | ${t.use} |`] : []),
+    ...(ersatz || kind === "zuviele"
+      ? [`| Globus | Globus Mitte | Marktplatz 1, 50667 Musterstadt | 50.95000, 6.97000 | | ${t.use} |`]
+      : []),
   ];
   const rows = PRICES.flatMap(([store, prices]) =>
     prices.flatMap((p, i) =>
@@ -116,5 +128,9 @@ export function variantsPreview(
     "",
   ].join("\n");
   const shopping = `${t.list}\n\n${t.items.map((i) => `- [ ] ${i}`).join("\n")}\n`;
-  return { shopping, stores, catalogs: ersatz ? { globus: globusNote(today, light ? "Feta" : "Zwiebeln Rot") } : {} };
+  return {
+    shopping,
+    stores: kind === "zuviele" ? withPins(stores, t.items, lang) : stores,
+    catalogs: ersatz ? { globus: globusNote(today, light ? "Feta" : "Zwiebeln Rot") } : {},
+  };
 }
