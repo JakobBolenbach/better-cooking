@@ -56,6 +56,7 @@ export function referenceSources(input: ReferenceInput): ReferenceSource[] {
       choices: input.choices,
       hand: [],
       today: input.today,
+      regularOnly: true,
       ...(input.includeAppOnly !== undefined ? { includeAppOnly: input.includeAppOnly } : {}),
     });
     const rows = found.rows.filter((r) => !isOffer(r) && !r.earlier);

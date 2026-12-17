@@ -172,6 +172,16 @@ export interface Chosen<T> {
   marked: T[];
 }
 
+/** The choice for a product title ("Not this product" is `no`, the AI's is `ai-no`) for the item at the store; looked up once per item and store. */
+export function choiceFor(
+  choices: readonly ProductChoice[],
+  item: string,
+  store: string,
+): (title: string) => ChoiceKind | undefined {
+  const kinds = effectiveKinds(choices, item, store);
+  return (title) => kinds.get(foldName(title));
+}
+
 /** True when the user or the AI made a choice for the item at the store (the pool is only needed then). */
 export const hasChoices = (choices: readonly ProductChoice[], item: string, store: string): boolean =>
   effectiveKinds(choices, item, store).size > 0;
