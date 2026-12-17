@@ -115,6 +115,10 @@ export const nearDe = {
   nearStopsInvalid:
     "{n} Zeilen der Läden-Tabelle sind nicht lesbar und werden nicht benutzt. Du findest sie in der Notiz.",
   nearStopKm: "{km} km Luftlinie",
+  nearHidden: "{n} Läden von früheren Orten ausgeblendet",
+  nearHiddenOne: "1 Laden von früheren Orten ausgeblendet",
+  nearHiddenLess: "Läden früherer Orte wieder ausblenden",
+  nearEarlier: "früherer Ort",
   nearLidlRegion:
     "Die Region der Lidl-Filiale ist unbekannt, deshalb gilt der nationale Prospekt. Liegt die Filiale in deinem Umkreis, führe „{search}“ mit Lidl noch einmal aus: Danach gilt der Prospekt der Region dieser Filiale.",
   nearNotOnRoute: "nicht auf der Route",

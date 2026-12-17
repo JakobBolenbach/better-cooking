@@ -88,10 +88,37 @@ describe("stops list and map", () => {
     expect(s.textContent).toContain("Penny Near");
     expect(s.textContent).toMatch(/1[.,]\d km straight line/);
     expect(s.textContent).toContain("not on the route");
-    expect(s.textContent).toContain("outside the radius");
+    // Lidl Far is `no` and outside the radius: a store of an earlier place, hidden behind one line (#672).
+    expect(s.textContent).not.toContain("Lidl Far");
     const penny = [...s.querySelectorAll("li")].find((li) => li.textContent?.includes("Penny Near"))!;
     expect(penny.querySelector('[data-use="auto"]')?.getAttribute("aria-checked")).toBe("true");
     expect(penny.querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("Penny Near: use");
+  });
+  it("opens the stores of earlier places behind one line and shows the mark", async () => {
+    await mount(WITH_STOPS);
+    const line = () => g.root.querySelector<HTMLButtonElement>("[data-hidden-stores]")!;
+    expect(line().textContent).toBe("1 store from an earlier place hidden");
+    await click("[data-hidden-stores]");
+    const s = g.root.querySelector("[data-near-stops]")!;
+    expect(s.textContent).toContain("Lidl Far");
+    expect(s.textContent).toContain("outside the radius");
+    expect(s.textContent).toContain("earlier place");
+    expect(line().getAttribute("aria-expanded")).toBe("true");
+    await click("[data-hidden-stores]");
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).not.toContain("Lidl Far");
+  });
+  it("a hidden store comes back when its Use is set to yes", async () => {
+    await mount(WITH_STOPS);
+    await click("[data-hidden-stores]");
+    const far = [...g.root.querySelectorAll("[data-near-stops] li")].find((li) =>
+      li.textContent?.includes("Lidl Far"),
+    )!;
+    await act(async () => {
+      far.querySelector<HTMLElement>('[data-use="yes"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(g.root.querySelector("[data-hidden-stores]")).toBeNull();
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("Lidl Far");
   });
   it("writes Use of the row that was tapped, through the stores edit", async () => {
     await mount(WITH_STOPS);

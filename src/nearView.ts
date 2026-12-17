@@ -12,6 +12,9 @@ import { haversineKm, isLatLng, type LatLng } from "./geo";
 import { linesOf } from "./noteSections";
 import type { ChainReport, FailReason, Hint, NotSearchableWhy } from "./radiusSearch";
 import type { Key } from "./i18n";
+import { keyerOf } from "./chainKeys";
+import { parseItemPins } from "./itemStorePins";
+import { pinnedStops, shownStop } from "./storeScope";
 import { idKey, onRoute, readStopsLines, type Stop, type StopUse } from "./stops";
 import type { MergeResult } from "./stopsMerge";
 import { planStops } from "./stopsPlan";
@@ -42,6 +45,8 @@ export interface StopItem {
   outside: boolean;
   /** No coordinates and no id: what "Add chain anyway" writes, and what `addStop` calls a clash when it is there already. */
   bare: boolean;
+  /** A row of an earlier place: outside the radius of the note's place and not starred, made by hand or pinned (src/storeScope.ts). The list hides it behind one line; the note keeps it. */
+  hidden: boolean;
   row?: { raw: string; nth: number };
 }
 
@@ -54,7 +59,14 @@ export interface StopGroup {
 
 const CHAIN_ORDER = new Map<string, number>(CHAINS.map((c, n) => [c.id as string, n]));
 
-const itemOf = (s: Stop, home: LatLng | undefined, radius: number, key: string, row?: StopItem["row"]): StopItem => {
+const itemOf = (
+  s: Stop,
+  home: LatLng | undefined,
+  radius: number,
+  key: string,
+  row?: StopItem["row"],
+  hidden = false,
+): StopItem => {
   const on = onRoute(s);
   const point = on && s.lat !== undefined && s.lng !== undefined ? { lat: s.lat, lng: s.lng } : undefined;
   const km = home && point ? haversineKm(home, point) : undefined;
@@ -72,6 +84,7 @@ const itemOf = (s: Stop, home: LatLng | undefined, radius: number, key: string, 
     notOnRoute: !on,
     outside: km !== undefined && km > radius,
     bare: s.lat === undefined && s.lng === undefined && !s.id,
+    hidden,
     ...(row ? { row } : {}),
   };
 };
@@ -87,8 +100,16 @@ const chainName = (s: Pick<Stop, "chain">): string => chainOf(s.chain)?.name ?? 
 export function stopGroups(text: string, home: LatLng | undefined, radius: number): StopGroup[] {
   const lines = linesOf(text);
   const items: StopItem[] = [];
-  readStopsLines(lines).rows.forEach((r, n) => {
-    items.push(itemOf(r.stop, home, radius, `t${n}`, { raw: r.raw, nth: r.nth }));
+  const rows = readStopsLines(lines).rows;
+  const place = { ...(home ? { coords: home } : {}), radius };
+  const pinned = pinnedStops(
+    rows.map((r) => r.stop),
+    parseItemPins(text),
+    keyerOf(text),
+    place,
+  );
+  rows.forEach((r, n) => {
+    items.push(itemOf(r.stop, home, radius, `t${n}`, { raw: r.raw, nth: r.nth }, !shownStop(r.stop, place, pinned)));
   });
   const legacy = planStops(text).stops.filter((s) => s.source === "legacy");
   legacy.forEach((s, n) => items.push(itemOf(s.stop, home, radius, `l${n}`)));
@@ -103,6 +124,16 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
   for (const g of groups.values()) g.items.sort((a, b) => (a.km ?? far) - (b.km ?? far));
   const rank = (g: StopGroup): number => CHAIN_ORDER.get(g.chainId) ?? CHAIN_ORDER.size;
   return [...groups.values()].sort((a, b) => rank(a) - rank(b) || a.chain.localeCompare(b.chain));
+}
+
+/** The groups with or without the hidden stores (a group left empty is dropped), and how many stores are hidden. `all`: every store, as the note holds them. */
+export function visibleGroups(groups: readonly StopGroup[], all: boolean): { groups: StopGroup[]; hidden: number } {
+  const hidden = groups.reduce((n, g) => n + g.items.filter((i) => i.hidden).length, 0);
+  if (all || hidden === 0) return { groups: [...groups], hidden };
+  const shown = groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden) }))
+    .filter((g) => g.items.length > 0);
+  return { groups: shown, hidden };
 }
 
 /**

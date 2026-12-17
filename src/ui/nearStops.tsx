@@ -12,6 +12,7 @@ import {
   itemByMapId,
   mapStops,
   toggledUse,
+  visibleGroups,
   type StopGroup,
   type StopItem,
 } from "../nearView";
@@ -80,6 +81,7 @@ function StopRow(p: {
         <span class="rz-near-marken">
           {item.km !== undefined && <span class="rz-leise">{tr("nearStopKm", { km: km(item.km) })}</span>}
           {item.notOnRoute && <span class="rz-near-marke">{tr("nearNotOnRoute")}</span>}
+          {item.hidden && <span class="rz-near-marke">{tr("nearEarlier")}</span>}
           {item.outside && <span class="rz-near-marke rz-near-marke-warn">{tr("nearOutside")}</span>}
         </span>
         {reason && (
@@ -135,6 +137,22 @@ function MapGate(p: {
   );
 }
 
+/** The line under the list that opens the stores of earlier places and closes them again (#672); the state lasts as long as the page. */
+function HiddenLine(p: { n: number; open: boolean; onToggle: () => void }) {
+  const label = p.open ? tr("nearHiddenLess") : p.n === 1 ? tr("nearHiddenOne") : tr("nearHidden", { n: p.n });
+  return (
+    <button
+      type="button"
+      class="rz-knopf rz-knopf-klein"
+      data-hidden-stores
+      aria-expanded={p.open}
+      onClick={p.onToggle}
+    >
+      {label}
+    </button>
+  );
+}
+
 export function NearStops(p: {
   api: NearApi;
   text: string;
@@ -149,7 +167,9 @@ export function NearStops(p: {
   /** A Lidl stop in use has no known offer region: one line under the Lidl stops says the national flyer is used (#402). */
   lidlRegion?: boolean;
 }) {
-  const { groups, edit } = p;
+  const { edit } = p;
+  const [all, setAll] = useState(false);
+  const { groups, hidden } = useMemo(() => visibleGroups(p.groups, all), [p.groups, all]);
   const invalid = useMemo(() => invalidStopCount(p.text), [p.text]);
   const write = (it: StopItem, use: StopUse) => {
     if (!it.row) return;
@@ -169,7 +189,7 @@ export function NearStops(p: {
       <h2 id="rz-near-stops-t" class="rz-setup-unter">
         {tr("nearStopsTitle")}
       </h2>
-      {groups.length === 0 ? (
+      {p.groups.length === 0 ? (
         <p class="rz-ue-info">{tr("nearStopsEmpty")}</p>
       ) : (
         <p class="rz-leise">{tr("nearUseHelp")}</p>
@@ -197,6 +217,7 @@ export function NearStops(p: {
           </ul>
         </section>
       ))}
+      {hidden > 0 && <HiddenLine n={hidden} open={all} onToggle={() => setAll(!all)} />}
       {osm && <p class="rz-leise">{tr("nearOsmCredit")}</p>}
       {p.home && onMapStops && <MapGate api={p.api} home={p.home} radius={p.radius} groups={groups} onToggle={onMap} />}
     </section>
