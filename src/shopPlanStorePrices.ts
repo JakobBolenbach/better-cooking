@@ -1,6 +1,6 @@
 // What the price sheet of an item knows about every used store (#673): the price the plan itself can use there (the same lookup the plan is made from, `priceLookup`), whether it is an
 // estimate, and whether a line is there because of the user's own `yes` in the Stores note (src/productChoices.ts). Pure, no Obsidian.
-// Tested in tests/shopPlanView.test.ts and tests/shopMixedChoices.test.ts.
+// Tested in tests/shopPlanStorePrices.test.ts, tests/shopPlanView.test.ts and tests/shopMixedChoices.test.ts.
 import { lineOf } from "./shopPlanBuild";
 import { lineView } from "./shopPlanLineView";
 import type { PlanLine } from "./shopPlanTypes";

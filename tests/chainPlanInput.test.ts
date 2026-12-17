@@ -110,7 +110,7 @@ describe("prices and choices", () => {
     const text = STORES(choices);
     const i = planInput(LIST, text, NOTES(cat([milk(0.95)])));
     expect(i.choices.map((c) => c.store)).toEqual(["Penny"]);
-    // "Not this product" at the chain: no usable row from the note
+    // a `no` row in the Stores note for the chain: no usable row from the note
     expect(i.prices.filter((p) => p.store === "penny" && p.product === "Vollmilch")).toEqual([]);
     expect(text).toContain("| Milch | Penny Köln | Vollmilch | no |");
   });

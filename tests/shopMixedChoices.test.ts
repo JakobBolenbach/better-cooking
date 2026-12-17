@@ -1,4 +1,4 @@
-// Product choices on the parts of a mixed buy (#238): "Not this product" and "Always this one" on one part, and the app-only mark of a part.
+// Product choices (rows of the Stores note) on the parts of a mixed buy (#238): a `no` and a `yes` row on one part, and the app-only mark of a part.
 // Self-written notes and prices.
 import { describe, expect, it } from "vitest";
 import type { OfferRow, PriceCatalog, RegularRow } from "../src/priceCatalog";
@@ -59,7 +59,7 @@ describe("a choice on a part of a mix", () => {
     expect(parts(lines(STORES)[0])).toEqual(["1 x 500 g", "1 x 250 g"]);
   });
 
-  it("'Not this product' on a part drops that product; the rest covers the need alone", () => {
+  it("a `no` row in the Stores note on a part drops that product; the rest covers the need alone", () => {
     const [l] = lines(choose("Puderzucker Gross", "no"));
     expect(l.title).toBe("3 × 250 g Puderzucker");
     expect(l.price).toBe(2.97);
@@ -67,7 +67,7 @@ describe("a choice on a part of a mix", () => {
     expect(k.title).toBe("2 × 500 g Puderzucker");
   });
 
-  it("'Always this one' on a part makes it the only product: more packs of it, the other part is gone", () => {
+  it("a `yes` row in the Stores note on a part makes it the only product: more packs of it, the other part is gone", () => {
     const [l] = lines(choose("Puderzucker Klein", "yes"));
     expect(l.parts).toBeUndefined();
     expect(l.title).toBe("3 × 250 g Puderzucker");
