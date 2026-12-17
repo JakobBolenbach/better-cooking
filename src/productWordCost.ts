@@ -8,6 +8,7 @@ import { prefixAllowed } from "./compoundSorts";
 import { baseUnit } from "./units";
 import { KIND_WORDS } from "./productMatchWords";
 import { countUnit, parseAmount } from "./shopAmount";
+import { wholeSpice } from "./spiceForm";
 import type { PreparedItem, PreparedProduct } from "./productMatch";
 
 const COMPOUND_COST = 8;
@@ -53,7 +54,7 @@ export function wordCost(item: PreparedItem, p: PreparedProduct, used: Set<numbe
       } else if (asJoined) [asJoined.at, asJoined.at + 1].forEach((n) => used.add(n));
       continue;
     }
-    const part = item.kinds.has(w) ? -1 : p.words.findIndex((x) => compound(w, x.key));
+    const part = item.kinds.has(w) ? -1 : p.words.findIndex((x) => compound(w, x.key) || wholeSpice(w, x.key));
     if (part < 0) return null;
     used.add(part);
     cost += COMPOUND_COST;

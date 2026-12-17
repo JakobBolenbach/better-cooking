@@ -163,11 +163,15 @@ function splitRaw(text: string): string[] {
     if (leftWords.length === 1 && rightWords.length > 1) {
       const lower = left.toLowerCase();
       const listed = NOUNS.includes(lower) && /^\p{Lu}/u.test(left);
-      const german = /^\p{Lu}/u.test(left) && isNoun(left);
+      // A left word that ends with the head of the right side is a whole noun ("Trockenhefe oder frische Hefe").
+      const sameHead = left.length > noun.length && lower.endsWith(noun.toLowerCase());
+      const german = /^\p{Lu}/u.test(left) && (isNoun(left) || sameHead);
       const english =
         ENGLISH_NOUNS.has(lower) && (isWater(left) || ENGLISH_NOUNS.has(right.toLowerCase().replace(/\s+/g, " ")));
       const own = inflectionOf(left);
-      const alike = !listed && !english && own !== "" && own === inflectionOf(rightWords[0]);
+      // The first word of the right side is no adjective when it is written with a capital that is not a known adjective ("Crème fraîche").
+      const adjective = !/^\p{Lu}/u.test(rightWords[0]) || isAdjective(rightWords[0]);
+      const alike = !listed && !english && own !== "" && own === inflectionOf(rightWords[0]) && adjective && !sameHead;
       if (!(german || english) || alike) return [text];
     }
     out.unshift(left);

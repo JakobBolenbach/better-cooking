@@ -32,7 +32,8 @@ import { PERCENT, numbersOf, rawKeysOf, withoutBrand } from "./productTitle";
 import { ingredientKey } from "./ingredientKey";
 import { splitSpiceForm } from "./spiceForm";
 import { normalize, tail } from "./ingredientWords";
-import { FLAVOUR_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS } from "./productMatchWords";
+import { FLAVOUR_WORDS, MARKETING_WORDS, NEUTRAL_WORDS, SIZE_WORDS, TASTE_WORDS } from "./productMatchWords";
+import { withoutParts } from "./partWords";
 import { aisleFits, canon, freshYeastForPacket, rejected, rejectedBeginning, isNonFood, vetoed } from "./productGuards";
 import { titleAmount } from "./shopAmount";
 import { KINDS, fitBonus, isKind, wordCost } from "./productWordCost";
@@ -82,6 +83,8 @@ const wordSet = (list: readonly string[]): Set<string> => new Set(list.map((w) =
 const SIZE = wordSet(SIZE_WORDS);
 const MARKETING = wordSet([...MARKETING_WORDS, ...NEUTRAL_WORDS]);
 const FLAVOUR = wordSet(FLAVOUR_WORDS);
+/** Taste and state adjectives in the key form of the item and of a title word: dropped on both sides (`TASTE_WORDS`). */
+const TASTE = new Set(TASTE_WORDS.map((w) => canon(normalize(w))));
 
 export interface PreparedProduct {
   title: string;
@@ -131,7 +134,7 @@ function prepareText(
   const tokens = foldName(title).split(" ");
   const light = lightAt(tokens);
   tokens.forEach((raw, i) => {
-    if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw)) return;
+    if (raw.length < 2 || /^\d/.test(raw) || SIZE.has(raw) || MARKETING.has(raw) || TASTE.has(canon(raw))) return;
     words.push({ raw, key: light[i] ? LIGHT_KEY : canon(raw) || tail(raw) });
   });
   const joined = words.slice(1).map((w, i) => ({ key: canon(words[i].raw + w.raw), at: i }));
@@ -183,18 +186,21 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
   const head = splitOr(name)[0];
   // "Kichererbsen aus der Dose": the container is the hint for the aisle (like "1 Dose"), not words of the item.
   const container = containerIn(head);
-  const plain = withoutContainer(head)
-    .replace(PERCENT, " ")
-    .replace(/\bfett\b/giu, " ");
-  const keys = ingredientKey(plain)
+  // A part of a plant ("Knoblauchzehe") is read as its head ("Knoblauch"); the compound as written stays a way to meet it (`whole`).
+  const cut = withoutParts(
+    withoutContainer(head)
+      .replace(PERCENT, " ")
+      .replace(/\bfett\b/giu, " "),
+  );
+  const keys = ingredientKey(cut.text)
     .split(" ")
     .filter((w) => w && !/\d/.test(w) && !SIZE.has(w) && !MARKETING.has(w))
     .map(tail)
-    .filter(Boolean);
-  const light = lightKeys(foldName(plain).split(" "), keys);
+    .filter((w) => w && !TASTE.has(w));
+  const light = lightKeys(foldName(cut.text).split(" "), keys);
   const all = keys.map((w, i) => (light[i] ? LIGHT_KEY : w));
   const forms: string[] = [];
-  const whole: Record<string, string> = {};
+  const whole: Record<string, string> = { ...cut.whole };
   const parts = all.map((w) => {
     const split = splitSpiceForm(w);
     if (split) {
@@ -216,7 +222,8 @@ export function prepareItem(name: string, unit?: string): PreparedItem {
     numbers: numbersOf(head),
     aisle: aisleOf(name, container ?? unit),
     unit,
-    ...(forms.length ? { spice: true, whole, forms } : {}),
+    ...(forms.length ? { spice: true, forms } : {}),
+    ...(Object.keys(whole).length ? { whole } : {}),
   };
   return withAliases(item);
 }
