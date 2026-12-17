@@ -47,12 +47,11 @@ function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   if (p.item.included) return <span class="rz-leise rz-ek-preis-drin">{tr("listPriceIncluded")}</span>;
   const text = priceText(line);
   const small = mark(line);
-  const choosable = !!(line.choice || line.parts?.some((x) => x.choice));
   return (
     <button
       type="button"
       class="rz-ek-preis"
-      aria-label={tr(choosable ? "listPriceDetailsChoose" : "listPriceDetails", { item: row.name, price: text })}
+      aria-label={tr("listPriceDetails", { item: row.name, price: text })}
       onClick={p.onOpen}
     >
       <span>{text}</span>

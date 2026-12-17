@@ -20,6 +20,7 @@ import { DEFAULTS } from "../src/settings";
 import { IDLE, type PricesApi } from "../src/fetchProgress";
 import type { LocalStore } from "../src/localStore";
 import { useGuide } from "./setupHarness";
+import { checkedRows, radioRow, radioRows, rowLabel } from "./buyAtRows";
 
 const g = useGuide();
 
@@ -253,7 +254,7 @@ describe("the price sheet", () => {
   const sheetButton = (label: string) =>
     [...g.root.querySelectorAll<HTMLElement>(".rz-fenster button")].find((b) => b.textContent === label);
 
-  it("shows what the plan page shows for the line and the two choices", async () => {
+  it("shows what the plan page shows for the line, without product choices", async () => {
     await open();
     const sheet = g.root.querySelector(".rz-fenster")!;
     expect(sheet.getAttribute("role")).toBe("dialog");
@@ -262,25 +263,8 @@ describe("the price sheet", () => {
     expect(sheet.querySelectorAll(".rz-fenster-kopf button")).toHaveLength(1);
     expect(sheet.textContent).not.toContain("Done");
     expect(sheet.querySelector(".rz-sp-fakten")?.textContent).toContain("as of 1 Dec");
-    expect(sheetButton("Not this product")).toBeDefined();
-    expect(sheetButton("Always this one")).toBeDefined();
-  });
-
-  it("writes the choices through the same edit as the plan page and closes", async () => {
-    const { onEdit } = await open();
-    await click(sheetButton("Not this product"));
-    expect(onEdit).toHaveBeenLastCalledWith({
-      kind: "choice",
-      edit: { kind: "set", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%", choice: "no" },
-    });
-    expect(g.root.querySelector(".rz-fenster")).toBeNull();
-    expect(g.root.querySelector(".rz-plan-rueckgaengig")?.textContent).toContain("Vollmilch 3,5%");
-    await click(g.root.querySelector(".rz-ek-preis"));
-    await click(sheetButton("Always this one"));
-    expect(onEdit).toHaveBeenLastCalledWith({
-      kind: "choice",
-      edit: { kind: "set", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%", choice: "yes" },
-    });
+    expect(sheetButton("Not this product")).toBeUndefined();
+    expect(sheetButton("Always this one")).toBeUndefined();
   });
 
   it("closes with its one close button", async () => {
@@ -298,8 +282,8 @@ describe("one key, a can and loose goods", () => {
     "| Vollmilch 3,5% | 0.95 | 1 l | 2026-12-01 | regular | m1 |",
     "| Tomaten | 2.49 | 1 kg | 2026-12-01 | regular | t2 |",
   );
-  it("opens the sheet of the row that was tapped and writes the choice for its own product", async () => {
-    const { onEdit } = mount({ stores: STORES2, catalogs: { "aldi-nord": TOMATOES }, text: LIST2 });
+  it("opens the sheet of the row that was tapped, with the product of its own line", async () => {
+    mount({ stores: STORES2, catalogs: { "aldi-nord": TOMATOES }, text: LIST2 });
     await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
     const prices = [...g.root.querySelectorAll<HTMLElement>(".rz-ek-preis")];
     if (prices.length !== 2) throw new Error(text());
@@ -307,19 +291,10 @@ describe("one key, a can and loose goods", () => {
     const loose = prices[names.indexOf("Tomaten")];
     const can = prices[names.indexOf("Tomaten (400 g)")];
     await click(can);
-    expect([...g.root.querySelectorAll(".rz-fenster button")].map((b) => b.textContent)).not.toContain(
-      "Not this product",
-    );
+    expect(g.root.querySelector(".rz-fenster .rz-sp-produkt")).toBeNull();
     await click(g.root.querySelector(".rz-fenster-kopf button"));
     await click(loose);
     expect(g.root.querySelector(".rz-fenster .rz-sp-produkt")?.textContent).toBe("Tomaten");
-    await click(
-      [...g.root.querySelectorAll<HTMLElement>(".rz-fenster button")].find((b) => b.textContent === "Not this product"),
-    );
-    expect(onEdit).toHaveBeenLastCalledWith({
-      kind: "choice",
-      edit: { kind: "set", item: "Tomaten", store: "Aldi Nord", product: "Tomaten", choice: "no" },
-    });
   });
 });
 
@@ -466,19 +441,38 @@ describe("the word under a price in a row (#658)", () => {
 
 describe("Buy at: the store of an item chosen by hand (#659)", () => {
   const byStore = () => click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
-  const sheetButton = (label: string) =>
-    [...g.root.querySelectorAll<HTMLElement>(".rz-fenster button")].find((b) => b.textContent === label);
-  const group = () => g.root.querySelector<HTMLElement>(".rz-fenster [role=group]");
+  const sheetButton = (label: string) => radioRow(g.root, label);
+  const group = () => g.root.querySelector<HTMLElement>(".rz-fenster [role=radiogroup]");
 
-  it("is in the sheet of a price: the stores of the plan first, then the other stores, and 'As the plan' pressed without a choice", async () => {
+  it("is in the sheet of a price: 'Automatic' first and chosen without a choice, then the stores of the plan, with the prices there", async () => {
     mount();
     await byStore();
     await click(g.root.querySelector(".rz-ek-preis"));
     expect(group()?.getAttribute("aria-labelledby")).toBe("rz-kaufen-titel");
     expect(g.root.querySelector("#rz-kaufen-titel")?.textContent).toBe("Buy at");
-    const buttons = [...group()!.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent)).toEqual(["Lidl", "Aldi", "As the plan"]);
-    expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+    const rows = radioRows(group()!);
+    expect(rows.map(rowLabel)).toEqual(["Automatic", "Lidl", "Aldi"]);
+    expect(rows.map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    // the one tab stop is the chosen row; the choice is marked by a tick as well as by colour
+    expect(rows.map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+    expect(rows[0].querySelector("svg")).not.toBeNull();
+    expect(rows[1].querySelector("svg")).toBeNull();
+    // the plan buys the item in the store whose line opened the sheet: "Automatic" names it
+    expect(rows[0].textContent).toMatch(/^Automatic · (Lidl|Aldi)$/);
+  });
+
+  it("moves the focus with the arrow keys and writes nothing until a row is chosen", async () => {
+    const { onEdit } = mount();
+    await byStore();
+    await click(g.root.querySelector(".rz-ek-preis"));
+    const rows = radioRows(group()!);
+    rows[0].focus();
+    await act(() => void rows[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+    expect(document.activeElement).toBe(rows[1]);
+    await act(() => void rows[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    await act(() => void rows[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
+    expect(document.activeElement).toBe(rows[rows.length - 1]);
+    expect(onEdit).not.toHaveBeenCalled();
   });
 
   it("writes the pin of the item to the store through the page's edit and closes the sheet", async () => {
@@ -490,6 +484,15 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     await click(sheetButton("Lidl"));
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Milch", store: "Lidl" } });
     expect(g.root.querySelector(".rz-fenster")).toBeNull();
+  });
+
+  it("shows the price of the item per store where the plan has one", async () => {
+    mount();
+    await byStore();
+    const milk = [...g.root.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
+    await click(milk.querySelector(".rz-ek-preis"));
+    expect(radioRow(g.root, "Aldi")?.textContent).toContain("€0.99");
+    expect(radioRow(g.root, "Lidl")?.querySelector(".rz-kaufen-preis")).toBeNull();
   });
 
   it("is reachable for an item without a price: the row's store sign opens a sheet with only 'Buy at'", async () => {
@@ -506,7 +509,7 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Kaviar", store: "Aldi" } });
   });
 
-  it("shows the choice made and takes it back with 'As the plan'", async () => {
+  it("shows the choice made and takes it back with 'Automatic'", async () => {
     const note = `${STORES}\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Lidl |  | buy here |\n`;
     const { onEdit } = mount({ stores: note });
     await byStore();
@@ -516,13 +519,13 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     const milk = [...lidl.querySelectorAll("li")].find((li) => li.textContent?.includes("Milch"))!;
     expect(milk.querySelector(".rz-ek-preis")?.textContent).toBe("€1.40");
     await click(milk.querySelector(".rz-ek-preis"));
-    const pressed = [...group()!.querySelectorAll("button")].filter((b) => b.getAttribute("aria-pressed") === "true");
-    expect(pressed.map((b) => b.textContent)).toEqual(["Lidl"]);
-    await click(sheetButton("As the plan"));
+    expect(checkedRows(group()!)).toEqual(["Lidl"]);
+    expect(radioRow(group()!, "Automatic")?.textContent).toBe("Automatic");
+    await click(sheetButton("Automatic"));
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "remove", item: "Milch", store: "Lidl" } });
   });
 
-  it("plans again with the choice: the row moves to the chosen store with that store's price, and back with 'As the plan'", async () => {
+  it("plans again with the choice: the row moves to the chosen store with that store's price, and back with 'Automatic'", async () => {
     mount({ liveStores: true });
     await byStore();
     const section = (name: string) =>
@@ -535,7 +538,7 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     expect(milkIn("Aldi")).toBeUndefined();
     expect(milkIn("Lidl")?.querySelector(".rz-ek-preis")?.textContent).toBe("€1.40");
     await click(milkIn("Lidl")?.querySelector(".rz-ek-preis"));
-    await click(sheetButton("As the plan"));
+    await click(sheetButton("Automatic"));
     expect(milkIn("Aldi")?.querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
   });
 
@@ -551,7 +554,7 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     expect(storesNow).not.toContain("buy here");
   });
 
-  it("does not show a choice for a store that is set to no: the sheet lists only used stores and 'As the plan' is the choice", async () => {
+  it("does not show a choice for a store that is set to no: the sheet lists only used stores and 'Automatic' is the choice", async () => {
     const note = [
       "# Stores",
       "",
@@ -580,11 +583,8 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     mount({ stores: note });
     await byStore();
     await click(g.root.querySelector(".rz-ek-preis"));
-    const radios = [...group()!.querySelectorAll("button")];
-    expect(radios.map((b) => b.textContent)).toEqual(["Lidl", "As the plan"]);
-    expect(radios.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent)).toEqual([
-      "As the plan",
-    ]);
+    expect(radioRows(group()!).map(rowLabel)).toEqual(["Automatic", "Lidl"]);
+    expect(checkedRows(group()!)).toEqual(["Automatic"]);
   });
 
   it("puts the focus on the row of the item in its new store after the plan is drawn again", async () => {
@@ -647,10 +647,10 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     await click(g.root.querySelector(".rz-ek-preis"));
     const fold = g.root.querySelector<HTMLDetailsElement>(".rz-fenster .rz-kaufen-mehr")!;
     expect(fold.textContent).toContain("More stores");
-    expect([...fold.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["S1", "S2", "S3", "S4", "S5"]);
-    // the buttons in front of the fold: the stops of the plan and "As the plan"
-    const front = [...group()!.querySelectorAll("button")].filter((b) => !fold.contains(b));
-    expect(front.map((b) => b.textContent)).toEqual(["Lidl", "Aldi", "As the plan"]);
+    expect(radioRows(fold).map(rowLabel)).toEqual(["S1", "S2", "S3", "S4", "S5"]);
+    // the rows in front of the fold: "Automatic" and the stops of the plan
+    const front = radioRows(group()!).filter((b) => !fold.contains(b));
+    expect(front.map(rowLabel)).toEqual(["Automatic", "Lidl", "Aldi"]);
   });
 
   it("offers nothing where the page cannot write", async () => {

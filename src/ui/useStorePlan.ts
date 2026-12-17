@@ -1,10 +1,10 @@
-// The plan wiring of the shopping list page (#646): the plan, the sort that is really used, the rows by store, the line of the open price sheet and the product
-// choices. Split from src/ui/shoppingPage.tsx; the page only draws.
+// The plan wiring of the shopping list page (#646): the plan, the sort that is really used, the rows by store, the line of the open price sheet and the
+// store chosen by hand. Split from src/ui/shoppingPage.tsx; the page only draws.
 import { useMemo } from "preact/hooks";
 import type { ShoppingView } from "../shoppingEdit";
 import { effectiveSort } from "../shoppingSort";
 import { groupByStore } from "../shoppingByStore";
-import { useChoice } from "./useChoice";
+import { usePin } from "./usePin";
 import { useSheetLine } from "./useSheetLine";
 import { useListPlan, type ListPlanKit } from "./useListPlan";
 import type { ShoppingUi } from "./shoppingUi";
@@ -32,7 +32,7 @@ export function useStorePlan(p: {
         : null,
     [plan, sort, shown, filter],
   );
-  const choice = useChoice(kit?.onEdit);
+  const pin = usePin(kit?.onEdit);
   const sheet = useSheetLine(plan?.view, ui.sheet, ui.setSheet, plan?.numbering ?? "");
-  return { plan, sort, byStore, sheet, ...choice };
+  return { plan, sort, byStore, sheet, pin };
 }

@@ -9,7 +9,6 @@ export const listPlanEn: Record<keyof typeof listPlanDe, string> = {
   listPriceEstimate: "approx. {price}",
   listPriceIncluded: "included in the price",
   listPriceDetails: "Price of {item}: {price}. Show details",
-  listPriceDetailsChoose: "Price of {item}: {price}. Show details and choose product",
   listAsOf: "as of {date}",
   listSheetTitle: "Price at {store}",
   listSheetNoPriceText: "No price in this plan.",

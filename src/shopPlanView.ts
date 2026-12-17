@@ -199,7 +199,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
       ...storeStop(st, route, input),
       ...known(st.id, input, prices),
       ...marketOf(st, input, result.tour),
-      lines: st.items.map((l) => ({ ...lineView(l, st.name, input), ...ownExpired(l, st.id, input, req.today) })),
+      lines: st.items.map((l) => ({ ...lineView(l), ...ownExpired(l, st.id, input, req.today) })),
       sum: st.sum,
       nothingToBuy: st.nothingToBuy,
       ...(input.stores.find((s) => s.id === st.id)?.fullRange ? { fullRange: true as const } : {}),
@@ -212,7 +212,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     ),
     reference: refLines.length
       ? {
-          items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line, r.chain, input) })),
+          items: refLines.map((r) => ({ chain: r.chain, line: lineView(r.line) })),
         }
       : null,
     missing,

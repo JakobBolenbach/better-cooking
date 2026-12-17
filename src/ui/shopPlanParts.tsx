@@ -1,4 +1,4 @@
-// Parts of the page "Shopping plan" (#238, ADR 0012): what a plan line says (facts, parts of a mixed buy and the product choices, shown in the price sheet since #647), the items
+// Parts of the page "Shopping plan" (#238, ADR 0012): what a plan line says (facts and parts of a mixed buy, shown in the price sheet since #647), the items
 // without a price and the notes, both folded. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { EPS } from "../money";
@@ -84,45 +84,8 @@ export function lineFacts(l: LineView): string {
     .join(" · ");
 }
 
-/** What a click on a line's product actions asks for: the choice of the line, and "no", "yes" or taking back a "yes". */
-export type PlanChoice = NonNullable<LineView["choice"]>;
-export type OnChoice = (choice: PlanChoice, what: "no" | "yes" | "undo") => void;
-
-/** "Not this product" and "Always this one" of a line that names a fetched product (written to the Stores note, src/productChoices.ts). */
-function ChoiceActions({
-  choice,
-  product,
-  onChoice,
-}: {
-  choice: NonNullable<LineView["choice"]>;
-  product: string;
-  onChoice: OnChoice;
-}) {
-  return (
-    <span class="rz-sp-wahlzeile">
-      <button
-        type="button"
-        class="rz-knopf rz-knopf-klein"
-        aria-label={tr("shopPlanNotThisFor", { product })}
-        onClick={() => onChoice(choice, "no")}
-      >
-        {tr("shopPlanNotThis")}
-      </button>
-      <button
-        type="button"
-        class="rz-knopf rz-knopf-klein"
-        aria-label={tr("shopPlanAlwaysFor", { product })}
-        aria-pressed={choice.always}
-        onClick={() => onChoice(choice, choice.always ? "undo" : "yes")}
-      >
-        {choice.always ? tr("shopPlanAlwaysSet") : tr("shopPlanAlways")}
-      </button>
-    </span>
-  );
-}
-
-/** The packs of a mixed buy, one row each with its product, price and choice. */
-function Parts({ parts, onChoice }: { parts: PartView[]; onChoice?: OnChoice }) {
+/** The packs of a mixed buy, one row each with its product and price. */
+function Parts({ parts }: { parts: PartView[] }) {
   return (
     <ul class="rz-sp-teile">
       {parts.map((p, i) => (
@@ -131,9 +94,6 @@ function Parts({ parts, onChoice }: { parts: PartView[]; onChoice?: OnChoice }) 
             <span class="rz-sp-name">{`${p.count} × ${p.pack}`}</span>
             {p.product && <span class="rz-sp-produkt">{p.product}</span>}
             {partFacts(p) && <span class="rz-leise rz-sp-fakten">{partFacts(p)}</span>}
-            {p.choice && p.product && onChoice && (
-              <ChoiceActions choice={p.choice} product={p.product} onChoice={onChoice} />
-            )}
           </span>
           <span class="rz-sp-preis">{money(p.price)}</span>
         </li>
@@ -169,15 +129,14 @@ const partFacts = (p: PartView): string =>
     .filter(Boolean)
     .join(" · ");
 
-/** What the plan says about one line: its title, the product, the facts, the packs of a mixed buy and the product choices (the page's row and the sheet of the shopping list). */
-export function LineBody({ l, onChoice }: { l: LineView; onChoice?: OnChoice }) {
+/** What the plan says about one line: its title, the product, the facts, the packs of a mixed buy (the sheet of the price, on the page and on the shopping list). */
+export function LineBody({ l }: { l: LineView }) {
   return (
     <span class="rz-sp-text">
       <span class="rz-sp-name">{l.title}</span>
       {l.product && <span class="rz-sp-produkt">{l.product}</span>}
       {lineFacts(l) && <span class="rz-leise rz-sp-fakten">{lineFacts(l)}</span>}
-      {l.parts && <Parts parts={l.parts} onChoice={onChoice} />}
-      {l.choice && onChoice && <ChoiceActions choice={l.choice} product={l.product ?? l.title} onChoice={onChoice} />}
+      {l.parts && <Parts parts={l.parts} />}
     </span>
   );
 }

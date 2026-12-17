@@ -496,7 +496,8 @@ settings:
     .rz-sp-reihe,
     .rz-vl-bon,
     .rz-art-zeile,
-    .rz-art-kauf
+    .rz-art-kauf,
+    .rz-kaufen-zeile
   ) {
   padding: var(--rz-pad);
 }
@@ -3790,17 +3791,6 @@ settings:
 .rz-ek-preis small.angebot {
   color: var(--k-kraut-tinte);
 }
-/* The bar after "Not this product" stays in sight while the list is long. 76px = the floating navigation bar of Obsidian mobile (64 px, dev/mobil-nachbau.css) and a gap; there is no token for it. */
-.rz-ek-rueck {
-  position: sticky;
-  bottom: calc(76px + var(--rz-unten));
-  z-index: 2;
-}
-.rz-ek-rueck .rz-plan-rueckgaengig {
-  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
-  background: var(--k-flaeche);
-  border: 1px solid var(--k-linie);
-}
 .rz-preis-blatt .rz-sp-text {
   gap: 2px;
 }
@@ -4783,22 +4773,69 @@ settings:
   margin: 0 0 6px;
   font-size: 13px;
 }
-.rz-sp .rz-plan-rueckgaengig {
-  margin: 14px 0;
-}
-.rz-sp-wahlzeile {
+/* "Buy at" in the price sheet (#659, #673): a quiet list of rows (radios), 44 px high; the chosen one has a tick and the accent tint, so colour is not the only sign. */
+.rz-kaufen-liste {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
+  flex-direction: column;
   margin-top: 6px;
-}
-/* "Buy at" in the price sheet (#659): the store chosen is filled like the pressed variant. */
-.rz-root .rz-kaufen-wahl[aria-pressed="true"] {
-  --rz-bg: var(--k-kraut-zart);
-  border-color: var(--k-kraut);
+  border: 1px solid var(--k-linie);
+  border-radius: var(--k-r-m);
+  overflow: hidden;
 }
 .rz-kaufen-mehr {
-  margin-top: 6px;
+  margin-top: 8px;
+}
+.rz-kaufen-mehr .rz-kaufen-liste {
+  margin-top: 4px;
+}
+.rz-root .rz-kaufen-zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  --rz-pad: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  --rz-bg: transparent;
+  background: var(--rz-bg);
+  color: var(--k-tinte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rz-root .rz-kaufen-zeile:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .rz-root .rz-kaufen-zeile:not(.an):hover {
+    --rz-bg: var(--k-tief);
+  }
+}
+.rz-root .rz-kaufen-zeile + .rz-kaufen-zeile {
+  border-top: 1px solid var(--k-linie);
+}
+.rz-root .rz-kaufen-zeile.an {
+  --rz-bg: var(--k-akzent-zart);
+  font-weight: 600;
+}
+.rz-kaufen-haken {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: var(--k-akzent);
+}
+.rz-kaufen-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rz-kaufen-preis {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  color: var(--k-leise);
 }
 .rz-sp-preis {
   white-space: nowrap;

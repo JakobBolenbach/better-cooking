@@ -71,7 +71,7 @@ describe("a choice on a part of a mix", () => {
     const [l] = lines(choose("Puderzucker Klein", "yes"));
     expect(l.parts).toBeUndefined();
     expect(l.title).toBe("3 × 250 g Puderzucker");
-    expect(l.choice).toMatchObject({ product: "Puderzucker Klein", always: true });
+    expect(l.product).toBe("Puderzucker Klein");
     expect(lines(choose("Puderzucker Gross", "yes"))[0].title).toBe("2 × 500 g Puderzucker");
   });
 });

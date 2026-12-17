@@ -165,7 +165,6 @@ describe("matching and the rows a note gives", () => {
     const view = planView(runPlan(i, req), i, req);
     const line = view?.stores.find((s) => s.name === "Aldi Nord")?.lines[0];
     expect(line).toMatchObject({ product: "Gemüsezwiebeln", price: 1.99 });
-    expect(line?.choice).toEqual({ item: "Zwiebeln", store: "Aldi Nord", product: "Gemüsezwiebeln", always: false });
     expect(view?.stores[0].known).toEqual({ known: 1, of: 1 });
   });
   it("gives a row without a readable size a price per pack of one", () => {
@@ -246,11 +245,7 @@ describe("product choices", () => {
     const i = input("- [ ] Zwiebeln\n", HAND([]) + choices(["| Zwiebeln | Aldi | Bio Zwiebeln | yes |"]), c2);
     expect(rowsOf(i).length).toBe(2);
   });
-  it("tells the view whether a line was chosen by the user", () => {
-    const i = input("- [ ] Zwiebeln\n", HAND([]) + choices(["| Zwiebeln | Aldi | Speisezwiebeln | yes |"]), c);
-    const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0 } };
-    const line = planView(runPlan(i, req), i, req)?.stores[0].lines[0];
-    expect(line?.choice?.always).toBe(true);
+  it("reads a choice of the user from the note", () => {
     expect(parseProductChoices(HAND([]) + choices(["| Zwiebeln | Aldi | Speisezwiebeln | yes |"]))).toHaveLength(1);
   });
 });

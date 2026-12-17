@@ -27,10 +27,9 @@ import type { PriceSheetRef } from "./shoppingUi";
 import { useSheetLine } from "./useSheetLine";
 import { useOtherPrimary } from "./useOtherPrimary";
 import { lineTotals } from "../shoppingByStore";
-import { RejectedBar } from "./rejectedBar";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
-import { useChoice } from "./useChoice";
+import { usePin } from "./usePin";
 import { usePlanData } from "./usePlanData";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
@@ -134,7 +133,7 @@ export function ShopPlanPage(p: {
     storeCount: p.ui.storeCount,
     reference,
   });
-  const { rejected, undo, choose, pin } = useChoice(p.onEdit);
+  const pin = usePin(p.onEdit);
   const remember = useMovedFocus(view, !!p.sheet);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
@@ -185,7 +184,6 @@ export function ShopPlanPage(p: {
         <>
           {view && totals && !why && (
             <>
-              {rejected && choose && <RejectedBar choice={rejected} onUndo={undo} />}
               {missing && !(missing === "noStores" && lacking) && <Lacking why={missing} place={!!input.home} />}
               <Recommendation view={view} mode={mode} totals={totals} onList={p.onList} loud={loud} />
               <StateNotes view={view} sourced={!!sources.note} />
@@ -226,8 +224,7 @@ export function ShopPlanPage(p: {
               line={sheet.line}
               name={view?.itemNames[sheet.item]}
               note={view ? noPriceNote(view, sheet.item) : undefined}
-              onChoice={choose}
-              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }) : undefined}
+              buy={view ? buyAtOf(view, sheet.item, pin, { remember, rows: false }, sheet.store) : undefined}
               onClose={() => p.onSheet?.(null)}
             />
           )}

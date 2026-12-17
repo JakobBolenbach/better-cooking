@@ -7,7 +7,6 @@ export const listPlanDe = {
   listPriceEstimate: "ca. {price}",
   listPriceIncluded: "im Preis enthalten",
   listPriceDetails: "Preis von {item}: {price}. Details anzeigen",
-  listPriceDetailsChoose: "Preis von {item}: {price}. Details anzeigen und Produkt wählen",
   listAsOf: "Stand {date}",
   listSheetTitle: "Preis bei {store}",
   listSheetNoPriceText: "Kein Preis in diesem Plan.",

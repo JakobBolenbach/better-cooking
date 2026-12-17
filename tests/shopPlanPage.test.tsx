@@ -297,10 +297,6 @@ describe("page Shopping plan, fetched prices", () => {
     void act(() => render(h(Page, {}), g.root));
     return onEdit;
   };
-  const button = (label: string) =>
-    [...g.root.querySelectorAll<HTMLElement>(".rz-preis-blatt .rz-sp-wahlzeile button")].find(
-      (b) => b.textContent === label,
-    );
   /** A tap on the first row opens the sheet with the line's details and actions. */
   const openRow = () => click(g.root.querySelector("[data-sp-row]"));
 
@@ -315,52 +311,15 @@ describe("page Shopping plan, fetched prices", () => {
     expect(text()).toContain("Kaviar: no price yet");
   });
 
-  it("writes 'Not this product' and 'Always this one' to the Stores note", async () => {
-    const onEdit = mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
-    await openRow();
-    await click(button("Not this product"));
-    expect(onEdit).toHaveBeenLastCalledWith({
-      kind: "choice",
-      edit: { kind: "set", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%", choice: "no" },
-    });
-    expect(g.root.querySelector(".rz-preis-blatt")).toBeNull(); // a tap on a choice closes the sheet
-    await openRow();
-    await click(button("Always this one"));
-    expect(onEdit).toHaveBeenLastCalledWith({
-      kind: "choice",
-      edit: { kind: "set", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%", choice: "yes" },
-    });
-  });
-
-  it("offers to take a 'Not this product' back, with the product named", async () => {
-    const onEdit = mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
-    expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
-    await openRow();
-    await click(button("Not this product"));
-    const bar = g.root.querySelector<HTMLElement>(".rz-plan-rueckgaengig");
-    expect(bar?.textContent).toContain("Vollmilch 3,5%");
-    await click(bar?.querySelector<HTMLElement>("button"));
-    expect(onEdit).toHaveBeenLastCalledWith({
-      kind: "choice",
-      edit: { kind: "remove", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%" },
-    });
-    expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
-  });
-
-  it("shows a choice of the user as set and takes it back on a tap", async () => {
+  it("has no 'Not this product' and no 'Always this one' in the sheet: a choice in the note still counts, the sheet only offers the store", async () => {
     const choices =
       "\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Aldi | Vollmilch 3,5% | yes |\n";
-    const onEdit = mountFetched(NO_PRICES + choices, { "aldi-nord": CATALOG });
+    mountFetched(NO_PRICES + choices, { "aldi-nord": CATALOG });
     await openRow();
-    const set = [...g.root.querySelectorAll<HTMLElement>(".rz-preis-blatt .rz-sp-wahlzeile button")].find(
-      (b) => b.getAttribute("aria-pressed") === "true",
-    );
-    expect(set?.textContent).toContain("your choice");
-    await click(set);
-    expect(onEdit).toHaveBeenLastCalledWith({
-      kind: "choice",
-      edit: { kind: "remove", item: "Milch", store: "Aldi Nord", product: "Vollmilch 3,5%" },
-    });
+    expect(g.root.querySelector(".rz-preis-blatt .rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
+    expect(g.root.querySelector(".rz-preis-blatt .rz-sp-wahlzeile")).toBeNull();
+    expect(g.root.querySelector(".rz-plan-rueckgaengig")).toBeNull();
+    expect(g.root.querySelector(".rz-preis-blatt")?.textContent).not.toMatch(/Not this product|Always this one/);
   });
 
   it("shows the day a fetched offer was fetched next to its end day", async () => {

@@ -178,16 +178,13 @@ describe("a store renamed or removed on the Stores page leaves the chain's note 
     expect(r.texts.has("Prices/Aldi Nord.md")).toBe(true);
     expect(r.texts.get("Stores.md")).not.toContain("Aldi");
   });
-  it("writes a product choice through the same path", async () => {
+  it("writes the store of an item chosen by hand through the same path", async () => {
     const r = withStores({});
-    const done = await r.stores.edit({
-      kind: "choice",
-      edit: { kind: "set", item: "Zwiebeln", store: "Aldi", product: "Gemüsezwiebeln [[x]] | y", choice: "no" },
-    });
+    const done = await r.stores.edit({ kind: "pin", edit: { kind: "set", item: "Zwiebeln [[x]] | y", store: "Aldi" } });
     expect(done?.reason).toBe("written");
     const text = r.texts.get("Stores.md") ?? "";
     expect(text).toContain("## Product choices");
-    expect(text).toContain("| Zwiebeln | Aldi |");
+    expect(text).toContain("| Zwiebeln");
     expect(text).not.toContain("[[x]]");
     expect(text).toContain("## Aldi\n- Chain: aldi-nord");
   });

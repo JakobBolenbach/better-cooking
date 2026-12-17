@@ -14,7 +14,6 @@ import { language, tr } from "../i18n";
 import { PlanLine } from "./shoppingByStore";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
-import { RejectedBar } from "./rejectedBar";
 import type { ListPlanKit } from "./useListPlan";
 import { useStorePlan } from "./useStorePlan";
 import type { Contributions } from "../listRecipes";
@@ -50,7 +49,7 @@ export function ShoppingPage(p: {
   const view = useMemo(() => shoppingView(p.text, known, titles), [p.text, known, titles, language()]);
   const { filter, shown } = useRecipeFilter(view, p.ui);
   // The plan is worked out only while the price comparison is on and the Stores note exists (src/ui/useListPlan.ts).
-  const { plan, sort, byStore, sheet, rejected, undo, choose, pin } = useStorePlan({
+  const { plan, sort, byStore, sheet, pin } = useStorePlan({
     kit: p.plan,
     text: p.text,
     view,
@@ -136,19 +135,13 @@ export function ShoppingPage(p: {
         onRemove={edits.remove}
         onClear={edits.clearDone}
       />
-      {rejected && choose && (
-        <div class="rz-ek-rueck">
-          <RejectedBar choice={rejected} onUndo={undo} />
-        </div>
-      )}
       {sheet && (
         <PriceSheet
           store={sheet.store}
           line={sheet.line}
           name={plan?.view.itemNames[sheet.item]}
           note={plan ? noPriceNote(plan.view, sheet.item) : undefined}
-          onChoice={choose}
-          buy={plan ? buyAtOf(plan.view, sheet.item, pin, { remember, rows: true }) : undefined}
+          buy={plan ? buyAtOf(plan.view, sheet.item, pin, { remember, rows: true }, sheet.store) : undefined}
           onClose={() => p.ui.setSheet(null)}
         />
       )}
