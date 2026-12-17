@@ -18,6 +18,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **More items get a REWE price (#671, ADR 0018).** An item whose first search found no fitting product and whose list name offers an alternative ("Parmesan oder Pecorino") is searched once more for the alternative, and is a "not found" for 30 days only when both found nothing; the second search counts against the 100 requests of a run. Every fitting product of an answer is now kept in the REWE note (before, only the best three score bands), so the plan can choose a usable pack.
 - **The short help text of a setting showed twice (#657).** In the settings, the sentence under a field came again behind **More** for the number settings of the price comparison (for example how long ago a regular price counts as old), the button that opens Stores & prices, the price comparison switch, the switch that opens Better Cooking at start, and the look setting. **More** now exists only where there is something to add; the settings tab of Obsidian shows the same sentence once.
 
 ### Fixed
