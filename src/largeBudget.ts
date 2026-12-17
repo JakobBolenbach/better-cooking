@@ -6,6 +6,7 @@
 // tests/largeBudget.test.ts.
 
 import { FetchFailure, type BinaryResponse, type GetBinary } from "./chains/types";
+import { addDays } from "./dates";
 import type { LocalStore } from "./localStore";
 import type { BinaryHooks } from "./priceFetch";
 
@@ -110,10 +111,10 @@ const ANSWERED = new Set(["offline", "server", "blocked", "tooLarge"]);
 export interface Hold {
   has(file: string): boolean;
   /** `until` is the last day of the flyer's week: until then the automatic fetch does not even read the small documents (`active`). */
-  add(file: string, until?: string): void;
+  add(file: string, until?: string, region?: string): void;
   clear(file: string): void;
-  /** Is a file held whose week has not ended on `today`? */
-  active(today: string): boolean;
+  /** Is a file of this offer region held whose week has not ended on `today`? (A flyer of another region has another address and is not held.) */
+  active(today: string, region?: string): boolean;
 }
 
 /**
@@ -129,6 +130,7 @@ export function budgeted(
   onSlow?: () => void,
   hold?: Hold,
   auto = false,
+  region?: string,
 ): GetBinary & { release(): void; until(day: string): void } {
   // The file whose body arrived in time: it stays held until the reader has read it (`release`), so a crash while reading holds it too.
   let delivered: string | undefined;
@@ -145,7 +147,7 @@ export function budgeted(
       onSent: () => {
         sent = true;
         ledger.write(afterTransfer(ledger.read(), address, ledger.today, "none"));
-        hold?.add(address, until);
+        hold?.add(address, until, region);
       },
       onLate: (end) => {
         ledger.write(afterLate(ledger.read(), address, ledger.today, end));
@@ -155,7 +157,8 @@ export function budgeted(
     try {
       const res = await make(hooks)(address);
       // An answer with a body is a delivered one; an answer without one (the file is gone: 404) is not repeated today either.
-      const body = res.status >= 200 && res.status < 300 && res.bytes > 0;
+      // Only a 200 with bytes is a body: it is the one the flyer chain hands to the reader (any other status is "gone" there).
+      const body = res.status === 200 && res.bytes > 0;
       ledger.write(settled(ledger.read(), address, ledger.today, body ? "body" : "refused"));
       // An answer ends the hold, except a body: that one is held until pdf.js has read it (`releaseHold`).
       if (body) delivered = address;
@@ -171,7 +174,8 @@ export function budgeted(
   };
   return Object.assign(get, {
     release: () => delivered !== undefined && hold?.clear(delivered),
-    until: (day: string) => void (until = day),
+    // At most a week ahead, so a wrong day in a flyer's data cannot keep the automatic fetch away for long.
+    until: (day: string) => void (until = day < addDays(ledger.today, 7) ? day : addDays(ledger.today, 7)),
   });
 }
 
@@ -180,7 +184,7 @@ export function budgeted(
  * unfinished, with the last day of the flyer's week. A new flyer has a new address, so the hold ends with the week. Read and written when used; at most 20 files.
  */
 export function holdOver(store: LocalStore | undefined): Hold {
-  type Entry = { file: string; until?: string };
+  type Entry = { file: string; until?: string; region?: string };
   const read = (): Entry[] => {
     try {
       const raw: unknown = store?.load();
@@ -190,7 +194,12 @@ export function holdOver(store: LocalStore | undefined): Hold {
         if (typeof x === "string") out.push({ file: x });
         else if (x && typeof x === "object" && typeof (x as Entry).file === "string") {
           const u = (x as Entry).until;
-          out.push({ file: (x as Entry).file, ...(typeof u === "string" && DAY.test(u) ? { until: u } : {}) });
+          const r = (x as Entry).region;
+          out.push({
+            file: (x as Entry).file,
+            ...(typeof u === "string" && DAY.test(u) ? { until: u } : {}),
+            ...(typeof r === "string" ? { region: r } : {}),
+          });
         }
       }
       return out.slice(-MAX_FILES);
@@ -207,17 +216,26 @@ export function holdOver(store: LocalStore | undefined): Hold {
   };
   return {
     has: (file) => read().some((e) => e.file === file),
-    add: (file, until) => {
+    add: (file, until, region) => {
       const now = read();
       const old = now.find((e) => e.file === file);
       if (old && (until === undefined || old.until === until)) return;
-      write([...now.filter((e) => e.file !== file), { file, ...(until ? { until } : {}) }]);
+      write([
+        ...now.filter((e) => e.file !== file),
+        { file, ...(until ? { until } : {}), ...(region !== undefined ? { region } : {}) },
+      ]);
     },
     clear: (file) => {
       const now = read();
       if (now.some((e) => e.file === file)) write(now.filter((e) => e.file !== file));
     },
-    active: (today) => read().some((e) => e.until !== undefined && e.until >= today),
+    active: (today, region) =>
+      read().some(
+        (e) =>
+          e.until !== undefined &&
+          e.until >= today &&
+          (e.region === undefined || region === undefined || e.region === region),
+      ),
   };
 }
 

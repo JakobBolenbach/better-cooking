@@ -93,7 +93,7 @@ export function autoChains<T extends ChainTarget>(
   tries: AutoTries,
   choices: PlanOptions["choices"],
   old: ReadonlySet<string> = new Set(),
-  extra: Pick<PlanOptions, "regularOnly"> & { largeOff?: boolean } = {},
+  extra: Pick<PlanOptions, "regularOnly"> & { largeOff?: (target: T) => boolean } = {},
 ): T[] {
   const { largeOff, ...plan } = extra;
   return targets.filter(
@@ -106,7 +106,7 @@ export function autoChains<T extends ChainTarget>(
         tries,
         { choices, store: t.name, ...plan },
         old,
-        largeOff,
+        largeOff?.(t) === true,
       ) === undefined,
   );
 }

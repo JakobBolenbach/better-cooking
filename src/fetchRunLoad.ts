@@ -77,7 +77,9 @@ export async function loadRun(host: FetchHost, request: RunRequest, day: string,
     const tries = triesFrom(host.autoTries, day);
     const plain = targets.filter((t) => !t.reference);
     // The big Lidl flyer comes in the automatic fetch on a computer whose confirmed notice named it; on a phone or tablet only by a tap (ADR 0012, #676).
-    const largeOff = host.mobile === true || !d.largeConfirmed || holdOver(host.largeHold).active(day);
+    const hold = holdOver(host.largeHold);
+    const largeOff = (t: ChainTarget): boolean =>
+      host.mobile === true || !d.largeConfirmed || hold.active(day, t.market?.region ?? "");
     const kept = autoChains(plain, texts, items, day, tries, choices, migrate, { largeOff });
     const keptRef =
       ref && referenceWanted.length && targets.includes(ref)

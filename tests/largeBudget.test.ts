@@ -145,6 +145,32 @@ describe("the marker before the transfer and the hold of the automatic fetch (#6
       expect(r.hold.has(F), kind).toBe(false);
     }
   });
+  it("only a 200 with bytes is a body: another status counts as an answer without one and ends the hold (the chain calls it gone)", async () => {
+    const r = rig(() => Promise.resolve({ ...body, status: 206 }));
+    await r.get(true)(F);
+    expect(r.ledger.read()[F]).toEqual({ day: D, transfers: 1, ended: "refused" });
+    expect(r.hold.has(F)).toBe(false);
+  });
+  it("holds a flyer's week at most a week ahead and only for its region (another region's flyer has another address)", async () => {
+    let v: unknown;
+    const hold = holdOver({ load: () => v, save: (x) => void (v = x) });
+    const ledger = ledgerOver(undefined, D);
+    const get = budgeted(
+      (hooks) => () => (hooks.onSent?.(), new Promise<typeof body>(() => undefined)),
+      ledger,
+      undefined,
+      hold,
+      false,
+      "901",
+    );
+    get.until("2099-01-01");
+    void get(F);
+    await Promise.resolve();
+    expect(hold.active("2026-12-09", "901")).toBe(true);
+    expect(hold.active("2026-12-10", "901")).toBe(false);
+    expect(hold.active("2026-12-03", "902")).toBe(false);
+    expect(hold.active("2026-12-03")).toBe(true);
+  });
   it("remembers the last day of the flyer's week: the hold is active until then, for the automatic fetch's skip", () => {
     let v: unknown;
     const h = holdOver({ load: () => v, save: (x) => void (v = x) });

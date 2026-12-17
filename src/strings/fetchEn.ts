@@ -67,7 +67,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLargeSpentTwice:
     "{name}: the connection was lost twice while the flyer downloaded. It is not asked again today; a new try is possible tomorrow.",
   fetchLargeSpentHeld:
-    "{name}: the last download of the flyer was not finished (cancelled, too slow or Obsidian was closed). The automatic fetch tries it again only with the next flyer; a tap on “Fetch prices” downloads it.",
+    "{name}: the last download of the flyer was not finished (cancelled, too slow, Obsidian closed, or the flyer could not be read). The automatic fetch leaves Lidl out until the end of the flyer's week; a tap on “Fetch prices” downloads it.",
   fetchSummaryTitle: "Last fetch",
   fetchNone: "No prices fetched yet. One tap fetches offers and regular prices for your stores.",
   fetchStale: "Offers of {from}–{until} · new week since {day}",

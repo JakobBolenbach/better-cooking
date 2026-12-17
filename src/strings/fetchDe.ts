@@ -68,7 +68,7 @@ export const fetchDe = {
   fetchLargeSpentTwice:
     "{name}: Die Verbindung brach beim Laden des Prospekts zweimal ab. Heute wird nicht noch einmal gefragt; morgen ist ein neuer Versuch möglich.",
   fetchLargeSpentHeld:
-    "{name}: Der letzte Download des Prospekts wurde nicht fertig (abgebrochen, zu lang oder Obsidian beendet). Automatisch wird er erst mit dem nächsten Prospekt wieder geholt; ein Tipp auf „Preise holen“ lädt ihn.",
+    "{name}: Der letzte Download des Prospekts wurde nicht fertig (abgebrochen, zu lang, Obsidian beendet oder der Prospekt ließ sich nicht lesen). Der automatische Abruf lässt Lidl bis zum Ende der Prospektwoche aus; ein Tipp auf „Preise holen“ lädt ihn.",
   fetchSummaryTitle: "Zuletzt geholt",
   fetchNone: "Noch keine Preise geholt. Ein Tipp holt Angebote und Normalpreise für deine Läden.",
   fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",

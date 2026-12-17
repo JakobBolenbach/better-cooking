@@ -277,11 +277,17 @@ export function createPriceGet(
       // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
       const slow = binary && hooks?.onSlow ? clock.after(limits.binarySlowMs, hooks.onSlow) : undefined;
       let gaveUp = false;
-      if (binary && hooks?.onLate) {
-        const late = hooks.onLate;
+      // How the transfer ended, once it did: a cancel that wins the race against an answer that is already in must still count that body.
+      let outcome: "body" | "none" | undefined;
+      const late = binary ? hooks?.onLate : undefined;
+      if (late) {
+        const told = (end: "body" | "none"): void => {
+          outcome = end;
+          if (gaveUp) late(end);
+        };
         call.then(
-          (r) => gaveUp && late(r.status >= 200 && r.status < 300 && r.bytes > 0 ? "body" : "none"),
-          () => gaveUp && late("none"),
+          (r) => told(r.status === 200 && r.bytes > 0 ? "body" : "none"),
+          () => told("none"),
         );
       }
       const timed = withTimeout(call, timeoutMs, address, clock);
@@ -293,6 +299,7 @@ export function createPriceGet(
         return await unlessCancelled(timed, address);
       } catch (e) {
         gaveUp = e instanceof FetchFailure && (e.kind === "timeout" || e.kind === "cancelled");
+        if (gaveUp && outcome) late?.(outcome);
         throw e;
       } finally {
         slow?.();

@@ -50,6 +50,8 @@ export interface RunOptions {
   /** The files the automatic fetch must not download again (src/largeBudget.ts `holdOver`), and whether this run is an automatic one. */
   hold?: Hold;
   auto?: boolean;
+  /** The offer region of the market (the hold of a flyer is by region). */
+  region?: string;
   /** Called when a part starts, and, for a big document, when its download starts (with the size the document states, in MB), runs long (`late`) and its reading starts. */
   onStep?: (step: "offers" | "regular" | "flyer" | "late" | "reading", later?: boolean, mb?: number) => void;
 }
@@ -84,7 +86,14 @@ function watchedBinary(get: GetBinary, mark: { cut: boolean }): GetBinary {
 function binaryOf(get: PriceGet, options: RunOptions): GetBinary & { release?(): void; until?(day: string): void } {
   const slow = (): void => options.onStep?.("late");
   if (!options.ledger) return get.binary(undefined, { onSlow: slow });
-  return budgeted((hooks) => get.binary(undefined, hooks), options.ledger, slow, options.hold, options.auto === true);
+  return budgeted(
+    (hooks) => get.binary(undefined, hooks),
+    options.ledger,
+    slow,
+    options.hold,
+    options.auto === true,
+    options.region,
+  );
 }
 
 /** What a chain with one big document gets beyond `get`: the binary fetch, the PDF reader, the flyer the note knows, and where the read is. */

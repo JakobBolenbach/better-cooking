@@ -149,7 +149,12 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       known,
       pdf: ctx.pdf,
       ...(chain.large
-        ? { ledger: ledgerOver(d.host.largeTries, today), hold: holdOver(d.host.largeHold), auto: ctx.auto }
+        ? {
+            ledger: ledgerOver(d.host.largeTries, today),
+            hold: holdOver(d.host.largeHold),
+            auto: ctx.auto,
+            region: market?.region ?? "",
+          }
         : {}),
       onStep: (step, later, mb) => d.step(target.id, step, later, mb),
     });
