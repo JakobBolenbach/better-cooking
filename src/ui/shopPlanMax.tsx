@@ -23,24 +23,38 @@ export function useMaxWrite(
   write: ((next: (current: number) => number) => Promise<unknown> | void) | undefined,
   max: number,
   root: RefObject<HTMLElement>,
+  /** What the page draws from the plan: the spoken note goes when the plan is drawn anew. */
+  view: unknown,
 ): { setMax: SetMax | undefined; said: string | undefined } {
   const [said, say] = useState<string>();
   const focusSentence = useRef(false);
+  const spokenFor = useRef<unknown>(undefined);
   const setMax: SetMax | undefined = write
     ? (next, focus) => {
-        ui.clearStoreCount();
+        // Only a higher maximum makes the remembered number of stores out of date: it would hold the plan back from the variant that now fits.
+        if (next(max) > max) ui.clearStoreCount();
         if (focus) focusSentence.current = true;
         say(undefined);
-        // A write that fails leaves the setting as it was (the stepper then shows the old value); nothing else to do here.
-        void Promise.resolve(write(next)).catch(() => undefined);
+        // A write that fails leaves the setting as it was (the stepper then shows the old value) and the focus where it is.
+        void Promise.resolve(write(next)).catch(() => {
+          focusSentence.current = false;
+        });
       }
     : undefined;
   useEffect(() => {
     if (!focusSentence.current) return;
     focusSentence.current = false;
     say(tr("shopMaxRaised", { n: max }));
+    spokenFor.current = view;
     root.current?.querySelector<HTMLElement>(".rz-sp-satz")?.focus();
   }, [max]);
+  // Said once: the next plan that is drawn takes it away again.
+  useEffect(() => {
+    if (spokenFor.current !== undefined && spokenFor.current !== view) {
+      spokenFor.current = undefined;
+      say(undefined);
+    }
+  }, [view]);
   return { setMax, said };
 }
 
@@ -61,7 +75,6 @@ export function MaxStepper({ max, onSet }: { max: number; onSet: SetMax }) {
         onNext={() => onSet((n) => n + 1)}
         prevOff={max <= 1}
         nextOff={max >= MAX_STORES}
-        live
       />
     </div>
   );

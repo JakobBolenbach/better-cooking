@@ -168,5 +168,5 @@ export const shopPlanDe = {
   shopMaxMany: "{n} Läden",
   shopMaxLess: "Weniger Läden",
   shopMaxMore: "Mehr Läden",
-  shopMaxWould: "wäre dein {n}. Laden, Maximum {max}",
+  shopMaxWould: "dein {n}. gewählter Laden, Maximum {max}",
 };

@@ -168,5 +168,5 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopMaxMany: "{n} stores",
   shopMaxLess: "Fewer stores",
   shopMaxMore: "More stores",
-  shopMaxWould: "would be your store no. {n}, maximum {max}",
+  shopMaxWould: "your {n} chosen store, maximum {max}",
 };

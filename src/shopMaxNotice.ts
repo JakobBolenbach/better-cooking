@@ -1,9 +1,9 @@
 // The maximum of stores against the stores the user chose by hand (#675, ADR 0012 amended 17.12.2026): the maximum binds, but a choice of the user is never ignored, so when more stores
 // are chosen than the maximum allows the plan keeps visiting all of them and says so. This file says whether that is the case and which way out the page offers. Pure, no Obsidian.
 // Tested in tests/shopMaxNotice.test.ts.
-import { MAX_STORES } from "./shopPrices";
+import { MAX_STORES, resolveSettings } from "./shopPrices";
 
-/** The sentence above the plan: `pinned` stores are chosen, the maximum is `max`. `raiseTo`: the maximum that would hold them (a button sets it); null when even the highest maximum is too low, then the way out is to take a choice back. */
+/** The sentence of the recommendation: `pinned` stores are chosen, the maximum is `max`. `raiseTo`: the maximum that would hold them (a button sets it); null when even the highest maximum is too low, then the way out is to take a choice back. */
 export interface MaxNotice {
   pinned: number;
   max: number;
@@ -62,4 +62,4 @@ export function wouldExceed(pins: Pins, item: number, store: string, max: number
 }
 
 /** The maximum the setting can hold: a whole number from 1 to `MAX_STORES`. */
-export const clampMax = (n: number): number => Math.min(MAX_STORES, Math.max(1, Math.floor(n)));
+export const clampMax = (n: number): number => resolveSettings({ maxStores: Math.max(1, n) }).maxStores;

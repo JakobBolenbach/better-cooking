@@ -185,6 +185,41 @@ describe("the number of stores remembered on the device", () => {
     await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
     expect(saved).toEqual([""]);
   });
+
+  it("stays when the maximum is lowered: only a higher maximum makes it out of date", async () => {
+    setLanguage("en");
+    const saved: unknown[] = [];
+    const store: LocalStore = { load: () => "1", save: (v) => saved.push(v) };
+    mount(NOTE, 3, undefined, store);
+    await open();
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]'));
+    expect(saved).toEqual([]);
+  });
+});
+
+describe("the stepper keeps the focus", () => {
+  it("on the arrow that was tapped, and says nothing of its own (the recommendation is the live region)", async () => {
+    setLanguage("en");
+    mount(NOTE, 2);
+    await open();
+    const more = () => g.root.querySelector<HTMLElement>('.rz-sp-max-wahl [aria-label="More stores"]');
+    more()?.focus();
+    await click(more());
+    expect(document.activeElement).toBe(more());
+    expect(g.root.querySelector(".rz-sp-max-wahl [aria-live]")).toBeNull();
+  });
+
+  it("the note 'The maximum is now 4.' goes when the plan is drawn anew", async () => {
+    setLanguage("en");
+    mount(pinned(4), 3);
+    await click(buttonOf(g.root, /Raise the maximum to 4/));
+    expect(g.root.querySelector('[role="status"]')?.textContent).toContain("The maximum is now 4.");
+    await click(
+      g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]') ??
+        g.root.querySelector(".rz-sp-optionen > summary"),
+    );
+    expect(g.root.querySelector('[role="status"]')?.textContent).not.toContain("The maximum is now 4.");
+  });
 });
 
 describe("the segment and the stepper say the number once", () => {
@@ -208,7 +243,7 @@ describe("the sheet Buy at", () => {
     mount(pinned(4), 3, undefined, undefined, { store: "Penny", item: 0 });
     const rows = [...document.querySelectorAll(".rz-kaufen-zeile")].map((r) => r.textContent ?? "");
     const globus = rows.find((r) => r.includes("Globus")) ?? "";
-    expect(globus).toContain("would be your store no. 4, maximum 3");
+    expect(globus).toContain("your 4th chosen store, maximum 3");
     expect(rows.find((r) => r.includes("Kaufland")) ?? "").not.toContain("maximum");
     // Penny is where item 0 is chosen now
     expect(rows.find((r) => r.includes("Penny")) ?? "").not.toContain("maximum");

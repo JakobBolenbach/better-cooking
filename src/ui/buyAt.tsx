@@ -3,7 +3,7 @@
 // in its new store (or the heading of that store), not to the root of the app. Part of the UI (Preact); the lists are made by `buyAtOf` from the plan view, the rows are drawn
 // by src/ui/buyAtChoice.tsx.
 import { useEffect, useRef } from "preact/hooks";
-import { tr } from "../i18n";
+import { language, tr } from "../i18n";
 import type { PlanView } from "../shopPlanView";
 import type { StorePrice } from "../shopPlanStorePrices";
 import { isEstimate, mainStore } from "../shoppingByStore";
@@ -21,7 +21,7 @@ export interface BuyAt {
   auto?: { store: string; noPrice?: true };
   /** The usable price of the item per store, the one the plan is made from; a store without one is not there. */
   prices: Record<string, StorePrice>;
-  /** A quiet line per store whose choice would go over the maximum of stores ("would be your store no. 4, maximum 3", #675). */
+  /** A quiet line per store whose choice would go over the maximum of stores ("your 4th chosen store, maximum 3", #675); none in "Only these stores". */
   over: Record<string, string>;
   /** A store, or none for "Automatic". */
   pick: (store: string | undefined) => void;
@@ -107,13 +107,19 @@ function pricesAt(view: PlanView, item: number): Record<string, StorePrice> {
   return out;
 }
 
+/** "2nd", "3rd", "4th", "11th", "22nd". */
+const ordinalEn = (n: number): string => {
+  const tail = n % 100 >= 11 && n % 100 <= 13 ? 0 : n % 10;
+  return `${n}${["th", "st", "nd", "rd"][tail] ?? "th"}`;
+};
+
 /** For every store that is no choice of another item yet: the line when choosing it for this item would go over the maximum of stores. */
 function overLines(view: PlanView, item: number): Record<string, string> {
   const out: Record<string, string> = {};
   const max = view.search.maxStores;
   for (const name of [...view.stores.map((s) => s.name), ...view.otherStores]) {
     const n = wouldExceed(view.pins, item, name, max);
-    if (n !== null) out[name] = tr("shopMaxWould", { n, max });
+    if (n !== null) out[name] = tr("shopMaxWould", { n: language() === "de" ? n : ordinalEn(n), max });
   }
   return out;
 }
@@ -124,9 +130,9 @@ export function buyAtOf(
   item: number,
   write: ((item: string, store: string | null, was?: string) => void) | undefined,
   /** Where the focus goes after the plan is drawn again; unset: nowhere. `rows`: the page has rows of items (the list by store), else it has only headings and "Automatic" has no target. */
-  focus?: { remember: (find: FindFocus) => void; rows: boolean },
+  focus: { remember: (find: FindFocus) => void; rows: boolean } | undefined,
   /** "Only these stores": the user picks the stores there and the maximum does not apply (no line about it). */
-  mode: "atMost" | "chosen" = "atMost",
+  mode: "atMost" | "chosen",
 ): BuyAt | undefined {
   const name = view.itemNames[item];
   if (!write || name === undefined) return undefined;

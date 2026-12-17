@@ -156,7 +156,7 @@ export function ShopPlanPage(p: {
     [view, input.items.length],
   );
   const root = useRef<HTMLDivElement>(null);
-  const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root);
+  const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root, view);
   const loud = !useOtherPrimary(root);
   const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
