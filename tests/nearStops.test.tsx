@@ -81,36 +81,40 @@ describe("edits that do not write", () => {
 });
 
 describe("stops list and map", () => {
-  const WITH_STOPS = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Aldi Nord | Aldi Nord | | | | yes |\n| Lidl | Lidl Far | Weg 9 | 51.80000, 7.90000 | DE90001 | no |\n`;
+  const WITH_STOPS = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Aldi Nord | Aldi Nord | | | | yes |\n| Lidl | Lidl Far | Weg 9 | 51.80000, 7.90000 | DE90001 | auto |\n`;
   it("shows the stops per chain with distance, marks and the Use toggle", async () => {
     await mount(WITH_STOPS);
     const s = g.root.querySelector("[data-near-stops]")!;
     expect(s.textContent).toContain("Penny Near");
     expect(s.textContent).toMatch(/1[.,]\d km straight line/);
     expect(s.textContent).toContain("not on the route");
-    // Lidl Far is `no` and outside the radius: a store of an earlier place, hidden behind one line (#672).
+    // Lidl Far is `auto` and outside the radius: hidden behind one line (#672).
     expect(s.textContent).not.toContain("Lidl Far");
     const penny = [...s.querySelectorAll("li")].find((li) => li.textContent?.includes("Penny Near"))!;
     expect(penny.querySelector('[data-use="auto"]')?.getAttribute("aria-checked")).toBe("true");
     expect(penny.querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("Penny Near: use");
   });
-  it("opens the stores of earlier places behind one line and shows the mark", async () => {
+  it("opens the stores outside the radius in a block under one line, with the chevron and aria", async () => {
     await mount(WITH_STOPS);
     const line = () => g.root.querySelector<HTMLButtonElement>("[data-hidden-stores]")!;
-    expect(line().textContent).toBe("1 store from an earlier place hidden");
+    expect(line().textContent).toBe("1 store outside the radius hidden");
+    expect(line().getAttribute("aria-controls")).toBe("rz-near-hidden");
+    expect(g.root.querySelector("[data-hidden-block]")).toBeNull();
     await click("[data-hidden-stores]");
-    const s = g.root.querySelector("[data-near-stops]")!;
-    expect(s.textContent).toContain("Lidl Far");
-    expect(s.textContent).toContain("outside the radius");
-    expect(s.textContent).toContain("earlier place");
+    const block = g.root.querySelector("[data-hidden-block]")!;
+    expect(block.id).toBe("rz-near-hidden");
+    expect(block.textContent).toContain("Lidl Far");
+    expect(block.textContent).toContain("outside the radius");
+    expect(g.root.querySelector("[data-near-stops] .rz-icon.auf")).not.toBeNull();
     expect(line().getAttribute("aria-expanded")).toBe("true");
+    expect(line().textContent).toBe("Hide the stores outside the radius again");
     await click("[data-hidden-stores]");
     expect(g.root.querySelector("[data-near-stops]")!.textContent).not.toContain("Lidl Far");
   });
-  it("a hidden store comes back when its Use is set to yes", async () => {
+  it("a hidden store comes back, and the line goes and shuts, when its Use is set to yes", async () => {
     await mount(WITH_STOPS);
     await click("[data-hidden-stores]");
-    const far = [...g.root.querySelectorAll("[data-near-stops] li")].find((li) =>
+    const far = [...g.root.querySelectorAll("[data-hidden-block] li")].find((li) =>
       li.textContent?.includes("Lidl Far"),
     )!;
     await act(async () => {
@@ -118,7 +122,30 @@ describe("stops list and map", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(g.root.querySelector("[data-hidden-stores]")).toBeNull();
+    expect(g.root.querySelector("[data-hidden-block]")).toBeNull();
     expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("Lidl Far");
+  });
+  it("a row edited in this session stays in sight although the edit hides it (#672)", async () => {
+    const far = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Penny | Penny Far | Weg 9 | 51.80000, 7.90000 | 1112 | yes |\n`;
+    await mount(far);
+    const row = () =>
+      [...g.root.querySelectorAll("[data-near-stops] li")].find((li) => li.textContent?.includes("Penny Far"))!;
+    await act(async () => {
+      row().querySelector<HTMLElement>('[data-use="auto"]')!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(st.text).toContain("| 1112 | auto |");
+    expect(row()).toBeDefined();
+    expect(g.root.querySelector("[data-hidden-stores]")).toBeNull();
+  });
+  it("says so, with the way out, when no store lies within the radius", async () => {
+    await mount(
+      `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Far | Weg 9 | 51.80000, 7.90000 | 1112 | auto |\n`,
+    );
+    const none = g.root.querySelector("[data-none-shown]")!;
+    expect(none.textContent).toContain("Search stores nearby");
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).not.toContain("yes: always");
+    expect(g.root.querySelector("[data-hidden-stores]")!.textContent).toBe("1 store outside the radius hidden");
   });
   it("writes Use of the row that was tapped, through the stores edit", async () => {
     await mount(WITH_STOPS);
@@ -229,6 +256,14 @@ describe("the plan's Fix it at a store that is not on the route (#660)", () => {
     st.startAtChain = "penny";
     await mount(withNo);
     expect(focused()?.textContent).toContain("Penny Ohne");
+  });
+  it("opens the hidden stores for a chain whose rows are all hidden, and focuses its group", async () => {
+    Element.prototype.scrollIntoView = function () {};
+    const far = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Far | Weg 9 | 51.80000, 7.90000 | 1112 | auto |\n`;
+    st.startAtChain = "penny";
+    await mount(far);
+    expect(g.root.querySelector("[data-hidden-block]")).not.toBeNull();
+    expect(focused()).toBe(g.root.querySelector('[data-hidden-block] [data-stop-group="penny"]'));
   });
   it("takes a row set to no when it is the only one of the chain", async () => {
     const onlyNo = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Aus | Weg 3 | | 1113 | no |\n`;

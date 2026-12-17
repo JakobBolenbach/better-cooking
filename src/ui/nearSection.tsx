@@ -2,7 +2,7 @@
 // taps (src/ui/useNear.ts), the block (src/ui/nearBlock.tsx), the result (src/ui/nearResult.tsx) and the stops with the map
 // (src/ui/nearStops.tsx). Place, radius and stops are read from the text of the Stores note, so what is shown is what the note holds. The hint
 // for a plan without place and store sits on top. Part of the UI from src/ui/storesPage.tsx (Preact).
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { needsInput, placeOfText } from "../nearHint";
 import { CHAINS } from "../chains";
 import type { NearApi } from "../nearApi";
@@ -66,6 +66,8 @@ export function NearSection(p: {
     () => lidlRegionHint(p.text, headersOf({ lidl: p.catalogs?.lidl }).lidl, p.foundRegions?.(p.text)),
     [p.text, p.catalogs?.lidl, near.searching, near.runs],
   );
+  // The stores outside the radius are shut at first; "Fix it" for a chain whose rows are all among them opens them (#672).
+  const [openHidden, setOpenHidden] = useState(false);
   const searchVersion = useSearchVersion(p.searchWatch);
   const notFound = useMemo(() => p.notFound?.(p.text) ?? {}, [p.text, searchVersion]);
   const lacking = useMemo(() => needsInput(p.text), [p.text]);
@@ -86,13 +88,18 @@ export function NearSection(p: {
   }, [p.focus]);
   useEffect(() => {
     if (p.focusChain == null) return;
+    const mine = groups.find((g) => g.chainId === p.focusChain)?.items ?? [];
+    if (!openHidden && mine.length > 0 && mine.every((i) => i.hidden)) {
+      setOpenHidden(true);
+      return;
+    }
     const { el, exact } = rowToFix(root.current, p.focusChain);
     // The request is used up once its row is there, or once the note is read and the chain has none (then the list of stops); until then it waits for the note (#660).
     if (!exact && !p.text.trim()) return;
     el?.scrollIntoView({ block: "center" });
     el?.focus({ preventScroll: true });
     p.onChainFocused?.();
-  }, [p.focusChain, p.text]);
+  }, [p.focusChain, p.text, openHidden]);
   /** "Add chain anyway": a row of the chain without position that is there but not `yes` is set to `yes`; else the row is added (ADR D5). */
   const addAnyway = (chain: string) => {
     const name = CHAINS.find((c) => c.id === chain)?.name ?? chain;
@@ -121,6 +128,8 @@ export function NearSection(p: {
         notFound={notFound}
         edit={edit}
         lidlRegion={lidlRegion}
+        open={openHidden}
+        onOpen={setOpenHidden}
       />
     </div>
   );

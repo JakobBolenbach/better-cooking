@@ -5,7 +5,7 @@
 // the radius, is no candidate and its rows are inert, unless its search failed (rule 3, src/searchState.ts). Hand price rows whose Store cell names a stop, a legacy store or a
 // chain are read as that chain's rows; nothing in the note is rewritten. Pure, no Obsidian. Tested in tests/chainPlanInput.test.ts.
 
-import type { ChainKeyer, ChainRef } from "./chainKeys";
+import { switchedOff, type ChainKeyer, type ChainRef } from "./chainKeys";
 import { chainWide, chooseStop, placedStops, regionExcludes, type SearchState } from "./chainCandidates";
 import { CHAINS, chainOf } from "./chains";
 import { addDays } from "./dates";
@@ -67,12 +67,6 @@ export function carriesCandidacy(h: CatalogHeader | undefined, today?: string): 
 const outOfUse = (keyer: ChainKeyer, ref: ChainRef): boolean => {
   const c = keyer.chains.get(ref.id);
   return !!c && c.used === 0;
-};
-
-/** Did the user switch the chain off: all its stops are set to `no` (ADR 0012 (b)). An explicit choice is not undone by a search that failed (D8). */
-const switchedOff = (keyer: ChainKeyer, ref: ChainRef): boolean => {
-  const c = keyer.chains.get(ref.id);
-  return !!c && c.stops > 0 && c.denied === c.stops;
 };
 
 /** The used stops of each chain by chain id, in table order. */
@@ -183,7 +177,7 @@ export function chainPlanData(
     // Candidate rule (3): a chain whose stops are all out of use, or that has none, stays when its search could not run (`failed`, which includes an incomplete one that
     // found nothing) and the region rule does not exclude it; a search that ran completely and found nothing, or the region rule, drops it.
     const state = ctx.searches ? ownValue(ctx.searches, ref.id) : undefined;
-    const kept = state === "failed" && !regionExcludes(ref.id, place) && !switchedOff(keyer, ref);
+    const kept = state === "failed" && !regionExcludes(ref.id, place) && !switchedOff(keyer, ref.id);
     if (outOfUse(keyer, ref) && !kept) continue;
     if (!keyer.chains.has(ref.id) && (state === "none" || regionExcludes(ref.id, place))) continue;
     if (s.km !== undefined) km.set(ref.id, Math.min(km.get(ref.id) ?? Infinity, s.km));
@@ -194,7 +188,7 @@ export function chainPlanData(
   const input = !needsInput(storesText);
   const byRuleThree = (id: string): boolean => {
     const built = chainOf(id);
-    if (!built || regionExcludes(id, place) || switchedOff(keyer, built)) return false;
+    if (!built || regionExcludes(id, place) || switchedOff(keyer, built.id)) return false;
     const state = ctx.searches?.[id];
     if (!built.needsMarket) return chainWide(built, state, place, input, ownNote(ctx.headers?.[id]));
     return state === "failed" && carriesCandidacy(ctx.headers?.[id], ctx.today);
@@ -209,7 +203,7 @@ export function chainPlanData(
   const failed: string[] = [];
   for (const [id, state] of Object.entries(ctx.searches ?? {})) {
     const built = state === "failed" ? chainOf(id) : undefined;
-    if (built && !chains.has(candidateId(built)) && !failed.includes(built.name) && !switchedOff(keyer, built))
+    if (built && !chains.has(candidateId(built)) && !failed.includes(built.name) && !switchedOff(keyer, built.id))
       failed.push(built.name);
   }
   const { rowMap, prices } = chainPrices(note, keyer);

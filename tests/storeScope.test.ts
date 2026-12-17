@@ -1,10 +1,12 @@
 // Which stores the list shows and the plan may use (#672, ADR 0012 D8).
 import { describe, expect, it } from "vitest";
-import { isUsed, placeOfText } from "../src/chainUse";
-import { stopGroups, visibleGroups } from "../src/nearView";
+import { inRadius, isUsed, placeOfText } from "../src/chainUse";
+import { keyerOf, stopChainId } from "../src/chainKeys";
+import { stopGroups, splitGroups } from "../src/nearView";
 import { planStops } from "../src/stopsPlan";
 import { isShown } from "../src/storeScope";
 import { planInput } from "../src/shopPlanItems";
+import { distanceKm } from "../src/stopGeo";
 
 const HOME = { lat: 50.94, lng: 6.96 };
 const HEAD = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
@@ -12,25 +14,17 @@ const row = (chain: string, name: string, at: string, id: string, use: string) =
   `| ${chain} | ${name} | | ${at} | ${id} | ${use} |`;
 const NEAR = "50.95000, 6.97000";
 const FAR = "52.50000, 13.40000";
+const FRONT = "---\nplace: Teststadt\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n";
 
-const note = (rows: string[], extra = ""): string =>
-  [
-    "---",
-    "place: Teststadt",
-    "place-coordinates: 50.94, 6.96",
-    "radius: 15",
-    "---",
-    "# Stores",
-    "",
-    "## Branches",
-    "",
-    HEAD + rows.join("\n"),
-    "",
-    extra,
-  ].join("\n");
+const note = (rows: string[], front = FRONT): string =>
+  `${front}# Stores\n\n## Branches\n\n${HEAD}${rows.join("\n")}\n`;
 
-const names = (text: string): string[] =>
-  visibleGroups(stopGroups(text, HOME, 15), false).groups.flatMap((g) => g.items.map((i) => i.name));
+/** The list as the page builds it: the place read from the note itself. */
+const groupsOf = (text: string) => {
+  const place = placeOfText(text);
+  return stopGroups(text, place.coords, place.radius);
+};
+const names = (text: string): string[] => splitGroups(groupsOf(text)).shown.flatMap((g) => g.items.map((i) => i.name));
 
 describe("which stores the list shows", () => {
   const rows = [
@@ -38,81 +32,87 @@ describe("which stores the list shows", () => {
     row("Penny", "Near no", NEAR, "1112", "no"),
     row("Penny", "Far auto", FAR, "2222", "auto"),
     row("Penny", "Far no", FAR, "2223", "no"),
-    row("Penny", "Far starred", FAR, "2224", "yes"),
+    row("Penny", "Far set to yes", FAR, "2224", "yes"),
     row("Lidl", "Far by hand", FAR, "hand:0123456789abcdef", "auto"),
     row("Aldi Nord", "No position", "", "", "auto"),
   ];
-  it("hides the rows of an earlier place and keeps the others", () => {
+  it("hides the rows outside the radius and keeps the others", () => {
     expect(names(note(rows)).sort()).toEqual(
-      ["Far by hand", "Far starred", "Near auto", "Near no", "No position"].sort(),
+      ["Far by hand", "Far set to yes", "Near auto", "Near no", "No position"].sort(),
     );
   });
-  it("counts the hidden ones and shows all of them on request", () => {
-    const groups = stopGroups(note(rows), HOME, 15);
-    expect(visibleGroups(groups, false).hidden).toBe(2);
-    const all = visibleGroups(groups, true);
-    expect(all.groups.flatMap((g) => g.items)).toHaveLength(7);
-    expect(
-      all.groups
-        .flatMap((g) => g.items)
-        .filter((i) => i.hidden)
-        .map((i) => i.name)
-        .sort(),
-    ).toEqual(["Far auto", "Far no"]);
+  it("counts the hidden ones, and a row kept for the session is not among them", () => {
+    const groups = groupsOf(note(rows));
+    const split = splitGroups(groups);
+    expect(split.hidden).toBe(2);
+    expect(split.behind.flatMap((g) => g.items.map((i) => i.name)).sort()).toEqual(["Far auto", "Far no"]);
+    const far = groups.flatMap((g) => g.items).find((i) => i.name === "Far auto")!;
+    expect(splitGroups(groups, new Set([far.mapId!])).hidden).toBe(1);
   });
-  it("drops a chain whose stores are all hidden", () => {
-    const groups = visibleGroups(stopGroups(note([row("Penny", "Far", FAR, "2222", "auto")]), HOME, 15), false);
-    expect(groups.groups).toEqual([]);
-    expect(groups.hidden).toBe(1);
+  it("drops a chain whose stores are all hidden from the shown ones", () => {
+    const split = splitGroups(groupsOf(note([row("Penny", "Far", FAR, "2222", "auto")])));
+    expect(split.shown).toEqual([]);
+    expect(split.hidden).toBe(1);
   });
-  it("hides nothing without a place to measure from", () => {
-    const groups = stopGroups(note(rows), undefined, 15);
-    expect(visibleGroups(groups, false).hidden).toBe(0);
+  it("hides nothing for a note that has no place", () => {
+    const text = note(rows, "");
+    expect(placeOfText(text).coords).toBeUndefined();
+    expect(splitGroups(groupsOf(text)).hidden).toBe(0);
   });
-  it("keeps the store an item is pinned to, one stop at most", () => {
-    const pins = [
-      "## Product choices",
-      "",
-      "| Item | Store | Product | Choice |",
-      "| --- | --- | --- | --- |",
-      "| Milk | Far auto | | buy here |",
-    ].join("\n");
-    const text = note(rows, pins);
-    expect(names(text)).toContain("Far auto");
-    expect(names(text)).not.toContain("Far no");
+  it("follows the place: the same note shows other stores for another place", () => {
+    const text = note(rows);
+    const at = (home: typeof HOME) =>
+      splitGroups(stopGroups(text, home, 15)).shown.flatMap((g) => g.items.map((i) => i.name));
+    expect(at(HOME)).toContain("Near auto");
+    expect(at({ lat: 52.5, lng: 13.4 })).toContain("Far auto");
+    expect(at({ lat: 52.5, lng: 13.4 })).not.toContain("Near auto");
   });
-  it("lists a store section of the beta, which has no row, as shown", () => {
-    const text = note(
-      [row("Penny", "Far", FAR, "2222", "auto")],
-      "## Lidl Alt\n\n- Chain: Lidl\n- Market: DE90002 · Lidl, Weg 5\n",
-    );
-    expect(names(text)).toContain("Lidl Alt");
+  it("keeps a row exactly on the radius, as the plan does", () => {
+    const stop = planStops(note([row("Penny", "Edge", NEAR, "1111", "auto")])).stops[0].stop;
+    const km = distanceKm(HOME, { lat: stop.lat!, lng: stop.lng! });
+    const keyer = keyerOf(note([]));
+    expect(inRadius(stop, { coords: HOME, radius: km })).toBe(true);
+    expect(isShown(stop, { coords: HOME, radius: km }, keyer)).toBe(true);
+    expect(isShown(stop, { coords: HOME, radius: km - 0.01 }, keyer)).toBe(false);
+  });
+  it("keeps a `no` row in sight when it keeps its chain switched off", () => {
+    const text = note([
+      row("Lidl", "Lidl Far", FAR, "DE90001", "no"),
+      row("Penny", "Penny Far no", FAR, "2223", "no"),
+      row("Penny", "Penny Far auto", FAR, "2224", "auto"),
+    ]);
+    expect(names(text)).toEqual(["Lidl Far"]);
+    // The plan: the chain is switched off whatever the place, no candidate.
+    const input = planInput("- Milk\n", text);
+    expect(input.stores.some((s) => /lidl/i.test(s.id))).toBe(false);
   });
 });
 
 describe("list and plan agree", () => {
-  it("every store the plan uses is shown, and no hidden store is used", () => {
+  it("every store the plan uses is shown, and no hidden store is used, by chain and id", () => {
     const rows = [
-      row("Penny", "Near auto", NEAR, "1111", "auto"),
-      row("Penny", "Far auto", FAR, "2222", "auto"),
-      row("Penny", "Far no", FAR, "2223", "no"),
-      row("Penny", "Far starred", FAR, "2224", "yes"),
+      row("Penny", "Same name", NEAR, "1111", "auto"),
+      row("Penny", "Same name", FAR, "2222", "auto"),
+      row("Penny", "Same name", FAR, "2223", "no"),
+      row("Penny", "Same name", FAR, "2224", "yes"),
       row("Lidl", "Near no", NEAR, "3331", "no"),
       row("Lidl", "No position", "", "", "auto"),
     ];
     const text = note(rows);
     const place = placeOfText(text);
-    const hiddenNames = new Set(
-      stopGroups(text, HOME, 15).flatMap((g) => g.items.filter((i) => i.hidden).map((i) => i.name)),
+    const key = (c: string | undefined, id: string | undefined) => `${c}|${id ?? ""}`;
+    const hidden = new Set(
+      groupsOf(text).flatMap((g) => g.items.filter((i) => i.hidden).map((i) => key(i.chainId, i.id))),
     );
+    expect(hidden.size).toBe(2);
     for (const { stop } of planStops(text).stops) {
-      if (isUsed(stop, place)) expect(isShown(stop, place)).toBe(true);
-      if (hiddenNames.has(stop.name)) expect(isUsed(stop, place)).toBe(false);
+      const k = key(stopChainId(stop), stop.id);
+      expect(isUsed(stop, place) && hidden.has(k)).toBe(false);
+      if (isUsed(stop, place)) expect(isShown(stop, place, keyerOf(text))).toBe(true);
     }
   });
-  it("a hidden store gives the plan no stop to drive to", () => {
-    const text = note([row("Penny", "Far", FAR, "2222", "auto")]);
-    const input = planInput("- Milk\n", text);
+  it("a hidden `auto` store gives the plan no stop to drive to", () => {
+    const input = planInput("- Milk\n", note([row("Penny", "Far", FAR, "2222", "auto")]));
     expect(input.stores.filter((s) => s.stop?.name === "Far")).toEqual([]);
   });
 });

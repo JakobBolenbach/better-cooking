@@ -95,7 +95,8 @@ export const nearDe = {
   nearHintPinsMissing: "{n} Märkte ohne Position, sie fehlen in der Liste.",
   nearMerge: "Neu: {added}, entfernt: {removed}, behalten: {kept}.",
   nearMergeFilled: "{n} Zeilen um Position oder Adresse ergänzt.",
-  nearMergeOutside: "{n} Läden liegen außerhalb des Umkreises und bleiben, weil du sie so gesetzt hast.",
+  nearMergeOutside:
+    "{n} Läden liegen außerhalb des Umkreises und bleiben in der Notiz, weil du sie so gesetzt hast. Die Liste blendet die auf „nein“ aus.",
   nearMergeFailed: "Unverändert, weil die Suche fehlschlug: {chains}.",
   nearStatusBusy: "Es läuft gerade ein anderer Abruf. Danach kannst du suchen.",
   nearStatusCancelled: "Abgebrochen, in der Läden-Notiz wurde nichts geändert.",
@@ -115,10 +116,10 @@ export const nearDe = {
   nearStopsInvalid:
     "{n} Zeilen der Läden-Tabelle sind nicht lesbar und werden nicht benutzt. Du findest sie in der Notiz.",
   nearStopKm: "{km} km Luftlinie",
-  nearHidden: "{n} Läden von früheren Orten ausgeblendet",
-  nearHiddenOne: "1 Laden von früheren Orten ausgeblendet",
-  nearHiddenLess: "Läden früherer Orte wieder ausblenden",
-  nearEarlier: "früherer Ort",
+  nearHidden: "{n} Läden außerhalb des Umkreises ausgeblendet",
+  nearHiddenOne: "1 Laden außerhalb des Umkreises ausgeblendet",
+  nearHiddenLess: "Läden außerhalb des Umkreises wieder ausblenden",
+  nearNoneShown: "Keine Läden im Umkreis. Such oben mit „{search}“ oder öffne die ausgeblendeten Läden.",
   nearLidlRegion:
     "Die Region der Lidl-Filiale ist unbekannt, deshalb gilt der nationale Prospekt. Liegt die Filiale in deinem Umkreis, führe „{search}“ mit Lidl noch einmal aus: Danach gilt der Prospekt der Region dieser Filiale.",
   nearNotOnRoute: "nicht auf der Route",

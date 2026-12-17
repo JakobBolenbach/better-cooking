@@ -59,12 +59,16 @@ export interface ChainTarget {
 /** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */
 export const placeOfText = (text: string): Place => readPlace(frontMatterOf(linesOf(text)));
 
+/** Does the stop have coordinates that lie within the radius of the place (false without either); the one measure of the plan (`isUsed`) and of the list (src/storeScope.ts). */
+export function inRadius(stop: Stop, place?: Pick<Place, "coords" | "radius">): boolean {
+  if (stop.lat === undefined || stop.lng === undefined || !place?.coords) return false;
+  return distanceKm(place.coords, { lat: stop.lat, lng: stop.lng }) <= place.radius;
+}
+
 /** Is the stop used for the chain's prices: `yes`, or `auto` with coordinates inside the radius of the place (see the head). */
 export function isUsed(stop: Stop, place?: Place): boolean {
   if (stop.use === "no") return false;
-  if (stop.use === "yes") return true;
-  if (stop.lat === undefined || stop.lng === undefined || !place?.coords) return false;
-  return distanceKm(place.coords, { lat: stop.lat, lng: stop.lng }) <= place.radius;
+  return stop.use === "yes" || inRadius(stop, place);
 }
 
 /** The chains of a list of stops that are in use, in the order of their first used stop. */
