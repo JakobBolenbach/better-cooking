@@ -356,6 +356,12 @@ export function matchPrepared<T extends MatchProduct>(
   return found.filter((m) => band(m) <= last).slice(0, MAX_PER_STORE);
 }
 
+/** How many score bands the matches (as `matchPrepared` gives them) fill. */
+export function bandsFilled(found: readonly { score: number }[]): number {
+  const top = found.reduce((best, m) => Math.max(best, m.score), 0);
+  return new Set(found.map((m) => Math.floor((top - m.score) / BAND))).size;
+}
+
 /** The best products for an item among products not prepared yet (prepares them; use `prepareCatalog` for many items). */
 export const matchProducts = <T extends MatchProduct>(
   item: PreparedItem | string,

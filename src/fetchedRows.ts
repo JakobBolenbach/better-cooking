@@ -200,6 +200,12 @@ const passing = (wanted: PreparedItem, ready: readonly CatalogEntry<Entry>[]): E
  * substitute price the item (src/productSubstitute.ts); `substitute` says so.
  */
 function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usable: (e: Entry) => boolean) {
+  // A row that prices the need exactly (a pack that fits, no estimate) is banded before the others, so a price found earlier stays a candidate (#670).
+  const exact = (e: Entry) =>
+    e.rows.some((r) => {
+      const priced = priceNeed(r, item);
+      return priced !== null && priced.estimated === undefined;
+    });
   const need = { unit: item.unit, compare: (a: Entry, b: Entry) => a.cost - b.cost };
   const hint = item.container ?? containerOf(item.name) ?? item.packet ?? item.unit;
   const names = buyNames(item.name, false);
@@ -210,6 +216,7 @@ function firstMatch(item: ShopItem, ready: readonly CatalogEntry<Entry>[], usabl
     need,
     TOP_PER_STORE,
     usable,
+    exact,
   );
 }
 

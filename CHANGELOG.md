@@ -18,6 +18,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 
+- **A price an earlier fetch found no longer disappears from the plan (#670).** After another "Fetch prices" the plan could stop using a price found before, only because new hits had better names and pushed it out of the candidates of the item (the row itself stayed in the note). Rows that cannot price the item no longer count there, and a row that prices it exactly stays a candidate before estimated ones.
 - **The short help text of a setting showed twice (#657).** In the settings, the sentence under a field came again behind **More** for the number settings of the price comparison (for example how long ago a regular price counts as old), the button that opens Stores & prices, the price comparison switch, the switch that opens Better Cooking at start, and the look setting. **More** now exists only where there is something to add; the settings tab of Obsidian shows the same sentence once.
 
 ### Fixed

@@ -856,3 +856,9 @@ The user knows the stores nearby better than the plan, for example that a produc
 - **An item pinned to a store that has no price for it** is listed with the items without a price as "bei {store} kein Preis, von dir dort gewählt"; another store of the plan is never named as a place "elsewhere" for it.
 - **A pin to a store that is not in use** (set to `no`, removed) is ignored until the store is used again; the row stays.
 - **The list by store** (#658) puts an item without a price into the store chosen for it, else into the main store of the plan (the stop where the plan buys most items).
+
+## Amended 17.12.2026 (owner request, #670): an earlier price stays a candidate
+
+Owner request of Jakob Bolenbach (test of 1.4.1-beta.2): "a fetch never makes a price found earlier disappear". The notes already keep every regular row (the rows go only by the rules of "Storage" and "Errors"); what was lost sat in the **Rating**: the plan kept the three best score bands of all rows of a store, counted from the best row, and checked usability after that cut. Newer, better named rows (also from the search of another item) pushed an earlier row out, and when they could not price the need as well, the item was priced worse or by other products.
+
+Engineer choice, for the owner to confirm: (a) a row that cannot price the need (`usable`) fills no band, as a variant already does not; (b) rows that price the need exactly (a pack that fits, no estimate) are banded first, estimated rows only fill what is left below the limit (three bands, 24 products). The planner still takes the cheapest usable candidate; substitutes (addendum 03.12.2026) and product choices keep their rules. Not changed: the 1500-row limit of a note, `gone` pages of Aldi and the whole list of Fristo (they are the rules of "Errors" and D1).
