@@ -9,9 +9,8 @@ import type { ChainSource } from "./chains/types";
 import type { ProductChoice } from "./productChoices";
 import { foldName } from "./shopPrices";
 import { cleanStoreName } from "./shopping";
-import { isUsed, placeOfText } from "./chainUse";
+import { isUsed, placeOfText, stopChainId } from "./chainUse";
 import { planStops } from "./stopsPlan";
-import type { Stop } from "./stops";
 
 /** The chain a store name stands for: its id and the name that keys prices (the display name of a built chain, else the chain text of the stop). */
 export interface ChainRef {
@@ -26,10 +25,6 @@ export interface ChainKeyer {
   /** Every chain a stop names, by id, with the number of its stops of the used ones (`isUsed`: `yes`, or `auto` inside the radius) and of those the user set to `no`. */
   chains: ReadonlyMap<string, ChainRef & { stops: number; used: number; denied: number }>;
 }
-
-/** The id of the chain a stop names as the planner reads it: a built chain by its id, else the text of the note; undefined for a store without a chain. */
-export const stopChainId = (stop: Pick<Stop, "chain" | "chainId">): string | undefined =>
-  stop.chainId ? ((chainOf(stop.chainId) ?? chainOf(stop.chain))?.id ?? stop.chainId) : undefined;
 
 /** Did the user switch the chain off: it has stops and all of them are set to `no` (ADR 0012 D8 (b)); it holds for every place, so the plan and the list read it alike. */
 export const switchedOff = (keyer: ChainKeyer, chainId: string): boolean => {
@@ -46,8 +41,9 @@ export function keyerOf(storesText: string): ChainKeyer {
   const place = placeOfText(storesText);
   for (const { stop } of planStops(storesText).stops) {
     if (!stop.chainId) continue;
-    const built = chainOf(stop.chainId) ?? chainOf(stop.chain);
-    const id = stopChainId(stop) ?? stop.chainId;
+    const id = stopChainId(stop);
+    if (!id) continue;
+    const built = chainOf(id);
     const ref: ChainRef = { id, name: built?.name ?? (stop.chain || id), ...(built ? { chain: built } : {}) };
     const entry = chains.get(id) ?? { ...ref, stops: 0, used: 0, denied: 0 };
     entry.stops++;

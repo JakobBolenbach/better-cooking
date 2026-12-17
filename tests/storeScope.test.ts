@@ -1,7 +1,8 @@
 // Which stores the list shows and the plan may use (#672, ADR 0012 D8).
 import { describe, expect, it } from "vitest";
 import { inRadius, isUsed, placeOfText } from "../src/chainUse";
-import { keyerOf, stopChainId } from "../src/chainKeys";
+import { keyerOf } from "../src/chainKeys";
+import { stopChainId } from "../src/chainUse";
 import { stopGroups, splitGroups } from "../src/nearView";
 import { planStops } from "../src/stopsPlan";
 import { isShown } from "../src/storeScope";

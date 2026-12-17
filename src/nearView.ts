@@ -120,12 +120,19 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
   return [...groups.values()].sort((a, b) => rank(a) - rank(b) || a.chain.localeCompare(b.chain));
 }
 
-/** The stops of a list split into those shown and those behind the line, and the number of the hidden ones; a group left empty is dropped. `keep`: map ids of rows the user edited in this session, they stay among the shown ones (#672). */
+/**
+ * The stops of a list split into those shown and those behind the line, and the number of the hidden ones; a group left empty is dropped. `keep`: map ids of
+ * rows the user edited in this session while they were shown, they stay among the shown ones; `hold`: map ids of rows edited inside the block, they stay in it (#672).
+ */
 export function splitGroups(
   groups: readonly StopGroup[],
   keep: ReadonlySet<string> = new Set(),
+  hold: ReadonlySet<string> = new Set(),
 ): { shown: StopGroup[]; behind: StopGroup[]; hidden: number } {
-  const isHidden = (i: StopItem): boolean => i.hidden && !(i.mapId && keep.has(i.mapId));
+  const isHidden = (i: StopItem): boolean => {
+    if (i.mapId && hold.has(i.mapId)) return true;
+    return i.hidden && !(i.mapId && keep.has(i.mapId));
+  };
   const part = (hide: boolean): StopGroup[] =>
     groups.map((g) => ({ ...g, items: g.items.filter((i) => isHidden(i) === hide) })).filter((g) => g.items.length > 0);
   const behind = part(true);

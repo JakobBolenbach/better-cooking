@@ -6,8 +6,8 @@
 // (src/chainUse.ts, `yes`, or `auto` inside the radius, with the same `inRadius`), so a hidden `auto` row was never used; a chain switched off stays off (and its row shown); hand
 // prices whose Store cell names a hidden store count as before (D8). Pure, no Obsidian. Tested in tests/storeScope.test.ts.
 
-import { inRadius } from "./chainUse";
-import { stopChainId, switchedOff, type ChainKeyer } from "./chainKeys";
+import { inRadius, stopChainId } from "./chainUse";
+import { switchedOff, type ChainKeyer } from "./chainKeys";
 import { isHandId, type Stop } from "./stops";
 import type { Place } from "./storesPlace";
 

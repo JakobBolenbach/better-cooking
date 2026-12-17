@@ -56,6 +56,10 @@ export interface ChainTarget {
   wide?: true;
 }
 
+/** The id of the chain a stop names as the planner reads it: a built chain by its id, else the text of the note; undefined for a store without a chain. */
+export const stopChainId = (stop: Pick<Stop, "chain" | "chainId">): string | undefined =>
+  stop.chainId ? ((chainOf(stop.chainId) ?? chainOf(stop.chain))?.id ?? stop.chainId) : undefined;
+
 /** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */
 export const placeOfText = (text: string): Place => readPlace(frontMatterOf(linesOf(text)));
 
@@ -75,10 +79,9 @@ export function isUsed(stop: Stop, place?: Place): boolean {
 export function groupUsed(stops: readonly PlanStop[], place?: Place): Map<string, { name: string; stops: Stop[] }> {
   const out = new Map<string, { name: string; stops: Stop[] }>();
   for (const { stop } of stops) {
-    if (!stop.chainId || !isUsed(stop, place)) continue;
-    const built = chainOf(stop.chainId) ?? chainOf(stop.chain);
-    const id = built?.id ?? stop.chainId;
-    const group = out.get(id) ?? { name: built?.name ?? (stop.chain || id), stops: [] };
+    const id = stopChainId(stop);
+    if (!id || !isUsed(stop, place)) continue;
+    const group = out.get(id) ?? { name: chainOf(id)?.name ?? (stop.chain || id), stops: [] };
     group.stops.push(stop);
     out.set(id, group);
   }
@@ -214,7 +217,7 @@ export function chainTargets(
   );
   for (const chain of CHAINS) {
     if (used.has(chain.id)) continue;
-    const mine = stops.filter(({ stop }) => (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id === chain.id);
+    const mine = stops.filter(({ stop }) => stopChainId(stop) === chain.id);
     const off = mine.length > 0 && mine.every(({ stop }) => stop.use === "no");
     if (off || !chainWide(chain, ownValue(searches, chain.id), place, input, ownNote(ownValue(headers, chain.id))))
       continue;

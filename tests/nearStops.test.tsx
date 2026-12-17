@@ -98,11 +98,11 @@ describe("stops list and map", () => {
     await mount(WITH_STOPS);
     const line = () => g.root.querySelector<HTMLButtonElement>("[data-hidden-stores]")!;
     expect(line().textContent).toBe("1 store outside the radius hidden");
-    expect(line().getAttribute("aria-controls")).toBe("rz-near-hidden");
+    const controls = line().getAttribute("aria-controls");
     expect(g.root.querySelector("[data-hidden-block]")).toBeNull();
     await click("[data-hidden-stores]");
     const block = g.root.querySelector("[data-hidden-block]")!;
-    expect(block.id).toBe("rz-near-hidden");
+    expect(block.id).toBe(controls);
     expect(block.textContent).toContain("Lidl Far");
     expect(block.textContent).toContain("outside the radius");
     expect(g.root.querySelector("[data-near-stops] .rz-icon.auf")).not.toBeNull();
@@ -111,19 +111,33 @@ describe("stops list and map", () => {
     await click("[data-hidden-stores]");
     expect(g.root.querySelector("[data-near-stops]")!.textContent).not.toContain("Lidl Far");
   });
-  it("a hidden store comes back, and the line goes and shuts, when its Use is set to yes", async () => {
+  it("a row set to yes inside the block stays in the block, the block stays open and the focus stays on the switch", async () => {
     await mount(WITH_STOPS);
     await click("[data-hidden-stores]");
-    const far = [...g.root.querySelectorAll("[data-hidden-block] li")].find((li) =>
-      li.textContent?.includes("Lidl Far"),
-    )!;
+    const far = () =>
+      [...g.root.querySelectorAll("[data-hidden-block] li")].find((li) => li.textContent?.includes("Lidl Far"))!;
+    const button = far().querySelector<HTMLElement>('[data-use="yes"]')!;
+    button.focus();
     await act(async () => {
-      far.querySelector<HTMLElement>('[data-use="yes"]')!.click();
+      button.click();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(g.root.querySelector("[data-hidden-stores]")).toBeNull();
-    expect(g.root.querySelector("[data-hidden-block]")).toBeNull();
-    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("Lidl Far");
+    expect(st.text).toContain("yes");
+    expect(far()).toBeDefined();
+    expect(g.root.querySelector("[data-hidden-stores]")!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(far().querySelector('[data-use="yes"]'));
+    expect(g.root.querySelector("[data-near-stops]")!.querySelectorAll("[data-stop-group]").length).toBeGreaterThan(0);
+  });
+  it("names the block as a region by its button, and shows the help instead of the way out when it is open", async () => {
+    await mount(
+      `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Far | Weg 9 | 51.80000, 7.90000 | 1112 | auto |\n`,
+    );
+    await click("[data-hidden-stores]");
+    const block = g.root.querySelector("[data-hidden-block]")!;
+    expect(block.getAttribute("role")).toBe("region");
+    expect(block.getAttribute("aria-labelledby")).toBe(g.root.querySelector("[data-hidden-stores]")!.id);
+    expect(g.root.querySelector("[data-none-shown]")).toBeNull();
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("yes: always");
   });
   it("a row edited in this session stays in sight although the edit hides it (#672)", async () => {
     const far = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Near | Weg 1 | 50.95000, 6.97000 | 1111 | auto |\n| Penny | Penny Far | Weg 9 | 51.80000, 7.90000 | 1112 | yes |\n`;

@@ -2,7 +2,7 @@
 // toggle (yes, auto, no), the marks "not on the route" and "outside the radius", and "Show map" that mounts the map only on the tap (tiles
 // only after it). The list is the alternative to the map for keyboards and screen readers: a tap on a pin writes the same Use through the same
 // edit. Names and addresses are untrusted text, shown as text only. Part of the UI from src/ui/storesPage.tsx (Preact).
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useId, useMemo, useState } from "preact/hooks";
 import type { LatLng } from "../geo";
 import { language, tr, type Key } from "../i18n";
 import type { NearApi } from "../nearApi";
@@ -12,7 +12,6 @@ import {
   itemByMapId,
   mapStops,
   toggledUse,
-  splitGroups,
   type StopGroup,
   type StopItem,
 } from "../nearView";
@@ -20,6 +19,7 @@ import type { StopUse } from "../stops";
 import { stopReason } from "../stopReason";
 import { Icon } from "./icons";
 import { StoreMap } from "./storeMap";
+import type { HiddenStores } from "./useHiddenStores";
 import type { NearEdit } from "./useNearEdit";
 
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
@@ -138,15 +138,16 @@ function MapGate(p: {
 }
 
 /** The line under the list that opens the stores outside the radius and closes them again (#672), a fold button with a turning chevron (design guide). */
-function HiddenLine(p: { n: number; open: boolean; onToggle: () => void }) {
+function HiddenLine(p: { n: number; open: boolean; onToggle: () => void; id: string; blockId: string }) {
   const label = p.open ? tr("nearHiddenLess") : p.n === 1 ? tr("nearHiddenOne") : tr("nearHidden", { n: p.n });
   return (
     <button
       type="button"
+      id={p.id}
       class="rz-ek-erledigt-knopf"
       data-hidden-stores
       aria-expanded={p.open}
-      aria-controls="rz-near-hidden"
+      aria-controls={p.blockId}
       onClick={p.onToggle}
     >
       <Icon n="unten" large={18} className={p.open ? "auf" : ""} />
@@ -205,21 +206,17 @@ export function NearStops(p: {
   edit: NearEdit;
   /** A Lidl stop in use has no known offer region: one line under the Lidl stops says the national flyer is used (#402). */
   lidlRegion?: boolean;
-  /** The stores outside the radius are open (state of the section, so "Fix it" can open them). */
-  open: boolean;
-  onOpen: (open: boolean) => void;
+  /** The stores outside the radius: open or shut, and the split of the list (state of the section, so "Fix it" can open them). */
+  hiddenStores: HiddenStores;
 }) {
-  const { edit, open } = p;
-  // Rows the user edited while they were shown stay in sight until the page is opened again (#672).
-  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
-  const { shown, behind, hidden } = useMemo(() => splitGroups(p.groups, kept), [p.groups, kept]);
-  useEffect(() => {
-    if (hidden === 0 && open) p.onOpen(false);
-  }, [hidden]);
+  const { edit } = p;
+  const { open, shown, behind, hidden } = p.hiddenStores;
+  const ids = useId();
+  const [titleId, lineId, blockId] = [`${ids}-t`, `${ids}-line`, `${ids}-block`];
   const invalid = useMemo(() => invalidStopCount(p.text), [p.text]);
   const write = (it: StopItem, use: StopUse) => {
     if (!it.row) return;
-    if (it.mapId && !behind.some((g) => g.items.includes(it))) setKept(new Set(kept).add(it.mapId));
+    p.hiddenStores.edited(it);
     void edit.run(
       { kind: "stopUse", raw: it.row.raw, nth: it.row.nth, use },
       `${it.name}: ${tr("nearUse")} ${tr(USE_KEY[use])}`,
@@ -234,13 +231,13 @@ export function NearStops(p: {
   const osm = hasOsmStops(listed);
   const lists = { busy: edit.busy, notFound: p.notFound ?? {}, placeKnown: !!p.home, onUse: write };
   return (
-    <section class="rz-near-stops" aria-labelledby="rz-near-stops-t" data-near-stops tabIndex={-1}>
-      <h2 id="rz-near-stops-t" class="rz-setup-unter">
+    <section class="rz-near-stops" aria-labelledby={titleId} data-near-stops tabIndex={-1}>
+      <h2 id={titleId} class="rz-setup-unter">
         {tr("nearStopsTitle")}
       </h2>
       {p.groups.length === 0 ? (
         <p class="rz-ue-info">{tr("nearStopsEmpty")}</p>
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && !open ? (
         <p class="rz-ue-info" data-none-shown>
           {tr("nearNoneShown", { search: tr("nearSearch") })}
         </p>
@@ -249,10 +246,18 @@ export function NearStops(p: {
       )}
       {invalid > 0 && <p class="rz-hinweis rz-hinweis-warn">{tr("nearStopsInvalid", { n: invalid })}</p>}
       <StopGroups groups={shown} lidlRegion={p.lidlRegion} {...lists} />
-      {hidden > 0 && <HiddenLine n={hidden} open={open} onToggle={() => p.onOpen(!open)} />}
+      {hidden > 0 && (
+        <HiddenLine
+          id={lineId}
+          blockId={blockId}
+          n={hidden}
+          open={open}
+          onToggle={() => p.hiddenStores.setOpen(!open)}
+        />
+      )}
       {hidden > 0 && open && (
-        <div id="rz-near-hidden" data-hidden-block>
-          <StopGroups groups={behind} lidlRegion={p.lidlRegion} {...lists} />
+        <div id={blockId} role="region" aria-labelledby={lineId} data-hidden-block>
+          <StopGroups groups={behind} {...lists} />
         </div>
       )}
       {osm && <p class="rz-leise">{tr("nearOsmCredit")}</p>}

@@ -95,7 +95,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearMerge: "New: {added}, removed: {removed}, kept: {kept}.",
   nearMergeFilled: "{n} rows got a position or address.",
   nearMergeOutside:
-    "{n} stores lie outside the radius and stay in the note because you set them so. The list hides those set to no.",
+    "{n} stores lie outside the radius and stay in the note because you set them so. The list mostly hides those set to no.",
   nearMergeFailed: "Unchanged because the search failed: {chains}.",
   nearStatusBusy: "Another request is running. You can search afterwards.",
   nearStatusCancelled: "Cancelled, nothing was changed in the Stores note.",

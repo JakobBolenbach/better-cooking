@@ -14,7 +14,7 @@ import type { LatLng } from "./geo";
 import type { CatalogHeader } from "./priceCatalog";
 import { ownId, type Stop } from "./stops";
 import { planStops } from "./stopsPlan";
-import { isUsed, ownNote, placeOfText } from "./chainUse";
+import { isUsed, ownNote, placeOfText, stopChainId } from "./chainUse";
 import { needsInput } from "./nearHint";
 import type { Place } from "./storesPlace";
 import type { PriceRow, ShopStore } from "./shopPlan";
@@ -74,8 +74,8 @@ function usedStops(storesText: string): Map<string, Stop[]> {
   const place = placeOfText(storesText);
   const out = new Map<string, Stop[]>();
   for (const { stop } of planStops(storesText).stops) {
-    if (!stop.chainId || !isUsed(stop, place)) continue;
-    const id = (chainOf(stop.chainId) ?? chainOf(stop.chain))?.id ?? stop.chainId;
+    const id = stopChainId(stop);
+    if (!id || !isUsed(stop, place)) continue;
     out.set(id, [...(out.get(id) ?? []), stop]);
   }
   return out;

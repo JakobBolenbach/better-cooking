@@ -96,7 +96,7 @@ export const nearDe = {
   nearMerge: "Neu: {added}, entfernt: {removed}, behalten: {kept}.",
   nearMergeFilled: "{n} Zeilen um Position oder Adresse ergänzt.",
   nearMergeOutside:
-    "{n} Läden liegen außerhalb des Umkreises und bleiben in der Notiz, weil du sie so gesetzt hast. Die Liste blendet die auf „nein“ aus.",
+    "{n} Läden liegen außerhalb des Umkreises und bleiben in der Notiz, weil du sie so gesetzt hast. Die Liste blendet die auf „nein“ meist aus.",
   nearMergeFailed: "Unverändert, weil die Suche fehlschlug: {chains}.",
   nearStatusBusy: "Es läuft gerade ein anderer Abruf. Danach kannst du suchen.",
   nearStatusCancelled: "Abgebrochen, in der Läden-Notiz wurde nichts geändert.",
