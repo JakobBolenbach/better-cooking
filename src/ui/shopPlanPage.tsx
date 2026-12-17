@@ -3,7 +3,7 @@
 // shopping list from the Stores note's prices. Display only: it takes the two notes' texts and the settings and has no way to change a note (the choices of the sheet go through `onEdit`) or a setting (the stepper of the maximum of stores, #675, goes through `onMaxStores`).
 // Part of the UI from src/ui/App.tsx (Preact).
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useMemo, useRef } from "preact/hooks";
 import { todayIso } from "../parse";
 import type { Settings } from "../settings";
 import { listItems, shopSettingsOf } from "../shopPlanItems";
@@ -21,7 +21,7 @@ import { Missing, Notes, StateNotes } from "./shopPlanParts";
 import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
-import { MaxOver, type SetMax } from "./shopPlanMax";
+import { MaxOver, useMaxWrite } from "./shopPlanMax";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -121,18 +121,6 @@ export function ShopPlanPage(p: {
   conflict?: ComponentChildren;
 }) {
   const { mode } = p.ui;
-  // The setting is written through the host; the app draws the page again with the new settings (like after a write in the settings page), and the plan follows.
-  const [said, say] = useState<string>();
-  const focusSentence = useRef(false);
-  const setMax: SetMax | undefined = p.onMaxStores
-    ? (next, focus) => {
-        p.ui.clearStoreCount();
-        if (focus) focusSentence.current = true;
-        say(undefined);
-        // A write that fails leaves the setting as it was (the stepper then shows the old value); nothing else to do here.
-        void Promise.resolve(p.onMaxStores?.(next)).catch(() => undefined);
-      }
-    : undefined;
   const today = todayIso();
   const settings = shopSettingsOf(p.settings);
   const reference = referenceFlags({ ...p, today });
@@ -168,13 +156,7 @@ export function ShopPlanPage(p: {
     [view, input.items.length],
   );
   const root = useRef<HTMLDivElement>(null);
-  // After "Raise the maximum to N" the button is gone: the sentence takes the focus once the plan is drawn again, and the new maximum is said.
-  useEffect(() => {
-    if (!focusSentence.current) return;
-    focusSentence.current = false;
-    say(tr("shopMaxRaised", { n: settings.maxStores }));
-    root.current?.querySelector<HTMLElement>(".rz-sp-satz")?.focus();
-  }, [settings.maxStores]);
+  const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root);
   const loud = !useOtherPrimary(root);
   const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);

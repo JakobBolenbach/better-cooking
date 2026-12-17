@@ -1,16 +1,48 @@
 // The maximum of stores on the page "Shopping plan" (#675): the setting as a small stepper beside the kinds of plan, and, under the sentence of the recommendation, the way out when more stores
 // are chosen by hand than the maximum allows. The stepper writes the same setting as the settings page (`shopMaxStores`), so the plan is worked out again at once. Part of the UI from
 // src/ui/shopPlanPage.tsx (Preact).
+import type { RefObject } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { maxNotice, pinnedCount, pinnedStops, sheetOf } from "../shopMaxNotice";
 import { MAX_STORES } from "../shopPrices";
 import type { PlanView } from "../shopPlanView";
-import type { PlanMode } from "./shopPlanUi";
+import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 import type { PriceSheetRef } from "./shoppingUi";
 import { Stepper } from "./stepper";
 
 /** Changes the maximum: gets the value the setting has now and says the new one. `focus`: the sentence takes the focus once the plan is drawn again (the button that was tapped is gone). */
 export type SetMax = (next: (current: number) => number, focus?: boolean) => void;
+
+/**
+ * Writing the maximum from the plan page: the setting is written through the host (`onMaxStores`); the app draws the page again with the new settings (like after a write in the settings page),
+ * and the plan follows. After "Raise the maximum to N" the button is gone, so the sentence takes the focus once the plan is drawn again and the new maximum is said (`said`).
+ */
+export function useMaxWrite(
+  ui: Pick<ShopPlanUi, "clearStoreCount">,
+  write: ((next: (current: number) => number) => Promise<unknown> | void) | undefined,
+  max: number,
+  root: RefObject<HTMLElement>,
+): { setMax: SetMax | undefined; said: string | undefined } {
+  const [said, say] = useState<string>();
+  const focusSentence = useRef(false);
+  const setMax: SetMax | undefined = write
+    ? (next, focus) => {
+        ui.clearStoreCount();
+        if (focus) focusSentence.current = true;
+        say(undefined);
+        // A write that fails leaves the setting as it was (the stepper then shows the old value); nothing else to do here.
+        void Promise.resolve(write(next)).catch(() => undefined);
+      }
+    : undefined;
+  useEffect(() => {
+    if (!focusSentence.current) return;
+    focusSentence.current = false;
+    say(tr("shopMaxRaised", { n: max }));
+    root.current?.querySelector<HTMLElement>(".rz-sp-satz")?.focus();
+  }, [max]);
+  return { setMax, said };
+}
 
 const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany", { n });
 
