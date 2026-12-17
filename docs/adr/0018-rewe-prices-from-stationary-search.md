@@ -207,7 +207,9 @@ _(Confirmed by the owner 16.12.2026, after the test of 1.4.1-beta.2.)_
 
 Owner request of Jakob Bolenbach, 17.12.2026 (issue #671: the REWE prices note stays small and the list has gaps where a REWE price is expected). The choices below are **Engineer choices, for the owner to confirm**.
 
-- **Every fitting product of an answer is kept**, not only the best three score bands, so the plan has more packs to choose from. The answer holds about twelve products, so the note gets at most as many rows per item as the answer has fitting products. The facts stored are the same.
+- **Every fitting product of an answer is kept**, not only the best three products, so the plan has more packs to choose from. The answer holds about twelve products, so the note gets at most as many rows per item as the answer has fitting products. The facts stored are the same.
+- **The note reaches its limit sooner.** With up to about 12 instead of 3 rows per item, the note reaches `MAX_ROWS` (1500) after about 125 different items; the rows seen longest ago then drop out by `seen` and become due again.
+- **More stored rows also make more other items count as fresh** through matching rows that belong to other items (the gap accepted on 08.12.2026). Whether only usable rows should count as fresh is an open question for the owner and not part of this change.
 - **The answer is matched against all buy names of the item**, the main name and its alternatives ("Parmesan oder Pecorino"); the fitting products of all names are kept together. An item is a miss, as before, when no name fits.
 
 ### Not changed

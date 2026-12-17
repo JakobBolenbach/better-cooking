@@ -9,8 +9,8 @@
 // (nothing is written, the old prices stay), one among readable answers is skipped (`partial`), and the run is `changed` once more answers were unreadable than readable. Pure apart from the injected `get`. Tests: tests/chains/reweSearch.test.ts, reweFlow.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
-import { MAX_PER_STORE, type MatchNeed } from "../productMatch";
-import { matchProductsLight } from "../productSubstitute";
+import { MAX_PER_STORE, prepareCatalog, type MatchNeed } from "../productMatch";
+import { matchLight } from "../productSubstitute";
 import {
   asRecord,
   MAX_SIZE_TEXT,
@@ -154,10 +154,10 @@ async function ask(
 
 /** The fitting products of an answer for all buy names of the item (the main name and its alternatives), united, the best of each name first; every fit is kept, not only the best score bands. */
 function fitsOf(names: readonly string[], hits: readonly ReweHit[], need: MatchNeed<FetchedProduct>): FetchedProduct[] {
-  const products = hits.map((h) => h.product);
+  const ready = prepareCatalog(hits.map((h) => h.product));
   const out = new Map<string, FetchedProduct>();
   for (const name of names)
-    for (const f of matchProductsLight(name, products, ALL_BANDS, need))
+    for (const f of matchLight(name, ready, ALL_BANDS, need))
       if (!out.has(f.product.id)) out.set(f.product.id, f.product);
   return [...out.values()];
 }
