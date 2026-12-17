@@ -7,7 +7,6 @@ import {
   endedBy,
   ledgerOver,
   readLargeTries,
-  repeatable,
   verdict,
 } from "../src/largeBudget";
 
@@ -16,13 +15,11 @@ const F = "https://assets.leaflets.schwarz/leaflets/pdfs/a/x.pdf";
 
 describe("the budget of the day for a big file", () => {
   it("allows the first download, one repeat after a transfer without a body, and nothing more", () => {
-    expect(verdict({}, F, D)).toEqual({ ok: true, second: false });
+    expect(verdict({}, F, D)).toEqual({ ok: true });
     const one = afterTransfer({}, F, D, "none");
-    expect(verdict(one, F, D)).toEqual({ ok: true, second: true });
-    expect(repeatable(one, D)).toBe(true);
+    expect(verdict(one, F, D)).toEqual({ ok: true });
     const two = afterTransfer(one, F, D, "none");
     expect(verdict(two, F, D)).toEqual({ ok: false, why: "twice" });
-    expect(repeatable(two, D)).toBe(false);
   });
 
   it("ends the matter for a body, a refusal and a body over the cap; another day and another file start anew", () => {
@@ -33,8 +30,8 @@ describe("the budget of the day for a big file", () => {
     ] as const) {
       const t = afterTransfer({}, F, D, ended);
       expect(verdict(t, F, D)).toEqual({ ok: false, why });
-      expect(verdict(t, F, "2026-12-03")).toEqual({ ok: true, second: false });
-      expect(verdict(t, `${F}2`, D)).toEqual({ ok: true, second: false });
+      expect(verdict(t, F, "2026-12-03")).toEqual({ ok: true });
+      expect(verdict(t, `${F}2`, D)).toEqual({ ok: true });
     }
   });
 

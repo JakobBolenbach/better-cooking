@@ -7,7 +7,6 @@
 
 import { visitedOf } from "./fetchVisited";
 import { chainTargets, foundRegionsOfText, notFoundOfText, searchesOfText, type ChainTarget } from "./chainUse";
-import { lidlNoteDue } from "./fetchLidlNote";
 import { markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import { RequestGate, type GateView } from "./requestGate";
@@ -62,7 +61,6 @@ export class PriceFetcher implements PricesApi {
       host.autoSwitch,
       host.referenceConfirmation,
       host.hostsConfirmation,
-      host.lidlNote,
     );
     this.regionDeps = {
       ...(host.confirmedRegions ? { confirmedRegions: host.confirmedRegions } : {}),
@@ -130,8 +128,6 @@ export class PriceFetcher implements PricesApi {
     !this.device.referenceOk() &&
     this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   confirmReference = (on: boolean): void => this.device.setReference(on);
-  /** The first-run notice that named the size of the Lidl flyer was confirmed: the one-time line of the bar is not shown then (#676). */
-  confirmLidl = (): void => this.device.tellLidl();
   autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
   autoChosen = (): boolean => this.device.autoChosen();
@@ -287,14 +283,10 @@ export class PriceFetcher implements PricesApi {
       if (!loaded) return;
       const { items, referenceWanted, choices, targets, texts, migrate } = loaded;
       shown = true;
-      // The Lidl flyer comes with the normal fetch (ADR 0012 D13, #676): a device that was not told yet sees one line about it, with this first run that reads it.
-      const lidl = !this.device.lidlTold() && lidlNoteDue(targets, texts, day, request.force === true, migrate);
-      if (lidl) this.device.tellLidl();
       this.set({
         running: true,
         stores: targets.map((t) => ({ id: t.id, name: t.name, step: "waiting" })),
         entries: this.current.entries,
-        ...(lidl ? { lidlNote: true as const } : {}),
       });
       const ctx: RunContext = {
         wanted: items,
@@ -329,13 +321,7 @@ export class PriceFetcher implements PricesApi {
     } finally {
       this.active = new Map();
       this.starting = false;
-      if (shown)
-        this.set({
-          running: false,
-          stores: this.current.stores,
-          entries,
-          ...(this.current.lidlNote ? { lidlNote: true as const } : {}),
-        });
+      if (shown) this.set({ running: false, stores: this.current.stores, entries });
       release();
     }
   }

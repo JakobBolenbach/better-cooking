@@ -6,10 +6,10 @@ import { readAutoSwitch } from "./fetchAuto";
 import type { LocalStore } from "./localStore";
 
 /**
- * The version of the first-run notice: the day its list of hosts last grew (www.rewe.de on phones and its new sentence, 07.12.2026; www.rewe.de on desktop, 06.12.2026; before: www.edeka.de, 05.12.2026, and www.aldi-sued.de, 03.12.2026). A device
+ * The version of the first-run notice: the day its list of hosts last grew (endpoints.leaflets.schwarz and assets.leaflets.schwarz with the Lidl flyer and its size, 17.12.2026, #676; www.rewe.de on phones and its new sentence, 07.12.2026; www.rewe.de on desktop, 06.12.2026; before: www.edeka.de, 05.12.2026, and www.aldi-sued.de, 03.12.2026). A device
  * that confirmed an older notice is asked again before the next fetch, and no automatic fetch runs until it confirmed: the host was not in the notice it saw.
  */
-export const NOTICE_VERSION = "2026-12-07";
+export const NOTICE_VERSION = "2026-12-17";
 
 export class DeviceChoices {
   constructor(
@@ -17,7 +17,6 @@ export class DeviceChoices {
     private autoSwitch?: LocalStore,
     private reference?: LocalStore,
     private version?: LocalStore,
-    private lidl?: LocalStore,
   ) {}
 
   /** The notice was confirmed, in its current version (without a store for the version, the confirmation alone counts). */
@@ -67,23 +66,6 @@ export class DeviceChoices {
       this.reference?.save(on);
     } catch {
       /* the box is shown again next time */
-    }
-  }
-
-  /** This device was told that the Lidl flyer comes with the normal fetch (the one-time line of the bar, or the first-run notice that names the size). */
-  lidlTold(): boolean {
-    try {
-      return this.lidl?.load() === true;
-    } catch {
-      return false;
-    }
-  }
-
-  tellLidl(): void {
-    try {
-      this.lidl?.save(true);
-    } catch {
-      /* the line is shown once more */
     }
   }
 

@@ -146,11 +146,7 @@ export function useNotice(
   const kind = noticeKind(api.confirmed(), asking?.back === true);
   const apply = (o: Outcome) => {
     const force = asking?.force ?? false;
-    if (o.confirm) {
-      api.confirm(o.confirm.auto, o.confirm.reference);
-      // The notice named the size of the Lidl flyer: the one-time line of the bar is not needed then (#676).
-      if (api.chainsInUse(stores, catalogs).some((c) => c.large)) api.confirmLidl?.();
-    }
+    if (o.confirm) api.confirm(o.confirm.auto, o.confirm.reference);
     if (o.reference !== undefined) api.confirmReference?.(o.reference);
     setAsking(null);
     if (o.run) start(force);

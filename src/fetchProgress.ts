@@ -35,8 +35,6 @@ export interface FetchState {
   stores: StoreProgress[];
   /** The lines of the last run (one per store); null before the first run of this session. */
   entries: RunEntry[] | null;
-  /** The run reads the big Lidl flyer and this device was not told yet that it comes with the normal fetch: the bar says it once (ADR 0012 D13, #676). */
-  lidlNote?: true;
 }
 
 /** A chain a run would ask: its name and the hosts it may reach (the first-run notice lists them). */
@@ -66,7 +64,7 @@ export interface PricesApi {
   /** Calls back after every change of the state; returns the way to stop. */
   subscribe(listener: () => void): () => void;
   run(request?: RunRequest): Promise<void>;
-  /** The device is a phone or tablet; the one-time line about the Lidl flyer adds what that costs in memory. */
+  /** The device is a phone or tablet; the first-run notice adds what the Lidl flyer costs in memory. */
   readonly mobile?: boolean;
   /** The stop ids the default plan visits by chain id, for a page that has no plan of its own (the Stores page): the same ones a run without `RunRequest.visited` asks. Unset: none. */
   visited?(
@@ -83,8 +81,6 @@ export interface PricesApi {
   referenceDeclined?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
   /** The setting for reference prices is on, the run would ask for them (Aldi Nord is no chain in use) and this device has not ticked its separate box: the notice asks again, only for that (ADR 0012 D9). Unset: never. */
   referenceAsk?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
-  /** The first-run notice that named the size of the Lidl flyer was confirmed on this device: the one-time line is not shown then. Unset: never. */
-  confirmLidl?(): void;
   /** Remembers the box for reference prices on this device (the notice that came after the first one). */
   confirmReference?(on: boolean): void;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */

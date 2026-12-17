@@ -46,7 +46,6 @@ function api(
   const confirmReference = vi.fn();
   const askedWith: string[] = [];
   const setAuto = vi.fn((on: boolean) => void (auto = on));
-  const confirmLidl = vi.fn();
   const api: PricesApi = {
     mobile: over.mobile === true,
     state: () => state,
@@ -56,7 +55,6 @@ function api(
     confirmed: () => confirmed,
     confirm,
     confirmReference,
-    confirmLidl,
     referenceDeclined: () => over.referenceDeclined === true,
     referenceAsk: (stores: string) => (askedWith.push(stores), over.referenceAsk === true),
     autoOn: () => confirmed && auto,
@@ -72,7 +70,7 @@ function api(
       ...(over.lidl ? [{ name: "Lidl", hosts: ["assets.leaflets.schwarz"], large: true as const }] : []),
     ],
   };
-  return { api, run, cancel, confirm, confirmReference, confirmLidl, setAuto, askedWith };
+  return { api, run, cancel, confirm, confirmReference, setAuto, askedWith };
 }
 type Fake = ReturnType<typeof api>;
 const mount = (a: Fake, stores = STORES, catalogs: Record<string, string> = {}) =>
@@ -461,39 +459,8 @@ regular: 0
       mount(api({ state: running() }), LIDL);
       expect(g.root.textContent).toContain("Lidl flyer (75 MB) …");
       expect(g.root.textContent).toMatch(/1[2-3] s/);
-      expect(g.root.querySelector("[data-lidl-note]")).toBeNull();
     });
-    it("says once, without a question, that it comes with the normal fetch, and on a computer has no word about memory", () => {
-      mount(api({ state: running({ lidlNote: true }) }), LIDL);
-      const text = g.root.querySelector("[data-lidl-note]")?.textContent ?? "";
-      expect(text).toBe("The Lidl flyer now comes with the normal price fetch, about 70 to 85 MB a week.");
-      expect(g.root.textContent).not.toContain("memory");
-      expect(button("Cancel")).toBeTruthy();
-      expect([...g.root.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Cancel"]);
-    });
-    it("on a phone or tablet the line adds the word about memory", () => {
-      mount(api({ mobile: true, state: running({ lidlNote: true }) }), LIDL);
-      expect(g.root.querySelector("[data-lidl-note]")?.textContent).toBe(
-        "The Lidl flyer now comes with the normal price fetch, about 70 to 85 MB a week. Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.",
-      );
-    });
-    it("stays under the summary after the run until the next one", () => {
-      const entries = [
-        { name: "Lidl", outcome: { status: "ok" as const, products: [], urls: [] }, offers: 306, regular: 0 },
-      ];
-      mount(api({ state: { running: false, stores: [], entries, lidlNote: true } }), LIDL);
-      expect(g.root.querySelector("[data-lidl-note]")).toBeTruthy();
-      expect(g.root.textContent).toContain("Lidl: 306 offers");
-    });
-    it("is in German too", () => {
-      setLanguage("de");
-      mount(api({ mobile: true, state: running({ lidlNote: true }) }), LIDL);
-      expect(g.root.textContent).toContain("Lidl-Prospekt (75 MB) …");
-      expect(g.root.querySelector("[data-lidl-note]")?.textContent).toBe(
-        "Der Lidl-Prospekt kommt jetzt mit dem normalen Preisholen, etwa 70 bis 85 MB je Woche. Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
-      );
-    });
-    it("the first-run notice names Lidl's hosts and the size, and its yes tells the device (no line later)", () => {
+    it("the first-run notice names Lidl's hosts and the size, and its yes confirms", () => {
       const a = api({ confirmed: false, lidl: true });
       mount(a, LIDL);
       click(button("Fetch prices"));
@@ -502,15 +469,13 @@ regular: 0
       expect(g.root.querySelector("[data-lidl-size]")?.textContent).toContain("about 70 to 85 MB a week");
       expect(g.root.querySelector("[data-lidl-size]")?.textContent).not.toContain("memory");
       click(button("Got it, fetch prices"));
-      expect(a.confirmLidl).toHaveBeenCalledTimes(1);
+      expect(a.confirm).toHaveBeenCalled();
     });
-    it("the first-run notice of a plan without Lidl has no sentence about it and does not tell the device", () => {
+    it("the first-run notice of a plan without Lidl has no sentence about it", () => {
       const a = api({ confirmed: false });
       mount(a);
       click(button("Fetch prices"));
       expect(g.root.querySelector("[data-lidl-size]")).toBeNull();
-      click(button("Got it, fetch prices"));
-      expect(a.confirmLidl).not.toHaveBeenCalled();
     });
     it("on a phone the notice adds the word about memory", () => {
       mount(api({ confirmed: false, lidl: true, mobile: true }), LIDL);

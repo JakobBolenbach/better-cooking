@@ -48,7 +48,6 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchLeftS: "about {n} s left",
   fetchLeftMin: "about {n} min left",
   fetchChainsDone: "{done} of {all} chains done",
-  fetchLidlNote: "The Lidl flyer now comes with the normal price fetch, about 70 to 85 MB a week.",
   fetchLargeMemory: "Needs a lot of memory (about 0.5 GB). More reliable on a computer. Use Wi-Fi.",
   fetchLargeReadBefore:
     '{name}: this week\'s flyer was read before and gave no usable offers, so it is not downloaded again on every fetch. "Fetch again" loads it anew.',

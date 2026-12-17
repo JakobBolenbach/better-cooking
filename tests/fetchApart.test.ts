@@ -194,7 +194,14 @@ describe("the notice and the hosts it names", () => {
     const before = new DeviceChoices(store(true), store(true), undefined, store("2026-12-06"));
     expect(before.confirmed()).toBe(false);
     expect(before.autoOn()).toBe(false);
-    expect(NOTICE_VERSION).toBe("2026-12-07");
+    expect(NOTICE_VERSION >= "2026-12-07").toBe(true);
+  });
+
+  it("a device that confirmed the notice of 07.12.2026 has not seen the Lidl flyer's hosts and size: it is asked again, no automatic fetch before (#676)", () => {
+    const before = new DeviceChoices(store(true), store(true), undefined, store("2026-12-07"));
+    expect(before.confirmed()).toBe(false);
+    expect(before.autoOn()).toBe(false);
+    expect(NOTICE_VERSION).toBe("2026-12-17");
   });
 
   it("confirming writes the version, and the same version stays confirmed", () => {

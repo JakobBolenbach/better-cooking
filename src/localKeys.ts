@@ -29,8 +29,6 @@ export const LOCAL_KEYS = {
   fetchAutoTries: "better-cooking-fetch-auto-tries",
   /** "Fetch prices" (#238): the budget of the day for the big Lidl download per file on this device. */
   fetchLargeTries: "better-cooking-fetch-large-tries",
-  /** "Fetch prices" (#676): this device was told once that the Lidl flyer comes with the normal fetch (the line in the bar, or the first-run notice that names the size). Not a sign of an older version. */
-  fetchLidlNote: "better-cooking-fetch-lidl-note",
   /** "Fetch prices" (#238): the markets whose region was read from a chain's list, with the day, so a restart does not read the 4 MB list again. Not a sign of an older version. */
   regionConfirmed: "better-cooking-region-confirmed",
   /** The plan page (ADR 0016): the number of stores of the plan variant the user chose last, used next time if that variant exists. Not a sign of an older version. */

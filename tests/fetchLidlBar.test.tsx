@@ -41,12 +41,7 @@ const LIDL =
 describe("the bar over the real fetcher", () => {
   it("the normal button reads the flyer without a question; a flyer that was discarded is skipped by it and says so, and 'Fetch again' loads it anew", async () => {
     expect(STORES).toContain("Lidl");
-    let told: unknown;
-    const r = setup({
-      stores: LIDL,
-      pages: () => [[header()]],
-      host: { lidlNote: { load: () => told, save: (v) => void (told = v) } },
-    });
+    const r = setup({ stores: LIDL, pages: () => [[header()]] });
     const id = parseStoresNote(LIDL).stores[0].id;
     const draw = (): void =>
       void act(() => {
@@ -66,13 +61,10 @@ describe("the bar over the real fetcher", () => {
     expect(button("Fetch the Lidl flyer")).toBeUndefined();
     expect(g.root.textContent).not.toContain("never by itself");
 
-    // the tap downloads at once (the device confirmed the notice; no question, no size to confirm) and says so once
+    // the tap downloads at once (the device confirmed the notice; no question, no size to confirm)
     await tap("Fetch prices");
     expect(r.downloads).toHaveLength(1);
     expect(g.root.textContent).toContain("the flyer was read, but not enough offers");
-    expect(g.root.textContent).toContain(
-      "The Lidl flyer now comes with the normal price fetch, about 70 to 85 MB a week.",
-    );
 
     // the same day a tap downloads nothing (the file arrived today); on a later day of the week the discarded flyer is skipped and the line says how to read it anew
     await tap("Fetch prices");
@@ -83,7 +75,6 @@ describe("the bar over the real fetcher", () => {
     await tap("Fetch prices");
     expect(r.downloads).toHaveLength(1);
     expect(g.root.textContent).toContain("Fetch again");
-    expect(g.root.textContent).not.toContain("The Lidl flyer now comes");
     await tap("Fetch again");
     expect(r.downloads).toHaveLength(2);
   });

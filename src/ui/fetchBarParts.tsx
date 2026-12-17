@@ -13,22 +13,11 @@ export function useFetchState(api: PricesApi) {
   return api.state();
 }
 
-/** The one-time line: the Lidl flyer comes with the normal fetch (about 70 to 85 MB a week); on a phone or tablet it says what that costs in memory (ADR 0012 D13, #676). */
-export function LidlNote({ mobile }: { mobile: boolean }) {
-  return (
-    <p class="rz-leise rz-holen-hinweis" role="status" data-lidl-note>
-      {tr("fetchLidlNote")}
-      {mobile && ` ${tr("fetchLargeMemory")}`}
-    </p>
-  );
-}
-
 export function Progress({ api }: { api: PricesApi }) {
   const state = api.state();
   return (
     <section class="rz-holen" aria-label={tr("fetchRunning")}>
       <ProgressList stores={state.stores} />
-      {state.lidlNote && <LidlNote mobile={api.mobile === true} />}
       <button type="button" class="rz-knopf rz-knopf-klein" onClick={() => api.cancel()}>
         {tr("fetchCancel")}
       </button>
@@ -98,7 +87,6 @@ export function StatusLines(p: {
       )}
       {(model.idle.length > 0 || model.idleRows.length > 0) && <IdleLines model={model} onPlace={p.onPlace} />}
       {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
-      {p.api.state().lidlNote && <LidlNote mobile={p.api.mobile === true} />}
       {entries && (
         <p class="rz-holen-ergebnis" role="status">
           {summarizeRun(entries, lang)}

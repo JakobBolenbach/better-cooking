@@ -7,7 +7,7 @@ import type { BinaryResponse, TextItem } from "../src/chains/types";
 import { normalWeek } from "./chains/aldiNordFixtures";
 import { header, sideTile } from "./chains/lidlFixtures";
 import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
-import { ledgerOver, repeatable } from "../src/largeBudget";
+import { ledgerOver } from "../src/largeBudget";
 import { todayIso } from "../src/parse";
 import { fakeVault } from "./vaultFake";
 
@@ -145,13 +145,14 @@ export function setup(
     /** Moves the clock of the service (a later day, to read a flyer anew). */
     setNow: (d: Date) => void (now = d),
     tries: () => tries,
-    /** A transfer ended without a body today: the next download is the second of the day. */
+    /** A transfer ended without a body today: the next download is the second of the day (the one repeat). */
     repeat: (): boolean => {
       const day = todayIso(now);
-      return repeatable(
-        ledgerOver(opts.host?.largeTries ?? { load: () => tries, save: (x) => void (tries = x) }, day).read(),
+      const record = ledgerOver(
+        opts.host?.largeTries ?? { load: () => tries, save: (x) => void (tries = x) },
         day,
-      );
+      ).read();
+      return Object.values(record).some((t) => t.transfers === 1 && t.ended === "none");
     },
   };
 }

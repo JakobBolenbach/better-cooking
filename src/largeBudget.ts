@@ -25,7 +25,7 @@ export type LargeTries = Record<string, FileDay>;
 /** Why a file is not downloaded again today: a body arrived, a refusal, over the cap, or two transfers ended without a body. */
 export type Spent = "body" | "refused" | "tooLarge" | "twice";
 
-export type Verdict = { ok: true; second: boolean } | { ok: false; why: Spent };
+export type Verdict = { ok: true } | { ok: false; why: Spent };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ENDED = new Set<string>(["none", "body", "refused", "tooLarge"]);
@@ -53,19 +53,15 @@ export function readLargeTries(raw: unknown, today: string): LargeTries {
   return out;
 }
 
-/** May the file be downloaded now; `second` says that this is the repeat after a transfer without a body (the second of the day: up to 2 downloads). */
+/** May the file be downloaded now: the first transfer of the day, or the one repeat after a transfer without a body (up to 2 downloads a day). */
 export function verdict(tries: LargeTries, file: string, today: string): Verdict {
   const t = tries[file];
-  if (!t || t.day !== today) return { ok: true, second: false };
+  if (!t || t.day !== today) return { ok: true };
   if (t.ended === "body") return { ok: false, why: "body" };
   if (t.ended === "refused") return { ok: false, why: "refused" };
   if (t.ended === "tooLarge") return { ok: false, why: "tooLarge" };
-  return t.transfers >= 2 ? { ok: false, why: "twice" } : { ok: true, second: true };
+  return t.transfers >= 2 ? { ok: false, why: "twice" } : { ok: true };
 }
-
-/** Did a transfer of today end without a body, so that the next tap may repeat it (and its question names the second download)? */
-export const repeatable = (tries: LargeTries, today: string): boolean =>
-  Object.keys(tries).some((f) => verdict(tries, f, today).ok && tries[f].transfers >= 1);
 
 /**
  * Is a file spent for today (`verdict` says no: a body arrived, the host refused, a body was over the cap, or two transfers ended without a body)? Such

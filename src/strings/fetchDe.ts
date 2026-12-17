@@ -48,7 +48,6 @@ export const fetchDe = {
   fetchLeftS: "noch etwa {n} s",
   fetchLeftMin: "noch etwa {n} min",
   fetchChainsDone: "{done} von {all} Ketten fertig",
-  fetchLidlNote: "Der Lidl-Prospekt kommt jetzt mit dem normalen Preisholen, etwa 70 bis 85 MB je Woche.",
   fetchLargeMemory: "Braucht viel Arbeitsspeicher (etwa 0,5 GB). Am Computer zuverlässiger. Im WLAN laden.",
   fetchLargeReadBefore:
     "{name}: Der Prospekt dieser Woche wurde schon gelesen und lieferte keine brauchbaren Angebote, deshalb wird er nicht bei jedem Abruf neu geladen. „Erneut holen“ holt ihn noch einmal.",
