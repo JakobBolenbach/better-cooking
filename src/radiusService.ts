@@ -116,6 +116,7 @@ export class RadiusSearcher {
     this.stopped = true;
     this.hard = true;
     this.byUser = false;
+    this.overpassShare.clear();
     for (const g of this.gets) g.cancel();
   }
 

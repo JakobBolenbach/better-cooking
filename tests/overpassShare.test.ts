@@ -1,6 +1,6 @@
 // The Overpass request kept for the session (#674): taken over within ten minutes, a failure asked for again. Code: src/overpassShare.ts.
 import { describe, expect, it } from "vitest";
-import { OVERPASS_SHARE_MS, OverpassShare } from "../src/overpassShare";
+import { OVERPASS_RUNNING_MS, OVERPASS_SHARE_MS, OverpassShare } from "../src/overpassShare";
 import type { FetchResponse } from "../src/chains/types";
 
 const res = (status: number, text = '{"elements":[]}'): FetchResponse => ({
@@ -52,5 +52,39 @@ describe("OverpassShare", () => {
     await new Promise((r) => setTimeout(r, 0));
     await wrapped("u1");
     expect(calls).toHaveLength(4);
+  });
+  it("takes over a request that still runs only while it is younger than the longest wait", async () => {
+    let t = 0;
+    const calls: string[] = [];
+    const share = new OverpassShare(() => t);
+    const wrapped = share.wrap(() => {
+      calls.push("x");
+      return new Promise<FetchResponse>(() => undefined);
+    });
+    void wrapped("u1");
+    t = OVERPASS_RUNNING_MS - 1;
+    void wrapped("u1");
+    expect(calls).toHaveLength(1);
+    t = OVERPASS_RUNNING_MS + 1;
+    void wrapped("u1");
+    expect(calls).toHaveLength(2);
+  });
+  it("counts a finished answer from the time it finished", async () => {
+    const { wrapped, calls, advance } = setup([]);
+    await wrapped("u1");
+    await new Promise((r) => setTimeout(r, 0));
+    advance(OVERPASS_SHARE_MS - 1);
+    await wrapped("u1");
+    expect(calls).toHaveLength(1);
+  });
+  it("clear forgets every entry", async () => {
+    let t = 0;
+    const calls: string[] = [];
+    const share = new OverpassShare(() => t);
+    const wrapped = share.wrap(async (u) => (calls.push(u), res(200)));
+    await wrapped("u1");
+    share.clear();
+    await wrapped("u1");
+    expect(calls).toHaveLength(2);
   });
 });

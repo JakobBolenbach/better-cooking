@@ -226,7 +226,7 @@ describe("search", () => {
     await expect(again.s.search({ home: HOME, radius: 15, chains: ALL })).resolves.toMatchObject({ status: "done" });
   });
   it("reads every ticked chain around Köln and reports found, none and the chains that are not searched", async () => {
-    const { s, chains, geo, merges, overlap } = setup();
+    const { s, chains, geo, merges, overlap, others } = setup();
     const r = await s.search({ home: HOME, radius: 15, chains: ALL });
     expect(r.status).toBe("done");
     const by = Object.fromEntries(r.reports.map((x) => [x.id, x]));
@@ -240,6 +240,7 @@ describe("search", () => {
     expect(r.reports.filter((x) => x.status === "notSearchable").map((x) => x.id)).toEqual(["netto", "dm", "rossmann"]);
     // One at a time per host over both fetches of the run, and the requests the ADR names.
     expect(overlap()).toBe(1);
+    expect(others()).toBe(1);
     expect(chains.calls).toEqual([
       "https://www.aldi-nord.de/filialen-und-oeffnungszeiten.html",
       "https://www.penny.de/.rest/market",
@@ -685,16 +686,16 @@ describe("search", () => {
     const { s, merges } = setup();
     const host = (s as unknown as { host: RadiusHost }).host;
     const geo = host.geoTransport!;
+    // The cancel comes while the answer of Overpass is read, that is after the request ended and before the run returns. The answer is read by the
+    // session share's check first and by the parser second; the cancel waits for the second reader, so it does not matter which one it is.
     host.geoTransport = async (url) => {
       const res = await geo(url);
       if (!url.includes("overpass")) return res;
-      let reads = 0;
-      // The cancel comes while the answer of Overpass is read, that is after the request ended and before the run returns (the first read is the
-      // session share's check of the answer, the second the parser's).
+      let readers = 0;
       return {
         ...res,
         get text() {
-          if (++reads === 2) s.cancelByUser();
+          if (++readers === 2) s.cancelByUser();
           return res.text;
         },
       };
@@ -796,6 +797,34 @@ describe("search", () => {
     expect(merges).toHaveLength(0);
   });
 
+  it("another radius after an early cancel is another request: it waits for the running one, then asks (#674)", async () => {
+    const { s } = setup();
+    const host = (s as unknown as { host: RadiusHost }).host;
+    const geoTransport = host.geoTransport!;
+    const log: string[] = [];
+    let answer: () => void = () => undefined;
+    const late = new Promise<void>((r) => (answer = r));
+    host.geoTransport = async (url) => {
+      if (!url.includes("overpass")) return geoTransport(url);
+      const radius = url.includes("around%3A15000") ? "15" : "20";
+      log.push(`start ${radius}`);
+      // The user cancels at once, with the request on its way.
+      if (radius === "15") s.cancelByUser();
+      if (radius === "15") await late;
+      const res = await geoTransport(url);
+      log.push(`end ${radius}`);
+      return res;
+    };
+    const first = await s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny"] });
+    expect(first.status).toBe("cancelled");
+    const second = s.search({ home: HOME, radius: 20, chains: ["aldi-sued"] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(log).toEqual(["start 15"]);
+    answer();
+    await second;
+    expect(log).toEqual(["start 15", "end 15", "start 20", "end 20"]);
+  });
+
   it("an early cancel leaves the Overpass request running; a new search at the same place takes it over: one request in all (#674)", async () => {
     const { s, geo } = setup();
     const host = (s as unknown as { host: RadiusHost }).host;
@@ -804,13 +833,12 @@ describe("search", () => {
     const late = new Promise<void>((r) => (answer = r));
     host.geoTransport = async (url) => {
       if (!url.includes("overpass")) return geoTransport(url);
+      // The user cancels at once, with the request on its way.
+      s.cancelByUser();
       await late;
       return geoTransport(url);
     };
-    const first = s.search(
-      { home: HOME, radius: 15, chains: ["aldi-sued", "penny"] },
-      (id) => id === "penny" && s.cancel(),
-    );
+    const first = s.search({ home: HOME, radius: 15, chains: ["aldi-sued", "penny"] });
     expect((await first).status).toBe("cancelled");
     const second = s.search({ home: HOME, radius: 15, chains: ["aldi-sued"] });
     answer();
