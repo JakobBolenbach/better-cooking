@@ -23,6 +23,8 @@ export type PlanAdvice =
       stores: string[];
       /** More stores are chosen than the maximum (#675): the sentence says so. */ over?: number;
     }
+  /** No item of the plan has a real price (0 of N): no sentence about how many stores suffice or save is true, the plan only estimates (#690). */
+  | { kind: "noprices"; stores: string[] }
   /** Fewer than two variants are worth showing. `why`: only one store has prices ("one"), the user's limit is one store ("limit"), a second store saves nothing ("nosaving"), or the plan needs several stores and there is no other plan ("plain"). */
   | { kind: "alone"; stores: string[]; why: "one" | "limit" | "nosaving" | "plain" }
   /** The variant with the fewest stores is shown and the user's minimum saving makes it the pick: `more` stores (0: none) save only `saving`. */
@@ -53,7 +55,12 @@ function aloneWhy(view: PlanView, stores: string[]): "one" | "limit" | "nosaving
 }
 
 /** The advice for the plan shown: which sentence is true for it. Null without anything to say (no plan). */
-export function planAdvice(view: PlanView, mode: "atMost" | "chosen"): PlanAdvice | null {
+export function planAdvice(
+  view: PlanView,
+  mode: "atMost" | "chosen",
+  /** The count under the total: with it, a plan without any real price says so instead of how many stores suffice. */
+  totals?: Pick<LineTotals, "priced" | "open">,
+): PlanAdvice | null {
   const stores = storeNames(view);
   if (stores.length === 0) return null;
   if (mode === "chosen") {
@@ -67,6 +74,7 @@ export function planAdvice(view: PlanView, mode: "atMost" | "chosen"): PlanAdvic
     return { kind: "pinned", stores: pinned, over: view.search.maxStores };
   // Fewer than two variants: no sentence about how many stores suffice can be true with the pinned stores in every plan. With variants the normal sentences stand: the variants hold the pinned stores.
   if (pinned.length >= 2 && view.variants.length < 2) return { kind: "pinned", stores: pinned };
+  if (totals && totals.open > 0 && totals.priced === 0) return { kind: "noprices", stores };
   const { variants } = view;
   if (variants.length < 2) return { kind: "alone", stores, why: aloneWhy(view, stores) };
   const base = variants[0];
@@ -152,6 +160,8 @@ export function adviceText(a: PlanAdvice): string {
       return a.over === undefined
         ? tr("shopAdvicePinned", { stores: joinNames(a.stores) })
         : tr("shopAdvicePinnedOver", { stores: joinNames(a.stores), max: a.over });
+    case "noprices":
+      return tr("shopAdviceNoPrices", { stores: joinNames(a.stores) });
     case "alone":
       return tr(ALONE[a.why], { stores: joinNames(a.stores) });
     case "enough":

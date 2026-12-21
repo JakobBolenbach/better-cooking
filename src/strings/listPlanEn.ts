@@ -11,7 +11,7 @@ export const listPlanEn: Record<keyof typeof listPlanDe, string> = {
   listPriceDetails: "Price of {item}: {price}. Show details and choose the store",
   listAsOf: "as of {date}",
   listSheetTitle: "Price at {store}",
-  listSheetNoPriceText: "No price in this plan.",
+  listSheetNoPriceText: "No store in the plan has a price for it.",
   listSheetNoPriceAnywhere: "No price is known for this item.",
   listBuyAtHint: "Choose the store",
   listBuyAtRow: "Choose the store for {item}",

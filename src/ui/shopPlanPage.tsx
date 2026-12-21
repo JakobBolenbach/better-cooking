@@ -30,7 +30,8 @@ import { useOtherPrimary } from "./useOtherPrimary";
 import { lineTotals } from "../shoppingByStore";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
-import { pinWriter } from "./pinWriter";
+import { pinWriter, unpinWriter } from "./pinWriter";
+import { ChoiceNote } from "./shopPlanChoice";
 import { usePlanData } from "./usePlanData";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
@@ -137,6 +138,7 @@ export function ShopPlanPage(p: {
     reference,
   });
   const pin = pinWriter(p.onEdit);
+  const undo = unpinWriter(p.onEdit);
   const remember = useMovedFocus(view, !!p.sheet);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
@@ -196,7 +198,12 @@ export function ShopPlanPage(p: {
                 onList={p.onList}
                 loud={loud}
                 said={said}
-                extra={<MaxOver view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />}
+                extra={
+                  <>
+                    <ChoiceNote choice={view.choice} undo={undo} />
+                    <MaxOver view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />
+                  </>
+                }
               />
               <StateNotes view={view} sourced={!!sources.note} />
             </>

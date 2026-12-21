@@ -6685,3 +6685,31 @@ h2.rz-bon-folge-titel {
 .rz-sp-satz:focus:not(:focus-visible) {
   outline: none;
 }
+
+/* Why a store chosen by hand is in the plan, and the choices that do not take effect (#690): a quiet block under the sentence, each row with its way back. */
+.rz-sp-grund {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rz-sp-grund p {
+  margin: 0;
+}
+.rz-sp-grund-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.rz-sp-grund-zeile > p,
+.rz-sp-grund-zeile > span {
+  flex: 1 1 14em;
+}
+.rz-sp-grund-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

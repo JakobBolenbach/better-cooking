@@ -4,6 +4,7 @@
 import { useMemo } from "preact/hooks";
 import type { ReferenceFlags } from "../shopPlanMissing";
 import { planInput, runPlan, type PlanInput } from "../shopPlanItems";
+import { withoutChoices } from "../shopPlanChoice";
 import { planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import type { ShopSettings } from "../shopPrices";
 import { visitedFrom } from "../visitedMarkets";
@@ -47,6 +48,11 @@ export function usePlanData(k: {
   const req = { today, mode, chosen, settings, reference, ...(storeCount ? { storeCount } : {}) };
   const key = JSON.stringify([settings, today, mode, chosen, reference, storeCount ?? null]);
   const result = useMemo(() => (empty || none ? null : runPlan(base, req)), [base, key]);
+  // With a choice by hand: the plan without the choices, one more run of the planner (its own evaluation budget, `PLAN_EVALUATIONS`), to see which stores the choices alone bring in (#690).
+  const without = useMemo(() => {
+    const free = result ? withoutChoices(base) : null;
+    return free ? runPlan(free, req) : undefined;
+  }, [result, key]);
   // Held by content, so a tick or a tap on a variant that visits the same stops does not read the notes again.
   const found = result ? visitedFrom(result.best) : undefined;
   const visitedKey = JSON.stringify(found ?? null);
@@ -57,6 +63,9 @@ export function usePlanData(k: {
     const { sources } = planInput(shopping, stores, { ...notes, visited });
     return sources ? { ...base, sources } : base;
   }, [base, visited, k.lean]);
-  const view = useMemo(() => (result ? planView(result, input, req) : null), [result, input]);
+  const view = useMemo(
+    () => (result ? planView(result, input, { ...req, ...(without ? { without } : {}) }) : null),
+    [result, input, without],
+  );
   return { input, chosen, empty, view, visited };
 }

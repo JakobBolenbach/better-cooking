@@ -3,6 +3,7 @@
 // Tested in tests/shopPlanView.test.ts.
 
 import { otherStoresOf, pinsOf } from "./shopPlanPins";
+import { choiceView, type ChoiceView } from "./shopPlanChoice";
 import { lineView, ownExpired, type LineView } from "./shopPlanLineView";
 export { lineView, type LineView, type PartView } from "./shopPlanLineView";
 import type { PlanInput } from "./shopPlanItems";
@@ -56,6 +57,8 @@ export interface PlanView {
   itemNames: string[];
   /** The stores the user chose by hand for items (#659), by the item's place: the name of the store as the plan shows it. Only stores among those the planner may use; a pin to another store is not here. */
   pins: Record<number, string>;
+  /** Why stores are in the plan because of a choice by hand, what that costs in way, and the choices that do not take effect (#690); unset when there is nothing to say. */
+  choice?: ChoiceView;
   /** The usable price of each item at each used store, by the item's place (src/shopPlanStorePrices.ts): what "Buy at" shows beside the stores. */
   storePrices: Record<number, Record<string, StorePrice>>;
   /** The used stores the plan does not visit, in the order of the Stores note: what "Buy at" offers after the stops of the plan. */
@@ -114,6 +117,8 @@ export interface ViewRequest {
   /** The mode and the chosen stores of the plan: which stores' real prices beat a substitute (see usablePrices). */
   mode?: "chosen" | "atMost";
   chosen?: string[];
+  /** The plan the planner makes without the choices by hand (src/shopPlanChoice.ts), for the same request: what "because of the choice" is measured against. */
+  without?: ShopResult;
 }
 
 /** Names of the stores whose fetched-prices note is in the given state. */
@@ -222,9 +227,12 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     usual !== undefined && (plan.fullRange || buttons) ? { ...m, usual } : m,
   );
   const sources = sourcesView(input, missing, req.today, req.reference);
+  const pins = pinsOf(input.items, input.stores);
+  const choice = choiceView({ plan, input, pins, route, ...(req.without ? { without: req.without } : {}) });
   return {
     itemNames: input.items.map((it) => it.name),
-    pins: pinsOf(input.items, input.stores),
+    pins,
+    ...(choice ? { choice } : {}),
     storePrices: storePricesOf(input, prices),
     otherStores: otherStoresOf(input.stores, plan.stores),
     stores: plan.stores.map((st) => storeView(st, { input, prices, route, tour: result.tour, today: req.today })),

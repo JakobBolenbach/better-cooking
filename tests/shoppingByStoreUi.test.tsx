@@ -540,7 +540,7 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
       "no price",
       "no price",
     ]);
-    expect(radioRow(group()!, "Automatic")?.textContent).toMatch(/^Automatic · (Lidl|Aldi), no price$/);
+    expect(radioRow(group()!, "Automatic")?.textContent).toMatch(/^Automatic · no price at (Lidl|Aldi)$/);
     await click(sheetButton("Aldi"));
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Kaviar", store: "Aldi" } });
   });

@@ -14,3 +14,18 @@ export function pinWriter(onEdit: ((edit: StoresEdit) => Promise<unknown>) | und
     })
   );
 }
+
+/** Takes several choices back, one write after the other (each write reads the note anew, so they must not overlap). Unset where the page cannot write. */
+export function unpinWriter(
+  onEdit: ((edit: StoresEdit) => Promise<unknown>) | undefined,
+): ((choices: readonly { item: string; store: string }[]) => void) | undefined {
+  return (
+    onEdit &&
+    ((choices) => {
+      void choices.reduce<Promise<unknown>>(
+        (done, c) => done.then(() => onEdit({ kind: "pin", edit: { kind: "remove", item: c.item, store: c.store } })),
+        Promise.resolve(),
+      );
+    })
+  );
+}

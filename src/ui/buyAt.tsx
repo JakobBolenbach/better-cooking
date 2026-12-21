@@ -9,6 +9,7 @@ import type { PlanView } from "../shopPlanView";
 import type { StorePrice } from "../shopPlanStorePrices";
 import { isEstimate, mainStore } from "../shoppingByStore";
 import { wouldExceed } from "../shopMaxNotice";
+import { sheetNoPrice } from "../shopPlanChoice";
 
 /** Where the focus goes after a choice: found in the page once the plan is drawn again. */
 export type FindFocus = (doc: Document) => HTMLElement | null;
@@ -73,14 +74,6 @@ export function useMovedFocus(trigger: unknown, sheetOpen: boolean): (find: Find
   };
 }
 
-/** What the sheet of an item without a line says: no price in this plan, or, when no store has one at all, that no price is known. */
-export function noPriceNote(view: PlanView, item: number): string {
-  const m = view.missing.find((x) => x.index === item);
-  return m && !m.elsewhere && !m.substitute && m.why?.kind === "none"
-    ? tr("listSheetNoPriceAnywhere")
-    : tr("listSheetNoPriceText");
-}
-
 /**
  * The store "Automatic" means for an item: the store where the list and the plan carry it now (the store of its line), else, for an item without a price, the store the list puts it
  * in (`mainStore`, the one rule of src/shoppingByStore.ts) marked `noPrice`; none when the plan carries it nowhere. Not asked while a store is chosen by hand.
@@ -92,6 +85,16 @@ export function autoOf(view: PlanView, item: number): { store: string; noPrice?:
   const home = mainStore(view);
   // A store visited only for the items chosen by hand is not where the list puts an item without a price: say nothing.
   return home && !view.stores.find((st) => st.name === home)?.pinOnly ? { store: home, noPrice: true } : undefined;
+}
+
+/**
+ * What the sheet of an item without a line says (#690): where the plan buys it and has no price ("No price at Penny."), the cheapest price of another store, and why the store is in the
+ * plan when a choice by hand did it; "no price is known" when no store has one at all.
+ */
+export function noPriceNote(view: PlanView, item: number): string {
+  const m = view.missing.find((x) => x.index === item);
+  const store = view.pins[item] ?? autoOf(view, item)?.store;
+  return sheetNoPrice(view, item, store, !!m && !m.elsewhere && !m.substitute && m.why?.kind === "none");
 }
 
 /** The item's price per store as the sheet shows it: the lookup's usable price, and for a store whose line carries the item the price of that line, so the sheet and the row say the same ("ca." included). */

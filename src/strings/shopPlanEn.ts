@@ -28,7 +28,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopBuyMore: "More stores",
   shopBuyLess: "Hide more stores",
   shopBuyNoPrice: "no price",
-  shopBuyAutoNoPrice: "{store}, no price",
+  shopBuyAutoNoPrice: "no price at {store}",
   shopBuyKeeps: "A chosen store stays until you choose Automatic.",
   shopPlanOwnChoice: "Your choice in the stores note",
   shopPlanNothingHere: "Nothing to buy here.",
