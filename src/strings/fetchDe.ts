@@ -12,14 +12,15 @@ export const fetchDe = {
   fetchBlockedKept:
     "{name} hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen). Die Preise vom {day} bleiben.",
   fetchChanged: "Die Seite von {name} hat sich geändert; Better Cooking braucht ein Update.",
-  fetchOffline: "{name}: keine Antwort. Prüfe die Internetverbindung und tippe dann erneut auf „{button}“. {tail}",
-  fetchTimeout: "{name}: die Seite hat nicht rechtzeitig geantwortet. Tippe später erneut auf „{button}“. {tail}",
-  fetchServer: "{name}: die Seite hat gerade ein Problem. Tippe später erneut auf „{button}“. {tail}",
-  fetchUnexpected:
-    "{name}: die Seite hat etwas anderes geliefert als erwartet. Tippe später erneut auf „{button}“. {tail}",
-  fetchAllOffline:
-    "Keine der angefragten Ketten hat geantwortet. Prüfe die Internetverbindung und tippe dann erneut auf „{button}“. {tail}",
-  fetchError: "{name}: etwas ist schiefgegangen. {tail}",
+  fetchOffline: "{name}: keine Antwort",
+  fetchTimeout: "{name}: nicht rechtzeitig geantwortet",
+  fetchServer: "{name}: die Seite hat gerade ein Problem",
+  fetchUnexpected: "{name}: die Seite hat etwas anderes geliefert als erwartet",
+  fetchAllOffline: "Keine der angefragten Ketten hat geantwortet.",
+  fetchActionCheck: "Prüfe die Internetverbindung und tippe dann erneut auf „{button}“.",
+  fetchActionLater: "Tippe später erneut auf „{button}“.",
+  fetchNothingDue: "{name}: nichts fällig",
+  fetchError: "{name}: etwas ist schiefgegangen",
   fetchTailKept: "Die bisherigen Preise bleiben.",
   fetchTailExpired:
     "Die Angebote sind von einer vergangenen Woche; der Plan rechnet mit den üblichen Preisen, bis neue da sind.",

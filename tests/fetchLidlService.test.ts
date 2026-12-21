@@ -44,7 +44,6 @@ describe("Lidl's flyer in a run", () => {
     const all = r.asked.filter((u) => u.includes("aldi-nord"));
     expect(all.length).toBeGreaterThan(0);
     expect(at).toEqual(all);
-    expect(at).toEqual(all);
   });
 
   it("is read by the run: note with offers, the flyer's id, the dropped count, progress steps with the size the flyer states", async () => {

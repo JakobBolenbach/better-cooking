@@ -60,23 +60,3 @@ export async function runSideBySide<T extends { id: string }, R>(
   if (failures.length) throw failures[0];
   return targets.map((t) => results.get(t) as R);
 }
-
-/**
- * Like `runSideBySide`, but the targets that `later` picks (the chain with one big file, Lidl's flyer of 70 to 85 MB) start only when all the others are done:
- * the download would take the bandwidth of the other chains, whose requests then run into their timeouts (#688). The results stay in the order of `targets`.
- */
-export async function runLargeLast<T extends { id: string }, R>(
-  targets: readonly T[],
-  later: (target: T) => boolean,
-  work: (target: T) => Promise<R>,
-  onError?: (target: T, error: unknown) => R,
-): Promise<R[]> {
-  const first = targets.filter((t) => !later(t));
-  const last = targets.filter(later);
-  const done = new Map<T, R>();
-  for (const group of [first, last]) {
-    const results = await runSideBySide(group, work, onError);
-    group.forEach((t, i) => done.set(t, results[i]));
-  }
-  return targets.map((t) => done.get(t) as R);
-}

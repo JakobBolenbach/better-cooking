@@ -12,7 +12,7 @@ import { planStore } from "./fetchPlan";
 import type { FetchHost } from "./fetchPricesService";
 import type { StoreProgress } from "./fetchProgress";
 import { regionDue, regionStep, type RegionDeps } from "./fetchRegionStep";
-import { skipped, stampOf, type RunContext } from "./fetchRunContext";
+import { errorLine, skipped, stampOf, type RunContext } from "./fetchRunContext";
 import type { RunEntry } from "./fetchStatus";
 import { chainGet, runChain } from "./fetchChainRun";
 import { holdOver, ledgerOver } from "./largeBudget";
@@ -113,6 +113,9 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
   const refused = notReady(target, note, ctx);
   if (refused) return refused;
   const chain = target.chain!;
+  const afterOthers = ctx.afterOthers;
+  // Set just before the note is written: an error after that is not a failed attempt, the chain is finished.
+  let committing = false;
   const now = (d.host.now ?? (() => new Date()))();
   const today = todayIso(now);
   const stamp = stampOf(now);
@@ -171,33 +174,37 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
             hold: holdOver(d.host.largeHold),
             auto: ctx.auto,
             region: market?.region ?? "",
+            ...(afterOthers ? { beforeDownload: () => afterOthers } : {}),
           }
         : {}),
       onStep: (step, later, mb) => d.step(target.id, step, later, mb),
     });
+    committing = true;
     return await commitChain(d, target, note, {
       ...run,
       ...seen,
       ...(target.reference ? { reference: true as const } : {}),
     });
   } catch (e) {
-    return recordFailure(d, target, note, e);
+    return committing ? errorLine(target.name) : recordFailure(d, target, note, e, ctx);
   }
 }
 
 /**
- * A failure of the chain's own step (a code error, not a failed request): the attempt is recorded in the note like any failed attempt (result `error` and its
- * `error:` cause), so that the line and the note say the same. If even that fails, the line stands alone.
+ * A failure of the chain's own step before its note was written (a code error, not a failed request): the attempt is recorded in the note like any failed
+ * attempt (result `error` and its `error:` cause), so that the line and the note say the same; this holds also when the error came before the first request,
+ * as the attempt of the day is recorded then too. Only for a chain that is ready and was not cancelled (not for a migration in the way, a missing market, a
+ * note that is not ours); if even the record fails, the line stands alone.
  */
-export async function recordFailure(d: StepDeps, target: ChainTarget, note: string, error: unknown): Promise<RunEntry> {
-  const alone: RunEntry = {
-    name: target.name,
-    outcome: { status: "error", products: [], urls: [] },
-    offers: 0,
-    regular: 0,
-  };
+export async function recordFailure(
+  d: StepDeps,
+  target: ChainTarget,
+  note: string,
+  error: unknown,
+  ctx: RunContext,
+): Promise<RunEntry> {
   const chain = target.chain;
-  if (!chain || d.closed()) return alone;
+  if (!chain || d.closed() || d.cancelled() || notReady(target, note, ctx)) return errorLine(target.name);
   try {
     const now = (d.host.now ?? (() => new Date()))();
     const run: ChainRun = {
@@ -212,6 +219,6 @@ export async function recordFailure(d: StepDeps, target: ChainTarget, note: stri
     };
     return await commitChain(d, target, note, run);
   } catch {
-    return alone;
+    return errorLine(target.name);
   }
 }

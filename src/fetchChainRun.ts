@@ -52,6 +52,8 @@ export interface RunOptions {
   auto?: boolean;
   /** The offer region of the market (the hold of a flyer is by region). */
   region?: string;
+  /** Awaited before the one big download starts (the other chains of the run first, so that it does not take their bandwidth). */
+  beforeDownload?: () => Promise<void>;
   /** Called when a part starts, and, for a big document, when its download starts (with the size the document states, in MB), runs long (`late`) and its reading starts. */
   onStep?: (step: "offers" | "regular" | "flyer" | "late" | "reading", later?: boolean, mb?: number) => void;
 }
@@ -85,15 +87,26 @@ function watchedBinary(get: GetBinary, mark: { cut: boolean }): GetBinary {
 /** The big download of the run: under the budget of the day when there is a ledger, and reporting when it runs long. */
 function binaryOf(get: PriceGet, options: RunOptions): GetBinary & { release?(): void; until?(day: string): void } {
   const slow = (): void => options.onStep?.("late");
-  if (!options.ledger) return get.binary(undefined, { onSlow: slow });
-  return budgeted(
-    (hooks) => get.binary(undefined, hooks),
-    options.ledger,
-    slow,
-    options.hold,
-    options.auto === true,
-    options.region,
-  );
+  const inner: GetBinary & { release?(): void; until?(day: string): void } = options.ledger
+    ? budgeted(
+        (hooks) => get.binary(undefined, hooks),
+        options.ledger,
+        slow,
+        options.hold,
+        options.auto === true,
+        options.region,
+      )
+    : get.binary(undefined, { onSlow: slow });
+  const wait = options.beforeDownload;
+  if (!wait) return inner;
+  // Nothing of the download (not even the record of the day's try) happens before the other chains are done.
+  const waited: GetBinary & { release?(): void; until?(day: string): void } = async (address) => {
+    await wait();
+    return inner(address);
+  };
+  if (inner.release) waited.release = () => inner.release?.();
+  if (inner.until) waited.until = (day) => inner.until?.(day);
+  return waited;
 }
 
 /** What a chain with one big document gets beyond `get`: the binary fetch, the PDF reader, the flyer the note knows, and where the read is. */

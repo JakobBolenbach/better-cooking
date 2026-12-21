@@ -305,6 +305,7 @@ export function mergeRun(before: string, input: ChainRun): Merged {
   const preview = new Set(offers ? offers.products.filter((p) => p.preview).map((p) => rowId("", p.id)) : []);
   const day = offers ? undefined : dayOfferRows(r, prev);
   const dayWeek = day?.length ? { from: r.today, until: r.today } : undefined;
+  const cause = causeOfRun(run, status);
   const header = buildHeader(prev, r, run, offers, {
     rows,
     preview,
@@ -313,7 +314,7 @@ export function mergeRun(before: string, input: ChainRun): Merged {
     kept,
     status,
     hold,
-    ...(causeOfRun(run, status) ? { cause: causeOfRun(run, status) } : {}),
+    ...(cause ? { cause } : {}),
     ...(dayWeek ? { dayWeek } : {}),
   });
   const catalog: PriceCatalog = {

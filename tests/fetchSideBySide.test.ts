@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXPECTED_REQUESTS, runLargeLast, runSideBySide, startOrder } from "../src/fetchSideBySide";
+import { EXPECTED_REQUESTS, runSideBySide, startOrder } from "../src/fetchSideBySide";
 
 const t = (id: string) => ({ id });
 
@@ -56,21 +56,5 @@ describe("runSideBySide", () => {
   });
   it("does nothing for no target", async () => {
     expect(await runSideBySide([], async () => 1)).toEqual([]);
-  });
-});
-
-describe("runLargeLast", () => {
-  it("starts the chosen targets only when all the others are done and keeps the order of the targets", async () => {
-    const log: string[] = [];
-    const work = async (t: { id: string }) => {
-      log.push(`start ${t.id}`);
-      await new Promise((r) => setTimeout(r, t.id === "lidl" ? 0 : 5));
-      log.push(`end ${t.id}`);
-      return t.id;
-    };
-    const got = await runLargeLast([{ id: "lidl" }, { id: "kaufland" }, { id: "penny" }], (t) => t.id === "lidl", work);
-    expect(got).toEqual(["lidl", "kaufland", "penny"]);
-    expect(log.indexOf("start lidl")).toBeGreaterThan(log.indexOf("end kaufland"));
-    expect(log.indexOf("start lidl")).toBeGreaterThan(log.indexOf("end penny"));
   });
 });

@@ -106,94 +106,103 @@ const nothing = (name: string): RunEntry => entry(name, { nothingDue: true }, "o
 const reached = (name: string): RunEntry => entry(name, {}, "ok");
 
 describe("the line of a failed chain", () => {
-  it("says no answer, no answer in time and a server problem apart, with what to do", () => {
+  it("says only the short reason per chain: no answer, no answer in time, a problem of the site, the wrong thing", () => {
     const de = (why: RunEntry["why"]) => entryText(entry("Penny", { why }), "de");
-    expect(de("offline")).toContain("keine Antwort");
-    expect(de("offline")).toContain("Internetverbindung");
-    expect(de("timeout")).toContain("nicht rechtzeitig");
-    expect(de("server")).toContain("gerade ein Problem");
-    for (const why of ["offline", "timeout", "server"] as const) {
-      expect(de(why)).not.toContain("keine Verbindung");
-      expect(de(why)).toContain("Preise holen");
-    }
-    expect(entryText(entry("Penny", { why: "timeout" }), "en")).toContain("did not answer in time");
-    expect(entryText(entry("Penny", { why: "server" }), "en")).toContain("problem right now");
+    expect(de("offline")).toBe("Penny: keine Antwort");
+    expect(de("timeout")).toBe("Penny: nicht rechtzeitig geantwortet");
+    expect(de("server")).toBe("Penny: die Seite hat gerade ein Problem");
+    expect(de("unexpected")).toBe("Penny: die Seite hat etwas anderes geliefert als erwartet");
+    expect(entryText(entry("Penny", { why: "timeout" }), "en")).toBe("Penny: did not answer in time");
+    expect(entryText(entry("Penny", { why: "server" }), "en")).toBe("Penny: the site has a problem right now");
+    expect(entryText(entry("Penny", {}, "error"), "de")).toBe("Penny: etwas ist schiefgegangen");
   });
 
-  it("a code error is not shown as no connection", () => {
-    const line = entryText(entry("Penny", {}, "error"), "de");
-    expect(line).toBe("Penny: etwas ist schiefgegangen. Die bisherigen Preise bleiben.");
-  });
-
-  it("says nothing about earlier prices when there were none", () => {
-    for (const status of ["offline", "error", "blocked"] as const) {
-      const line = entryText(entry("Penny", { why: "offline", nothingKept: true }, status), "de");
-      expect(line, status).not.toMatch(/Preise (bleiben|vom)|üblichen/);
-      expect(line.endsWith(" "), status).toBe(false);
-    }
-  });
-
-  it("keeps the earlier prices only while they are valid", () => {
-    const kept = (e: Partial<RunEntry>, lang: "de" | "en") => entryText(entry("Penny", { why: "offline", ...e }), lang);
-    expect(kept({}, "de")).toContain("Die bisherigen Preise bleiben.");
-    expect(kept({ expired: true }, "de")).not.toContain("bisherigen Preise bleiben");
-    expect(kept({ expired: true }, "de")).toContain("üblichen Preise");
-    expect(kept({ expired: true }, "en")).toContain("usual prices");
-    expect(kept({ expired: true }, "en")).not.toContain("kept");
-    expect(entryText(entry("Penny", { expired: true }, "error"), "de")).toContain("üblichen Preise");
+  it("keeps the refusal and the changed page as they were, with the earlier prices only while valid", () => {
     const blocked = entry("Penny", { keptDay: "2026-12-01", expired: true }, "blocked");
     expect(entryText(blocked, "de")).not.toContain("bleiben");
+    expect(entryText(blocked, "de")).toContain("üblichen Preise");
     expect(entryText(entry("Penny", { keptDay: "2026-12-01" }, "blocked"), "de")).toContain("Preise vom");
+    expect(entryText(entry("Penny", { nothingKept: true }, "blocked"), "de")).toBe(
+      "Penny hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen).",
+    );
   });
 });
 
 describe("the summary of a run", () => {
-  it("is one line when every chain that was asked could not be reached", () => {
-    const text = summarizeRun([entry("A"), entry("B", { why: "timeout" }), entry("C", { why: "server" })], "de");
+  const de = (e: RunEntry[]) => summarizeRun(e, "de");
+  const check = "Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“.";
+
+  it("tells the failures by their short reasons, then once what to do and what happens to the earlier prices", () => {
+    const text = de([ok("Aldi Nord"), entry("Kaufland"), entry("Penny", { why: "timeout" })]);
     expect(text).toBe(
-      "Keine der angefragten Ketten hat geantwortet. Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“. Die bisherigen Preise bleiben.",
+      `Aldi Nord: 3 Angebote ✓ · Kaufland: keine Antwort · Penny: nicht rechtzeitig geantwortet. ${check} Die bisherigen Preise bleiben.`,
     );
-    expect(summarizeRun([entry("A"), entry("B")], "en")).toContain("None of the chains that were asked answered");
+    expect(text.match(/Preise holen/g)).toHaveLength(1);
   });
 
-  it("does not count a chain with nothing due or a skipped chain against 'every'", () => {
-    const text = summarizeRun([entry("A"), entry("B"), nothing("REWE"), entry("C", { skipped: "cancelled" })], "de");
-    expect(text).toContain("Keine der angefragten Ketten hat geantwortet");
-    expect(text).toContain("REWE: nichts Neues ✓");
+  it("names the internet only when a failure was no answer or no answer in time", () => {
+    expect(de([entry("A", { why: "server" })])).toBe(
+      "A: die Seite hat gerade ein Problem. Tippe später erneut auf „Preise holen“. Die bisherigen Preise bleiben.",
+    );
+    expect(de([entry("A", { why: "server" }), entry("B", { why: "offline" })])).toContain("Internetverbindung");
+    expect(de([entry("A", { why: "unexpected" })])).toBe(
+      "A: die Seite hat etwas anderes geliefert als erwartet. Die bisherigen Preise bleiben.",
+    );
+    expect(de([entry("A", {}, "error")])).toBe("A: etwas ist schiefgegangen. Die bisherigen Preise bleiben.");
+  });
+
+  it("says the plan works with the usual prices once when a week ended for one of them, and nothing when there were none", () => {
+    const expired = de([entry("A", { expired: true }), entry("B")]);
+    expect(expired).toContain("üblichen Preisen");
+    expect(expired).not.toContain("bisherigen Preise bleiben");
+    expect(expired.match(/üblichen/g)).toHaveLength(1);
+    expect(de([entry("A", { nothingKept: true }), entry("B", { nothingKept: true })])).toBe(
+      `Keine der angefragten Ketten hat geantwortet. ${check}`,
+    );
+  });
+
+  it("is one sentence when none of the chains that were asked answered", () => {
+    const text = de([entry("A"), entry("B", { why: "timeout" }), entry("C", { why: "server" })]);
+    expect(text).toBe(`Keine der angefragten Ketten hat geantwortet. ${check} Die bisherigen Preise bleiben.`);
+    expect(summarizeRun([entry("A"), entry("B")], "en")).toBe(
+      "None of the chains that were asked answered. Check the internet connection, then tap “Fetch prices” again. The earlier prices are kept.",
+    );
+  });
+
+  it("shows a chain with nothing due as 'nichts fällig' beside it, and does not count it or a skipped chain against 'none'", () => {
+    const text = de([entry("A"), entry("B"), nothing("REWE"), entry("C", { skipped: "cancelled" })]);
+    expect(text).toContain("Keine der angefragten Ketten hat geantwortet.");
+    expect(text).toContain("REWE: nichts fällig");
+    expect(text).not.toContain("nichts Neues");
     expect(text).toContain("C: abgebrochen");
     expect(text).not.toContain("A:");
+    expect(summarizeRun([entry("A"), entry("B"), nothing("REWE")], "en")).toContain("REWE: nothing due");
   });
 
   it("a chain that was reached with nothing new is no 'nothing due': it breaks 'none answered'", () => {
-    const text = summarizeRun([entry("A"), entry("B"), reached("REWE")], "de");
+    const text = de([entry("A"), entry("B"), reached("REWE")]);
     expect(text).not.toContain("Keine der angefragten");
     expect(text).toContain("A: keine Antwort");
     expect(text).toContain("REWE: nichts Neues ✓");
   });
 
-  it("says in the one line what happens to the earlier prices: usual prices when a week ended, nothing when there were none", () => {
-    const expired = summarizeRun([entry("A", { expired: true }), entry("B")], "de");
-    expect(expired).toContain("üblichen Preisen");
-    expect(expired).not.toContain("bisherigen Preise bleiben");
-    const none = summarizeRun([entry("A", { nothingKept: true }), entry("B", { nothingKept: true })], "de");
-    expect(none).toBe(
-      "Keine der angefragten Ketten hat geantwortet. Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“.",
-    );
-  });
-
-  it("a site that answered with something unexpected was reached: its own line, not counted as unreached", () => {
-    const text = summarizeRun([entry("A"), entry("B", { why: "unexpected" })], "de");
+  it("a site that answered with the wrong thing was reached: it breaks 'none answered', and promises nothing", () => {
+    const text = de([entry("A"), entry("B", { why: "unexpected" })]);
     expect(text).not.toContain("Keine der angefragten");
     expect(text).toContain("B: die Seite hat etwas anderes geliefert als erwartet");
-    expect(entryText(entry("B", { why: "unexpected" }), "en")).toContain("something other than expected");
+    expect(text).toContain("A: keine Antwort");
   });
 
-  it("keeps one line per chain when one of them got through, or when only one failed", () => {
-    const some = summarizeRun([entry("A"), ok("B")], "de");
-    expect(some).toContain("A: keine Antwort");
-    expect(some).toContain("B: 3 Angebote");
-    expect(summarizeRun([entry("A")], "de")).toContain("A: keine Antwort");
-    expect(summarizeRun([entry("A"), entry("B", {}, "error")], "de")).toContain("A: keine Antwort");
+  it("is short: the mixed case says each sentence once", () => {
+    const text = de([
+      ok("Aldi Nord"),
+      entry("Kaufland"),
+      entry("Penny", { why: "timeout", expired: true }),
+      entry("Lidl", { why: "server" }),
+    ]);
+    expect(text).toBe(
+      "Aldi Nord: 3 Angebote ✓ · Kaufland: keine Antwort · Penny: nicht rechtzeitig geantwortet · Lidl: die Seite hat gerade ein Problem. Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“. Die Angebote sind von einer vergangenen Woche; der Plan rechnet mit den üblichen Preisen, bis neue da sind.",
+    );
   });
 });
 

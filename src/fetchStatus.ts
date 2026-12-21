@@ -224,7 +224,6 @@ function entryLine(e: RunEntry, lang: Lang): string {
   }
   // What happens to the earlier prices: kept while they are valid, else the plan goes on with the usual ones (estimates); nothing when there were none.
   const tail = tailOf([e], lang);
-  const button = trIn(lang, "fetchButton");
   switch (e.outcome.status) {
     case "ok":
       return trIn(lang, "fetchOk", { name, parts: parts(e, lang) });
@@ -243,10 +242,12 @@ function entryLine(e: RunEntry, lang: Lang): string {
         timeout: "fetchTimeout",
         unexpected: "fetchUnexpected",
       } as const;
-      return tidy(trIn(lang, key[e.why ?? "offline"], { name, tail, button }));
+      return trIn(lang, key[e.why ?? "offline"], { name });
     }
     case "error":
-      return tidy(trIn(lang, e.outcome.marketGone ? "fetchMarketSearch" : "fetchError", { name, tail }));
+      return e.outcome.marketGone
+        ? tidy(trIn(lang, "fetchMarketSearch", { name, tail }))
+        : trIn(lang, "fetchError", { name });
   }
 }
 
@@ -263,18 +264,37 @@ const tidy = (line: string): string => line.replace(/ {2,}/g, " ").trim();
 const unreached = (e: RunEntry): boolean =>
   !e.skipped && !e.flyer && e.outcome.status === "offline" && e.why !== "unexpected";
 
+/** A failure that is told by its short reason; what to do and what happens to the earlier prices are said once for all of them, at the end. */
+const shortFailure = (e: RunEntry): boolean =>
+  !e.skipped && !e.flyer && (e.outcome.status === "offline" || (e.outcome.status === "error" && !e.outcome.marketGone));
+
+/** What to do after the failures: check the connection when one of them was no answer or no answer in time, else try later; nothing for a code error or an unexpected answer alone. */
+function actionOf(failed: readonly RunEntry[], lang: Lang): string {
+  const button = trIn(lang, "fetchButton");
+  const why = failed.flatMap((e) => (e.outcome.status === "offline" ? [e.why ?? "offline"] : []));
+  if (why.some((w) => w === "offline" || w === "timeout")) return trIn(lang, "fetchActionCheck", { button });
+  return why.includes("server") ? trIn(lang, "fetchActionLater", { button }) : "";
+}
+
 /**
- * The summary of a run: one line per chain, joined with " · ". When none of the chains that were asked answered (at least two; a chain with nothing due is not
- * counted) the failures are one line: check the connection and tap again.
+ * The summary of a run: one line per chain, joined with " · ". The chains that did not get through are told by their short reasons, then once what to do and what
+ * happens to the earlier prices. When none of the chains that were asked answered (at least two; a chain with nothing due is not counted) that is one
+ * sentence, and a chain with nothing due is "nichts fällig" next to it.
  */
 export function summarizeRun(entries: RunEntry[], lang: Lang): string {
   const asked = entries.filter((e) => !e.nothingDue && !e.skipped);
   const all = asked.length >= 2 && asked.every(unreached);
-  const lines = all
-    ? [
-        tidy(trIn(lang, "fetchAllOffline", { button: trIn(lang, "fetchButton"), tail: tailOf(asked, lang) })),
-        ...entries.filter((e) => !unreached(e)).map((e) => entryText(e, lang)),
-      ]
-    : entries.map((e) => entryText(e, lang));
-  return lines.join(" · ");
+  const failed = entries.filter((e) => shortFailure(e) && (!all || unreached(e)));
+  const others = entries
+    .filter((e) => !failed.includes(e))
+    .map((e) => (all && e.nothingDue ? due(e, lang) : entryText(e, lang)));
+  const after = [actionOf(failed, lang), tailOf(failed, lang)].filter(Boolean).join(" ");
+  const head = all
+    ? [trIn(lang, "fetchAllOffline"), after].filter(Boolean).join(" ")
+    : failed.length
+      ? `${failed.map((e) => entryText(e, lang)).join(" · ")}. ${after}`.trim()
+      : "";
+  return [...others, ...(head ? [head] : [])].join(" · ");
 }
+
+const due = (e: RunEntry, lang: Lang): string => trIn(lang, "fetchNothingDue", { name: e.name });

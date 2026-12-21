@@ -4,7 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFake());
 
 import { FetchFailure } from "../src/chains/types";
+import { chainOf } from "../src/chains";
 import { causeOf, netCodeOf, readCause } from "../src/fetchCause";
+import { recordFailure } from "../src/fetchChainStep";
+import { formatCatalog } from "../src/priceCatalogWrite";
 import { failedOutcome } from "../src/fetchStatus";
 import { mergeRun } from "../src/fetchMerge";
 import { createPriceGet } from "../src/priceFetch";
@@ -113,6 +116,22 @@ describe("a run in the vault", () => {
     expect(text).toContain('error: "net::ERR_INTERNET_DISCONNECTED"');
   });
 
+  it("a listener that throws at the end of a finished chain does not change its note or its line", async () => {
+    const r = setup();
+    let thrown = false;
+    r.fetcher.subscribe(() => {
+      if (!thrown && r.fetcher.state().stores.some((s) => s.step === "done")) {
+        thrown = true;
+        throw new TypeError("late listener");
+      }
+    });
+    await r.fetcher.run();
+    expect(r.fetcher.state().entries?.[0]?.outcome.status).toBe("ok");
+    const text = r.texts.get("Prices/Lidl.md") ?? "";
+    expect(text).toContain("result: ok");
+    expect(text).not.toContain("error:");
+  });
+
   it("a code error of the chain's own step is recorded in the note too", async () => {
     const r = setup();
     r.fetcher.subscribe(() => {
@@ -124,5 +143,51 @@ describe("a run in the vault", () => {
     expect(text).toContain("result: error");
     expect(text).toContain('error: "TypeError"');
     expect(text).not.toContain("listener broke");
+  });
+});
+
+describe("a failure of the chain's own step writes only for a chain that is ready (#688)", () => {
+  const chain = chainOf("penny")!;
+  const calls: string[] = [];
+  const deps = (over: { cancelled?: boolean } = {}) =>
+    ({
+      host: {
+        now: () => new Date(2026, 11, 3, 10, 0),
+        catalogs: {
+          update: async () => {
+            calls.push("update");
+            return "written";
+          },
+        },
+      },
+      closed: () => false,
+      cancelled: () => over.cancelled === true,
+    }) as never;
+  const ctx = (migrate: string[] = []) => ({ migrate: new Set(migrate) }) as never;
+  const target = (over: Record<string, unknown> = {}) =>
+    ({ id: "penny", name: "Penny", chain, market: null, status: "ok", ...over }) as never;
+  const ours = formatCatalog(
+    { header: { chain: "penny", format: "chain", sources: [], misses: [] }, offers: [], regular: [] },
+    "Penny",
+    "en",
+  );
+
+  it("writes the attempt for a ready chain", async () => {
+    calls.length = 0;
+    const e = await recordFailure(deps(), target(), ours, new TypeError("x"), ctx());
+    expect(calls).toEqual(["update"]);
+    expect(e.outcome.status).toBe("error");
+  });
+
+  it("writes nothing while a migration is open, for a chain without a market, for a market that is gone, for a note that is not ours, or after a cancel", async () => {
+    calls.length = 0;
+    const err = new TypeError("x");
+    await recordFailure(deps(), target(), ours, err, ctx(["penny"]));
+    await recordFailure(deps(), target({ status: "noMarket" }), ours, err, ctx());
+    await recordFailure(deps(), target({ status: "marketGone" }), ours, err, ctx());
+    await recordFailure(deps(), target({ status: "unknown" }), ours, err, ctx());
+    await recordFailure(deps(), target(), "# my own note\n", err, ctx());
+    await recordFailure(deps({ cancelled: true }), target(), ours, err, ctx());
+    expect(calls).toEqual([]);
   });
 });

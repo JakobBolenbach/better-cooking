@@ -22,15 +22,15 @@ import {
   type StoreProgress,
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
-import { skipped, type RunContext } from "./fetchRunContext";
-import { commitChain, fetchChain, recordFailure, type StepDeps } from "./fetchChainStep";
+import { deferred, errorLine, skipped, type RunContext } from "./fetchRunContext";
+import { commitChain, fetchChain, type StepDeps } from "./fetchChainStep";
 import { readPdfText } from "./pdfText";
 import { todayIso } from "./parse";
 import type { PriceGet } from "./priceFetch";
 import { withRequest, withStep } from "./fetchCounts";
 import { Tell } from "./fetchTell";
 import { referenceTarget } from "./fetchReference";
-import { runLargeLast } from "./fetchSideBySide";
+import { runSideBySide } from "./fetchSideBySide";
 import { freshNote, loadRun, referenceAfter } from "./fetchRunLoad";
 import type { FetchHost } from "./fetchHost";
 import { ownValue } from "./ownKeys";
@@ -248,7 +248,12 @@ export class PriceFetcher implements PricesApi {
         );
       }
     }
-    this.step(t.id, "done");
+    // A listener that throws at the end must not turn a chain that is finished (and written) into a failure.
+    try {
+      this.step(t.id, "done");
+    } catch {
+      /* the line of the chain is what counts */
+    }
     return entry;
   }
 
@@ -303,22 +308,34 @@ export class PriceFetcher implements PricesApi {
         listGets: new Map(),
         pdf: this.host.pdf ?? readPdfText,
       };
-      // The chains side by side, the cheapest first (src/fetchSideBySide.ts); the reference step after all of them (ADR 0012 D9).
-      // A chain whose own code throws (a listener, a storage error) becomes an error line; the lines of the other chains stay.
-      const failed = async (t: ChainTarget, error: unknown): Promise<RunEntry> => {
+      // The chains side by side, the cheapest first (src/fetchSideBySide.ts); the reference step after all of them (ADR 0012 D9). The one big file (Lidl's
+      // flyer) is downloaded when the other chains are done (`afterOthers`), the requests of all chains start at once as before.
+      // A chain whose own code throws before it asked anything (a listener, a storage error) becomes an error line; the lines of the other chains stay.
+      const failed = (t: ChainTarget): RunEntry => {
         try {
           this.step(t.id, "done");
         } catch {
           /* the listener that threw is the reason we are here; the line below is what counts */
         }
-        return recordFailure(this.deps, t, ownValue(texts, t.id) ?? "", error);
+        return errorLine(t.name);
       };
-      const one = (t: ChainTarget) => this.runTarget(t, texts, ctx, day).catch((e: unknown) => failed(t, e));
+      const isOther = (t: ChainTarget): boolean => !t.reference && t.chain?.large === undefined;
+      let waiting = targets.filter(isOther).length;
+      const others = deferred();
+      if (waiting === 0) others.resolve();
+      ctx.afterOthers = others.promise;
+      const one = async (t: ChainTarget) => {
+        try {
+          return await this.runTarget(t, texts, ctx, day);
+        } catch {
+          return failed(t);
+        } finally {
+          if (isOther(t) && --waiting === 0) others.resolve();
+        }
+      };
       entries.push(
-        // The chain with one big file (Lidl's flyer) starts when the others are done: its download would slow their requests (#688).
-        ...(await runLargeLast(
+        ...(await runSideBySide(
           targets.filter((t) => !t.reference),
-          (t) => t.chain?.large !== undefined,
           one,
         )),
       );
