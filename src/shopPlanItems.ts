@@ -9,6 +9,7 @@ import { keyChoices, keyerOf, type ChainKeyer } from "./chainKeys";
 import { chainPlanData, type ChainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { parseItemPins, type ItemPin } from "./itemStorePins";
+import { pinCauses, type PinWhy } from "./pinCauses";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import { pieceUnit } from "./pieceWeights";
@@ -156,6 +157,8 @@ export interface PlanInput {
   searchFailed?: string[];
   /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
   reference?: ReferenceSource[];
+  /** Why a choice by hand may name a store the planner cannot use, per store name of the choices (src/pinCauses.ts); only for the stores some item is chosen at. */
+  pinWhy?: Record<string, PinWhy>;
   /** What the plan searched per chain, for the summary above "Not in this plan" (src/shopPlanSources.ts). */
   sources?: PlanSources;
 }
@@ -227,6 +230,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
   );
   const items = withPins(shopItemsFromList(listText), parseItemPins(storesText), keyer);
   const choices = keyChoices(parseProductChoices(storesText), keyer);
+  const pinned = items.flatMap((it) => (it.pin ? [it.pin] : []));
   const has = !!notes && Object.values(notes.catalogs).some((t) => t?.trim());
   // The notes are the chains' (chain id to text); the planner knows its chain candidates by `candidateId`.
   const catalogs = dict([...chains].map(([id, ref]) => [id, ownValue(notes?.catalogs ?? {}, ref.id)] as const));
@@ -257,6 +261,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     ...(home ? { home } : {}),
     ...(homeText ? { homeText } : {}),
     searchFailed,
+    ...(pinned.length ? { pinWhy: pinCauses(new Set(pinned), keyer, searchFailed) } : {}),
     reference:
       has && !notes.withoutReference
         ? referenceSources({

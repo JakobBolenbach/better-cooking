@@ -150,16 +150,16 @@ describe("more stores chosen by hand than the maximum", () => {
     expect(stops()).toBeLessThanOrEqual(3);
   });
 
-  it("with more chosen stores than any maximum allows: no raise, a button per chosen store that opens an item chosen there", async () => {
+  it("with more chosen stores than any maximum allows: no raise, only the note; the way back is the button of each reason line", () => {
     setLanguage("en");
-    const { written, onSheet } = mount(pinned(5), 4);
+    const { written } = mount(pinned(5), 4);
     expect(over()).toBe(true);
     expect(buttonOf(g.root, /Raise/)).toBeUndefined();
     expect(stops()).toBe(5);
-    const names = [...g.root.querySelectorAll(".rz-sp-max-liste button")].map((b) => b.textContent);
-    expect(names).toEqual(["Penny: Milch", "Kaufland: Brot", "REWE: Mehl", "EDEKA: Eier", "Globus: Käse"]);
-    await click(buttonOf(g.root, /Globus: Käse/));
-    expect(onSheet).toHaveBeenCalledWith(expect.objectContaining({ item: 4 }));
+    // no list of buttons under the sentence: the reason lines carry the stores and their buttons
+    expect(g.root.querySelector(".rz-sp-max-liste")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-satz")?.textContent).toContain("5 stores");
+    expect(g.root.querySelectorAll(".rz-sp-grund-zeile button").length).toBeGreaterThanOrEqual(1);
     expect(written).toEqual([]);
   });
 

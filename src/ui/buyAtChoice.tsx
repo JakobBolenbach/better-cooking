@@ -54,7 +54,7 @@ export function BuyAtChoice({ buy }: { buy: BuyAt }) {
       <div class="rz-kaufen-liste" role="group" aria-labelledby="rz-kaufen-titel">
         <Row
           label={tr("shopBuyAuto")}
-          {...(auto ? { extra: auto.noPrice ? tr("shopBuyAutoNoPrice", { store: auto.store }) : auto.store } : {})}
+          {...(auto ? { extra: auto.store } : {})}
           {...(auto && !auto.noPrice && buy.prices[auto.store] ? { price: priceOf(auto.store) } : {})}
           on={!byHand}
           pick={() => buy.pick(undefined)}

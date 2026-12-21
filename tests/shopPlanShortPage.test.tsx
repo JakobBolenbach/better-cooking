@@ -494,7 +494,11 @@ describe("the store of an item chosen by hand (#659)", () => {
     const why = q(".rz-sp-grund")!;
     expect(why.textContent).toContain("Lidl is in the plan because you want to buy Mehl there.");
     await click(why.querySelector("button"));
-    expect(onEdit).toHaveBeenCalledWith({ kind: "pin", edit: { kind: "remove", item: "Mehl", store: "Lidl" } });
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith({
+      kind: "pin",
+      edit: { kind: "removeMany", pins: [{ item: "Mehl", store: "Lidl" }] },
+    });
   });
 
   it("shows a choice for a store that cannot be used once, as not taking effect, with the same way back (#690)", async () => {
@@ -502,11 +506,14 @@ describe("the store of an item chosen by hand (#659)", () => {
     mount({ stores: STORES + PIN("Nowhere"), onEdit });
     const dead = [...g.root.querySelectorAll(".rz-sp-grund-tot")];
     expect(dead).toHaveLength(1);
-    expect(dead[0].textContent).toContain("have no effect");
-    expect(dead[0].textContent).toContain("Mehl at Nowhere");
+    expect(dead[0].textContent).toContain("1 store choice has no effect");
+    expect(dead[0].textContent).toContain("Nowhere: Mehl, no store and no chain of that name");
     expect(q(".rz-sp-grund:not(.rz-sp-grund-tot)")).toBeNull();
-    await click(dead[0].querySelector("button"));
-    expect(onEdit).toHaveBeenCalledWith({ kind: "pin", edit: { kind: "remove", item: "Mehl", store: "Nowhere" } });
+    await click(dead[0].querySelector(".rz-sp-grund-menue button"));
+    expect(onEdit).toHaveBeenCalledWith({
+      kind: "pin",
+      edit: { kind: "removeMany", pins: [{ item: "Mehl", store: "Nowhere" }] },
+    });
   });
 
   it("opens from the item without a price on the plan page: the sheet has only 'Buy at', a tap writes the pin and closes it", async () => {

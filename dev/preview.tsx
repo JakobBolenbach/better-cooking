@@ -12,7 +12,7 @@
 // ?karten=1 opens the page "Cards" with example cards (karten=leer: none).
 // ?bons=1 opens the page "Receipts" (bons=pruefen|abweichung|ki|ohnedatum|original|penny|allgemein|preisbuch: the review of an invented bon; bons=bild: the vault picker gives a picture and the page offers the AI route; bons=keineki: the same without an AI; bons=folge: a run of five files, with a picture for the AI and a file that cannot be read; bons=folgebilder: five files with four pictures for "Read all", one of them fails; with ?kis=1|2|3 the box offers the choice of the AI, &kibild=nein|unsicher|keine for models that take no or maybe no pictures; see dev/previewReceipts.ts and dev/previewAiChoice.ts).
 // ?verlauf=1 opens the page "Purchase history" with a year of invented receipts (verlauf=leer|hinweise|lade|lesen|artikel: the view of one item is open, see dev/previewReceiptHistory.ts).
-// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az, sort=za or sort=store for the sorted list, "by store" with a plan to show; category is the default; with produkte=1 the plan buys from the fetched prices of Aldi), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz|light|wahl|wahltot|wahlpreis: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
+// ?einkauf=1 opens the shopping list page with an example list (einkauf=leer: empty list; add sort=az, sort=za or sort=store for the sorted list, "by store" with a plan to show; category is the default; with produkte=1 the plan buys from the fetched prices of Aldi), ?einkaufsplan=1 the page "Shopping plan" (einkaufsplan=ohneweg: stores without distances; with laeden=leer: empty Stores note; with preise=1: also a fetched-prices note of Aldi; with einheiten=1: spoons, a cup, herbs and mixed packs on the list; with varianten=3|2|ohneweg|luecke|ersatz|light|wahl|wahltot|wahlpreis|wahlkein|wahlmehr: the plan variants (1, 2, 3 stores; max 2; without a place, no km; some prices left out; the onions priced only by a substitute of a fourth store); with route=1: a place, three stops and hand prices, so the plan shows its route, the Google Maps button and the map, and with preise=1 the reference prices; mobil=1 is a phone), ?laeden=1 the page "Stores & prices" (laeden=leer: empty note; with markt=1: also a Penny market gone from the list, a second Penny market and a paused Aldi, see ?holen=1 for the bar), ?plan=1 the meal plan page (plan=leer: empty plan).
 // ?zuhause=1 opens "What can I cook?" (#198); ?zuhause=1&ki=1 shows its button "Suggest recipes" with the ideas (#249, #593).
 // &tastatur=1 (on-screen keyboard while a text field has focus); ?statusleiste=1 (status bar of the desktop).
 import { previewAiChoice, previewReceiptAi } from "./previewAiChoice";
@@ -48,7 +48,7 @@ import { contributionsOf, recordAdds } from "../src/listRecipes";
 import { applyPlanEdit, type PlanEdit } from "../src/planEdit";
 import { previewMigration } from "./previewMigrate";
 import { productsStores, routeStores } from "./previewRoute";
-import { variantsPreview } from "./previewVariants";
+import { variantsPreview, variantsSettings } from "./previewVariants";
 import { placeholderFetch } from "./previewMapTiles";
 import { marketStateCatalogs, previewCatalogs, previewStores } from "./previewStores";
 import { unitsList } from "./previewUnits";
@@ -245,7 +245,7 @@ const storesNote = previewStores(
 );
 // ?route=1 (with ?einkaufsplan=1): a place, stops with positions and hand prices, so the plan shows its route; with ?preise=1 the reference prices too.
 if (q.get("route") === "1") storesNote.set(routeStores(noteLang, todayIso()));
-// ?varianten=3|2|ohneweg|luecke|ersatz|aus|wahl|wahltot|wahlpreis (with ?einkaufsplan=1; aus: Aldi Süd set to yes without a position, so the plan marks it "not on the route" with its button): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"; light: the line "Light Feta" priced by a full-fat Feta), see dev/previewVariants.ts.
+// ?varianten=3|2|ohneweg|luecke|ersatz|aus|wahl|wahltot|wahlpreis|wahlkein|wahlmehr (with ?einkaufsplan=1; aus: Aldi Süd set to yes without a position, so the plan marks it "not on the route" with its button): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"; light: the line "Light Feta" priced by a full-fat Feta), see dev/previewVariants.ts.
 // ?produkte=1 (with ?einkauf=1&sort=store and ?preise=1, or on the plan page): the plan buys from the fetched-prices note of Aldi alone, so its lines name products.
 if (q.get("produkte") === "1") storesNote.set(productsStores(noteLang));
 const variantsDemo = variantsPreview(noteLang, todayIso(), q.get("varianten"));
@@ -539,7 +539,11 @@ const settings = previewSettings({
   existing: q.has("bestehend"),
   render: () => renderPreview(),
   ais: Number(q.get("kis")) || 0,
-  patch: { shopExperimental: priceOn, ...(q.get("varianten") === "2" ? { shopMaxStores: 2 } : {}) },
+  patch: {
+    shopExperimental: priceOn,
+    ...(q.get("varianten") === "2" ? { shopMaxStores: 2 } : {}),
+    ...variantsSettings(q.get("varianten")),
+  },
 });
 function renderPreview() {
   const palette: Palette =

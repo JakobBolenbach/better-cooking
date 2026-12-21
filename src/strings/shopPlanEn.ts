@@ -28,7 +28,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopBuyMore: "More stores",
   shopBuyLess: "Hide more stores",
   shopBuyNoPrice: "no price",
-  shopBuyAutoNoPrice: "no price at {store}",
   shopBuyKeeps: "A chosen store stays until you choose Automatic.",
   shopPlanOwnChoice: "Your choice in the stores note",
   shopPlanNothingHere: "Nothing to buy here.",
@@ -161,8 +160,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopMaxRaise: "Raise the maximum to {n}",
   shopMaxRaised: "The maximum is now {n}.",
   shopMaxTakeBack:
-    "The setting allows no more than {top} stores. Which store do you give up? Take the choice back there:",
-  shopMaxTakeBackStore: "{store}: {item}",
+    "The setting allows no more than {top} stores. Take the store choice back at one of the stores above.",
   shopMaxLabel: "At most",
   shopMaxOne: "1 store",
   shopMaxMany: "{n} stores",

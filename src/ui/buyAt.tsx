@@ -19,7 +19,7 @@ export interface BuyAt {
   stops: string[];
   others: string[];
   current?: string;
-  /** The store "Automatic" stands for ("Automatic · Aldi Nord", with `noPrice`: "Automatic · REWE, no price"); unset when the item is chosen by hand or the plan carries it nowhere (see `autoOf`). */
+  /** The store "Automatic" stands for ("Automatic · Aldi Nord"; with `noPrice` the plan has no price for the item there, which the sentence above the rows says); unset when the item is chosen by hand or the plan carries it nowhere (see `autoOf`). */
   auto?: { store: string; noPrice?: true };
   /** The usable price of the item per store, the one the plan is made from; a store without one is not there. */
   prices: Record<string, StorePrice>;

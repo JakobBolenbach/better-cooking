@@ -26,7 +26,6 @@ export const shopPlanDe = {
   shopBuyMore: "Weitere Läden",
   shopBuyLess: "Weitere Läden ausblenden",
   shopBuyNoPrice: "kein Preis",
-  shopBuyAutoNoPrice: "bei {store} kein Preis",
   shopBuyKeeps: "Eine Ladenwahl bleibt, bis du Automatisch wählst.",
   shopPlanOwnChoice: "Deine Wahl in der Läden-Notiz",
   shopPlanNothingHere: "Hier gibt es nichts zu kaufen.",
@@ -161,8 +160,7 @@ export const shopPlanDe = {
   shopMaxRaise: "Maximum auf {n} erhöhen",
   shopMaxRaised: "Das Maximum ist jetzt {n}.",
   shopMaxTakeBack:
-    "Die Einstellung lässt höchstens {top} Läden zu. Welchen Laden gibst du auf? Nimm dort die Wahl zurück:",
-  shopMaxTakeBackStore: "{store}: {item}",
+    "Die Einstellung lässt höchstens {top} Läden zu. Nimm bei einem der Läden oben die Ladenwahl zurück.",
   shopMaxLabel: "Höchstens",
   shopMaxOne: "1 Laden",
   shopMaxMany: "{n} Läden",

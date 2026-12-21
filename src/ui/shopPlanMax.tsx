@@ -1,14 +1,13 @@
 // The maximum of stores on the page "Shopping plan" (#675): the setting as a small stepper beside the kinds of plan, and, under the sentence of the recommendation, the way out when more stores
-// are chosen by hand than the maximum allows. The stepper writes the same setting as the settings page (`shopMaxStores`), so the plan is worked out again at once. Part of the UI from
+// are chosen by hand than the maximum allows (raise it; the way back per store is in src/ui/shopPlanChoice.tsx). The stepper writes the same setting as the settings page (`shopMaxStores`), so the plan is worked out again at once. Part of the UI from
 // src/ui/shopPlanPage.tsx (Preact).
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import { maxNotice, pinnedCount, pinnedStops, sheetOf } from "../shopMaxNotice";
+import { maxNotice, pinnedCount } from "../shopMaxNotice";
 import { MAX_STORES } from "../shopPrices";
 import type { PlanView } from "../shopPlanView";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
-import type { PriceSheetRef } from "./shoppingUi";
 import { Stepper } from "./stepper";
 
 /** Changes the maximum: gets the value the setting has now and says the new one. `focus`: the sentence takes the focus once the plan is drawn again (the button that was tapped is gone). */
@@ -84,13 +83,13 @@ export function MaxStepper({ max, onSet }: { max: number; onSet: SetMax }) {
 }
 
 /**
- * Under the sentence "You chose items at … more than your maximum of 3" when more stores are chosen by hand than the maximum: the button that raises the maximum when that is enough,
- * else a button per chosen store that opens an item chosen there, so the user decides which store to give up. Nothing otherwise.
+ * Under the sentence: the button that raises the maximum when more stores are chosen by hand than the maximum allows and raising it is enough; else a note that the choices must be taken back
+ * (each store has its own button for that in the reason lines, src/ui/shopPlanChoice.tsx). Nothing otherwise.
  */
-export function MaxOver(p: { view: PlanView; mode: PlanMode; onSet?: SetMax; onSheet?: (ref: PriceSheetRef) => void }) {
+export function MaxOver(p: { view: PlanView; mode: PlanMode; onSet?: SetMax }) {
   const note = maxNotice(pinnedCount(p.view.pins), p.view.search.maxStores, p.mode);
   if (!note) return null;
-  const { onSet, onSheet } = p;
+  const { onSet } = p;
   if (note.raiseTo !== null) {
     const to = note.raiseTo;
     return onSet ? (
@@ -99,20 +98,5 @@ export function MaxOver(p: { view: PlanView; mode: PlanMode; onSet?: SetMax; onS
       </button>
     ) : null;
   }
-  return (
-    <div class="rz-sp-max-zurueck">
-      <p class="rz-leise">{tr("shopMaxTakeBack", { top: MAX_STORES })}</p>
-      {onSheet && (
-        <ul class="rz-sp-max-liste">
-          {pinnedStops(p.view).map((s) => (
-            <li key={s.store}>
-              <button type="button" class="rz-knopf" onClick={() => onSheet(sheetOf(p.view.stores, s.item))}>
-                {tr("shopMaxTakeBackStore", { store: s.store, item: s.name })}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+  return <p class="rz-leise">{tr("shopMaxTakeBack", { top: MAX_STORES })}</p>;
 }

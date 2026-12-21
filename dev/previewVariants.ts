@@ -3,7 +3,7 @@
 // plan" to 2), varianten=ohneweg has no place (no km), so the buttons carry the saving only, varianten=luecke is 3 with some prices left out, so a variant
 // cannot buy every item and its button says "davon nicht in diesem Plan" (the item counted at its real price in another store), varianten=ersatz is 3 with the onions priced
 // only by a substitute product of a fourth store (Globus, the item names are German): a variant without it counts the onions at that estimate and the page
-// names it under "Nicht in diesem Plan"; varianten=aus is 3 with Aldi Süd (a store set to yes that is far cheaper for milk and butter and far dearer for the rest) without a position, so the plan marks it "not on the route" with its button to fix it (#660); varianten=zuviele is 3 with a fourth store and one item chosen at each of the four stores, so the sentence about the maximum shows (#675); varianten=wahl is 3 with the lemons chosen at Kaufland varianten=wahlpreis with the bananas chosen at Penny, which has no price for them (the sheet says so), and varianten=wahltot with two items chosen at a chain without a store (#690); varianten=light is the same with the line "Light Feta" priced by a full-fat Feta (#363).
+// names it under "Nicht in diesem Plan"; varianten=aus is 3 with Aldi Süd (a store set to yes that is far cheaper for milk and butter and far dearer for the rest) without a position, so the plan marks it "not on the route" with its button to fix it (#660); varianten=zuviele is 3 with a fourth store and one item chosen at each of the four stores, so the sentence about the maximum shows (#675); varianten=wahl is 3 with the lemons chosen at Kaufland varianten=wahlkein (the owner's case: the lemons chosen at Penny, which has no prices at all, a store cost that keeps the plan at Penny), varianten=wahlmehr (items chosen at Kaufland and Penny, a store cost that keeps the plan at one store of its own), varianten=wahlpreis with the bananas chosen at Penny, which has no price for them (the sheet says so), and varianten=wahltot with two items chosen at a chain without a store (#690); varianten=light is the same with the line "Light Feta" priced by a full-fat Feta (#363).
 import type { NoteLang } from "../src/noteFormat";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { applyStoresEdit } from "../src/storesEdit";
@@ -78,6 +78,17 @@ const withPins = (stores: string, items: string[], lang: NoteLang): string =>
 /** varianten=wahl (#690): the lemons chosen at Kaufland, which the plan would not visit; varianten=wahltot: two items chosen at a chain that has no store in reach. */
 function withChoices(stores: string, items: string[], kind: string | null, lang: NoteLang): string {
   if (kind === "wahl") return pinned(stores, [[items[3], "Kaufland"]], lang);
+  if (kind === "wahlkein") return pinned(stores, [[items[3], "Penny"]], lang);
+  if (kind === "wahlmehr")
+    return pinned(
+      stores,
+      [
+        [items[3], "Kaufland"],
+        [items[0], "Penny"],
+        [items[4], "Penny"],
+      ],
+      lang,
+    );
   if (kind === "wahlpreis") return pinned(stores, [[items[5], "Penny"]], lang);
   if (kind === "wahltot")
     return pinned(
@@ -98,9 +109,21 @@ export function variantsPreview(
   kind: string | null,
 ): { shopping: string; stores: string; catalogs: Record<string, string> } | null {
   if (
-    !["3", "2", "ohneweg", "luecke", "ersatz", "light", "aus", "zuviele", "wahl", "wahltot", "wahlpreis"].includes(
-      kind ?? "",
-    )
+    ![
+      "3",
+      "2",
+      "ohneweg",
+      "luecke",
+      "ersatz",
+      "light",
+      "aus",
+      "zuviele",
+      "wahl",
+      "wahltot",
+      "wahlpreis",
+      "wahlkein",
+      "wahlmehr",
+    ].includes(kind ?? "")
   )
     return null;
   const light = kind === "light";
@@ -121,7 +144,9 @@ export function variantsPreview(
   ];
   const rows = PRICES.flatMap(([store, prices]) =>
     prices.flatMap((p, i) =>
-      ((kind === "luecke" || kind === "wahlpreis") && LEFT_OUT.has(`${store}:${i}`)) || (ersatz && i === 2)
+      ((kind === "luecke" || kind === "wahlpreis") && LEFT_OUT.has(`${store}:${i}`)) ||
+      (kind === "wahlkein" && store === "Penny") ||
+      (ersatz && i === 2)
         ? []
         : [
             `| ${store} | ${t.items[i]} | | ${num(kind === "aus" && store === "Aldi Süd" ? (i < 2 ? 0.1 : 50) : p)} | ${PACKS[i]} | | | ${today} | ${t.manual} |`,
@@ -161,3 +186,7 @@ export function variantsPreview(
     catalogs: ersatz ? { globus: globusNote(today, light ? "Feta" : "Zwiebeln Rot") } : {},
   };
 }
+
+/** The settings a kind of `?varianten=` needs beyond the defaults: a store cost that keeps the plan at the stores chosen by hand (#690). */
+export const variantsSettings = (kind: string | null): { shopStoreCost?: number } =>
+  kind === "wahlkein" || kind === "wahlmehr" ? { shopStoreCost: 5 } : {};

@@ -531,8 +531,9 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
     await click(caviar.querySelector(".rz-ek-preis"));
     const sheet = g.root.querySelector(".rz-fenster")!;
     expect(sheet.textContent).toContain("Kaviar");
-    // no store has a price for it at all: the sheet says so; for an item priced elsewhere it says "No price in this plan."
-    expect(sheet.textContent).toContain("No price is known for this item.");
+    // the store the list puts it in has no price for it: the sheet says so once, and does not add that no price is known
+    expect(sheet.textContent).toMatch(/No price at (Lidl|Aldi)\./);
+    expect(sheet.textContent).not.toContain("No price is known");
     expect(sheetButton("Not this product")).toBeUndefined();
     // no store has a price for it: every row says so quietly, and "Automatic" names the store the list puts it in
     expect(radioRows(group()!).map((r) => r.querySelector(".rz-kaufen-preis")?.textContent ?? "")).toEqual([
@@ -540,7 +541,7 @@ describe("Buy at: the store of an item chosen by hand (#659)", () => {
       "no price",
       "no price",
     ]);
-    expect(radioRow(group()!, "Automatic")?.textContent).toMatch(/^Automatic · no price at (Lidl|Aldi)$/);
+    expect(radioRow(group()!, "Automatic")?.textContent).toMatch(/^Automatic · (Lidl|Aldi)$/);
     await click(sheetButton("Aldi"));
     expect(onEdit).toHaveBeenLastCalledWith({ kind: "pin", edit: { kind: "set", item: "Kaviar", store: "Aldi" } });
   });

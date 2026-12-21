@@ -5,6 +5,7 @@
 // place. Text from outside is cleaned first (src/stopsMerge.ts) and defused last, here: a cell is cut, made one line, defused like imported
 // text and its pipes are escaped. Pure, no Obsidian. Tested in tests/stopsWrite.test.ts.
 
+import { stopChainId } from "./chainUse";
 import { cutText, plainLine } from "./lineEscape";
 import type { NoteLang } from "./noteFormat";
 import { editLines, insertBlock, type EditReason } from "./noteEdit";
@@ -180,5 +181,18 @@ export function addStop(lines: string[], stop: Stop, lang: NoteLang): EditReason
   }
   const table = ensureColumns(lines, found.table, lang);
   lines.splice(table.last + 1, 0, joinRow(cellsFor(stop, table.cols, widthOf(lines, table), lang)));
+  return undefined;
+}
+
+/**
+ * Switches a chain on again (#690): every row of the chain whose Use cell says `no` gets `auto` (the chain's stores inside the radius are used again); rows set to `yes` or `auto` and every
+ * other cell and line stay as they are. "notFound" when no row of the chain is set to `no`.
+ */
+export function enableChain(lines: string[], chain: string, lang: NoteLang): EditReason | undefined {
+  const read = readStopsLines(lines);
+  // Last row first: a change of a row never moves the number among identical lines of a row before it.
+  const rows = read.rows.filter((r) => r.stop.use === "no" && stopChainId(r.stop) === chain).reverse();
+  if (rows.length === 0) return "notFound";
+  for (const r of rows) setStopUse(lines, { raw: r.raw, nth: r.nth, use: "auto" }, lang);
   return undefined;
 }

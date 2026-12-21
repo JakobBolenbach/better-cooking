@@ -3,8 +3,8 @@
 // asks the fetch targets with those stops. One plan, computed once: the fetch bar, the summary and the plan agree.
 import { useMemo } from "preact/hooks";
 import type { ReferenceFlags } from "../shopPlanMissing";
-import { planInput, runPlan, type PlanInput } from "../shopPlanItems";
-import { withoutChoices } from "../shopPlanChoice";
+import { planInput, type PlanInput } from "../shopPlanItems";
+import { runPlans } from "../shopPlanChoice";
 import { planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import type { ShopSettings } from "../shopPrices";
 import { visitedFrom } from "../visitedMarkets";
@@ -47,12 +47,11 @@ export function usePlanData(k: {
   const none = mode === "chosen" && chosen.length === 0;
   const req = { today, mode, chosen, settings, reference, ...(storeCount ? { storeCount } : {}) };
   const key = JSON.stringify([settings, today, mode, chosen, reference, storeCount ?? null]);
-  const result = useMemo(() => (empty || none ? null : runPlan(base, req)), [base, key]);
-  // With a choice by hand: the plan without the choices, one more run of the planner (its own evaluation budget, `PLAN_EVALUATIONS`), to see which stores the choices alone bring in (#690).
-  const without = useMemo(() => {
-    const free = result ? withoutChoices(base) : null;
-    return free ? runPlan(free, req) : undefined;
-  }, [result, key]);
+  // With a choice by hand the page also needs the plan without the choices, to say which stores they alone bring in (#690): one more run on the same budget of evaluations. The shopping
+  // list (`lean`) shows no head, so it skips it.
+  const plans = useMemo(() => (empty || none ? null : runPlans(base, req, !k.lean)), [base, key, k.lean]);
+  const result = plans?.result ?? null;
+  const without = plans?.without;
   // Held by content, so a tick or a tap on a variant that visits the same stops does not read the notes again.
   const found = result ? visitedFrom(result.best) : undefined;
   const visitedKey = JSON.stringify(found ?? null);

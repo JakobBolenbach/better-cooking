@@ -1,6 +1,8 @@
 // The work of a whole plan run is bounded (#611, src/shopStopChoice.ts `PLAN_EVALUATIONS`): 8 chains with 10 stops each on a ring around home, up to 4 stores, through planShopping.
 import { describe, expect, it, vi } from "vitest";
 import { planShopping } from "../src/shopPlan";
+import { runPlans } from "../src/shopPlanChoice";
+import type { PlanInput } from "../src/shopPlanItems";
 import type { PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
 import { tourOf, type Tour } from "../src/shopTour";
 import * as choice from "../src/shopStopChoice";
@@ -58,5 +60,53 @@ describe("the work of a plan run", () => {
     expect(t.picks?.size).toBe(6);
     expect(-budget.left).toBeGreaterThan(0);
     expect(-budget.left).toBeLessThanOrEqual(choice.MIN_EVALUATIONS + 6 * 10 * 6);
+  });
+});
+
+describe("the work of the page: the plan and the plan without the choices by hand (#690)", () => {
+  // 8 candidates with 10 stops each, 40 items, up to 4 stores, two items chosen by hand at two chains.
+  const many: ShopItem[] = Array.from({ length: 40 }, (_, i) => ({
+    key: `x${i}`,
+    name: `X ${i}`,
+    ...(i === 3 ? { pin: "Chain 6" } : i === 9 ? { pin: "Chain 7" } : {}),
+  }));
+  const rows: PriceRow[] = many.flatMap((it, i) =>
+    Array.from({ length: 6 }, (_, c): PriceRow => ({
+      item: it.key,
+      store: `c${c}`,
+      price: c === i % 6 ? 1 : 2 + c / 10,
+    })),
+  );
+  const input = (items: ShopItem[]): PlanInput => ({
+    items,
+    stores: Array.from({ length: 8 }, (_, c) => ring(c)),
+    prices: rows,
+    choices: [],
+    fetched: {},
+    home: HOME,
+  });
+  const req = { today: "2026-12-14", mode: "atMost" as const, settings: { maxStores: 4 } };
+  const evaluated = (): number =>
+    vi.mocked(choice.chooseStops).mock.results.reduce((t, r) => t + (r.type === "return" ? r.value.evaluated : 0), 0);
+
+  it("runs the second plan on the budget of the first: no second PLAN_EVALUATIONS", () => {
+    const spy = vi.mocked(choice.chooseStops);
+    spy.mockClear();
+    const t0 = performance.now();
+    const both = runPlans(input(many), req, true);
+    const ms = performance.now() - t0;
+    expect(both.without?.best).toBeTruthy();
+    const total = evaluated();
+    // one budget for both runs, the sets after it is spent get their minimum each (plus one round of bound checks)
+    const bound = choice.PLAN_EVALUATIONS + spy.mock.calls.length * (choice.MIN_EVALUATIONS + 8 * 10 * 4);
+    expect(total, `${total} evaluations in ${spy.mock.calls.length} sets, ${ms.toFixed(0)} ms`).toBeLessThanOrEqual(
+      bound,
+    );
+    expect(ms).toBeLessThan(8000);
+  });
+  it("makes no second run without a choice by hand or when the page does not ask for it", () => {
+    const plain = many.map((it) => ({ key: it.key, name: it.name }));
+    expect(runPlans(input(plain), req, true).without).toBeUndefined();
+    expect(runPlans(input(many), req, false).without).toBeUndefined();
   });
 });

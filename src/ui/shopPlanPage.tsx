@@ -30,8 +30,8 @@ import { useOtherPrimary } from "./useOtherPrimary";
 import { lineTotals } from "../shoppingByStore";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
-import { pinWriter, unpinWriter } from "./pinWriter";
-import { ChoiceNote } from "./shopPlanChoice";
+import { pinWriter } from "./pinWriter";
+import { ChoiceNote, useChoiceWrites } from "./shopPlanChoice";
 import { usePlanData } from "./usePlanData";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
@@ -138,7 +138,6 @@ export function ShopPlanPage(p: {
     reference,
   });
   const pin = pinWriter(p.onEdit);
-  const undo = unpinWriter(p.onEdit);
   const remember = useMovedFocus(view, !!p.sheet);
   const why = empty ?? (view && nothingPriced(view) ? "noMatch" : null);
   // The summary of what was searched and the hint: under the plan, under "no match" and under "no prices".
@@ -159,6 +158,7 @@ export function ShopPlanPage(p: {
   );
   const root = useRef<HTMLDivElement>(null);
   const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root, view);
+  const writes = useChoiceWrites(p.onEdit, view, root);
   const loud = !useOtherPrimary(root);
   const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
@@ -200,8 +200,8 @@ export function ShopPlanPage(p: {
                 said={said}
                 extra={
                   <>
-                    <ChoiceNote choice={view.choice} undo={undo} />
-                    <MaxOver view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />
+                    <ChoiceNote choice={view.choice} writes={writes} />
+                    <MaxOver view={view} mode={mode} onSet={setMax} />
                   </>
                 }
               />

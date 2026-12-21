@@ -260,7 +260,7 @@ export function planShopping(
   const pinOnly = new Set([...required].filter((si) => req.mode === "chosen" && !ticked.has(stores[si].id)));
   const tour =
     req.home && isLatLng(req.home)
-      ? { home: req.home, cache: new Map<string, Tour>(), budget: { left: PLAN_EVALUATIONS } }
+      ? { home: req.home, cache: new Map<string, Tour>(), budget: req.budget ?? { left: PLAN_EVALUATIONS } }
       : undefined;
   // Tour mode: every store is placed by its stop or "not on the route"; the old rule names the stores without a distance.
   const noDistance = tour ? [] : stores.filter((st) => !validKm(st)).map((st) => st.name);
