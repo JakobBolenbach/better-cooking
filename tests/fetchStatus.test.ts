@@ -130,7 +130,7 @@ describe("summarizeRun", () => {
     expect(entryText(entry("blocked", { keptDay: "2026-11-30" }), "de")).toMatch(/30\.11\.2026/);
     expect(entryText(entry("blocked"), "de")).toMatch(/abgelehnt/);
     expect(entryText(entry("changed"), "en")).toBe("The page of Aldi Nord changed; Better Cooking needs an update.");
-    expect(entryText(entry("offline"), "en")).toMatch(/no connection/);
+    expect(entryText(entry("offline"), "en")).toMatch(/no answer/);
     expect(entryText(entry("error"), "en")).toMatch(/went wrong/);
   });
 

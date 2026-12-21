@@ -20,6 +20,8 @@ export interface EntryInput {
   notes: string[];
   /** The day of the rows kept from an earlier fetch. */
   keptDay: string | undefined;
+  /** The run failed and the offers kept in the note are of a week that has ended. */
+  expired: boolean;
 }
 
 /** Why a big document gave no rows, for the line: the chain's own reason, or a flyer that was read and not accepted (`tried`, and the run is `changed`). */
@@ -27,6 +29,13 @@ const flyerEntry = (run: ChainRun, status: ChainStatus): Pick<RunEntry, "flyer">
   const why = run.offers?.docState ?? (run.offers?.tried && status === "changed" ? "unusable" : undefined);
   return why ? { flyer: why } : {};
 };
+
+/** Why a run that ended `offline` did not get through, from the part that failed (the offers part first). */
+function whyOf(run: ChainRun, status: ChainStatus): Pick<RunEntry, "why"> {
+  if (status !== "offline") return {};
+  const part = [run.offers, run.regular].find((o) => o?.status === "offline");
+  return { why: part?.failure ?? "offline" };
+}
 
 /** The summary line of one chain; `run` is the run as given, `r` the run as it was merged (voided when it failed). */
 export function runEntry(run: ChainRun, r: ChainRun, i: EntryInput): RunEntry {
@@ -46,5 +55,7 @@ export function runEntry(run: ChainRun, r: ChainRun, i: EntryInput): RunEntry {
     ...(run.chain.id === "lidl" && run.offers && !hasOfferRegion(run.market?.region) ? { national: true } : {}),
     regular: i.fetched,
     ...(i.keptDay ? { keptDay: i.keptDay } : {}),
+    ...(i.expired ? { expired: true as const } : {}),
+    ...whyOf(run, status),
   };
 }

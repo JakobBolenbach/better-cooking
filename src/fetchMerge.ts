@@ -12,7 +12,15 @@
 // Tested in tests/fetchMerge.test.ts.
 
 import type { ChainOutcome, ChainSource, ChainStatus, Market, WantedItem } from "./chains/types";
-import { daysBetween, defaultWeek, fetchedDay, offersFresh, PAUSE_DAYS, ROW_KEEP_DAYS } from "./fetchPlan";
+import {
+  daysBetween,
+  defaultWeek,
+  fetchedDay,
+  newWeekSince,
+  offersFresh,
+  PAUSE_DAYS,
+  ROW_KEEP_DAYS,
+} from "./fetchPlan";
 import { addDays } from "./dates";
 import { countCheck, gaveRows, usableBaseline, type RunEntry } from "./fetchStatus";
 import {
@@ -327,6 +335,8 @@ export function mergeRun(before: string, input: ChainRun): Merged {
       fetched: regularCount(r),
       notes,
       keptDay: had && prev?.header.fetched ? fetchedDay(prev.header) : undefined,
+      // The week of the kept offers has ended (the head says "new week since Monday"): the kept prices are no longer this week's.
+      expired: failed && newWeekSince(prev?.header, run.today) !== undefined,
     }),
   };
 }

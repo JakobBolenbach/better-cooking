@@ -115,10 +115,20 @@ export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
   if (error instanceof FetchFailure) {
     const f = FAILED[error.kind];
     const docState = error.kind === "spent" ? SPENT[error.message] : f.docState;
-    return { status: f.status, products: [], urls, note: f.note, ...(docState ? { docState } : {}) };
+    const failure = f.status === "offline" ? (error.kind as "offline" | "server" | "timeout") : undefined;
+    return {
+      status: f.status,
+      products: [],
+      urls,
+      note: f.note,
+      ...(docState ? { docState } : {}),
+      ...(failure ? { failure } : {}),
+    };
   }
   if (error instanceof PageChanged) return { status: "changed", products: [], urls, note: error.message };
-  return { status: "error", products: [], urls, note: "Unexpected error while reading the page." };
+  // A code error is its own outcome, never "no connection". Only its class stays in the note (the text of an error may carry page content).
+  const what = error instanceof Error && /^\w{1,40}$/.test(error.name) ? ` (${error.name})` : "";
+  return { status: "error", products: [], urls, note: `Unexpected error while reading the page${what}.` };
 }
 
 /** One chain's result in a run, for the summary. */
@@ -130,6 +140,10 @@ export interface RunEntry {
   regular: number;
   /** The day of the prices that stay (ISO), for a refusal: "Prices of 30.11. are kept." */
   keptDay?: string;
+  /** The chain failed and the offers kept are of a week that has ended: the line says the plan works with the usual prices, not that the earlier prices are kept. */
+  expired?: true;
+  /** `offline` only: no answer at all, a server error (5xx) or no answer in time; the line says which and what to do. */
+  why?: "offline" | "server" | "timeout";
   /** Rows of the source that were read but not kept (Lidl's flyer); the line says how many. */
   dropped?: number;
   /** A big document (Lidl's flyer) gave no rows, and why; the line says what happened and what to do (`fetchLarge*`), instead of "page changed" or "not everything was read". */
@@ -186,24 +200,48 @@ function entryLine(e: RunEntry, lang: Lang): string {
     } as const;
     return trIn(lang, key[e.flyer], { name });
   }
+  // What happens to the earlier prices: kept while they are valid, else the plan goes on with the usual ones (estimates).
+  const tail = trIn(lang, e.expired ? "fetchTailExpired" : "fetchTailKept");
+  const button = trIn(lang, "fetchButton");
   switch (e.outcome.status) {
     case "ok":
       return trIn(lang, "fetchOk", { name, parts: parts(e, lang) });
     case "partial":
       return trIn(lang, "fetchPartial", { name, parts: parts(e, lang) });
     case "blocked":
-      return e.keptDay
+      return e.keptDay && !e.expired
         ? trIn(lang, "fetchBlockedKept", { name, day: formatDate(e.keptDay, lang) })
-        : trIn(lang, "fetchBlocked", { name });
+        : trIn(lang, "fetchBlocked", { name, tail });
     case "changed":
       return trIn(lang, "fetchChanged", { name });
-    case "offline":
-      return trIn(lang, "fetchOffline", { name });
+    case "offline": {
+      const key = { offline: "fetchOffline", server: "fetchServer", timeout: "fetchTimeout" } as const;
+      return trIn(lang, key[e.why ?? "offline"], { name, tail, button });
+    }
     case "error":
-      return trIn(lang, e.outcome.marketGone ? "fetchMarketSearch" : "fetchError", { name });
+      return trIn(lang, e.outcome.marketGone ? "fetchMarketSearch" : "fetchError", { name, tail });
   }
 }
 
-/** The summary of a run: one line per chain, joined with " · ". */
-export const summarizeRun = (entries: RunEntry[], lang: Lang): string =>
-  entries.map((e) => entryText(e, lang)).join(" · ");
+/** Nothing was due for the chain (the run asked nothing and read nothing). */
+const nothingDue = (e: RunEntry): boolean =>
+  !e.skipped && !e.flyer && e.outcome.status === "ok" && e.offers === 0 && e.regular === 0 && !e.dropped;
+
+/** The chain was asked and could not be reached (no answer, a server error, no answer in time). */
+const unreached = (e: RunEntry): boolean => !e.skipped && !e.flyer && e.outcome.status === "offline";
+
+/**
+ * The summary of a run: one line per chain, joined with " · ". When every chain that was asked failed to be reached (at least two; a chain with
+ * nothing due is not counted against it) the failures are one line: no chain could be reached, check the connection and tap again.
+ */
+export function summarizeRun(entries: RunEntry[], lang: Lang): string {
+  const asked = entries.filter((e) => !nothingDue(e) && !e.skipped);
+  const all = asked.length >= 2 && asked.every(unreached);
+  const lines = all
+    ? [
+        trIn(lang, "fetchAllOffline", { button: trIn(lang, "fetchButton") }),
+        ...entries.filter((e) => !unreached(e)).map((e) => entryText(e, lang)),
+      ]
+    : entries.map((e) => entryText(e, lang));
+  return lines.join(" · ");
+}

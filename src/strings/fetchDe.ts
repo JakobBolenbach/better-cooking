@@ -8,15 +8,19 @@ export const fetchDe = {
   fetchDropped: "{n} Zeilen nicht übernommen",
   fetchOk: "{name}: {parts} ✓",
   fetchPartial: "{name}: {parts}, aber nicht alles gelesen",
-  fetchBlocked:
-    "{name} hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen). Die bisherigen Preise bleiben.",
+  fetchBlocked: "{name} hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen). {tail}",
   fetchBlockedKept:
     "{name} hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen). Die Preise vom {day} bleiben.",
   fetchChanged: "Die Seite von {name} hat sich geändert; Better Cooking braucht ein Update.",
-  fetchOffline: "{name}: keine Verbindung. Die bisherigen Preise bleiben.",
-  fetchError: "{name}: etwas ist schiefgegangen. Die bisherigen Preise bleiben.",
-  fetchMarketSearch:
-    "{name}: der Markt antwortet nicht mehr. Die bisherigen Preise bleiben. Suche den Markt unter „Wo kaufst du ein?“ neu.",
+  fetchOffline: "{name}: keine Antwort. Prüfe die Internetverbindung und tippe dann erneut auf „{button}“. {tail}",
+  fetchTimeout: "{name}: die Seite hat nicht rechtzeitig geantwortet. Tippe später erneut auf „{button}“. {tail}",
+  fetchServer: "{name}: die Seite hat gerade ein Problem. Tippe später erneut auf „{button}“. {tail}",
+  fetchAllOffline: "Keine Kette war erreichbar. Prüfe die Internetverbindung und tippe dann erneut auf „{button}“.",
+  fetchError: "{name}: etwas ist schiefgegangen. {tail}",
+  fetchTailKept: "Die bisherigen Preise bleiben.",
+  fetchTailExpired:
+    "Die Angebote sind von einer vergangenen Woche; der Plan rechnet mit den üblichen Preisen, bis neue da sind.",
+  fetchMarketSearch: "{name}: der Markt antwortet nicht mehr. {tail} Suche den Markt unter „Wo kaufst du ein?“ neu.",
   fetchUnavailable: "{name}: nicht verfügbar (Preise von Hand)",
   fetchNoMarket: "{name}: noch keine Filiale mit der Marktnummer der Kette (Suche unter „Wo kaufst du ein?“)",
   fetchMarketGone: "{name}: die Märkte sind nicht mehr gelistet, übersprungen",

@@ -250,6 +250,17 @@ export function createPriceGet(
     return { url, claim };
   }
 
+  /** The transport's own answer, or `offline` when the transport rejects (or throws) for any reason. */
+  const lostOnReject = <T>(send: () => Promise<T>, address: string): Promise<T> => {
+    try {
+      return send().catch((e: unknown) => {
+        throw e instanceof FetchFailure ? e : new FetchFailure("offline", "request failed", address);
+      });
+    } catch (e) {
+      return Promise.reject(e instanceof FetchFailure ? e : new FetchFailure("offline", "request failed", address));
+    }
+  };
+
   /** The transport call with its timeout and the bookkeeping of the host's request in flight. */
   async function exchange(
     url: URL,
@@ -263,15 +274,17 @@ export function createPriceGet(
     let started = false;
     try {
       // The binary body is never turned into text by us: only a small body that is no PDF is decoded, so that a challenge page is seen (`binaryHead`).
+      // Only what the transport itself rejects with is a lost connection (`offline`). A throw of our own code around it (the mapping of the body,
+      // a hook) is not: it stays what it is, so that the run says "something went wrong" and not "no connection" (#688).
       const call: Promise<FetchResponse & { data?: ArrayBuffer }> = binary
-        ? binaryTransport(address).then((b) => ({
+        ? lostOnReject(() => binaryTransport(address), address).then((b) => ({
             status: b.status,
             headers: b.headers,
             bytes: b.bytes,
             text: binaryHead(b),
             data: b.data,
           }))
-        : transport(address);
+        : lostOnReject(() => transport(address), address);
       started = true;
       if (binary) hooks?.onSent?.();
       // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
@@ -312,7 +325,7 @@ export function createPriceGet(
         if (e.kind === "timeout") timedOut = true;
         throw e;
       }
-      throw new FetchFailure("offline", "request failed", address);
+      throw e;
     }
   }
 
