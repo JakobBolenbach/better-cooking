@@ -17,9 +17,7 @@ import {
 } from "../nearView";
 import type { StopUse } from "../stops";
 import { stopReason } from "../stopReason";
-import { Icon } from "./icons";
 import { StoreMap } from "./storeMap";
-import type { HiddenStores } from "./useHiddenStores";
 import type { NearEdit } from "./useNearEdit";
 
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
@@ -82,7 +80,11 @@ function StopRow(p: {
         <span class="rz-near-marken">
           {item.km !== undefined && <span class="rz-leise">{tr("nearStopKm", { km: km(item.km) })}</span>}
           {item.notOnRoute && <span class="rz-near-marke">{tr("nearNotOnRoute")}</span>}
-          {item.outside && <span class="rz-near-marke rz-near-marke-warn">{tr("nearOutside")}</span>}
+          {item.outside && (
+            <span class="rz-near-marke rz-near-marke-warn" data-outside={item.setByUser ? "set" : "leftover"}>
+              {tr(item.setByUser ? "nearOutsideSet" : "nearOutside")}
+            </span>
+          )}
         </span>
         {reason && (
           <span class="rz-leise" data-stop-reason={reason}>
@@ -137,25 +139,6 @@ function MapGate(p: {
   );
 }
 
-/** The line under the list that opens the stores outside the radius and closes them again (#672), a fold button with a turning chevron (design guide). */
-function HiddenLine(p: { n: number; open: boolean; onToggle: () => void; id: string; blockId: string }) {
-  const label = p.open ? tr("nearHiddenLess") : p.n === 1 ? tr("nearHiddenOne") : tr("nearHidden", { n: p.n });
-  return (
-    <button
-      type="button"
-      id={p.id}
-      class="rz-ek-erledigt-knopf"
-      data-hidden-stores
-      aria-expanded={p.open}
-      aria-controls={p.blockId}
-      onClick={p.onToggle}
-    >
-      <Icon n="unten" large={18} className={p.open ? "auf" : ""} />
-      {label}
-    </button>
-  );
-}
-
 /** The stops of a list by chain. */
 function StopGroups(p: {
   groups: readonly StopGroup[];
@@ -206,29 +189,24 @@ export function NearStops(p: {
   edit: NearEdit;
   /** A Lidl stop in use has no known offer region: one line under the Lidl stops says the national flyer is used (#402). */
   lidlRegion?: boolean;
-  /** The stores outside the radius: open or shut, and the split of the list (state of the section, so "Fix it" can open them). */
-  hiddenStores: HiddenStores;
 }) {
   const { edit } = p;
-  const { open, shown, behind, hidden } = p.hiddenStores;
-  const ids = useId();
-  const [titleId, lineId, blockId, nameId] = [`${ids}-t`, `${ids}-line`, `${ids}-block`, `${ids}-name`];
+  const titleId = `${useId()}-t`;
   const invalid = useMemo(() => invalidStopCount(p.text), [p.text]);
   const write = (it: StopItem, use: StopUse) => {
     if (!it.row) return;
-    p.hiddenStores.edited(it);
     void edit.run(
       { kind: "stopUse", raw: it.row.raw, nth: it.row.nth, use },
       `${it.name}: ${tr("nearUse")} ${tr(USE_KEY[use])}`,
     );
   };
-  const listed = open ? p.groups : shown;
   const onMap = (id: string) => {
-    const it = itemByMapId(listed, id);
+    const it = itemByMapId(p.groups, id);
     if (it) write(it, toggledUse(it.use));
   };
-  const onMapStops = listed.some((g) => g.items.some((i) => i.mapId));
-  const osm = hasOsmStops(listed);
+  const onMapStops = p.groups.some((g) => g.items.some((i) => i.mapId));
+  const osm = hasOsmStops(p.groups);
+  const noneInside = p.home !== undefined && p.groups.every((g) => g.items.every((i) => i.outside));
   const lists = { busy: edit.busy, notFound: p.notFound ?? {}, placeKnown: !!p.home, onUse: write };
   return (
     <section class="rz-near-stops" aria-labelledby={titleId} data-near-stops tabIndex={-1}>
@@ -237,7 +215,7 @@ export function NearStops(p: {
       </h2>
       {p.groups.length === 0 ? (
         <p class="rz-ue-info">{tr("nearStopsEmpty")}</p>
-      ) : shown.length === 0 && !open ? (
+      ) : noneInside ? (
         <p class="rz-ue-info" data-none-shown>
           {tr("nearNoneShown", { search: tr("nearSearch") })}
         </p>
@@ -245,26 +223,11 @@ export function NearStops(p: {
         <p class="rz-leise">{tr("nearUseHelp")}</p>
       )}
       {invalid > 0 && <p class="rz-hinweis rz-hinweis-warn">{tr("nearStopsInvalid", { n: invalid })}</p>}
-      <StopGroups groups={shown} lidlRegion={p.lidlRegion} {...lists} />
-      {hidden > 0 && (
-        <HiddenLine
-          id={lineId}
-          blockId={blockId}
-          n={hidden}
-          open={open}
-          onToggle={() => p.hiddenStores.setOpen(!open)}
-        />
-      )}
-      {hidden > 0 && open && (
-        <div id={blockId} role="region" aria-labelledby={nameId} data-hidden-block>
-          <span id={nameId} class="rz-sr">
-            {tr("nearHiddenRegion")}
-          </span>
-          <StopGroups groups={behind} {...lists} />
-        </div>
-      )}
+      <StopGroups groups={p.groups} lidlRegion={p.lidlRegion} {...lists} />
       {osm && <p class="rz-leise">{tr("nearOsmCredit")}</p>}
-      {p.home && onMapStops && <MapGate api={p.api} home={p.home} radius={p.radius} groups={listed} onToggle={onMap} />}
+      {p.home && onMapStops && (
+        <MapGate api={p.api} home={p.home} radius={p.radius} groups={p.groups} onToggle={onMap} />
+      )}
     </section>
   );
 }

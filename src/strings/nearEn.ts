@@ -95,7 +95,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearMerge: "New: {added}, removed: {removed}, kept: {kept}.",
   nearMergeFilled: "{n} rows got a position or address.",
   nearMergeOutside:
-    "{n} stores lie outside the radius and stay in the note because you set them so. The list mostly hides those set to no.",
+    "{n} stores lie outside the radius and stay in the note because you set them so. The list shows them with the reason.",
   nearMergeFailed: "Unchanged because the search failed: {chains}.",
   nearStatusBusy: "Another request is running. You can search afterwards.",
   nearStatusCancelled: "Cancelled, nothing was changed in the Stores note.",
@@ -112,11 +112,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearStopsTitle: "Stores for your route",
   nearStopsEmpty: "No stores yet. Search nearby above or add a chain.",
   nearStopsInvalid: "{n} rows of the stores table cannot be read and are not used. You find them in the note.",
-  nearHidden: "{n} stores outside the radius hidden",
-  nearHiddenOne: "1 store outside the radius hidden",
-  nearHiddenRegion: "Stores outside the radius",
-  nearHiddenLess: "Hide the stores outside the radius again",
-  nearNoneShown: "No stores within the radius. Search above with “{search}” or open the hidden stores.",
+  nearNoneShown: "No stores within the radius. Search above with “{search}”.",
   nearStopKm: "{km} km straight line",
   nearLidlRegion:
     "The region of the Lidl store is unknown, so the national flyer is used. If the store is in your radius, run “{search}” again with Lidl ticked: the flyer of this store’s region is read from then on.",
@@ -135,6 +131,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearReasonSearchFillsInside:
     "No position. “{search}” can only get it if the chain is ticked and the store is inside your radius.",
   nearOutside: "outside the radius",
+  nearOutsideSet: "outside the radius · set by you",
   nearUse: "use",
   nearUseYes: "yes",
   nearUseNo: "no",
