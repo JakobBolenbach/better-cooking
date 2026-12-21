@@ -70,6 +70,7 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
         down("Kaufland", "offline"),
         down("Penny", "timeout", true),
         down("Lidl", "server"),
+        down("Fristo", "unexpected"),
         ok("Aldi Nord", 306, 14),
       ],
     };
