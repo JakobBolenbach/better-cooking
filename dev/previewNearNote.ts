@@ -1,5 +1,5 @@
 // The Stores note of the preview for ?nahe=...: the example note plus a place, and for ?nahe=liste a stops table with made-up stores (?nahe=lidl: the same with the Lidl store switched on), one of them
-// outside the radius, rows without a position for each reason line (no id, an id the search fills always or only inside the radius, REWE, Aldi Süd, a hand id; not the line "not found", the preview keeps no search state) and one switched off. Also the note language the preview writes in.
+// outside the radius that a search added (a leftover) and one outside the radius that is set to no, rows without a position for each reason line (no id, an id the search fills always or only inside the radius, REWE, Aldi Süd, a hand id; not the line "not found", the preview keeps no search state) and one switched off. Also the note language the preview writes in.
 import fixture from "bc-fixture";
 import type { NoteLang } from "../src/noteFormat";
 import { detectNoteLang, linesOf } from "../src/storesNote";
@@ -30,7 +30,7 @@ const EN_USE: Record<string, string> = { ja: "yes", nein: "no", auto: "auto" };
 /** The preview's Stores note for a mode: `leer` (empty), `ort` (place only), `liste` (place and stops); the example note otherwise. */
 export function nearNote(lang: NoteLang, mode: string | null, base: string): string {
   const de = lang === "de";
-  const front = `---\n${de ? "ort" : "place"}: "50667 Köln, Nordrhein-Westfalen"\n${de ? "ort-koordinaten" : "place-coordinates"}: [50.94, 6.96]\n${de ? "ort-plz" : "place-postcode"}: "50667"\n${de ? "umkreis" : "radius"}: 15\n---\n`;
+  const front = `---\n${de ? "ort" : "place"}: "50667 Köln, Nordrhein-Westfalen"\n${de ? "ort-koordinaten" : "place-coordinates"}: [50.94, 6.96]\n${de ? "ort-plz" : "place-postcode"}: "50667"\n${de ? "umkreis" : "radius"}: 15\nstops-search:\n  - "penny|555300"\n---\n`;
   const title = de ? "# Läden\n" : "# Stores\n";
   if (mode === "leer") return "";
   if (mode === "ort") return `${front}${title}`;
