@@ -16,6 +16,7 @@ import {
   type StopItem,
 } from "../nearView";
 import type { StopUse } from "../stops";
+import type { FarKind } from "../storesPrune";
 import { stopReason } from "../stopReason";
 import { StoreMap } from "./storeMap";
 import type { NearEdit } from "./useNearEdit";
@@ -23,6 +24,10 @@ import type { NearEdit } from "./useNearEdit";
 const USE_KEY = { yes: "nearUseYes", auto: "nearUseAuto", no: "nearUseNo" } as const satisfies Record<StopUse, Key>;
 /** The map here shows the stores only; the route belongs to the shopping plan. */
 const NO_ROUTE: readonly string[] = [];
+const OUTSIDE_KEY = { user: "nearOutsideSet", kept: "nearOutside", gone: "nearOutsideGone" } as const satisfies Record<
+  FarKind,
+  Key
+>;
 const USES: StopUse[] = ["yes", "auto", "no"];
 
 function UseToggle(p: { item: StopItem; busy: boolean; onUse: (it: StopItem, use: StopUse) => void }) {
@@ -81,8 +86,8 @@ function StopRow(p: {
           {item.km !== undefined && <span class="rz-leise">{tr("nearStopKm", { km: km(item.km) })}</span>}
           {item.notOnRoute && <span class="rz-near-marke">{tr("nearNotOnRoute")}</span>}
           {item.outside && (
-            <span class="rz-near-marke rz-near-marke-warn" data-outside={item.setByUser ? "set" : "leftover"}>
-              {tr(item.setByUser ? "nearOutsideSet" : "nearOutside")}
+            <span class="rz-near-marke rz-near-marke-warn" data-outside={item.far}>
+              {tr(OUTSIDE_KEY[item.far ?? "kept"])}
             </span>
           )}
         </span>
@@ -215,12 +220,15 @@ export function NearStops(p: {
       </h2>
       {p.groups.length === 0 ? (
         <p class="rz-ue-info">{tr("nearStopsEmpty")}</p>
-      ) : noneInside ? (
-        <p class="rz-ue-info" data-none-shown>
-          {tr("nearNoneShown", { search: tr("nearSearch") })}
-        </p>
       ) : (
-        <p class="rz-leise">{tr("nearUseHelp")}</p>
+        <>
+          {noneInside && (
+            <p class="rz-ue-info" data-none-shown>
+              {tr("nearNoneShown", { search: tr("nearSearch") })}
+            </p>
+          )}
+          <p class="rz-leise">{tr("nearUseHelp")}</p>
+        </>
       )}
       {invalid > 0 && <p class="rz-hinweis rz-hinweis-warn">{tr("nearStopsInvalid", { n: invalid })}</p>}
       <StopGroups groups={p.groups} lidlRegion={p.lidlRegion} {...lists} />

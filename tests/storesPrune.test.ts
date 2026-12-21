@@ -67,11 +67,29 @@ describe("rows that stay", () => {
     const section = "\n## Penny 2222\n- Place: Somewhere\n- Tip: Closes early\n";
     expect(goneIds(note([row("2222", FAR, "auto"), row("1111", FAR, "auto")], section))).toEqual(["1111"]);
   });
+  it("a cell of the user's own beyond the known columns", () => {
+    const text = note([`${row("2222", FAR, "auto")} my note |`, row("1111", FAR, "auto")]);
+    expect(goneIds(text)).toEqual(["1111"]);
+  });
+  it("rows with the same name stay together when one of them is named", () => {
+    const prices = "\n## Prices\n\n| Store | Item | Price |\n| --- | --- | --- |\n| Penny Twin | Milch | 1,19 |\n";
+    const text = note(
+      [row("2222", FAR, "auto", "Penny Twin"), row("3333", FAR, "auto", "Penny Twin"), row("1111", FAR, "auto")],
+      prices,
+    );
+    expect(goneIds(text)).toEqual(["1111"]);
+  });
+  it("the last rows of a chain that the note names at chain level, and the last rows that would leave only no rows", () => {
+    const prices = "\n## Prices\n\n| Store | Item | Price |\n| --- | --- | --- |\n| Penny | Brot | 2,00 |\n";
+    expect(goneIds(note([row("2222", FAR, "auto")], prices))).toEqual([]);
+    expect(goneIds(note([row("2222", FAR, "auto"), row("1111", NEAR, "auto")], prices))).toEqual(["2222"]);
+    expect(goneIds(note([row("2222", FAR, "auto"), row("8888", NEAR, "no")]))).toEqual([]);
+  });
   it("a choice at the chain keeps no row", () => {
     const choices =
       "\n## Product choices\n\n| Item | Store | Product | Choice |\n| --- | --- | --- | --- |\n| Milch | Penny | Bio Milch | yes |\n";
     const prices = "\n## Prices\n\n| Store | Item | Price |\n| --- | --- | --- |\n| Penny | Brot | 2,00 |\n";
-    expect(goneIds(note([row("2222", FAR, "auto")], choices + prices))).toEqual(["2222"]);
+    expect(goneIds(note([row("2222", FAR, "auto"), row("1111", NEAR, "auto")], choices + prices))).toEqual(["2222"]);
   });
 });
 
@@ -98,9 +116,19 @@ describe("what is written", () => {
     const found = [{ chain: "Penny", name: "Penny 1111", address: "Weg", lat: 52.53, lng: 13.41, id: "1111" }];
     const out = mergeStopsText(text, { found, home: HOME, radius: 15, searched: ["Kaufland"] }, "en");
     expect(ids(out.text)).toEqual(["1111", "3333"]);
-    expect(out.result.counts.removed).toBe(1);
+    expect(out.result.counts).toMatchObject({ removed: 0, pruned: 1 });
     expect(out.result.written).toEqual(["penny|1111", "penny|3333"]);
     expect(out.result.rows.map((r) => r.stop.id)).toEqual(["1111", "3333"]);
+  });
+  it("a chain whose search failed loses its far leftovers, and they are counted apart from the merge", () => {
+    const text = note([row("1111", NEAR, "auto"), row("2222", FAR, "auto")]);
+    const out = mergeStopsText(
+      text,
+      { found: [], home: HOME, radius: 15, searched: ["Penny"], failed: ["Penny"] },
+      "en",
+    );
+    expect(ids(out.text)).toEqual(["1111"]);
+    expect(out.result.counts).toMatchObject({ removed: 0, pruned: 1, failed: ["penny"] });
   });
   it("a search without a place removes nothing", () => {
     const text = note([row("2222", FAR, "auto")]);
@@ -110,13 +138,24 @@ describe("what is written", () => {
 });
 
 describe("the list", () => {
-  it("shows every row, none hidden, and tells a row the user set outside the radius from a leftover", () => {
-    const text = note([row("1111", NEAR, "auto"), row("2222", FAR, "auto"), row("3333", FAR, "ja")]);
-    const items = stopGroups(text, HOME, 15).flatMap((g) => g.items);
-    expect(items.map((i) => [i.name, i.outside, i.setByUser])).toEqual([
-      ["Penny 1111", false, false],
-      ["Penny 2222", true, false],
-      ["Penny 3333", true, true],
+  it("shows every row, none hidden, and tells what each row outside the radius is", () => {
+    const text = note([
+      row("1111", NEAR, "auto"),
+      row("2222", FAR, "auto"),
+      row("3333", FAR, "ja"),
+      row("7777", FAR, "auto"),
     ]);
+    const items = stopGroups(text, HOME, 15).flatMap((g) => g.items);
+    expect(items.map((i) => [i.name, i.far])).toEqual([
+      ["Penny 1111", undefined],
+      ["Penny 2222", "gone"],
+      ["Penny 3333", "user"],
+      ["Penny 7777", "kept"],
+    ]);
+  });
+  it("a chain whose rows stay for the plan's sake is shown as kept, not as going", () => {
+    const prices = "\n## Prices\n\n| Store | Item | Price |\n| --- | --- | --- |\n| Penny | Brot | 2,00 |\n";
+    const items = stopGroups(note([row("2222", FAR, "auto")], prices), HOME, 15).flatMap((g) => g.items);
+    expect(items.map((i) => i.far)).toEqual(["kept"]);
   });
 });

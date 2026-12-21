@@ -75,4 +75,4 @@ export function addFoundStore(
 const placed = (m: FoundMarket): m is FoundMarket & { lat: number; lng: number } =>
   m.lat !== undefined && m.lng !== undefined && inGermany(m.lat, m.lng);
 
-const noCounts = () => ({ added: 1, filled: 0, removed: 0, outside: 0, dropped: 0, ignored: 0, failed: [] });
+const noCounts = () => ({ added: 1, filled: 0, removed: 0, pruned: 0, outside: 0, dropped: 0, ignored: 0, failed: [] });

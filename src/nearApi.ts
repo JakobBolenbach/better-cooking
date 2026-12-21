@@ -23,7 +23,7 @@ export interface NearApi {
   /** The tick on such a chain was set (`on`) or taken away: kept on this device. */
   setOwn(id: ChainId, on: boolean): void;
   /** Writes place text, place coordinates, the postcode of the place or the radius into the front matter of the Stores note (only the fields given). */
-  setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField }>;
+  setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField; pruned?: number }>;
   /** The notice of the first store search was confirmed on this device. */
   confirmed(): boolean;
   confirm(): void;

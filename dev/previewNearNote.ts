@@ -21,6 +21,7 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["EDEKA", "EDEKA ohne Nummer", "", "", "", "ja"],
   ["Penny", "Penny Fernstadt", "Beispielweg 8, 80331 Fernstadt", "48.13740, 11.57550", "555300", "auto"],
   ["Lidl", "Lidl Fernstadt", "Beispielweg 6, 80331 Fernstadt", "48.13520, 11.57350", "DE90300", "nein"],
+  ["Aldi Süd", "Aldi Süd Fernstadt", "Beispielweg 5, 80331 Fernstadt", "48.13900, 11.57700", "osm:node/900200", "auto"],
   ["Lidl", "Lidl Handeintrag", "Beispielweg 3, 50667 Köln", "", "hand:0123abcd", "ja"],
 ];
 const HEAD_DE = "| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |\n| --- | --- | --- | --- | --- | --- |";

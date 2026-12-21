@@ -198,7 +198,7 @@ describe("the stops of a plan are chosen together", () => {
     const two = result.byStoreCount[1];
     const by = Object.fromEntries((two?.stores ?? []).map((s) => [s.name, s]));
     expect(by.REWE.stop?.name).toBe("REWE B1");
-    expect(by.REWE.priceMarket).toBe("1000099");
+    expect(by.REWE.priceMarket).toBe("REWE");
     expect(by.Kaufland.stop?.name).toBe("Kaufland B");
     expect(by.Kaufland.priceMarket).toBe("Kaufland A");
   });

@@ -12,7 +12,7 @@ import { haversineKm, isLatLng, type LatLng } from "./geo";
 import { linesOf } from "./noteSections";
 import type { ChainReport, FailReason, Hint, NotSearchableWhy } from "./radiusSearch";
 import type { Key } from "./i18n";
-import { farRows } from "./storesPrune";
+import { farKinds, rowKey, type FarKind } from "./storesPrune";
 import { idKey, onRoute, readStopsLines, type Stop, type StopUse } from "./stops";
 import type { MergeResult } from "./stopsMerge";
 import { planStops } from "./stopsPlan";
@@ -43,8 +43,8 @@ export interface StopItem {
   outside: boolean;
   /** No coordinates and no id: what "Add chain anyway" writes, and what `addStop` calls a clash when it is there already. */
   bare: boolean;
-  /** The row lies outside the radius and carries something of the user (a choice, a price, a section, a hand id, #689): it stays in the note, the list says why. A row outside the radius without it is a leftover of an earlier place, removed at the next change of place or radius or the next search. */
-  setByUser: boolean;
+  /** What the row is outside the radius (#689): `user` carries something the user set, `kept` stays for another reason, `gone` is a leftover of an earlier place that the next change of place or search removes; undefined inside the radius or without a position. */
+  far?: FarKind;
   row?: { raw: string; nth: number };
 }
 
@@ -63,7 +63,7 @@ const itemOf = (
   radius: number,
   key: string,
   row?: StopItem["row"],
-  leftover = false,
+  far?: FarKind,
 ): StopItem => {
   const on = onRoute(s);
   const point = on && s.lat !== undefined && s.lng !== undefined ? { lat: s.lat, lng: s.lng } : undefined;
@@ -83,7 +83,7 @@ const itemOf = (
     notOnRoute: !on,
     outside,
     bare: s.lat === undefined && s.lng === undefined && !s.id,
-    setByUser: outside && !leftover,
+    ...(outside && far ? { far } : {}),
     ...(row ? { row } : {}),
   };
 };
@@ -100,11 +100,9 @@ export function stopGroups(text: string, home: LatLng | undefined, radius: numbe
   const lines = linesOf(text);
   const items: StopItem[] = [];
   const rows = readStopsLines(lines).rows;
-  const leftovers = new Set(
-    farRows(text, { ...(home ? { coords: home } : {}), radius }).map((r) => `${r.nth}\n${r.raw}`),
-  );
+  const farOf = farKinds(text, { ...(home ? { coords: home } : {}), radius });
   rows.forEach((r, n) => {
-    items.push(itemOf(r.stop, home, radius, `t${n}`, { raw: r.raw, nth: r.nth }, leftovers.has(`${r.nth}\n${r.raw}`)));
+    items.push(itemOf(r.stop, home, radius, `t${n}`, { raw: r.raw, nth: r.nth }, farOf.get(rowKey(r))));
   });
   const legacy = planStops(text).stops.filter((s) => s.source === "legacy");
   legacy.forEach((s, n) => items.push(itemOf(s.stop, home, radius, `l${n}`)));
@@ -190,6 +188,8 @@ export interface MergeLine {
   outside: number;
   /** Chains whose rows stayed as they were because their search failed (names). */
   failed: string[];
+  /** Rows of earlier places taken out of the note by this search (src/storesPrune.ts). */
+  pruned: number;
 }
 
 export function mergeLine(r: MergeResult): MergeLine {
@@ -200,6 +200,7 @@ export function mergeLine(r: MergeResult): MergeLine {
     kept: r.rows.filter((x) => x.from).length,
     filled: r.counts.filled,
     outside: r.counts.outside,
+    pruned: r.counts.pruned,
     failed: r.counts.failed.map(name),
   };
 }

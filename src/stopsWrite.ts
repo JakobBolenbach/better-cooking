@@ -74,6 +74,19 @@ function changedLine(lines: string[], t: StopsTable, i: number, from: Stop, to: 
 
 const rowKey = (raw: string, nth: number): string => `${nth}\n${raw}`;
 
+/** The line numbers of the table rows that `wanted` names by their text (`rowKey`: the line and its number among identical lines), with what is wanted of each. */
+function rowsAt<T>(lines: string[], table: StopsTable, wanted: ReadonlyMap<string, T>): Map<number, T> {
+  const out = new Map<number, T>();
+  const seen = new Map<string, number>();
+  for (let i = table.first; i <= table.last; i++) {
+    const nth = seen.get(lines[i]) ?? 0;
+    seen.set(lines[i], nth + 1);
+    const a = wanted.get(rowKey(lines[i], nth));
+    if (a !== undefined) out.set(i, a);
+  }
+  return out;
+}
+
 /** A new table (with its section when there is none) holding the rows; the section goes to the end of the note. */
 function createTable(lines: string[], rows: Stop[], lang: NoteLang): void {
   const { section } = locateStops(lines, fenced(lines));
@@ -109,14 +122,7 @@ export function applyStopsMerge(lines: string[], result: MergeResult, lang: Note
   const wanted = new Map<string, MergedStop | "remove">();
   for (const r of result.removed) wanted.set(rowKey(r.raw, r.nth), "remove");
   for (const r of changed) wanted.set(rowKey(r.from.raw, r.from.nth), r);
-  const act = new Map<number, MergedStop | "remove">();
-  const seen = new Map<string, number>();
-  for (let i = found.table.first; i <= found.table.last; i++) {
-    const nth = seen.get(lines[i]) ?? 0;
-    seen.set(lines[i], nth + 1);
-    const a = wanted.get(rowKey(lines[i], nth));
-    if (a) act.set(i, a);
-  }
+  const act = rowsAt(lines, found.table, wanted);
   const table = added.length || changed.length ? ensureColumns(lines, found.table, lang) : found.table;
   const body: string[] = [];
   for (let i = table.first; i <= table.last; i++) {
@@ -133,15 +139,8 @@ export function applyStopsMerge(lines: string[], result: MergeResult, lang: Note
 export function removeStopRows(lines: string[], rows: readonly StopRow[]): void {
   const found = locateStops(lines, fenced(lines));
   if (!found.table || !rows.length) return;
-  const gone = new Set(rows.map((r) => rowKey(r.raw, r.nth)));
-  const seen = new Map<string, number>();
-  const drop: number[] = [];
-  for (let i = found.table.first; i <= found.table.last; i++) {
-    const nth = seen.get(lines[i]) ?? 0;
-    seen.set(lines[i], nth + 1);
-    if (gone.has(rowKey(lines[i], nth))) drop.push(i);
-  }
-  for (const i of drop.reverse()) lines.splice(i, 1);
+  const drop = rowsAt(lines, found.table, new Map(rows.map((r) => [rowKey(r.raw, r.nth), true as const])));
+  for (const i of [...drop.keys()].sort((x, y) => y - x)) lines.splice(i, 1);
 }
 
 /**
@@ -154,17 +153,18 @@ export function pruneFarRows(lines: string[], place: Pick<Place, "coords" | "rad
   return rows;
 }
 
-/** The note's text without the rows of earlier places (the place is the note's own front matter), and the rows that went; the text is returned as it was when none goes. */
-export function pruneFarText(text: string, lang: NoteLang): { text: string; gone: StopRow[] } {
+/** The note's text without the rows of earlier places (the place is the note's own front matter; `radius` replaces its radius: a change of the radius alone prunes outside both the old and the new one), and the rows that went; the text is returned as it was when none goes. */
+export function pruneFarText(text: string, lang: NoteLang, radius?: number): { text: string; gone: StopRow[] } {
   let gone: StopRow[] = [];
   const r = editLines(text, lang, (lines) => {
-    gone = pruneFarRows(lines, readPlace(frontMatterOf(lines)));
+    const place = readPlace(frontMatterOf(lines));
+    gone = pruneFarRows(lines, { coords: place.coords, radius: radius ?? place.radius });
     return undefined;
   });
   return { text: r.text, gone };
 }
 
-/** The result with the rows pruned after the merge counted as removed, and out of the rows that stay and of the ids the search wrote. */
+/** The result with the rows pruned after the merge counted as `pruned`, and out of the rows that stay and of the ids the search wrote. */
 function withoutRows(result: MergeResult, gone: readonly StopRow[]): MergeResult {
   if (!gone.length) return result;
   const key = (s: Stop): string => idKey(s.chainId, s.id ?? "");
@@ -172,8 +172,7 @@ function withoutRows(result: MergeResult, gone: readonly StopRow[]): MergeResult
   return {
     ...result,
     rows: result.rows.filter((m) => !(m.stop.id && keys.has(key(m.stop)))),
-    removed: [...result.removed, ...gone],
-    counts: { ...result.counts, removed: result.counts.removed + gone.length },
+    counts: { ...result.counts, pruned: gone.length },
     written: result.written.filter((k) => !keys.has(k)),
   };
 }

@@ -8,7 +8,7 @@ import { buildOutcome, type ChainRead } from "../src/radiusSearch";
 import type { OwnState } from "../src/nearOwn";
 import type { Market } from "../src/chains/types";
 import { frontMatterOf, applyPlace, type PlaceChange } from "../src/storesPlace";
-import { mergeStopsText } from "../src/stopsWrite";
+import { mergeStopsText, pruneFarText } from "../src/stopsWrite";
 import { noteLangOf } from "./previewNearNote";
 import type { NoteLang } from "../src/noteFormat";
 import type { NearApi } from "../src/nearApi";
@@ -179,9 +179,11 @@ export function previewNear(o: {
     ownState: () => own,
     setOwn: (id, on) => void (own = { ...own, [id]: on }),
     setPlace: (change: PlaceChange) => {
-      o.set(withPlace(o.text(), o.lang, change));
+      // Like the service: the rows of earlier places go after the place is written.
+      const out = pruneFarText(withPlace(o.text(), o.lang, change), o.lang);
+      o.set(out.text);
       o.render();
-      return Promise.resolve({ written: true });
+      return Promise.resolve({ written: true, pruned: out.gone.length });
     },
     confirmed: () => confirmed,
     confirm: () => void (confirmed = true),

@@ -95,16 +95,17 @@ describe("stops list and map", () => {
     expect(penny.querySelector('[data-use="auto"]')?.getAttribute("aria-checked")).toBe("true");
     expect(penny.querySelector('[role="radiogroup"]')?.getAttribute("aria-label")).toBe("Penny Near: use");
   });
-  it("marks a store outside the radius that the user set, and tells it from a leftover of an earlier place", async () => {
-    const note = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Far | Weg 9 | 51.80000, 7.90000 | 1112 | yes |\n| Lidl | Lidl Far | Weg 9 | 51.80000, 7.90000 | DE90001 | auto |\n`;
-    // The list of the ids a search added: only a row in it is a leftover (a row that is not is the user's).
+  it("tells a row the user set, a row that stays for another reason and a leftover apart, with three marks", async () => {
+    const note = `${PLACE}\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny Far | Weg 9 | 51.80000, 7.90000 | 1112 | yes |\n| Lidl | Lidl Far | Weg 9 | 51.80000, 7.90000 | DE90001 | auto |\n| Kaufland | Kaufland Far | Weg 9 | 51.80000, 7.90000 | DE1234 | auto |\n`;
+    // The list of the ids a search added: only a row in it is a leftover (a row that is not is the user's and stays).
     await mount(note.replace("radius: 15\n", 'radius: 15\nstops-search:\n  - "lidl|DE90001"\n'));
     const mark = (name: string) =>
       [...g.root.querySelectorAll("[data-near-stops] li")]
         .find((li) => li.textContent?.includes(name))!
         .querySelector("[data-outside]")!;
     expect(mark("Penny Far").textContent).toBe("outside the radius · set by you");
-    expect(mark("Lidl Far").textContent).toBe("outside the radius");
+    expect(mark("Kaufland Far").textContent).toBe("outside the radius");
+    expect(mark("Lidl Far").textContent).toBe("outside the radius, goes with the next search");
     expect(g.root.querySelector("[data-hidden-stores]")).toBeNull();
   });
   it("a row set to yes outside the radius keeps its place and the focus on the switch", async () => {
@@ -128,6 +129,7 @@ describe("stops list and map", () => {
     const none = g.root.querySelector("[data-none-shown]")!;
     expect(none.textContent).toContain("Search stores nearby");
     expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("Penny Far");
+    expect(g.root.querySelector("[data-near-stops]")!.textContent).toContain("yes: always");
   });
   it("writes Use of the row that was tapped, through the stores edit", async () => {
     await mount(WITH_STOPS);

@@ -86,9 +86,11 @@ function differingMarket(
   stop: Stop | undefined,
   market: string | undefined,
   names: ReadonlyMap<string, string>,
+  chainName: string,
 ): { priceMarket?: string } {
   if (!stop || !market || stop.lat === undefined || stop.id === market) return {};
-  return { priceMarket: names.get(market) ?? market };
+  // A market whose row is not in the table (any more) is named by its chain, never by its id.
+  return { priceMarket: names.get(market) ?? chainName };
 }
 
 /** The planner's candidate for a chain: its id and name, the stop it chose (position, name, address), the `yes` mark and the hand or straight-line distance. */
@@ -111,7 +113,7 @@ function chainStore(
     stop: { name: c.name || chain.name, ...(c.address ? { address: c.address } : {}) },
     ...(ownId(c.id, chain.id) ? { id: c.id } : {}),
     ...(market && c.id === market ? { market: true as const } : {}),
-    ...differingMarket(c, market, at.names),
+    ...differingMarket(c, market, at.names, chain.name),
   }));
   const named = stop
     ? { name: stop.name || chain.name, ...(stop.address ? { address: stop.address } : {}) }
@@ -127,7 +129,7 @@ function chainStore(
     ...(choices.length > 1 ? { stops: choices } : {}),
     ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
     ...(chain.chain?.fullRange ? { fullRange: true as const } : {}),
-    ...differingMarket(stop, market, at.names),
+    ...differingMarket(stop, market, at.names, chain.name),
   };
 }
 

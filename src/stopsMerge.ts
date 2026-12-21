@@ -63,6 +63,8 @@ export interface MergeCounts {
   /** Rows that got coordinates or an address from a found store of the same id. */
   filled: number;
   removed: number;
+  /** Rows of earlier places taken out after the merge, whatever the chain's search did (src/storesPrune.ts); counted apart from `removed`. */
+  pruned: number;
   outside: number;
   /** Found stores that failed their check (coordinates, id) and were not used. */
   dropped: number;
@@ -124,7 +126,16 @@ export function mergeStops(
   input: MergeInput,
   invalid: readonly InvalidStopRow[] = [],
 ): MergeResult {
-  const counts: MergeCounts = { added: 0, filled: 0, removed: 0, outside: 0, dropped: 0, ignored: 0, failed: [] };
+  const counts: MergeCounts = {
+    added: 0,
+    filled: 0,
+    removed: 0,
+    pruned: 0,
+    outside: 0,
+    dropped: 0,
+    ignored: 0,
+    failed: [],
+  };
   const chains = (list: readonly string[]) => new Set(list.map((c) => chainIdOf(c)).filter((c): c is string => !!c));
   const failed = chains(input.failed ?? []);
   counts.failed = [...failed];
