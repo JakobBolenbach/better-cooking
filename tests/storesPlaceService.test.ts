@@ -173,6 +173,36 @@ describe("a search merge", () => {
   });
 });
 
+describe("rows of earlier places (#689)", () => {
+  const FM =
+    '---\nplace-coordinates: [52.52, 13.405]\nradius: 15\nstops-search:\n  - "penny|1111"\n  - "penny|2222"\n---\n';
+  const NOTE = `${FM}# Stores\n\n## Branches\n\n${HEAD}| Penny | Penny A | | 52.53000, 13.41000 | 1111 | auto |\n| Penny | Penny B | | 53.55000, 10.00000 | 2222 | auto |\n| Penny | Penny C | | 53.55000, 10.00000 | 3333 | yes |\n`;
+  const fm = { "place-coordinates": [52.52, 13.405], radius: 15, "stops-search": ["penny|1111", "penny|2222"] };
+  it("a change of the place removes the leftovers and their ids in stops-search, and nothing else", async () => {
+    const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    await r.s.setPlace({ radius: 15 });
+    const text = r.texts.get("Stores.md")!;
+    expect(text).not.toContain("| 2222 |");
+    expect(text).toContain("| 1111 |");
+    expect(text).toContain("| 3333 | yes |");
+    expect(r.front.get("Stores.md")?.["stops-search"]).toEqual(["penny|1111"]);
+  });
+  it("reading writes nothing: place, text and stops leave the note as it is", async () => {
+    const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    await r.s.place();
+    await r.s.read();
+    await r.s.stops();
+    expect(r.texts.get("Stores.md")).toBe(NOTE);
+    expect(r.touched).toEqual([]);
+  });
+  it("a change of the place with nothing to remove leaves the table and the list alone", async () => {
+    const note = NOTE.replace("53.55000, 10.00000 | 2222 | auto", "53.55000, 10.00000 | 2222 | no");
+    const r = service({ "Stores.md": note }, { "Stores.md": structuredClone(fm) });
+    await r.s.setPlace({ radius: 15 });
+    expect(r.texts.get("Stores.md")).toBe(note);
+  });
+});
+
 describe("stops", () => {
   const NOTE = `# Stores\n\n## Aldi Nord\n- Chain: aldi-nord\n\n## Branches\n\n${HEAD}| Penny | Penny A | | 52.53000, 13.41000 | 1111 | auto |\n`;
   it("lists what the planner sees", async () => {

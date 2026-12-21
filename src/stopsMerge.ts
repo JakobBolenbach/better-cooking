@@ -54,7 +54,7 @@ export interface MergedStop {
   from?: StopRow;
   /** Coordinates or address were filled in (an existing row). */
   changed: boolean;
-  /** Use is `yes` or `no` and the stop lies outside the radius: it stays in the note because the user set it so (the list shows a `yes` one with the mark "outside the radius" and hides a `no` one behind its line, src/storeScope.ts). */
+  /** Use is `yes` or `no` and the stop lies outside the radius: it stays in the note because the user set it so (the list shows it with the mark "outside the radius · set by you"). */
   outside: boolean;
 }
 

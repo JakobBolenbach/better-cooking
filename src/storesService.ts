@@ -21,11 +21,11 @@ import {
   type PlaceField,
 } from "./storesPlace";
 import { detectNoteLang, linesOf } from "./storesNote";
-import type { StopUse } from "./stops";
+import { idKey, type StopUse } from "./stops";
 import type { MergeInput, MergeResult } from "./stopsMerge";
 import { planStops, type PlanStops } from "./stopsPlan";
 import { applySearchIds, readSearchIds } from "./stopsSearchIds";
-import { mergeStopsText } from "./stopsWrite";
+import { mergeStopsText, pruneFarText } from "./stopsWrite";
 import { changeNote, findFile } from "./vaultNames";
 
 /** What the service needs from the plugin. */
@@ -173,11 +173,34 @@ export class StoresNotes {
       await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         applyPlace(fm, lang, checked.change);
       });
+      await this.pruneFar(path, lang);
       return { written: true };
     } catch (e) {
       new Notice(tr("storesFailed", { error: errorText(e) }));
       return { written: false };
     }
+  }
+
+  /**
+   * After the user changed place or radius: removes the rows of earlier places that carry nothing of the user (src/storesPrune.ts) in one write, and their ids
+   * from `stops-search`. Writes nothing when no row goes. Only called from `setPlace`, never from a read.
+   */
+  private async pruneFar(path: string, lang: NoteLang): Promise<void> {
+    let gone: ReturnType<typeof pruneFarText>["gone"] = [];
+    await changeNote(this.vault, path, (before) => {
+      const out = pruneFarText(before, lang);
+      gone = out.gone;
+      return out.text;
+    });
+    const file = findFile(this.vault, path);
+    if (!gone.length || !file) return;
+    const keys = new Set(gone.map((r) => idKey(r.stop.chainId, r.stop.id ?? "")));
+    await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+      applySearchIds(
+        fm,
+        readSearchIds(fm).filter((k) => !keys.has(k)),
+      );
+    });
   }
 
   /** The stops the planner sees: the stops table and the legacy store sections, each store once (ADR 0012 D4); reads only. */

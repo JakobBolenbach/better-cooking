@@ -14,18 +14,21 @@ import {
   STOP_COLUMNS,
   STOP_HEADERS,
   USE_WORDS,
+  idKey,
   locateStops,
   readStopsLines,
   stopCells,
   useOf,
   type Stop,
   type StopColumn,
+  type StopRow,
   type StopUse,
   type StopsTable,
 } from "./stops";
-import { frontMatterOf } from "./storesPlace";
+import { frontMatterOf, readPlace, type Place } from "./storesPlace";
 import { readSearchIds } from "./stopsSearchIds";
 import { mergeStops, type MergeInput, type MergeResult, type MergedStop } from "./stopsMerge";
+import { farRows } from "./storesPrune";
 
 const CUT: Partial<Record<StopColumn, number>> = { chain: 40, store: 80, address: 160 };
 
@@ -126,6 +129,55 @@ export function applyStopsMerge(lines: string[], result: MergeResult, lang: Note
   lines.splice(table.first, table.last - table.first + 1, ...body);
 }
 
+/** Removes the rows that still read as `rows` say (`raw`, `nth`); no other line changes. */
+export function removeStopRows(lines: string[], rows: readonly StopRow[]): void {
+  const found = locateStops(lines, fenced(lines));
+  if (!found.table || !rows.length) return;
+  const gone = new Set(rows.map((r) => rowKey(r.raw, r.nth)));
+  const seen = new Map<string, number>();
+  const drop: number[] = [];
+  for (let i = found.table.first; i <= found.table.last; i++) {
+    const nth = seen.get(lines[i]) ?? 0;
+    seen.set(lines[i], nth + 1);
+    if (gone.has(rowKey(lines[i], nth))) drop.push(i);
+  }
+  for (const i of drop.reverse()) lines.splice(i, 1);
+}
+
+/**
+ * Removes the rows of earlier places that carry nothing of the user (src/storesPrune.ts) and gives them back. The place is the one the caller names (the
+ * note's, as just written, or the one of the search); without coordinates nothing is removed.
+ */
+export function pruneFarRows(lines: string[], place: Pick<Place, "coords" | "radius">): StopRow[] {
+  const rows = farRows(lines.join("\n"), place);
+  removeStopRows(lines, rows);
+  return rows;
+}
+
+/** The note's text without the rows of earlier places (the place is the note's own front matter), and the rows that went; the text is returned as it was when none goes. */
+export function pruneFarText(text: string, lang: NoteLang): { text: string; gone: StopRow[] } {
+  let gone: StopRow[] = [];
+  const r = editLines(text, lang, (lines) => {
+    gone = pruneFarRows(lines, readPlace(frontMatterOf(lines)));
+    return undefined;
+  });
+  return { text: r.text, gone };
+}
+
+/** The result with the rows pruned after the merge counted as removed, and out of the rows that stay and of the ids the search wrote. */
+function withoutRows(result: MergeResult, gone: readonly StopRow[]): MergeResult {
+  if (!gone.length) return result;
+  const key = (s: Stop): string => idKey(s.chainId, s.id ?? "");
+  const keys = new Set(gone.map((r) => key(r.stop)));
+  return {
+    ...result,
+    rows: result.rows.filter((m) => !(m.stop.id && keys.has(key(m.stop)))),
+    removed: [...result.removed, ...gone],
+    counts: { ...result.counts, removed: result.counts.removed + gone.length },
+    written: result.written.filter((k) => !keys.has(k)),
+  };
+}
+
 /**
  * Merges a search result into the note's text in one write. The result comes back with the text (the counts for the page); `reason` is
  * `noop` when nothing changed.
@@ -140,6 +192,8 @@ export function mergeStopsText(
     const read = readStopsLines(lines);
     result = mergeStops(read.rows, { ...input, written: readSearchIds(frontMatterOf(lines)) }, read.invalid);
     applyStopsMerge(lines, result, own);
+    const gone = input.home ? pruneFarRows(lines, { coords: input.home, radius: input.radius }) : [];
+    result = withoutRows(result, gone);
     return undefined;
   });
   return { text: r.text, result, reason: r.reason };
