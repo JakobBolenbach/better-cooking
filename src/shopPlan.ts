@@ -12,17 +12,16 @@
 // An offer without a comparison price (no regular price anywhere, no estimate) takes no part in choosing the stores: it is not in the coverage and not in the number, and is added after the stores are chosen (ADR 0016, choice 4, A9).
 // Missing items are listed, with the cheapest store and price elsewhere; they add nothing to the plan's own `total` (the page's shown total adds their stand-ins). With at least two stores visited, a store used for one or two items that cost
 // less than its per-store and trip cost comes with a "detour" hint, the plan is not changed. A store that sells
-// nothing of the list is dropped first (atMost), then at most MAX_CANDIDATES (8) candidates are tried as sets: the stores the user said "yes" to first,
-// then those with most prices for the list, then the lower sum of their own prices.
+// nothing of the list is dropped first (atMost); every other store is a candidate, there is no bound of their number or of the maximum of stores: the search (src/shopSetSearch.ts) is exact while
+// the sets fit its budget and a heuristic beyond (ADR 0012 D7 as amended 21.12.2026).
 // Pack prices become prices for the need with src/shopAmount.ts, offers and brands are filtered in src/shopPrices.ts.
 // Tested in tests/shopPlan.test.ts.
 
 import { EPS, cents } from "./money";
-import { pickVariant, planBetter, variantList } from "./shopVariants";
+import { pickVariant, variantList } from "./shopVariants";
+import { searchSets } from "./shopSetSearch";
 import {
   DEFAULT_SHOP_SETTINGS,
-  MAX_CANDIDATES,
-  MAX_STORES,
   isOffer,
   isoDay,
   isSubstitutePrice,
@@ -40,42 +39,8 @@ import type { Tour } from "./shopTour";
 import type { NormalValue, PlanRequest, ShopHint, ShopItem, ShopResult, ShopStore } from "./shopPlanTypes";
 
 export type * from "./shopPlanTypes";
-export { DEFAULT_SHOP_SETTINGS, MAX_CANDIDATES, MAX_STORES };
+export { DEFAULT_SHOP_SETTINGS };
 export type { PriceRow, PriceSource, ShopSettings };
-
-/** All index lists of size k in lexical order (so ties resolve by store order). */
-function* combinations(n: number, k: number, from = 0, acc: number[] = []): Generator<number[]> {
-  if (acc.length === k) {
-    yield acc;
-    return;
-  }
-  for (let i = from; i <= n - (k - acc.length); i++) yield* combinations(n, k, i + 1, [...acc, i]);
-}
-
-/** The sets of k stores out of n that hold every store of `required`, in the order `combinations` gives (without `required`: all of them). */
-function* subsetsWith(n: number, k: number, required: readonly number[]): Generator<number[]> {
-  const free = Array.from({ length: n }, (_, i) => i).filter((i) => !required.includes(i));
-  for (const rest of combinations(free.length, k - required.length))
-    yield [...required, ...rest.map((i) => free[i])].sort((a, b) => a - b);
-}
-
-/** Fewer missing items first, then a lower choice number (the ranking without the offers that have no comparison price); on a tie the earlier plan stays (fewer stores, then store order). */
-const better = (a: Built, b: Built | null): boolean => planBetter(a.plan, b?.plan ?? null);
-
-/** The candidates of mode "atMost": stores that sell something, at most MAX_CANDIDATES ("yes" stores first, then most priced items, ties: the earlier). */
-function atMostCandidates(all: ShopStore[], counts: number[], sums: number[]) {
-  const priced = all.map((_, i) => i).filter((i) => counts[i] > 0);
-  const yes = (i: number) => (all[i].ja ? 1 : 0);
-  // The strongest by coverage, then the cheaper by the sum of its own prices (a lower sum for the same items), then the earlier.
-  const ranked = [...priced].sort(
-    (a, b) => yes(b) - yes(a) || counts[b] - counts[a] || Math.round((sums[a] - sums[b]) * 100) || a - b,
-  );
-  const keep = new Set(ranked.slice(0, MAX_CANDIDATES));
-  return {
-    picked: priced.filter((i) => keep.has(i)),
-    leftOut: priced.filter((i) => !keep.has(i)).map((i) => all[i].name),
-  };
-}
 
 /** The detours of a plan (see ShopHint): visited stores used for one or two items that cost less there than the store and its trip. */
 function hintsFor(ctx: Context, { subset, at }: Built): ShopHint[] {
@@ -210,13 +175,10 @@ const normalValues = (
     return price === undefined ? undefined : { price, kind: "estimate" };
   });
 
-/** Per store, the items it prices that take part in choosing the stores (`counts`) and their `sums`. */
-function storeCounts(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCompare: boolean[]) {
+/** The stores that price at least one item that takes part in choosing the stores: the candidates of mode "atMost" (no bound of their number, ADR 0012 D7 as amended 21.12.2026). */
+function pricedStores(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCompare: boolean[]): number[] {
   const taking = perItem.filter((_, ii) => !noCompare[ii]);
-  return {
-    counts: all.map((st) => taking.filter((m) => m.has(st.id)).length),
-    sums: all.map((st) => taking.reduce((t, m) => t + (m.get(st.id)?.price ?? 0), 0)),
-  };
+  return all.map((_, i) => i).filter((i) => taking.some((m) => m.has(all[i].id)));
 }
 
 /** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
@@ -235,10 +197,9 @@ export function planShopping(
   const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
   const regular = middleRegular(items, prices, all, s, req.today);
   const pinnedAll = pinIndexes(items, all);
-  const { counts, sums } = storeCounts(all, perItem, noCompare);
+  const priced = pricedStores(all, perItem, noCompare);
   const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
-  let picked: number[],
-    leftOut: string[] = [];
+  let picked: number[];
   // A store the user pinned an item to is a candidate whatever its prices, and in "Only these stores" it is visited though it is not ticked: the pin wins (#659).
   const forced = pinnedStores(pinnedAll);
   if (req.mode === "chosen") {
@@ -247,10 +208,8 @@ export function planShopping(
     const unknown = ids.filter((id) => !seen.has(id));
     if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
   } else {
-    ({ picked, leftOut } = atMostCandidates(all, counts, sums));
-    // The bound of candidates does not push a pinned store out.
-    picked = [...new Set([...picked, ...forced])].sort((a, b) => a - b);
-    leftOut = leftOut.filter((n) => !forced.some((i) => all[i].name === n));
+    // A pinned store is a candidate whatever its prices.
+    picked = [...new Set([...priced, ...forced])].sort((a, b) => a - b);
   }
   const stores = picked.map((i) => all[i]);
   const pin = pinnedAll.map((i) => (i === undefined ? undefined : picked.indexOf(i)));
@@ -274,7 +233,8 @@ export function planShopping(
     offRoute: [],
     noDistance,
     withDistance: tour ? stores.filter((st) => st.at).length : stores.length - noDistance.length,
-    leftOut,
+    candidates: [...new Set([...priced, ...forced])].length,
+    cut: false,
     warnings,
     hints: [],
   };
@@ -306,8 +266,16 @@ export function planShopping(
     );
     return finish({ ...base, best: built?.plan ?? null, hints: built ? hintsFor(ctx, built) : [] }, stores);
   }
-  const { best, ...found } = searchSets(ctx, req.storeCount);
-  return finish({ ...base, ...found, best: best?.plan ?? null, hints: best ? hintsFor(ctx, best) : [] }, stores);
+  const { byCount, cut } = searchSets(ctx);
+  const byStoreCount = byCount.map((b) => b?.plan ?? null);
+  // The plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the first selection (`pickVariant`).
+  const chosen = pickVariant(variantList(byStoreCount), req.storeCount, ctx.s.minSaving);
+  const best = chosen ? byCount[chosen.stores - 1] : null;
+  const spent = !!tour && tour.budget.left <= 0;
+  return finish(
+    { ...base, byStoreCount, cut: cut || spent, best: best?.plan ?? null, hints: best ? hintsFor(ctx, best) : [] },
+    stores,
+  );
 }
 
 /** In tour mode the visited stores of the best plan that are not on the route are named. */
@@ -315,23 +283,4 @@ function finish(r: ShopResult, stores: ShopStore[]): ShopResult {
   if (!r.tour || !r.best) return r;
   const placed = new Set(stores.filter((st) => st.at).map((st) => st.id));
   return { ...r, offRoute: r.best.stores.filter((p) => !p.nothingToBuy && !placed.has(p.id)).map((p) => p.name) };
-}
-
-/**
- * Mode "atMost": the winner per store count (most items covered (a substitute product covers an item), then the lowest choice number) up to N (ADR 0016: the search stops at N, the variants replace the line "one more store would
- * save"), and the plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the first selection (`pickVariant`: the cheapest, but a further store only for at least `minSaving` per extra store; a tie to fewer stores).
- */
-function searchSets(ctx: Context, storeCount?: number): Pick<ShopResult, "byStoreCount"> & { best: Built | null } {
-  // The stores the user pinned items to are in every set, so a set may hold more stores than the limit (#659): pins win over the maximum.
-  const required = [...ctx.required].sort((a, b) => a - b);
-  const n = Math.min(Math.max(ctx.s.maxStores, required.length), ctx.stores.length);
-  const byCount: (Built | null)[] = Array.from({ length: n }, () => null);
-  for (let k = Math.max(1, required.length); k <= n; k++)
-    for (const subset of subsetsWith(ctx.stores.length, k, required)) {
-      const built = buildPlan(ctx, subset, false);
-      if (built && better(built, byCount[k - 1])) byCount[k - 1] = built;
-    }
-  const byStoreCount = byCount.map((b) => b?.plan ?? null);
-  const picked = pickVariant(variantList(byStoreCount), storeCount, ctx.s.minSaving);
-  return { best: picked ? byCount[picked.stores - 1] : null, byStoreCount };
 }

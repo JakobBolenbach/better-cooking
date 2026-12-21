@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CANDIDATES, planShopping } from "../src/shopPlan";
+import { planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
 
 const TODAY = "2026-12-01";
@@ -391,32 +391,23 @@ describe("mode at most", () => {
   });
 });
 
-describe("candidate limit", () => {
+describe("candidates and the maximum have no bound", () => {
   const many = Array.from({ length: 10 }, (_, i): ShopStore => ({ id: `s${i}`, name: `Store ${i}`, km: 1 }));
-  it("keeps the 8 stores with most prices for the list and reports exactly the others", () => {
+  it("tries every store that sells something of the list, however many", () => {
     const rows = (n: number, store: string) => [price("milch", store, 5), ...(n > 1 ? [price("brot", store, 5)] : [])];
     const prices = many.flatMap((s, i) => rows(i === 7 || i === 9 ? 1 : 2, s.id));
     const r = planShopping([milk, bread], many, prices, atMost());
-    expect(MAX_CANDIDATES).toBe(8);
-    expect(r.leftOut).toEqual(["Store 7", "Store 9"]);
+    expect(r.candidates).toBe(10);
+    expect(r.cut).toBe(false);
   });
-  it("is deterministic on ties: the earlier stores stay", () => {
-    const r = planShopping(
-      [milk],
-      many,
-      many.map((s) => price("milch", s.id, 1)),
-      atMost(),
-    );
-    expect(r.leftOut).toEqual(["Store 8", "Store 9"]);
-  });
-  it("drops stores without prices before the cut", () => {
+  it("drops stores without prices, they are no candidates", () => {
     const r = planShopping(
       [milk],
       many,
       many.slice(2).map((s) => price("milch", s.id, 1)),
       atMost(),
     );
-    expect(r.leftOut).toEqual([]);
+    expect(r.candidates).toBe(8);
   });
   it("tries every set of up to maxStores of 8 candidates", () => {
     const eight = many.slice(0, 8);
@@ -427,23 +418,18 @@ describe("candidate limit", () => {
     expect(r.byStoreCount[3]?.stores).toHaveLength(4);
     expect(r.byStoreCount[3]?.missing).toHaveLength(1);
   });
-  it("reads a stored maximum of 8 as 4", () => {
-    const r = planShopping(
-      [milk],
-      many,
-      many.map((s) => price("milch", s.id, 1)),
-      atMost({ settings: { maxStores: 8 } }),
-    );
-    expect(r.byStoreCount).toHaveLength(4);
-  });
-  it("falls back to the default 3 for a maxStores above 8", () => {
-    const r = planShopping(
-      [milk],
-      many,
-      many.map((s) => price("milch", s.id, 1)),
-      atMost({ settings: { maxStores: 99 } }),
-    );
-    expect(r.byStoreCount).toHaveLength(3);
+  it("keeps a stored maximum of 8 and of 99 (up to the stores there are)", () => {
+    for (const maxStores of [8, 99]) {
+      const r = planShopping(
+        [milk],
+        many,
+        many.map((s) => price("milch", s.id, 1)),
+        atMost({ settings: { maxStores } }),
+      );
+      // one item: only the first store can be given an item, a store without an item is no plan
+      expect(r.byStoreCount[0]).not.toBeNull();
+      expect(r.byStoreCount.length).toBe(Math.min(maxStores, 10));
+    }
   });
 });
 

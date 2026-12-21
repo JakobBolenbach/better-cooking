@@ -254,8 +254,10 @@ export interface ShopResult {
   noDistance: string[];
   /** How many of the stores of the plan have a valid distance: the note on missing distances only matters when some do. */
   withDistance: number;
-  /** Names of the stores that did not fit into MAX_CANDIDATES and were not tried. */
-  leftOut: string[];
+  /** Mode "atMost": the number of stores that could be visited (they sell something of the list, or an item was chosen there): the highest useful maximum. */
+  candidates: number;
+  /** The budget of the search ended it before every combination was tried (src/shopSetSearch.ts, src/shopStopChoice.ts): the plan is the best found, not proven the best. */
+  cut: boolean;
   warnings: ShopWarning[];
   /** Detours of the best plan (both modes). */
   hints: ShopHint[];

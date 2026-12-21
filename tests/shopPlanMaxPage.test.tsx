@@ -109,15 +109,36 @@ describe("the maximum on the plan page", () => {
     expect(stops()).toBeGreaterThan(2);
   });
 
-  it("does not go below 1 or above 4: the arrow at the end does nothing", async () => {
+  it("goes up to the number of stores the plan could visit (5 here), not to a fixed number: the arrow at that end is off", async () => {
     setLanguage("en");
     const { written } = mount(NOTE, 4);
     await open();
     await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
-    expect(written).toEqual([]);
+    expect(written).toEqual([5]);
+    expect(value()).toBe("5 stores");
     expect(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]')?.getAttribute("aria-disabled")).toBe(
       "true",
     );
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
+    expect(written).toEqual([5]);
+  });
+
+  it("keeps a stored 7 and shows it as 5, the number of stores there are: it means no limit; the arrow down goes to 4", async () => {
+    setLanguage("en");
+    const { written } = mount(NOTE, 7);
+    await open();
+    expect(value()).toBe("5 stores");
+    expect(written).toEqual([]);
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]'));
+    expect(written).toEqual([4]);
+  });
+
+  it("does not go below 1", async () => {
+    setLanguage("en");
+    const { written } = mount(NOTE, 1);
+    await open();
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]'));
+    expect(written).toEqual([]);
   });
 });
 
@@ -150,24 +171,20 @@ describe("more stores chosen by hand than the maximum", () => {
     expect(stops()).toBeLessThanOrEqual(3);
   });
 
-  it("with more chosen stores than any maximum allows: no raise, a button per chosen store that opens an item chosen there", async () => {
+  it("with every store chosen: the raise goes to the number of chosen stores, there is no upper bound to run into", async () => {
     setLanguage("en");
-    const { written, onSheet } = mount(pinned(5), 4);
+    const { written } = mount(pinned(5), 4);
     expect(over()).toBe(true);
-    expect(buttonOf(g.root, /Raise/)).toBeUndefined();
     expect(stops()).toBe(5);
-    const names = [...g.root.querySelectorAll(".rz-sp-max-liste button")].map((b) => b.textContent);
-    expect(names).toEqual(["Penny: Milch", "Kaufland: Brot", "REWE: Mehl", "EDEKA: Eier", "Globus: Käse"]);
-    await click(buttonOf(g.root, /Globus: Käse/));
-    expect(onSheet).toHaveBeenCalledWith(expect.objectContaining({ item: 4 }));
-    expect(written).toEqual([]);
+    await click(buttonOf(g.root, /Raise the maximum to 5/));
+    expect(written).toEqual([5]);
+    expect(over()).toBe(false);
   });
 
   it("is quiet in 'Only these stores', where the user picks the stores", () => {
     setLanguage("en");
     mount(pinned(4), 2, "chosen");
     expect(over()).toBe(false);
-    expect(g.root.querySelector(".rz-sp-max-liste")).toBeNull();
   });
 
   it("speaks German", () => {

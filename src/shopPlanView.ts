@@ -86,10 +86,9 @@ export interface PlanView {
   sources?: SourcesView;
   hints: HintView[];
   /** What the search tried (#647): the number of store counts it made a plan for (fewer than `maxStores` means there are no more stores to add), the user's limit and the minimum saving per extra store, so the page can say why there is nothing to compare. */
-  search: { counts: number; maxStores: number; minSaving: number };
+  search: { counts: number; maxStores: number; minSaving: number; candidates: number; cut: boolean };
   /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
   variants: VariantView[];
-  leftOut: string[];
   invalidToday: boolean;
   /** Stores whose fetched-prices note is damaged (ignored until the next fetch). That the offers are from a past week is the fetch bar's line. */
   damaged: string[];
@@ -249,8 +248,13 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     withDistance: result.withDistance,
     hints: result.hints.map((h) => hintView(h, input, prices)),
     variants,
-    search: { counts: result.byStoreCount.length, maxStores: s.maxStores, minSaving: s.minSaving },
-    leftOut: result.leftOut,
+    search: {
+      counts: result.byStoreCount.length,
+      maxStores: s.maxStores,
+      minSaving: s.minSaving,
+      candidates: result.candidates,
+      cut: result.cut,
+    },
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),
     damaged: storesWith(input, (f) => f.state === "damaged"),
     searchFailed: input.searchFailed ?? [],

@@ -12,6 +12,8 @@ function Controls(p: {
   mode: PlanMode;
   onMode: (m: PlanMode) => void;
   max: number;
+  /** The number of stores the plan could visit: the stepper goes no higher (unset until the plan is worked out). */
+  top?: number;
   /** Sets the maximum of stores (the setting); unset: the plan page shows no stepper. */
   onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
@@ -46,7 +48,7 @@ function Controls(p: {
           </button>
         ))}
       </div>
-      {p.mode === "atMost" && p.onMax && <MaxStepper max={p.max} onSet={p.onMax} />}
+      {p.mode === "atMost" && p.onMax && <MaxStepper max={p.max} top={p.top} onSet={p.onMax} />}
       {p.mode === "chosen" && (
         <fieldset class="rz-sp-laeden">
           <legend class="rz-leise">{tr("shopPlanPick")}</legend>
@@ -66,6 +68,7 @@ export function PlanOptions(p: {
   mode: PlanMode;
   onMode: (m: PlanMode) => void;
   max: number;
+  top?: number;
   onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
   chosen: string[];

@@ -6668,20 +6668,6 @@ h2.rz-bon-folge-titel {
   display: block;
   font-size: 13px;
 }
-/* In the recommendation (a column with a gap): no margins of its own. */
-.rz-sp-max-zurueck {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.rz-sp-max-liste {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .rz-sp-satz:focus:not(:focus-visible) {
   outline: none;
 }

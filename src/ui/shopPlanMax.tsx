@@ -4,11 +4,9 @@
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
-import { maxNotice, pinnedCount, pinnedStops, sheetOf } from "../shopMaxNotice";
-import { MAX_STORES } from "../shopPrices";
+import { maxNotice, pinnedCount } from "../shopMaxNotice";
 import type { PlanView } from "../shopPlanView";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
-import type { PriceSheetRef } from "./shoppingUi";
 import { Stepper } from "./stepper";
 
 /** Changes the maximum: gets the value the setting has now and says the new one. `focus`: the sentence takes the focus once the plan is drawn again (the button that was tapped is gone). */
@@ -63,56 +61,39 @@ export function useMaxWrite(
 
 const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany", { n });
 
-/** "At most 3 stores" with arrows; at 1 and at the highest value the setting allows the arrow is dimmed. */
-export function MaxStepper({ max, onSet }: { max: number; onSet: SetMax }) {
+/**
+ * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same). A stored maximum above `top` is kept as it is
+ * and shown as `top`: it is no limit then, and the arrows go from there.
+ */
+export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onSet: SetMax }) {
+  const shown = top === undefined ? max : Math.max(1, Math.min(max, top));
+  const at = (n: number): number => (top === undefined ? n : Math.max(1, Math.min(n, top)));
   return (
     <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
       <span class="rz-leise" id="rz-sp-max-name">
         {tr("shopMaxLabel")}
       </span>
       <Stepper
-        value={stores(max)}
+        value={stores(shown)}
         prevLabel={tr("shopMaxLess")}
         nextLabel={tr("shopMaxMore")}
-        onPrev={() => onSet((n) => n - 1)}
-        onNext={() => onSet((n) => n + 1)}
-        prevOff={max <= 1}
-        nextOff={max >= MAX_STORES}
+        onPrev={() => onSet((n) => at(n) - 1)}
+        onNext={() => onSet((n) => at(n) + 1)}
+        prevOff={shown <= 1}
+        nextOff={top !== undefined && shown >= top}
       />
     </div>
   );
 }
 
-/**
- * Under the sentence "You chose items at … more than your maximum of 3" when more stores are chosen by hand than the maximum: the button that raises the maximum when that is enough,
- * else a button per chosen store that opens an item chosen there, so the user decides which store to give up. Nothing otherwise.
- */
-export function MaxOver(p: { view: PlanView; mode: PlanMode; onSet?: SetMax; onSheet?: (ref: PriceSheetRef) => void }) {
+/** Under the sentence "You chose items at … more than your maximum of 3" when more stores are chosen by hand than the maximum: the button that raises the maximum to the number of chosen stores. Nothing otherwise. */
+export function MaxOver(p: { view: PlanView; mode: PlanMode; onSet?: SetMax }) {
   const note = maxNotice(pinnedCount(p.view.pins), p.view.search.maxStores, p.mode);
-  if (!note) return null;
-  const { onSet, onSheet } = p;
-  if (note.raiseTo !== null) {
-    const to = note.raiseTo;
-    return onSet ? (
-      <button type="button" class="rz-knopf rz-sp-max-knopf" onClick={() => onSet(() => to, true)}>
-        {tr("shopMaxRaise", { n: to })}
-      </button>
-    ) : null;
-  }
+  if (!note || !p.onSet) return null;
+  const { onSet } = p;
   return (
-    <div class="rz-sp-max-zurueck">
-      <p class="rz-leise">{tr("shopMaxTakeBack", { top: MAX_STORES })}</p>
-      {onSheet && (
-        <ul class="rz-sp-max-liste">
-          {pinnedStops(p.view).map((s) => (
-            <li key={s.store}>
-              <button type="button" class="rz-knopf" onClick={() => onSheet(sheetOf(p.view.stores, s.item))}>
-                {tr("shopMaxTakeBackStore", { store: s.store, item: s.name })}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <button type="button" class="rz-knopf rz-sp-max-knopf" onClick={() => onSet(() => note.raiseTo, true)}>
+      {tr("shopMaxRaise", { n: note.raiseTo })}
+    </button>
   );
 }

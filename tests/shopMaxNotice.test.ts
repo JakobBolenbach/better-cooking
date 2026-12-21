@@ -1,7 +1,7 @@
 // The maximum of stores against the stores chosen by hand (#675, ADR 0012 amended 17.12.2026): the plan counts the chosen stores in the maximum and picks only the difference itself, never
 // goes over the maximum on its own, and when more stores are chosen than the maximum allows it keeps them all and the page says so. Fixed data, no clock.
 import { describe, expect, it } from "vitest";
-import { clampMax, maxNotice, pinnedCount, pinnedStops, sheetOf, wouldExceed } from "../src/shopMaxNotice";
+import { clampMax, maxNotice, pinnedCount, wouldExceed } from "../src/shopMaxNotice";
 import { planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 import { applyStoresEdit } from "../src/storesEdit";
@@ -99,33 +99,14 @@ describe("the sentence about too many chosen stores", () => {
     expect(maxNotice(3, 2, "atMost")).toEqual({ pinned: 3, max: 2, raiseTo: 3 });
   });
 
-  it("offers no raise above the highest maximum of the setting (4): the way out is to take a choice back", () => {
-    expect(maxNotice(5, 4, "atMost")).toEqual({ pinned: 5, max: 4, raiseTo: null });
-    expect(maxNotice(6, 3, "atMost")).toEqual({ pinned: 6, max: 3, raiseTo: null });
+  it("always offers the raise: the maximum has no upper bound (21.12.2026)", () => {
+    expect(maxNotice(5, 4, "atMost")).toEqual({ pinned: 5, max: 4, raiseTo: 5 });
+    expect(maxNotice(9, 3, "atMost")).toEqual({ pinned: 9, max: 3, raiseTo: 9 });
   });
 
   it("counts every store once, however many items are chosen there", () => {
     expect(pinnedCount({ 0: "Markt A", 3: "Markt A", 4: "Markt B" })).toBe(2);
     expect(pinnedCount({})).toBe(0);
-  });
-
-  it("names the chosen stores with an item each, and the sheet of an item: its line, else an item without a price", () => {
-    const shown = [
-      { name: "Markt A", lines: [{ item: 2 }, { item: 4 }] },
-      { name: "Markt B", lines: [] },
-    ];
-    const view = {
-      pins: { 4: "Markt A", 2: "Markt A", 1: "Markt B" },
-      itemNames: ["a", "Milch", "Brot", "d", "Eier"],
-      stores: shown,
-    };
-    expect(pinnedStops(view)).toEqual([
-      { store: "Markt B", item: 1, name: "Milch" },
-      { store: "Markt A", item: 2, name: "Brot" },
-    ]);
-    expect(sheetOf(shown, 2)).toEqual({ store: "Markt A", item: 2 });
-    expect(sheetOf(shown, 1)).toEqual({ store: "", item: 1, unpriced: true });
-    expect(pinnedStops({ ...view, pins: {} })).toEqual([]);
   });
 
   it("says when a choice would go over the maximum: only for a store new to the others' choices", () => {
@@ -141,8 +122,9 @@ describe("the sentence about too many chosen stores", () => {
   });
 
   it("keeps the maximum between 1 and 4", () => {
-    expect([0, 1, 2.4, 2.7, 4, 5, 9, Infinity, -Infinity, -3].map(clampMax)).toEqual([1, 1, 2, 3, 4, 4, 4, 4, 1, 1]);
+    expect([0, 1, 2.4, 2.7, 4, 5, 9, 40, -3].map(clampMax)).toEqual([1, 1, 2, 3, 4, 5, 9, 40, 1]);
     expect(clampMax(Number.NaN)).toBe(3);
+    expect(clampMax(Infinity)).toBe(3);
   });
 });
 

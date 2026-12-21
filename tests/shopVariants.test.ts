@@ -464,13 +464,14 @@ describe("the variants in the view of the plan", () => {
 });
 
 describe("parseStoreCount", () => {
-  it("reads a stored number of stores, as a number or as text, within 1 to the most the setting allows", () => {
+  it("reads a stored number of stores, as a number or as text, from 1, with no upper bound (21.12.2026)", () => {
     expect(parseStoreCount(2)).toBe(2);
     expect(parseStoreCount("3")).toBe(3);
     expect(parseStoreCount(4)).toBe(4);
+    expect(parseStoreCount(9)).toBe(9);
   });
   it("reads anything else as nothing remembered", () => {
-    for (const v of [0, 5, 1.5, "", " ", "x", "2.5", null, undefined, {}, [2], NaN, -1])
+    for (const v of [0, 1.5, "", " ", "x", "2.5", null, undefined, {}, [2], NaN, -1])
       expect(parseStoreCount(v)).toBeUndefined();
   });
 });

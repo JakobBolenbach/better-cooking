@@ -144,7 +144,7 @@ describe("the shown number decides which variants are shown, the offer does not 
     expect(r.best?.stores.map((s) => s.id)).toEqual(["a"]);
   });
 
-  it("with 9 stores, a store that has only offers without a comparison price does not take a candidate place", () => {
+  it("with 9 stores, a store that has only offers without a comparison price is no candidate", () => {
     const nine = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "z"].map(store);
     const rows = [
       ...nine.slice(0, 8).map((s) => price("x", s.id, 1)),
@@ -153,7 +153,7 @@ describe("the shown number decides which variants are shown, the offer does not 
       offer("o3", "z", 0.5),
     ];
     const r = planShopping([item("x"), item("o1"), item("o2"), item("o3")], nine, rows, req());
-    expect(r.leftOut).toEqual([]);
+    expect(r.cut).toBe(false);
     // Z has prices (offers) in the note: it is not "ohne Preise", it only does not pick a candidate place.
     expect(r.best?.stores.map((s) => s.id)).toEqual(["s1"]);
   });
@@ -164,7 +164,7 @@ describe("the page says one thing about a store that has only such offers", () =
   const rows = [price("x", "a", 1), offer("y", "b", 0.5)];
   it("is not listed as a store without prices while its offer is named as the cheapest elsewhere", () => {
     const r = planShopping(items, stores, rows, req());
-    expect(r.leftOut).toEqual([]);
+    expect(r.cut).toBe(false);
     expect(r.best?.missing).toMatchObject([{ key: "y", store: "B", price: 0.5, noComparison: true }]);
   });
 });

@@ -196,7 +196,7 @@ export function ShopPlanPage(p: {
                 onList={p.onList}
                 loud={loud}
                 said={said}
-                extra={<MaxOver view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />}
+                extra={<MaxOver view={view} mode={mode} onSet={setMax} />}
               />
               <StateNotes view={view} sourced={!!sources.note} />
             </>
@@ -205,6 +205,7 @@ export function ShopPlanPage(p: {
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
+            top={view?.search.candidates}
             onMax={setMax}
             stores={input.stores}
             chosen={chosen}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CANDIDATES, planShopping } from "../src/shopPlan";
+import { planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
 
 const TODAY = "2026-12-01";
@@ -110,26 +110,13 @@ describe("without a place the stores' distances count as before", () => {
   });
 });
 
-describe("the bound of eight candidates", () => {
+describe("no bound of candidates", () => {
   const many = Array.from({ length: 10 }, (_, i) => store(`s${i}`, 1 + i));
   const items = [item("x"), item("y")];
-  it("is 8", () => expect(MAX_CANDIDATES).toBe(8));
-  it("keeps the strongest by coverage and says who was left out", () => {
+  it("every store that prices the list is a candidate, with the least covering one too", () => {
     const prices = many.flatMap((s, i) => [price("x", s.id, 1), ...(i < 8 ? [price("y", s.id, 1)] : [])]);
     const r = planShopping(items, many, prices, req());
-    expect(r.leftOut).toEqual(["S8", "S9"]);
-  });
-  it("keeps the `ja` chains first, then fills by coverage", () => {
-    const ja = many.map((s, i) => (i === 9 ? { ...s, ja: true } : s));
-    const prices = ja.flatMap((s, i) => [price("x", s.id, 1), ...(i < 8 ? [price("y", s.id, 1)] : [])]);
-    const r = planShopping(items, ja, prices, req());
-    expect(r.leftOut).toEqual(["S7", "S8"]);
-  });
-  it("counts `ja` chains in the bound: more than eight keep the strongest eight", () => {
-    const allJa = many.map((s) => ({ ...s, ja: true }));
-    const prices = allJa.flatMap((s, i) => [price("x", s.id, 1), ...(i >= 2 ? [price("y", s.id, 1)] : [])]);
-    const r = planShopping(items, allJa, prices, req());
-    expect(r.leftOut).toEqual(["S0", "S1"]);
+    expect(r.candidates).toBe(10);
   });
   it("searches sets of at most 4 stores with a few hundred tours, quickly", () => {
     const eight = many.slice(0, 8).map((s, i) => ({ ...s, at: north(3 + i, i % 2 ? 0.2 : -0.2) }));
