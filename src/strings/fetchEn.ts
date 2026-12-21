@@ -16,7 +16,9 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchOffline: "{name}: no answer. Check the internet connection, then tap “{button}” again. {tail}",
   fetchTimeout: "{name}: the site did not answer in time. Tap “{button}” again later. {tail}",
   fetchServer: "{name}: the site has a problem right now. Tap “{button}” again later. {tail}",
-  fetchAllOffline: "No chain could be reached. Check the internet connection, then tap “{button}” again.",
+  fetchUnexpected: "{name}: the site returned something other than expected. Tap “{button}” again later. {tail}",
+  fetchAllOffline:
+    "None of the chains that were asked answered. Check the internet connection, then tap “{button}” again. {tail}",
   fetchError: "{name}: something went wrong. {tail}",
   fetchTailKept: "The earlier prices are kept.",
   fetchTailExpired:

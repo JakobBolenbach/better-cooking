@@ -105,7 +105,7 @@ export interface Ledger {
 }
 
 /** The failures that end a transfer with an answer (or a refusal) of the host: not a cancel, a timeout or a crash, which leave the file unfinished. */
-const ANSWERED = new Set(["offline", "server", "blocked", "tooLarge"]);
+const ANSWERED = new Set(["offline", "server", "unexpected", "blocked", "tooLarge"]);
 
 /** What the automatic fetch is held back from: files whose last transfer was left unfinished (see `holdOver`). */
 export interface Hold {

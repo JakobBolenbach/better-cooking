@@ -50,6 +50,33 @@ describe("what a failed request is called (#688)", () => {
     expect(failedOutcome(got, []).status).toBe("error");
   });
 
+  it("a hook that throws leaves no host held and no unhandled rejection, also when the request fails afterwards", async () => {
+    const unhandled: unknown[] = [];
+    const note = (r: unknown): number => unhandled.push(r);
+    process.on("unhandledRejection", note);
+    try {
+      const pace = createHostPace();
+      const s = make(async () => page, {
+        pace,
+        binaryTransport: async () => {
+          await Promise.resolve();
+          throw new Error("net::ERR_FAILED");
+        },
+      });
+      const get = s.binary(undefined, {
+        onSent: () => {
+          throw new TypeError("boom");
+        },
+      });
+      await expect(get("https://assets.leaflets.schwarz/x.pdf")).rejects.toBeInstanceOf(TypeError);
+      await new Promise((r) => setTimeout(r, 10));
+      expect(pace.busy("assets.leaflets.schwarz")).toBe(false);
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", note);
+    }
+  });
+
   it("keeps why the part did not get through", () => {
     for (const kind of ["offline", "server", "timeout"] as const)
       expect(failedOutcome(new FetchFailure(kind, "x"), [])).toMatchObject({ status: "offline", failure: kind });
@@ -75,7 +102,8 @@ const entry = (
   ...extra,
 });
 const ok = (name: string): RunEntry => entry(name, { offers: 3 }, "ok");
-const nothing = (name: string): RunEntry => entry(name, {}, "ok");
+const nothing = (name: string): RunEntry => entry(name, { nothingDue: true }, "ok");
+const reached = (name: string): RunEntry => entry(name, {}, "ok");
 
 describe("the line of a failed chain", () => {
   it("says no answer, no answer in time and a server problem apart, with what to do", () => {
@@ -97,6 +125,14 @@ describe("the line of a failed chain", () => {
     expect(line).toBe("Penny: etwas ist schiefgegangen. Die bisherigen Preise bleiben.");
   });
 
+  it("says nothing about earlier prices when there were none", () => {
+    for (const status of ["offline", "error", "blocked"] as const) {
+      const line = entryText(entry("Penny", { why: "offline", nothingKept: true }, status), "de");
+      expect(line, status).not.toMatch(/Preise (bleiben|vom)|üblichen/);
+      expect(line.endsWith(" "), status).toBe(false);
+    }
+  });
+
   it("keeps the earlier prices only while they are valid", () => {
     const kept = (e: Partial<RunEntry>, lang: "de" | "en") => entryText(entry("Penny", { why: "offline", ...e }), lang);
     expect(kept({}, "de")).toContain("Die bisherigen Preise bleiben.");
@@ -115,17 +151,41 @@ describe("the summary of a run", () => {
   it("is one line when every chain that was asked could not be reached", () => {
     const text = summarizeRun([entry("A"), entry("B", { why: "timeout" }), entry("C", { why: "server" })], "de");
     expect(text).toBe(
-      "Keine Kette war erreichbar. Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“.",
+      "Keine der angefragten Ketten hat geantwortet. Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“. Die bisherigen Preise bleiben.",
     );
-    expect(summarizeRun([entry("A"), entry("B")], "en")).toContain("No chain could be reached");
+    expect(summarizeRun([entry("A"), entry("B")], "en")).toContain("None of the chains that were asked answered");
   });
 
   it("does not count a chain with nothing due or a skipped chain against 'every'", () => {
     const text = summarizeRun([entry("A"), entry("B"), nothing("REWE"), entry("C", { skipped: "cancelled" })], "de");
-    expect(text).toContain("Keine Kette war erreichbar");
+    expect(text).toContain("Keine der angefragten Ketten hat geantwortet");
     expect(text).toContain("REWE: nichts Neues ✓");
     expect(text).toContain("C: abgebrochen");
     expect(text).not.toContain("A:");
+  });
+
+  it("a chain that was reached with nothing new is no 'nothing due': it breaks 'none answered'", () => {
+    const text = summarizeRun([entry("A"), entry("B"), reached("REWE")], "de");
+    expect(text).not.toContain("Keine der angefragten");
+    expect(text).toContain("A: keine Antwort");
+    expect(text).toContain("REWE: nichts Neues ✓");
+  });
+
+  it("says in the one line what happens to the earlier prices: usual prices when a week ended, nothing when there were none", () => {
+    const expired = summarizeRun([entry("A", { expired: true }), entry("B")], "de");
+    expect(expired).toContain("üblichen Preisen");
+    expect(expired).not.toContain("bisherigen Preise bleiben");
+    const none = summarizeRun([entry("A", { nothingKept: true }), entry("B", { nothingKept: true })], "de");
+    expect(none).toBe(
+      "Keine der angefragten Ketten hat geantwortet. Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“.",
+    );
+  });
+
+  it("a site that answered with something unexpected was reached: its own line, not counted as unreached", () => {
+    const text = summarizeRun([entry("A"), entry("B", { why: "unexpected" })], "de");
+    expect(text).not.toContain("Keine der angefragten");
+    expect(text).toContain("B: die Seite hat etwas anderes geliefert als erwartet");
+    expect(entryText(entry("B", { why: "unexpected" }), "en")).toContain("something other than expected");
   });
 
   it("keeps one line per chain when one of them got through, or when only one failed", () => {

@@ -6,7 +6,8 @@
 import type { ChainSource, KnownDocument } from "./chains/types";
 import type { ChainTarget } from "./chainUse";
 import { noteKind } from "./chainNotes";
-import { currentCatalog, mergeRun, worthWriting, type ChainRun, type Merged } from "./fetchMerge";
+import { currentCatalog, keptState, mergeRun, worthWriting, type ChainRun, type Merged } from "./fetchMerge";
+import { failedOutcome } from "./fetchStatus";
 import { planStore } from "./fetchPlan";
 import type { FetchHost } from "./fetchPricesService";
 import type { StoreProgress } from "./fetchProgress";
@@ -73,8 +74,18 @@ export async function commitChain(d: StepDeps, target: ChainTarget, note: string
     });
     const refused = notWritten(written, target.name);
     if (refused) return refused;
-    if (written === "failed")
-      return { ...merged.entry, name: target.name, outcome: { status: "error", products: [], urls: [] } };
+    if (written === "failed") {
+      // The note could not be written: the line says so as an error, and what it says about the earlier prices comes from the note as it was.
+      const prev = currentCatalog(note, run.chain, run.market);
+      const had = (prev?.offers.length ?? 0) + (prev?.regular.length ?? 0) > 0;
+      const { why: _why, ...rest } = merged.entry;
+      return {
+        ...rest,
+        ...keptState(true, had, prev, run.today),
+        name: target.name,
+        outcome: { status: "error", products: [], urls: [] },
+      };
+    }
   }
   return { ...merged.entry, name: target.name };
 }
@@ -140,7 +151,13 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       plan = planStore(chain, currentCatalog(note, chain, market), wanted, today, options);
     }
     if (!plan.offers && plan.wanted.length === 0) {
-      return { name: target.name, outcome: { status: "ok", products: [], urls: [] }, offers: 0, regular: 0 };
+      return {
+        name: target.name,
+        outcome: { status: "ok", products: [], urls: [] },
+        offers: 0,
+        regular: 0,
+        nothingDue: true,
+      };
     }
     const run = await runChain(chain, market, plan, get, {
       today,
@@ -163,7 +180,38 @@ export async function fetchChain(d: StepDeps, target: ChainTarget, note: string,
       ...seen,
       ...(target.reference ? { reference: true as const } : {}),
     });
+  } catch (e) {
+    return recordFailure(d, target, note, e);
+  }
+}
+
+/**
+ * A failure of the chain's own step (a code error, not a failed request): the attempt is recorded in the note like any failed attempt (result `error` and its
+ * `error:` cause), so that the line and the note say the same. If even that fails, the line stands alone.
+ */
+export async function recordFailure(d: StepDeps, target: ChainTarget, note: string, error: unknown): Promise<RunEntry> {
+  const alone: RunEntry = {
+    name: target.name,
+    outcome: { status: "error", products: [], urls: [] },
+    offers: 0,
+    regular: 0,
+  };
+  const chain = target.chain;
+  if (!chain || d.closed()) return alone;
+  try {
+    const now = (d.host.now ?? (() => new Date()))();
+    const run: ChainRun = {
+      chain,
+      market: target.market,
+      today: todayIso(now),
+      stamp: stampOf(now),
+      offers: failedOutcome(error, []),
+      offersCut: false,
+      wanted: [],
+      ...(target.reference ? { reference: true as const } : {}),
+    };
+    return await commitChain(d, target, note, run);
   } catch {
-    return { name: target.name, outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0 };
+    return alone;
   }
 }

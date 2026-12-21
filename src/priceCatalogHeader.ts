@@ -2,6 +2,7 @@
 // is not is no front matter of ours) and writing it. Flat `key: value` lines and block lists only. Pure, no Obsidian. Used by
 // src/priceCatalog.ts and src/priceCatalogWrite.ts. Tested in tests/priceCatalog.test.ts.
 
+import { readCause } from "./fetchCause";
 import { isoDay } from "./shopPrices";
 import { yaml } from "./yamlValue";
 import {
@@ -45,6 +46,8 @@ export interface CatalogHeader {
   preview?: DayRange;
   /** The last attempt and what came of it. */
   attempt?: { day: string; result: FetchResult };
+  /** Why the last attempt failed (`offline` or `error` only; gone with the next attempt): `timeout`, `server`, `offline`, `unexpected`, a `net::ERR_…` code or the class name of a code error (src/fetchCause.ts). */
+  error?: string;
   /** The day the regular prices of a chain with its own host for them (Aldi Süd) were refused or changed: they are not asked for again for 7 days; the offers go on. */
   regularHold?: string;
   /** The id of the document the offers were read from (Lidl: the flyer's slug); an unchanged one is not read again. */
@@ -228,6 +231,7 @@ export function readHeader(fm: Fm): Parsed | null {
     ...optional("week", opt("week", readRange)),
     ...optional("preview", opt("preview", readRange)),
     ...(day && result ? { attempt: { day, result } } : {}),
+    ...optional("error", opt("error", readCause)),
     ...optional("regularHold", opt("regular-hold", readDay)),
     ...optional("flyer", opt("flyer", readFlyerId)),
     ...optional("tried", opt("tried", readTried)),
@@ -270,6 +274,7 @@ export function headerLines(h: CatalogHeader, counts: { offers: number; regular:
     add("attempt", h.attempt.day);
     add("result", h.attempt.result);
   }
+  add("error", h.error && readCause(h.error) ? yaml(h.error) : undefined);
   add("regular-hold", h.regularHold && readDay(h.regularHold));
   add("flyer", h.flyer && readFlyerId(h.flyer));
   add("tried", h.tried && readTried(h.tried));

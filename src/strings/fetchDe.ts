@@ -15,7 +15,10 @@ export const fetchDe = {
   fetchOffline: "{name}: keine Antwort. Prüfe die Internetverbindung und tippe dann erneut auf „{button}“. {tail}",
   fetchTimeout: "{name}: die Seite hat nicht rechtzeitig geantwortet. Tippe später erneut auf „{button}“. {tail}",
   fetchServer: "{name}: die Seite hat gerade ein Problem. Tippe später erneut auf „{button}“. {tail}",
-  fetchAllOffline: "Keine Kette war erreichbar. Prüfe die Internetverbindung und tippe dann erneut auf „{button}“.",
+  fetchUnexpected:
+    "{name}: die Seite hat etwas anderes geliefert als erwartet. Tippe später erneut auf „{button}“. {tail}",
+  fetchAllOffline:
+    "Keine der angefragten Ketten hat geantwortet. Prüfe die Internetverbindung und tippe dann erneut auf „{button}“. {tail}",
   fetchError: "{name}: etwas ist schiefgegangen. {tail}",
   fetchTailKept: "Die bisherigen Preise bleiben.",
   fetchTailExpired:

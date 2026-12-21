@@ -6,6 +6,7 @@
 import { formatDate, trIn, type Key, type Lang } from "./i18n";
 import { FOLDER_NAMES } from "./priceFolder";
 import { catalogBaseName } from "./priceCatalogNames";
+import { causeOf } from "./fetchCause";
 import {
   FetchFailure,
   PageChanged,
@@ -42,7 +43,7 @@ export interface ResponseLike {
 /**
  * Whether an answer may be read, or why not: null for a readable answer; "blocked" for a refusal (401, 403, 429, 503, other 4xx except
  * 404 and 410, a `cf-mitigated` header, a small page that is a challenge or "access denied"); "server" for a server error (5xx other than a refusal);
- * "offline" for an unexpected status (3xx that was not followed). Redirects are followed by Obsidian itself and are not visible here.
+ * "unexpected" for a status that is none of these (3xx that was not followed). Redirects are followed by Obsidian itself and are not visible here.
  */
 export function classifyResponse(res: ResponseLike): FailKind | null {
   if (BLOCKED_STATUS.has(res.status)) return "blocked";
@@ -52,7 +53,7 @@ export function classifyResponse(res: ResponseLike): FailKind | null {
   }
   if (READABLE_STATUS.has(res.status)) return null;
   if (res.status >= 400 && res.status < 500) return "blocked";
-  return res.status >= 500 && res.status < 600 ? "server" : "offline";
+  return res.status >= 500 && res.status < 600 ? "server" : "unexpected";
 }
 
 /** A note for a page whose share of implausible prices is above the limit, else undefined. */
@@ -83,6 +84,7 @@ const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: C
   offline: { status: "offline", note: "No connection or no usable answer." },
   server: { status: "offline", note: "The server answered with an error." },
   timeout: { status: "offline", note: "The site did not answer in time." },
+  unexpected: { status: "offline", note: "The site answered with something other than what was asked for." },
   tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
   limit: { status: "partial", note: "The limit of requests or bytes for this run was reached." },
   cancelled: { status: "partial", note: "Cancelled." },
@@ -95,6 +97,14 @@ const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: C
   },
   spent: { status: "partial", note: "This file is not downloaded again today." },
   refused: { status: "error", note: "An address was not allowed." },
+};
+
+/** Why a failure that ended a part `offline` did not get through, for the line of the run. */
+const FAILURE: Partial<Record<FailKind, NonNullable<ChainOutcome["failure"]>>> = {
+  offline: "offline",
+  server: "server",
+  timeout: "timeout",
+  unexpected: "unexpected",
 };
 
 /** The state of a file that is spent for today, by the reason `largeBudget` gave. */
@@ -115,7 +125,8 @@ export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
   if (error instanceof FetchFailure) {
     const f = FAILED[error.kind];
     const docState = error.kind === "spent" ? SPENT[error.message] : f.docState;
-    const failure = f.status === "offline" ? (error.kind as "offline" | "server" | "timeout") : undefined;
+    const failure = f.status === "offline" ? FAILURE[error.kind] : undefined;
+    const cause = f.status === "offline" ? causeOf(error) : undefined;
     return {
       status: f.status,
       products: [],
@@ -123,12 +134,19 @@ export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
       note: f.note,
       ...(docState ? { docState } : {}),
       ...(failure ? { failure } : {}),
+      ...(cause ? { cause } : {}),
     };
   }
   if (error instanceof PageChanged) return { status: "changed", products: [], urls, note: error.message };
   // A code error is its own outcome, never "no connection". Only its class stays in the note (the text of an error may carry page content).
-  const what = error instanceof Error && /^\w{1,40}$/.test(error.name) ? ` (${error.name})` : "";
-  return { status: "error", products: [], urls, note: `Unexpected error while reading the page${what}.` };
+  const cause = causeOf(error);
+  return {
+    status: "error",
+    products: [],
+    urls,
+    note: `Unexpected error while reading the page${cause ? ` (${cause})` : ""}.`,
+    ...(cause ? { cause } : {}),
+  };
 }
 
 /** One chain's result in a run, for the summary. */
@@ -142,8 +160,12 @@ export interface RunEntry {
   keptDay?: string;
   /** The chain failed and the offers kept are of a week that has ended: the line says the plan works with the usual prices, not that the earlier prices are kept. */
   expired?: true;
-  /** `offline` only: no answer at all, a server error (5xx) or no answer in time; the line says which and what to do. */
-  why?: "offline" | "server" | "timeout";
+  /** The chain failed and the note held no prices: nothing to keep, so the line says nothing about earlier prices. */
+  nothingKept?: true;
+  /** Nothing was due for the chain: it asked nothing and read nothing (set where the run decides that, not guessed from the counts). */
+  nothingDue?: true;
+  /** `offline`: no answer at all, a server error (5xx), no answer in time, or an answer that was not what was asked for; the line says which and what to do. */
+  why?: "offline" | "server" | "timeout" | "unexpected";
   /** Rows of the source that were read but not kept (Lidl's flyer); the line says how many. */
   dropped?: number;
   /** A big document (Lidl's flyer) gave no rows, and why; the line says what happened and what to do (`fetchLarge*`), instead of "page changed" or "not everything was read". */
@@ -200,8 +222,8 @@ function entryLine(e: RunEntry, lang: Lang): string {
     } as const;
     return trIn(lang, key[e.flyer], { name });
   }
-  // What happens to the earlier prices: kept while they are valid, else the plan goes on with the usual ones (estimates).
-  const tail = trIn(lang, e.expired ? "fetchTailExpired" : "fetchTailKept");
+  // What happens to the earlier prices: kept while they are valid, else the plan goes on with the usual ones (estimates); nothing when there were none.
+  const tail = tailOf([e], lang);
   const button = trIn(lang, "fetchButton");
   switch (e.outcome.status) {
     case "ok":
@@ -211,35 +233,46 @@ function entryLine(e: RunEntry, lang: Lang): string {
     case "blocked":
       return e.keptDay && !e.expired
         ? trIn(lang, "fetchBlockedKept", { name, day: formatDate(e.keptDay, lang) })
-        : trIn(lang, "fetchBlocked", { name, tail });
+        : tidy(trIn(lang, "fetchBlocked", { name, tail }));
     case "changed":
       return trIn(lang, "fetchChanged", { name });
     case "offline": {
-      const key = { offline: "fetchOffline", server: "fetchServer", timeout: "fetchTimeout" } as const;
-      return trIn(lang, key[e.why ?? "offline"], { name, tail, button });
+      const key = {
+        offline: "fetchOffline",
+        server: "fetchServer",
+        timeout: "fetchTimeout",
+        unexpected: "fetchUnexpected",
+      } as const;
+      return tidy(trIn(lang, key[e.why ?? "offline"], { name, tail, button }));
     }
     case "error":
-      return trIn(lang, e.outcome.marketGone ? "fetchMarketSearch" : "fetchError", { name, tail });
+      return tidy(trIn(lang, e.outcome.marketGone ? "fetchMarketSearch" : "fetchError", { name, tail }));
   }
 }
 
-/** Nothing was due for the chain (the run asked nothing and read nothing). */
-const nothingDue = (e: RunEntry): boolean =>
-  !e.skipped && !e.flyer && e.outcome.status === "ok" && e.offers === 0 && e.regular === 0 && !e.dropped;
+/** The sentence about the earlier prices for the failed chains: none when they had none, "usual prices" when a week ended for one of them, else "kept". */
+function tailOf(failed: readonly RunEntry[], lang: Lang): string {
+  if (failed.every((e) => e.nothingKept)) return "";
+  return trIn(lang, failed.some((e) => e.expired) ? "fetchTailExpired" : "fetchTailKept");
+}
 
-/** The chain was asked and could not be reached (no answer, a server error, no answer in time). */
-const unreached = (e: RunEntry): boolean => !e.skipped && !e.flyer && e.outcome.status === "offline";
+/** A line whose `{tail}` was empty: no double or trailing space. */
+const tidy = (line: string): string => line.replace(/ {2,}/g, " ").trim();
+
+/** The chain was asked and could not be reached (no answer, a server error, no answer in time); a site that answered with the wrong thing was reached. */
+const unreached = (e: RunEntry): boolean =>
+  !e.skipped && !e.flyer && e.outcome.status === "offline" && e.why !== "unexpected";
 
 /**
- * The summary of a run: one line per chain, joined with " · ". When every chain that was asked failed to be reached (at least two; a chain with
- * nothing due is not counted against it) the failures are one line: no chain could be reached, check the connection and tap again.
+ * The summary of a run: one line per chain, joined with " · ". When none of the chains that were asked answered (at least two; a chain with nothing due is not
+ * counted) the failures are one line: check the connection and tap again.
  */
 export function summarizeRun(entries: RunEntry[], lang: Lang): string {
-  const asked = entries.filter((e) => !nothingDue(e) && !e.skipped);
+  const asked = entries.filter((e) => !e.nothingDue && !e.skipped);
   const all = asked.length >= 2 && asked.every(unreached);
   const lines = all
     ? [
-        trIn(lang, "fetchAllOffline", { button: trIn(lang, "fetchButton") }),
+        tidy(trIn(lang, "fetchAllOffline", { button: trIn(lang, "fetchButton"), tail: tailOf(asked, lang) })),
         ...entries.filter((e) => !unreached(e)).map((e) => entryText(e, lang)),
       ]
     : entries.map((e) => entryText(e, lang));

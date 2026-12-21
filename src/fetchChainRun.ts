@@ -56,7 +56,7 @@ export interface RunOptions {
   onStep?: (step: "offers" | "regular" | "flyer" | "late" | "reading", later?: boolean, mb?: number) => void;
 }
 
-const CUTTING = new Set(["limit", "cancelled", "timeout", "offline", "server"]);
+const CUTTING = new Set(["limit", "cancelled", "timeout", "offline", "server", "unexpected"]);
 
 /** The `get` that notes when a request failed by a cancel, a limit, a timeout or a lost connection, even if the chain goes on with what it has. */
 function watched(get: Get, mark: { cut: boolean }): Get {

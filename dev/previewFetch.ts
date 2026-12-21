@@ -55,7 +55,12 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
     state = {
       running: false,
       stores: [],
-      entries: [down("Kaufland", "offline"), down("Penny", "timeout"), down("Lidl", "server"), ok("REWE", 0, 0)],
+      entries: [
+        down("Kaufland", "offline"),
+        down("Penny", "timeout"),
+        down("Lidl", "server"),
+        { ...ok("REWE", 0, 0), nothingDue: true },
+      ],
     };
   if (mode === "gemischt")
     state = {

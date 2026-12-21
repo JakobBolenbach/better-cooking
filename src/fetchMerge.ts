@@ -313,6 +313,7 @@ export function mergeRun(before: string, input: ChainRun): Merged {
     kept,
     status,
     hold,
+    ...(causeOfRun(run, status) ? { cause: causeOfRun(run, status) } : {}),
     ...(dayWeek ? { dayWeek } : {}),
   });
   const catalog: PriceCatalog = {
@@ -335,10 +336,27 @@ export function mergeRun(before: string, input: ChainRun): Merged {
       fetched: regularCount(r),
       notes,
       keptDay: had && prev?.header.fetched ? fetchedDay(prev.header) : undefined,
-      // The week of the kept offers has ended (the head says "new week since Monday"): the kept prices are no longer this week's.
-      expired: failed && newWeekSince(prev?.header, run.today) !== undefined,
+      ...keptState(failed, had, prev, run.today),
     }),
   };
+}
+
+/** The short cause of the part that made the run `offline` or `error` (the `error:` field of the note). */
+function causeOfRun(run: ChainRun, status: ChainStatus): string | undefined {
+  if (status !== "offline" && status !== "error") return undefined;
+  return [run.offers, run.regular].find((o) => o?.status === status)?.cause;
+}
+
+/** What a failed run says about the prices of the note: none were there, or the offers kept are of a week that has ended (the head's "new week since"). */
+export function keptState(
+  failed: boolean,
+  had: boolean,
+  prev: PriceCatalog | undefined,
+  today: string,
+): { expired?: true; nothingKept?: true } {
+  if (!failed) return {};
+  if (!had) return { nothingKept: true };
+  return newWeekSince(prev?.header, today) !== undefined ? { expired: true } : {};
 }
 
 /** How many rows of a catalog the note really holds after the writer dropped what does not read back. */

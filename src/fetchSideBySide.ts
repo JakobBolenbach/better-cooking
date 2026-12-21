@@ -76,7 +76,7 @@ export async function runLargeLast<T extends { id: string }, R>(
   const done = new Map<T, R>();
   for (const group of [first, last]) {
     const results = await runSideBySide(group, work, onError);
-    group.forEach((t, i) => done.set(t, results[i] as R));
+    group.forEach((t, i) => done.set(t, results[i]));
   }
   return targets.map((t) => done.get(t) as R);
 }

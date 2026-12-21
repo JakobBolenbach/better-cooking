@@ -23,7 +23,7 @@ import {
 } from "./fetchProgress";
 import type { RunEntry } from "./fetchStatus";
 import { skipped, type RunContext } from "./fetchRunContext";
-import { commitChain, fetchChain, type StepDeps } from "./fetchChainStep";
+import { commitChain, fetchChain, recordFailure, type StepDeps } from "./fetchChainStep";
 import { readPdfText } from "./pdfText";
 import { todayIso } from "./parse";
 import type { PriceGet } from "./priceFetch";
@@ -305,15 +305,15 @@ export class PriceFetcher implements PricesApi {
       };
       // The chains side by side, the cheapest first (src/fetchSideBySide.ts); the reference step after all of them (ADR 0012 D9).
       // A chain whose own code throws (a listener, a storage error) becomes an error line; the lines of the other chains stay.
-      const failed = (t: ChainTarget): RunEntry => {
+      const failed = async (t: ChainTarget, error: unknown): Promise<RunEntry> => {
         try {
           this.step(t.id, "done");
         } catch {
           /* the listener that threw is the reason we are here; the line below is what counts */
         }
-        return { name: t.name, outcome: { status: "error", products: [], urls: [] }, offers: 0, regular: 0 };
+        return recordFailure(this.deps, t, ownValue(texts, t.id) ?? "", error);
       };
-      const one = (t: ChainTarget) => this.runTarget(t, texts, ctx, day).catch(() => failed(t));
+      const one = (t: ChainTarget) => this.runTarget(t, texts, ctx, day).catch((e: unknown) => failed(t, e));
       entries.push(
         // The chain with one big file (Lidl's flyer) starts when the others are done: its download would slow their requests (#688).
         ...(await runLargeLast(

@@ -26,6 +26,7 @@ import { classifyResponse } from "./fetchStatus";
 import type { RequestEvent } from "./fetchProgress";
 import { createHostPace, holdUntilSettled, type HostClaim, type HostPace } from "./hostPace";
 import { binaryHead, isPdf } from "./binaryBody";
+import { netCodeOf } from "./fetchCause";
 import {
   obsidianBinaryTransport,
   obsidianTransport,
@@ -158,13 +159,15 @@ export function createPriceGet(
   }
 
   /** The transport's own answer, or `offline` when the transport rejects (or throws) for any reason. */
+  const lost = (e: unknown, address: string): FetchFailure =>
+    e instanceof FetchFailure ? e : new FetchFailure("offline", "request failed", address, netCodeOf(e));
   const lostOnReject = <T>(send: () => Promise<T>, address: string): Promise<T> => {
     try {
       return send().catch((e: unknown) => {
-        throw e instanceof FetchFailure ? e : new FetchFailure("offline", "request failed", address);
+        throw lost(e, address);
       });
     } catch (e) {
-      return Promise.reject(e instanceof FetchFailure ? e : new FetchFailure("offline", "request failed", address));
+      return Promise.reject(lost(e, address));
     }
   };
 
@@ -193,7 +196,6 @@ export function createPriceGet(
           }))
         : lostOnReject(() => transport(address), address);
       started = true;
-      if (binary) hooks?.onSent?.();
       // Slow after 180 s, and given up after 600 s: the transfer itself cannot be aborted, so its end is still watched (`onLate`).
       const slow = binary && hooks?.onSlow ? clock.after(limits.binarySlowMs, hooks.onSlow) : undefined;
       let gaveUp = false;
@@ -215,6 +217,17 @@ export function createPriceGet(
       holdUntilSettled(claim, call, binary ? BINARY_STALE_MS : timeoutMs, clock, () =>
         lastDone.set(url.hostname, clock.now()),
       );
+      // After the host is held until the request settled: a hook that throws leaves the request in flight, which still lets go of the host, and its end is no
+      // unhandled rejection.
+      if (binary) {
+        try {
+          hooks?.onSent?.();
+        } catch (e) {
+          timed.catch(() => undefined);
+          slow?.();
+          throw e;
+        }
+      }
       try {
         return await unlessCancelled(timed, address);
       } catch (e) {
@@ -228,10 +241,7 @@ export function createPriceGet(
       lastDone.set(url.hostname, clock.now());
       // The transport was never called: nothing runs in the background, the host goes on. (A request that is still running keeps the host until it settles.)
       if (!started) claim.release();
-      if (e instanceof FetchFailure) {
-        if (e.kind === "timeout") timedOut = true;
-        throw e;
-      }
+      if (e instanceof FetchFailure && e.kind === "timeout") timedOut = true;
       throw e;
     }
   }
@@ -257,7 +267,7 @@ export function createPriceGet(
     }
     // A 2xx answer for the file that is no PDF (an error page, a page of another kind) is not handed to pdf.js.
     if (binary && res.status >= 200 && res.status < 300 && !isPdf(res.data, res.headers))
-      throw new FetchFailure("offline", "the answer is not a PDF", address);
+      throw new FetchFailure("unexpected", "the answer is not a PDF", address);
     return res;
   }
 

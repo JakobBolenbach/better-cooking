@@ -300,7 +300,7 @@ describe("the binary path", () => {
       page(""),
     ]) {
       const s = setup(() => answer);
-      await expect(s.binary()(URL1)).rejects.toMatchObject({ kind: "offline" });
+      await expect(s.binary()(URL1)).rejects.toMatchObject({ kind: "unexpected" });
     }
   });
 

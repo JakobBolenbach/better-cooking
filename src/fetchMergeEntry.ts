@@ -21,7 +21,9 @@ export interface EntryInput {
   /** The day of the rows kept from an earlier fetch. */
   keptDay: string | undefined;
   /** The run failed and the offers kept in the note are of a week that has ended. */
-  expired: boolean;
+  expired?: true;
+  /** The run failed and the note held no prices: there is nothing to keep. */
+  nothingKept?: true;
 }
 
 /** Why a big document gave no rows, for the line: the chain's own reason, or a flyer that was read and not accepted (`tried`, and the run is `changed`). */
@@ -56,6 +58,7 @@ export function runEntry(run: ChainRun, r: ChainRun, i: EntryInput): RunEntry {
     regular: i.fetched,
     ...(i.keptDay ? { keptDay: i.keptDay } : {}),
     ...(i.expired ? { expired: true as const } : {}),
+    ...(i.nothingKept ? { nothingKept: true as const } : {}),
     ...whyOf(run, status),
   };
 }
