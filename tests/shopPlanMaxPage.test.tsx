@@ -9,6 +9,7 @@ import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { applyStoresEdit } from "../src/storesEdit";
 import { DEFAULTS } from "../src/settings";
 import { clampMax } from "../src/shopMaxNotice";
+import { MaxStepper } from "../src/ui/shopPlanMax";
 import type { LocalStore } from "../src/localStore";
 import { useState } from "preact/hooks";
 import { setLanguage } from "../src/i18n";
@@ -116,11 +117,19 @@ describe("the maximum on the plan page", () => {
     await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
     expect(written).toEqual([5]);
     expect(value()).toBe("5 stores");
-    expect(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]')?.getAttribute("aria-disabled")).toBe(
-      "true",
-    );
-    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
+    // at the end the arrow says why, and so does a quiet line
+    const end = g.root.querySelector('.rz-sp-max-wahl [aria-label="No more stores have prices for your list."]');
+    expect(end?.getAttribute("aria-disabled")).toBe("true");
+    expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("No more stores have prices for your list.");
+    await click(end);
     expect(written).toEqual([5]);
+  });
+
+  it("says nothing about an upper end below it", async () => {
+    setLanguage("en");
+    mount(NOTE, 2);
+    await open();
+    expect(g.root.querySelector("[data-max-top]")).toBeNull();
   });
 
   it("keeps a stored 7 and shows it as 5, the number of stores there are: it means no limit; the arrow down goes to 4", async () => {
@@ -286,5 +295,38 @@ describe("the note 'The maximum is now 4.' goes with the next plan, not with a w
     await act(async () => m.setStores(pinned(4) + "\n"));
     await act(async () => m.setStores(pinned(3)));
     expect(g.root.querySelector('[role="status"]')?.textContent).not.toContain("The maximum is now 4.");
+  });
+});
+
+describe("the stepper with few stores to visit", () => {
+  const draw = (max: number, top: number) => {
+    const set = vi.fn();
+    void act(() => render(h(MaxStepper, { max, top, onSet: set }), g.root));
+    return set;
+  };
+  it("with no store to visit shows the stored value, never another, and goes nowhere up", () => {
+    setLanguage("en");
+    draw(3, 0);
+    expect(value()).toBe("3 stores");
+    expect(g.root.querySelector("[data-max-top]")).not.toBeNull();
+    expect(
+      g.root.querySelector('[aria-label="No more stores have prices for your list."]')?.getAttribute("aria-disabled"),
+    ).toBe("true");
+  });
+  it("with one store to visit shows 1 whatever is stored, both arrows off", () => {
+    setLanguage("en");
+    for (const stored of [1, 3, 9]) {
+      draw(stored, 1);
+      expect(value()).toBe("1 store");
+      expect(g.root.querySelector('[aria-label="Fewer stores"]')?.getAttribute("aria-disabled")).toBe("true");
+      expect(g.root.querySelector("[data-max-top]")).not.toBeNull();
+    }
+  });
+  it("without a plan yet (no number of stores known) shows the stored value with both arrows free", () => {
+    setLanguage("en");
+    const set = vi.fn();
+    void act(() => render(h(MaxStepper, { max: 7, onSet: set }), g.root));
+    expect(value()).toBe("7 stores");
+    expect(g.root.querySelector("[data-max-top]")).toBeNull();
   });
 });

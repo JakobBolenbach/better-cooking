@@ -35,7 +35,7 @@ import { pinIndexes, pinnedStores } from "./shopPlanPins";
 import type { Built, Context } from "./shopPlanBuild";
 import { isLatLng } from "./geo";
 import { PLAN_EVALUATIONS } from "./shopStopChoice";
-import type { Tour } from "./shopTour";
+import type { Tour, TourBudget } from "./shopTour";
 import type { NormalValue, PlanRequest, ShopHint, ShopItem, ShopResult, ShopStore } from "./shopPlanTypes";
 
 export type * from "./shopPlanTypes";
@@ -181,6 +181,70 @@ function pricedStores(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCom
   return all.map((_, i) => i).filter((i) => taking.some((m) => m.has(all[i].id)));
 }
 
+/** The stores a plan is about, as indices into `all`: the chosen ones in "Only these stores", else every candidate. A store an item is pinned to is always in (#659, no bound of candidates, ADR 0012 D7 as amended 21.12.2026). */
+function pickStores(all: ShopStore[], priced: number[], forced: number[], req: PlanRequest) {
+  const warnings: ShopResult["warnings"] = [];
+  if (req.mode !== "chosen") return { picked: [...new Set([...priced, ...forced])].sort((a, b) => a - b), warnings };
+  const ids = req.chosen ?? [];
+  const unknown = ids.filter((id) => !all.some((st) => st.id === id));
+  if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
+  return { picked: all.map((_, i) => i).filter((i) => ids.includes(all[i].id) || forced.includes(i)), warnings };
+}
+
+/** The plan of the mode "atMost": the winner per store count, and the one to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the first selection (`pickVariant`). */
+function planAtMost(ctx: Context, req: PlanRequest): Pick<ShopResult, "byStoreCount" | "cut"> & { best: Built | null } {
+  const { byCount, inexact, ended } = searchSets(ctx);
+  const byStoreCount = byCount.map((b) => b?.plan ?? null);
+  const variants = variantList(byStoreCount);
+  const chosen = pickVariant(variants, req.storeCount, ctx.s.minSaving);
+  // Said on the page: the search ended on its budget, or a plan the page shows is the heuristic's (not proven the best).
+  const shown = [...variants.map((v) => v.stores), ...(chosen ? [chosen.stores] : [])];
+  return {
+    byStoreCount,
+    cut: ended || shown.some((k) => inexact.has(k)),
+    best: chosen ? byCount[chosen.stores - 1] : null,
+  };
+}
+
+/** What the planner works on: the candidate stores with their prices per item, the pins, the tour and the stand-ins of missing items. */
+interface Inputs {
+  items: ShopItem[];
+  all: ShopStore[];
+  stores: ShopStore[];
+  perItem: Map<string, NeedPrice>[];
+  noCompare: boolean[];
+  pin: (number | undefined)[];
+  tour: Context["tour"];
+  travelCounted: boolean;
+}
+
+function contextOf(i: Inputs, s: ShopSettings, prices: PriceRow[], req: PlanRequest): Context {
+  const { items, all, stores, perItem, pin } = i;
+  const required = new Set(pinnedStores(pin));
+  // In "Only these stores" a pinned store that is not ticked is visited only for its pinned items: no other item is bought there.
+  const ticked = new Set(req.mode === "chosen" ? (req.chosen ?? []) : []);
+  const pinOnly = new Set([...required].filter((si) => req.mode === "chosen" && !ticked.has(stores[si].id)));
+  const around = { elsewhere: cheapestElsewhere(all, perItem, items), substitute: cheapestSubstitute(all, perItem) };
+  return {
+    items,
+    stores,
+    // An item the user pinned is bought where it was pinned: no longer an offer that takes no part.
+    noCompare: i.noCompare.map((no, ii) => no && pin[ii] === undefined),
+    pin,
+    required,
+    travelCounted: i.travelCounted,
+    s,
+    ...(i.tour ? { tour: i.tour } : {}),
+    offers: perItem.map((m, ii) =>
+      stores.map((st, si) => (pinOnly.has(si) && pin[ii] !== si ? undefined : m.get(st.id))),
+    ),
+    pinOnly,
+    ...around,
+    normal: normalValues(middleRegular(items, prices, all, s, req.today), around, req),
+    ...(req.estimate ? { estimate: req.estimate } : {}),
+  };
+}
+
 /** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
 export function planShopping(
   items: ShopItem[],
@@ -191,35 +255,18 @@ export function planShopping(
   const s = resolveSettings(req.settings);
   const seen = new Set<string>();
   const all = storesIn.filter((st) => !seen.has(st.id) && !!seen.add(st.id));
-  const scope = realScope(all, req);
-  const perItem = items.map((it) => usablePrices(it, prices, s, req.today, scope));
+  const perItem = items.map((it) => usablePrices(it, prices, s, req.today, realScope(all, req)));
   // Decided before the candidates: an offer without a comparison price takes no part in picking them either (ADR 0016, choice 4).
   const noCompare = offersWithoutComparison(items, perItem, prices, s, req);
-  const regular = middleRegular(items, prices, all, s, req.today);
   const pinnedAll = pinIndexes(items, all);
-  const priced = pricedStores(all, perItem, noCompare);
-  const warnings: ShopResult["warnings"] = isoDay(req.today) === null ? [{ kind: "invalidToday" }] : [];
-  let picked: number[];
-  // A store the user pinned an item to is a candidate whatever its prices, and in "Only these stores" it is visited though it is not ticked: the pin wins (#659).
   const forced = pinnedStores(pinnedAll);
-  if (req.mode === "chosen") {
-    const ids = req.chosen ?? [];
-    picked = all.map((_, i) => i).filter((i) => ids.includes(all[i].id) || forced.includes(i));
-    const unknown = ids.filter((id) => !seen.has(id));
-    if (unknown.length) warnings.push({ kind: "unknownStore", ids: unknown });
-  } else {
-    // A pinned store is a candidate whatever its prices.
-    picked = [...new Set([...priced, ...forced])].sort((a, b) => a - b);
-  }
+  const priced = pricedStores(all, perItem, noCompare);
+  const { picked, warnings } = pickStores(all, priced, forced, req);
+  if (isoDay(req.today) === null) warnings.unshift({ kind: "invalidToday" });
   const stores = picked.map((i) => all[i]);
-  const pin = pinnedAll.map((i) => (i === undefined ? undefined : picked.indexOf(i)));
-  const required = new Set(pinnedStores(pin));
-  // In "Only these stores" a pinned store that is not ticked is visited only for its pinned items: no other item is bought there.
-  const ticked = new Set(req.mode === "chosen" ? (req.chosen ?? []) : []);
-  const pinOnly = new Set([...required].filter((si) => req.mode === "chosen" && !ticked.has(stores[si].id)));
   const tour =
     req.home && isLatLng(req.home)
-      ? { home: req.home, cache: new Map<string, Tour>(), budget: { left: PLAN_EVALUATIONS } }
+      ? { home: req.home, cache: new Map<string, Tour>(), budget: { left: PLAN_EVALUATIONS } as TourBudget }
       : undefined;
   // Tour mode: every store is placed by its stop or "not on the route"; the old rule names the stores without a distance.
   const noDistance = tour ? [] : stores.filter((st) => !validKm(st)).map((st) => st.name);
@@ -233,49 +280,22 @@ export function planShopping(
     offRoute: [],
     noDistance,
     withDistance: tour ? stores.filter((st) => st.at).length : stores.length - noDistance.length,
-    candidates: [...new Set([...priced, ...forced])].length,
+    candidates: new Set([...priced, ...forced]).size,
     cut: false,
+    capped: false,
     warnings,
     hints: [],
   };
   if (items.length === 0) return base;
-  const around = { elsewhere: cheapestElsewhere(all, perItem, items), substitute: cheapestSubstitute(all, perItem) };
-  const ctx: Context = {
-    items,
-    stores,
-    // An item the user pinned is bought where it was pinned: no longer an offer that takes no part.
-    noCompare: noCompare.map((no, ii) => no && pin[ii] === undefined),
-    pin,
-    required,
-    travelCounted,
-    s,
-    ...(tour ? { tour } : {}),
-    offers: perItem.map((m, ii) =>
-      stores.map((st, si) => (pinOnly.has(si) && pin[ii] !== si ? undefined : m.get(st.id))),
-    ),
-    pinOnly,
-    ...around,
-    normal: normalValues(regular, around, req),
-    ...(req.estimate ? { estimate: req.estimate } : {}),
-  };
-  if (req.mode === "chosen" || stores.length === 0) {
-    const built = buildPlan(
-      ctx,
-      stores.map((_, i) => i),
-      true,
-    );
-    return finish({ ...base, best: built?.plan ?? null, hints: built ? hintsFor(ctx, built) : [] }, stores);
-  }
-  const { byCount, cut } = searchSets(ctx);
-  const byStoreCount = byCount.map((b) => b?.plan ?? null);
-  // The plan to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the first selection (`pickVariant`).
-  const chosen = pickVariant(variantList(byStoreCount), req.storeCount, ctx.s.minSaving);
-  const best = chosen ? byCount[chosen.stores - 1] : null;
-  const spent = !!tour && tour.budget.left <= 0;
-  return finish(
-    { ...base, byStoreCount, cut: cut || spent, best: best?.plan ?? null, hints: best ? hintsFor(ctx, best) : [] },
-    stores,
-  );
+  const pin = pinnedAll.map((i) => (i === undefined ? undefined : picked.indexOf(i)));
+  const ctx = contextOf({ items, all, stores, perItem, noCompare, pin, tour, travelCounted }, s, prices, req);
+  const every = stores.map((_, i) => i);
+  const { best, ...rest } =
+    req.mode === "chosen" || stores.length === 0
+      ? { best: buildPlan(ctx, every, true), byStoreCount: [], cut: false }
+      : planAtMost(ctx, req);
+  const hints = best ? hintsFor(ctx, best) : [];
+  return finish({ ...base, ...rest, capped: !!tour?.budget.capped, best: best?.plan ?? null, hints }, stores);
 }
 
 /** In tour mode the visited stores of the best plan that are not on the route are named. */

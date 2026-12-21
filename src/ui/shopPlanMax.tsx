@@ -62,27 +62,36 @@ export function useMaxWrite(
 const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany", { n });
 
 /**
- * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same). A stored maximum above `top` is kept as it is
- * and shown as `top`: it is no limit then, and the arrows go from there.
+ * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same) and a quiet line says why. A stored maximum above
+ * `top` is kept as it is and shown as `top`: it is no limit then, and the arrows go from there. Without a store to visit (`top` below 1) the stored value is shown.
  */
 export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onSet: SetMax }) {
-  const shown = top === undefined ? max : Math.max(1, Math.min(max, top));
-  const at = (n: number): number => (top === undefined ? n : Math.max(1, Math.min(n, top)));
+  const limit = top !== undefined && top >= 1 ? top : undefined;
+  const at = (n: number): number => (limit === undefined ? n : Math.max(1, Math.min(n, limit)));
+  const shown = at(max);
+  const atTop = top !== undefined && shown >= top;
   return (
-    <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
-      <span class="rz-leise" id="rz-sp-max-name">
-        {tr("shopMaxLabel")}
-      </span>
-      <Stepper
-        value={stores(shown)}
-        prevLabel={tr("shopMaxLess")}
-        nextLabel={tr("shopMaxMore")}
-        onPrev={() => onSet((n) => at(n) - 1)}
-        onNext={() => onSet((n) => at(n) + 1)}
-        prevOff={shown <= 1}
-        nextOff={top !== undefined && shown >= top}
-      />
-    </div>
+    <>
+      <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
+        <span class="rz-leise" id="rz-sp-max-name">
+          {tr("shopMaxLabel")}
+        </span>
+        <Stepper
+          value={stores(shown)}
+          prevLabel={tr("shopMaxLess")}
+          nextLabel={tr(atTop ? "shopMaxTop" : "shopMaxMore")}
+          onPrev={() => onSet((n) => at(n) - 1)}
+          onNext={() => onSet((n) => at(n) + 1)}
+          prevOff={shown <= 1}
+          nextOff={atTop}
+        />
+      </div>
+      {atTop && (
+        <p class="rz-leise rz-sp-max-grenze" data-max-top>
+          {tr("shopMaxTop")}
+        </p>
+      )}
+    </>
   );
 }
 

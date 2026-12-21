@@ -6661,6 +6661,9 @@ h2.rz-bon-folge-titel {
   flex-wrap: wrap;
   gap: 4px 12px;
 }
+.rz-sp-max-grenze {
+  margin: 0;
+}
 .rz-sp-steuer .rz-vorzurueck {
   margin-bottom: 0;
 }

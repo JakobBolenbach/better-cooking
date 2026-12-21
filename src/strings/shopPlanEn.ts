@@ -56,7 +56,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanEmptyPrices: "No prices yet. Enter them by hand on Stores & prices.",
   shopPlanEmptyItems: "Nothing open on your shopping list.",
   setShopMax: "Stores per plan",
-  briefShopMax: "How many stores the best plan may visit at most; more than there are to choose from means no limit.",
+  briefShopMax: "Most stores a plan may visit; more than the stores with prices for your list means no limit.",
   setShopMinSaving: "Minimum saving per extra store",
   briefShopMinSaving: "A plan with more stores comes first only if it saves this much per extra store, in EUR.",
   setShopStoreCost: "Cost per extra store",
@@ -165,5 +165,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopMaxMany: "{n} stores",
   shopMaxLess: "Fewer stores",
   shopMaxMore: "More stores",
+  shopMaxTop: "No more stores have prices for your list.",
   shopMaxWould: "your {n} chosen store, maximum {max}",
 };

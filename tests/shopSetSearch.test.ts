@@ -3,7 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopPlan, ShopStore } from "../src/shopPlan";
-import { EXACT_SETS, setCount } from "../src/shopSetSearch";
+import { SET_BUDGET, setCount } from "../src/shopSetSearch";
+import { variantList } from "../src/shopVariants";
 
 const TODAY = "2026-12-01";
 const HOME = { lat: 51, lng: 7 };
@@ -71,50 +72,64 @@ function bruteForce(d: ReturnType<typeof data>, k: number, base: PlanRequest): S
 }
 
 describe("the number of sets", () => {
-  it("counts the sets of up to n stores, with stores that are in every set", () => {
-    expect(setCount(8, 0, 1, 4)).toBe(162);
-    expect(setCount(8, 0, 1, 8)).toBe(255);
-    expect(setCount(10, 0, 1, 10)).toBe(1023);
-    // two stores in every set: the sets of 2 are one, of 3 are 8 ...
-    expect(setCount(8, 2, 2, 4)).toBe(1 + 8 + 28);
-    expect(EXACT_SETS).toBeGreaterThanOrEqual(255);
+  it("counts the sets of exactly k stores, with stores that are in every set", () => {
+    expect(setCount(8, 0, 4)).toBe(70);
+    expect(setCount(10, 0, 5)).toBe(252);
+    expect(setCount(8, 2, 2)).toBe(1);
+    expect(setCount(8, 2, 3)).toBe(8);
+    expect(setCount(8, 2, 1)).toBe(0);
+    expect(setCount(3, 0, 5)).toBe(0);
+  });
+  it("lets every number of stores up to 8 for 8 candidates be searched exactly (255 sets)", () => {
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].reduce((t, k) => t + setCount(8, 0, k), 0);
+    expect(all).toBe(255);
+    expect(SET_BUDGET).toBeGreaterThanOrEqual(255);
   });
 });
 
 describe("up to 4 stores of up to 8 candidates: the same plan as the full search", () => {
-  for (const [seed, stores, items] of [
-    [1, 8, 6],
-    [2, 7, 9],
-    [3, 8, 12],
-  ] as const) {
-    it(`finds the best plan of every store count (seed ${seed})`, () => {
-      const d = data(stores, items, seed);
-      const r = planShopping(d.list, d.shops, d.prices, req(4));
-      expect(r.cut).toBe(false);
-      r.byStoreCount.forEach((plan, i) => {
-        const oracle = bruteForce(d, i + 1, req(4));
-        expect(plan?.choice).toBe(oracle?.choice);
-        expect(plan?.missing.length).toBe(oracle?.missing.length);
-      });
+  // 50 seeded cases, maximum 1 to 4, with and without a place: every store count and the variants the page shows against an oracle that builds every set.
+  const oracles = (d: ReturnType<typeof data>, base: PlanRequest) => [1, 2, 3, 4].map((k) => bruteForce(d, k, base));
+  for (let seed = 1; seed <= 50; seed++) {
+    it(`case ${seed}`, () => {
+      const rnd = rng(seed * 7919);
+      const d = data(2 + Math.floor(rnd() * 7), 3 + Math.floor(rnd() * 10), seed, 0.4 + rnd() * 0.4);
+      // even cases with a place (tours), odd ones without
+      const home = seed % 2 === 0 ? {} : { home: undefined };
+      const base = req(4, home);
+      const oracle = oracles(d, base);
+      for (const max of [1, 2, 3, 4]) {
+        const r = planShopping(d.list, d.shops, d.prices, req(max, home));
+        expect(r.cut).toBe(false);
+        r.byStoreCount.forEach((plan, i) => {
+          expect(plan?.choice).toBe(oracle[i]?.choice);
+          expect(plan?.stores.map((s) => s.id).sort()).toEqual(oracle[i]?.stores.map((s) => s.id).sort());
+        });
+        const want = variantList(oracle.slice(0, max));
+        expect(variantList(r.byStoreCount).map((v) => [v.stores, v.plan.total])).toEqual(
+          want.map((v) => [v.stores, v.plan.total]),
+        );
+      }
     });
   }
 });
 
 describe("beyond the exact search", () => {
-  it("a maximum of 6 with 10 candidates gives a plan for every number of stores up to 6, quickly", () => {
-    const d = ladder(10);
+  it("a maximum of 6 with 14 candidates gives a plan for every number of stores up to 6, quickly, and says it was not all checked", () => {
+    const d = ladder(14);
     const t0 = performance.now();
     const r = planShopping(d.list, d.shops, d.prices, req(6));
     expect(performance.now() - t0).toBeLessThan(2000);
-    expect(setCount(10, 0, 1, 6)).toBeGreaterThan(EXACT_SETS);
+    const sets = [1, 2, 3, 4, 5, 6].reduce((t, k) => t + setCount(14, 0, k), 0);
+    expect(sets).toBeGreaterThan(SET_BUDGET);
     expect(r.byStoreCount).toHaveLength(6);
     expect(r.byStoreCount.every((p) => p !== null)).toBe(true);
     r.byStoreCount.forEach((p, i) => expect(p?.stores).toHaveLength(i + 1));
-    expect(r.cut).toBe(false);
+    expect(r.cut).toBe(true);
   });
 
   it("keeps a stored maximum of 7 and gives plans up to 7 stores", () => {
-    const d = ladder(10);
+    const d = ladder(14);
     const r = planShopping(d.list, d.shops, d.prices, req(7));
     expect(r.byStoreCount).toHaveLength(7);
     expect(r.byStoreCount[6]?.stores).toHaveLength(7);
@@ -136,36 +151,77 @@ describe("beyond the exact search", () => {
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   });
 
-  it("is close to the full search: the best plan of 2 and 3 stores is the same, the others within a few percent", () => {
-    const d = data(11, 30, 5);
+  it("is close to the full search: the stores of 1 to 3 are searched exactly, the others within 10 percent", () => {
+    const d = data(12, 25, 5);
     const r = planShopping(d.list, d.shops, d.prices, req(5));
-    expect(setCount(11, 0, 1, 5)).toBeGreaterThan(EXACT_SETS);
-    for (const k of [1, 2]) expect(r.byStoreCount[k - 1]?.choice).toBe(bruteForce(d, k, req(5))?.choice);
-    for (const k of [3, 4, 5]) {
+    for (const k of [1, 2, 3]) expect(r.byStoreCount[k - 1]?.choice).toBe(bruteForce(d, k, req(5))?.choice);
+    for (const k of [4, 5]) {
       const plan = r.byStoreCount[k - 1];
       const oracle = bruteForce(d, k, req(5));
       expect(plan?.missing.length).toBe(oracle?.missing.length);
       expect((plan?.choice ?? Infinity) / (oracle?.choice ?? 1)).toBeLessThan(1.1);
     }
-  });
+  }, 30000);
 });
 
-describe("the line that says the search was cut short", () => {
-  it("is not set when everything was tried", () => {
+describe("the two signals of a search that was not exact", () => {
+  it("`cut` (the page says it) is not set while every shown number of stores was searched exactly", () => {
     const d = ladder(6);
     expect(planShopping(d.list, d.shops, d.prices, req(6)).cut).toBe(false);
     const e = ladder(25);
-    expect(planShopping(e.list, e.shops, e.prices, req(3)).cut).toBe(false);
+    expect(planShopping(e.list, e.shops, e.prices, req(2)).cut).toBe(false);
   });
 
-  it("is set when the budget of plans ended the search before all store counts were tried", () => {
+  it("`cut` is set when a plan the page shows is the heuristic's", () => {
+    const d = ladder(25);
+    expect(planShopping(d.list, d.shops, d.prices, req(3)).cut).toBe(true);
+  });
+
+  it("`cut` is set when the budget ended the search, and what was found is a real plan", () => {
     const d = ladder(40);
     const t0 = performance.now();
     const r = planShopping(d.list, d.shops, d.prices, req(40));
     expect(performance.now() - t0).toBeLessThan(5000);
     expect(r.cut).toBe(true);
-    // what was found is a real plan: the best of the store counts tried
     expect(r.best).not.toBeNull();
     expect(r.byStoreCount.some((p) => p === null)).toBe(true);
+  });
+
+  it("a plan found when the budget ends keeps the best set found for that number of stores, no gap", () => {
+    const d = ladder(40);
+    const r = planShopping(d.list, d.shops, d.prices, req(40));
+    const found = r.byStoreCount.filter((p) => p !== null).length;
+    // the plans are the first numbers of stores without a hole
+    expect(r.byStoreCount.slice(0, found).every((p) => p !== null)).toBe(true);
+    expect(found).toBeGreaterThanOrEqual(3);
+  });
+
+  it("`capped` (the stop choice reached its cap) is kept in the result and does not make `cut`", () => {
+    // 8 chains with 10 stops each on a ring around home: the evaluations of the stop choice run out
+    const ring = (c: number): ShopStore => {
+      const stops = Array.from({ length: 10 }, (_, n) => {
+        const a = ((n + c / 8) / 10) * 2 * Math.PI;
+        return { at: { lat: 51 + 0.1 * Math.sin(a), lng: 7 + 0.1 * Math.cos(a) }, stop: { name: `s${c}-${n}` } };
+      });
+      return { id: `c${c}`, name: `C${c}`, at: stops[0].at, stop: stops[0].stop, stops };
+    };
+    const items: ShopItem[] = Array.from({ length: 8 }, (_, i) => ({ key: `k${i}`, name: `K${i}` }));
+    const prices: PriceRow[] = items.flatMap((it, i) =>
+      Array.from({ length: 8 }, (_, c): PriceRow => ({
+        item: it.key,
+        store: `c${c}`,
+        price: c === i ? 1 : 2 + c / 10,
+      })),
+    );
+    const r = planShopping(
+      items,
+      Array.from({ length: 8 }, (_, c) => ring(c)),
+      prices,
+      req(8),
+    );
+    expect(r.capped).toBe(true);
+    expect(r.cut).toBe(false);
+    const quiet = planShopping(items, Array.from({ length: 8 }, (_, c) => ring(c)).slice(0, 2), prices, req(2));
+    expect(quiet.capped).toBe(false);
   });
 });

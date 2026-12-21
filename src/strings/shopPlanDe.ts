@@ -55,7 +55,8 @@ export const shopPlanDe = {
   shopPlanEmptyPrices: "Noch keine Preise. Trag sie von Hand unter „Läden & Preise“ ein.",
   shopPlanEmptyItems: "Auf deiner Einkaufsliste steht nichts Offenes.",
   setShopMax: "Läden pro Plan",
-  briefShopMax: "Wie viele Läden der beste Plan höchstens besucht; mehr als es Läden gibt, heißt ohne Grenze.",
+  briefShopMax:
+    "Wie viele Läden ein Plan höchstens besucht; mehr als es Läden mit Preisen für deine Liste gibt, heißt ohne Grenze.",
   setShopMinSaving: "Mindestersparnis je weiterem Laden",
   briefShopMinSaving:
     "Ein Plan mit mehr Läden wird nur zuerst gezeigt, wenn er je weiterem Laden mindestens so viel spart, in Euro.",
@@ -165,5 +166,6 @@ export const shopPlanDe = {
   shopMaxMany: "{n} Läden",
   shopMaxLess: "Weniger Läden",
   shopMaxMore: "Mehr Läden",
+  shopMaxTop: "Mehr Läden haben keine Preise für deine Liste.",
   shopMaxWould: "dein {n} gewählter Laden, Maximum {max}",
 };

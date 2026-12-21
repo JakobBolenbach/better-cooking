@@ -34,15 +34,15 @@ describe("candidate rule (1) and (2)", () => {
     const t = note({ rows: ["| Penny | Penny Weit | | 53.55000, 10.00000 | 100001 | auto |"] });
     expect(names(t)).toEqual([]);
   });
-  it("(2) a `ja` row without a position is a candidate, not on the route, and the chain is marked `ja`", () => {
+  it("(2) a `ja` row without a position is a candidate, not on the route", () => {
     const t = note({ rows: ["| Penny | Penny Alt | | | 100002 | ja |"] });
     const s = planInput(LIST, t).stores[0];
-    expect(s).toMatchObject({ name: "Penny", ja: true });
+    expect(s).toMatchObject({ name: "Penny" });
     expect(s.at).toBeUndefined();
   });
   it("(2) a `ja` row outside the radius still wins and is on the route", () => {
     const t = note({ rows: ["| Penny | Penny Weit | | 53.55000, 10.00000 | 100001 | ja |"] });
-    expect(planInput(LIST, t).stores[0]).toMatchObject({ name: "Penny", ja: true, at: { lat: 53.55, lng: 10 } });
+    expect(planInput(LIST, t).stores[0]).toMatchObject({ name: "Penny", at: { lat: 53.55, lng: 10 } });
   });
   it("an auto row without a position never makes a chain a candidate (the migrated national entry, test 1 of the ADR)", () => {
     const t = note({ rows: ["| Aldi Nord | Aldi Nord | | | | auto |"] });
@@ -81,7 +81,7 @@ describe("candidate rule (3), the search could not run", () => {
   });
   it("test 3: a migrated row with a valid id and `ja` stays a candidate; the id gets its position when the search finds it", () => {
     const before = note({ rows: ["| Penny | Penny Alt | | | 100002 | ja |"] });
-    expect(planInput(LIST, before).stores[0]).toMatchObject({ ja: true });
+    expect(planInput(LIST, before).stores).toHaveLength(1);
     const after = note({ rows: ["| Penny | Penny Alt | Weg 2 | 50.95000, 6.97000 | 100002 | ja |"] });
     expect(planInput(LIST, after).stores[0].at).toEqual({ lat: 50.95, lng: 6.97 });
   });

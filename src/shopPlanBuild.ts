@@ -13,7 +13,7 @@ import { smooth } from "./quantities";
 import type { LatLng } from "./geo";
 import { isOffer } from "./shopPrices";
 import type { NeedPrice, PricePart, ShopSettings } from "./shopPrices";
-import { tourCost, tourOf, type Tour } from "./shopTour";
+import { tourCost, tourOf, type Tour, type TourBudget } from "./shopTour";
 import type {
   MissingItem,
   NormalValue,
@@ -46,7 +46,7 @@ export interface Context {
   travelCounted: boolean;
   s: ShopSettings;
   /** Tour mode (the place is known): the way of a set is its tour. The cache holds the tour of every set once. */
-  tour?: { home: LatLng; cache: Map<string, Tour>; budget?: { left: number } };
+  tour?: { home: LatLng; cache: Map<string, Tour>; budget?: TourBudget };
   /** Per item: its normal value, the stand-in of the item in every plan that does not buy it (P4 of 07.12.2026, src/shopPlan.ts `normalValues`); undefined: no price anywhere. */
   normal: (NormalValue | undefined)[];
   /** A reference price (D9) for the item at this index, or undefined: the stand-in of a missing item that no store sells at a real price (coverage stays as it is). */
