@@ -30,7 +30,7 @@ import type { PriceGet } from "./priceFetch";
 import { withRequest, withStep } from "./fetchCounts";
 import { Tell } from "./fetchTell";
 import { referenceTarget } from "./fetchReference";
-import { runSideBySide } from "./fetchSideBySide";
+import { runLargeLast } from "./fetchSideBySide";
 import { freshNote, loadRun, referenceAfter } from "./fetchRunLoad";
 import type { FetchHost } from "./fetchHost";
 import { ownValue } from "./ownKeys";
@@ -315,8 +315,10 @@ export class PriceFetcher implements PricesApi {
       };
       const one = (t: ChainTarget) => this.runTarget(t, texts, ctx, day).catch(() => failed(t));
       entries.push(
-        ...(await runSideBySide(
+        // The chain with one big file (Lidl's flyer) starts when the others are done: its download would slow their requests (#688).
+        ...(await runLargeLast(
           targets.filter((t) => !t.reference),
+          (t) => t.chain?.large !== undefined,
           one,
         )),
       );
