@@ -220,9 +220,9 @@ describe("findKauflandMarkets", () => {
 
   it("fails visibly when the sitemap is not there, empty or of another shape (never an empty result)", async () => {
     const q = { town: "Beispielstadt" };
-    await expect(findKauflandMarkets(q, fakeGet({}, ORIGIN).get)).rejects.toMatchObject({ kind: "offline" });
+    await expect(findKauflandMarkets(q, fakeGet({}, ORIGIN).get)).rejects.toMatchObject({ kind: "unexpected" });
     await expect(findKauflandMarkets(q, fakeGet({ [SITEMAP_PATH]: sitemap([]) }, ORIGIN).get)).rejects.toMatchObject({
-      kind: "offline",
+      kind: "unexpected",
     });
     await expect(
       findKauflandMarkets(q, fakeGet({ [SITEMAP_PATH]: "<html>new</html>" }, ORIGIN).get),
@@ -349,7 +349,7 @@ describe("listKauflandStores and readKauflandStores (the radius search)", () => 
     expect((await listKauflandStores(get)).map((s) => s.id)).toEqual(["DE9101", "DE9103"]);
     expect(calls).toHaveLength(1);
     await expect(listKauflandStores(fakeGet({ [SITEMAP_PATH]: sitemap([]) }, ORIGIN).get)).rejects.toMatchObject({
-      kind: "offline",
+      kind: "unexpected",
     });
   });
   it("reads the given files, skips a missing one and says which were answered", async () => {

@@ -63,7 +63,7 @@ export const stopChainId = (stop: Pick<Stop, "chain" | "chainId">): string | und
 /** The place of the Stores note (its front matter, read from the text; the same keys the service writes). */
 export const placeOfText = (text: string): Place => readPlace(frontMatterOf(linesOf(text)));
 
-/** Does the stop have coordinates that lie within the radius of the place (false without either); the one measure of the plan (`isUsed`) and of the list (src/storeScope.ts). */
+/** Does the stop have coordinates that lie within the radius of the place (false without either); the one measure of the plan (`isUsed`), of the marks of the list and of the removal of rows of earlier places (src/storesPrune.ts). */
 export function inRadius(stop: Stop, place?: Pick<Place, "coords" | "radius">): boolean {
   if (stop.lat === undefined || stop.lng === undefined || !place?.coords) return false;
   return distanceKm(place.coords, { lat: stop.lat, lng: stop.lng }) <= place.radius;

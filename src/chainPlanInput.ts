@@ -21,6 +21,7 @@ import type { PriceRow, ShopStore } from "./shopPlan";
 import type { StopChoice } from "./shopPlanTypes";
 import { storeId, type StoresNote } from "./storesNote";
 import { ownValue } from "./ownKeys";
+import { tr } from "./i18n";
 
 export { ROAD_FACTOR };
 
@@ -86,9 +87,11 @@ function differingMarket(
   stop: Stop | undefined,
   market: string | undefined,
   names: ReadonlyMap<string, string>,
+  chainName: string,
 ): { priceMarket?: string } {
   if (!stop || !market || stop.lat === undefined || stop.id === market) return {};
-  return { priceMarket: names.get(market) ?? market };
+  // A market whose row is not in the table (any more) is named by its chain ("prices of another Penny branch"), never by its id.
+  return { priceMarket: names.get(market) ?? tr("shopPlanMarketOther", { chain: chainName }) };
 }
 
 /** The planner's candidate for a chain: its id and name, the stop it chose (position, name, address), the `yes` mark and the hand or straight-line distance. */
@@ -111,7 +114,7 @@ function chainStore(
     stop: { name: c.name || chain.name, ...(c.address ? { address: c.address } : {}) },
     ...(ownId(c.id, chain.id) ? { id: c.id } : {}),
     ...(market && c.id === market ? { market: true as const } : {}),
-    ...differingMarket(c, market, at.names),
+    ...differingMarket(c, market, at.names, chain.name),
   }));
   const named = stop
     ? { name: stop.name || chain.name, ...(stop.address ? { address: stop.address } : {}) }
@@ -127,7 +130,7 @@ function chainStore(
     ...(choices.length > 1 ? { stops: choices } : {}),
     ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
     ...(chain.chain?.fullRange ? { fullRange: true as const } : {}),
-    ...differingMarket(stop, market, at.names),
+    ...differingMarket(stop, market, at.names, chain.name),
   };
 }
 
@@ -203,9 +206,11 @@ export function chainPlanData(
   // Rule (3) for a chain with no used stop (`candidateByRuleThree`).
   const input = !needsInput(storesText);
   const byRuleThree = (id: string): boolean => candidateByRuleThree(keyer, id, { place, input, ctx });
-  for (const [, c] of keyer.chains) if (c.used > 0 || byRuleThree(c.id)) add(c);
+  // Chains in use come in the note's order; chains that are candidates only by rule (3) come after them in the order of the chain list, whether the note has rows
+  // of them or not, so that removing the rows of earlier places (src/storesPrune.ts) never changes the order of the candidates.
+  for (const [, c] of keyer.chains) if (c.used > 0) add(c);
   for (const built of CHAINS) {
-    if (chains.has(candidateId(built)) || keyer.chains.has(built.id) || !byRuleThree(built.id)) continue;
+    if (chains.has(candidateId(built)) || !byRuleThree(built.id)) continue;
     add({ id: built.id, name: built.name, chain: built });
   }
   const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, names, ctx })));

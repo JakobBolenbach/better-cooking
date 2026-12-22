@@ -117,7 +117,7 @@ export function failReason(e: unknown): FailReason {
     if (e.kind === "refused") return "error";
     // The big-file rules of the price fetch (`busy`, `another`, `spent`) are budgets too; a radius search reads no big file.
     if (e.kind === "busy" || e.kind === "another" || e.kind === "spent") return "limit";
-    return e.kind;
+    return e.kind === "unexpected" ? "offline" : e.kind;
   }
   return "error";
 }

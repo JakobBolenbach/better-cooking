@@ -1,5 +1,5 @@
 // The Stores note of the preview for ?nahe=...: the example note plus a place, and for ?nahe=liste a stops table with made-up stores (?nahe=lidl: the same with the Lidl store switched on), one of them
-// outside the radius, rows without a position for each reason line (no id, an id the search fills always or only inside the radius, REWE, Aldi Süd, a hand id; not the line "not found", the preview keeps no search state) and one switched off. Also the note language the preview writes in.
+// outside the radius that a search added (a leftover) and one outside the radius that is set to no, rows without a position for each reason line (no id, an id the search fills always or only inside the radius, REWE, Aldi Süd, a hand id; not the line "not found", the preview keeps no search state) and one switched off. Also the note language the preview writes in.
 import fixture from "bc-fixture";
 import type { NoteLang } from "../src/noteFormat";
 import { detectNoteLang, linesOf } from "../src/storesNote";
@@ -21,6 +21,7 @@ const ROWS: [string, string, string, string, string, string][] = [
   ["EDEKA", "EDEKA ohne Nummer", "", "", "", "ja"],
   ["Penny", "Penny Fernstadt", "Beispielweg 8, 80331 Fernstadt", "48.13740, 11.57550", "555300", "auto"],
   ["Lidl", "Lidl Fernstadt", "Beispielweg 6, 80331 Fernstadt", "48.13520, 11.57350", "DE90300", "nein"],
+  ["Aldi Süd", "Aldi Süd Fernstadt", "Beispielweg 5, 80331 Fernstadt", "48.13900, 11.57700", "osm:node/900200", "auto"],
   ["Lidl", "Lidl Handeintrag", "Beispielweg 3, 50667 Köln", "", "hand:0123abcd", "ja"],
 ];
 const HEAD_DE = "| Kette | Filiale | Adresse | Koordinaten | Id | Nutzen |\n| --- | --- | --- | --- | --- | --- |";
@@ -30,7 +31,7 @@ const EN_USE: Record<string, string> = { ja: "yes", nein: "no", auto: "auto" };
 /** The preview's Stores note for a mode: `leer` (empty), `ort` (place only), `liste` (place and stops); the example note otherwise. */
 export function nearNote(lang: NoteLang, mode: string | null, base: string): string {
   const de = lang === "de";
-  const front = `---\n${de ? "ort" : "place"}: "50667 Köln, Nordrhein-Westfalen"\n${de ? "ort-koordinaten" : "place-coordinates"}: [50.94, 6.96]\n${de ? "ort-plz" : "place-postcode"}: "50667"\n${de ? "umkreis" : "radius"}: 15\n---\n`;
+  const front = `---\n${de ? "ort" : "place"}: "50667 Köln, Nordrhein-Westfalen"\n${de ? "ort-koordinaten" : "place-coordinates"}: [50.94, 6.96]\n${de ? "ort-plz" : "place-postcode"}: "50667"\n${de ? "umkreis" : "radius"}: 15\nstops-search:\n  - "penny|555300"\n---\n`;
   const title = de ? "# Läden\n" : "# Stores\n";
   if (mode === "leer") return "";
   if (mode === "ort") return `${front}${title}`;

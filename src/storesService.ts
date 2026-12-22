@@ -21,11 +21,11 @@ import {
   type PlaceField,
 } from "./storesPlace";
 import { detectNoteLang, linesOf } from "./storesNote";
-import type { StopUse } from "./stops";
+import { idKey, type StopUse } from "./stops";
 import type { MergeInput, MergeResult } from "./stopsMerge";
 import { planStops, type PlanStops } from "./stopsPlan";
 import { applySearchIds, readSearchIds } from "./stopsSearchIds";
-import { mergeStopsText } from "./stopsWrite";
+import { mergeStopsText, pruneFarText } from "./stopsWrite";
 import { changeNote, findFile } from "./vaultNames";
 
 /** What the service needs from the plugin. */
@@ -155,13 +155,15 @@ export class StoresNotes {
 
   /**
    * Writes place, coordinates or radius (only the fields given) into the front matter, through `processFrontMatter` and only the keys of
-   * those fields. A value that is not allowed writes nothing and names the field; a missing note is created with its title.
+   * those fields. A value that is not allowed writes nothing and names the field; a missing note is created with its title. After the place is
+   * written the rows of earlier places go (`pruneFar`); `pruned` is their number, and a failing removal never turns a written place into a failure.
    */
-  async setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField }> {
+  async setPlace(change: PlaceChange): Promise<{ written: boolean; invalid?: PlaceField; pruned?: number }> {
     const checked = checkPlaceChange(change);
     if (!checked.ok) return { written: false, invalid: checked.field };
     await this.host.lists.settle();
     const path = this.host.lists.storesPath();
+    let placeChanged = false;
     try {
       if (!findFile(this.vault, path)) {
         await this.pinIfNeeded(path);
@@ -169,14 +171,51 @@ export class StoresNotes {
       }
       const file = findFile(this.vault, path);
       if (!file) return { written: false };
-      const lang = detectNoteLang(linesOf(await this.vault.cachedRead(file))) ?? this.host.noteLang();
+      const text = await this.vault.cachedRead(file);
+      const lang = detectNoteLang(linesOf(text)) ?? this.host.noteLang();
+      const c = checked.change;
+      // A change of the radius alone removes nothing: only a new place and a finished search clear the rows of earlier places.
+      placeChanged = c.text !== undefined || c.coords !== undefined;
       await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-        applyPlace(fm, lang, checked.change);
+        applyPlace(fm, lang, c);
       });
-      return { written: true };
     } catch (e) {
       new Notice(tr("storesFailed", { error: errorText(e) }));
       return { written: false };
+    }
+    return { written: true, ...(placeChanged ? { pruned: await this.pruneFar(path) } : {}) };
+  }
+
+  /**
+   * After the user changed place or radius: removes the rows of earlier places that carry nothing of the user (src/storesPrune.ts) in one write and their ids from
+   * `stops-search`, and gives their number. The note is read first: when no row goes nothing is written. Only called from `setPlace`, never from a read; a failure
+   * leaves the rows where they are (they are harmless) and says 0.
+   */
+  private async pruneFar(path: string): Promise<number> {
+    try {
+      const file = findFile(this.vault, path);
+      if (!file) return 0;
+      const text = await this.vault.read(file);
+      const lang = detectNoteLang(linesOf(text)) ?? this.host.noteLang();
+      if (!pruneFarText(text, lang).gone.length) return 0;
+      let gone: ReturnType<typeof pruneFarText>["gone"] = [];
+      await changeNote(this.vault, path, (before) => {
+        const out = pruneFarText(before, lang);
+        gone = out.gone;
+        return out.text;
+      });
+      const keys = new Set(gone.map((r) => idKey(r.stop.chainId, r.stop.id ?? "")));
+      const now = findFile(this.vault, path);
+      if (gone.length && now)
+        await this.host.app.fileManager.processFrontMatter(now, (fm: Record<string, unknown>) => {
+          applySearchIds(
+            fm,
+            readSearchIds(fm).filter((k) => !keys.has(k)),
+          );
+        });
+      return gone.length;
+    } catch {
+      return 0;
     }
   }
 

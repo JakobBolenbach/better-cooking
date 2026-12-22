@@ -18,6 +18,12 @@ function MergeCounts({ result }: { result: NonNullable<RadiusResult["merge"]> })
       </p>
       {m.filled > 0 && <p class="rz-leise">{tr("nearMergeFilled", { n: m.filled })}</p>}
       {m.outside > 0 && <p class="rz-leise">{tr("nearMergeOutside", { n: m.outside })}</p>}
+      {m.pruned > 0 && (
+        <p class="rz-leise">{m.pruned === 1 ? tr("nearPrunedOne") : tr("nearPruned", { n: m.pruned })}</p>
+      )}
+      {m.failedPruned.length > 0 && (
+        <p class="rz-leise">{tr("nearMergeFailedPruned", { chains: m.failedPruned.join(", ") })}</p>
+      )}
       {m.failed.length > 0 && <p class="rz-leise">{tr("nearMergeFailed", { chains: m.failed.join(", ") })}</p>}
     </div>
   );

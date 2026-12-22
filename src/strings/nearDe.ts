@@ -96,8 +96,9 @@ export const nearDe = {
   nearMerge: "Neu: {added}, entfernt: {removed}, behalten: {kept}.",
   nearMergeFilled: "{n} Zeilen um Position oder Adresse ergänzt.",
   nearMergeOutside:
-    "{n} Läden liegen außerhalb des Umkreises und bleiben in der Notiz, weil du sie so gesetzt hast. Die Liste blendet die auf „nein“ meist aus.",
-  nearMergeFailed: "Unverändert, weil die Suche fehlschlug: {chains}.",
+    "{n} Läden liegen außerhalb des Umkreises und bleiben in der Notiz, weil du sie so gesetzt hast. Die Liste zeigt sie mit dem Hinweis dazu.",
+  nearMergeFailedPruned: "Filialen unverändert, außer Läden früherer Orte, weil die Suche fehlschlug: {chains}.",
+  nearMergeFailed: "Filialen unverändert, weil die Suche fehlschlug: {chains}.",
   nearStatusBusy: "Es läuft gerade ein anderer Abruf. Danach kannst du suchen.",
   nearStatusCancelled: "Abgebrochen, in der Läden-Notiz wurde nichts geändert.",
   nearStatusInvalid: "Der Ort liegt außerhalb von Deutschland oder der Umkreis ist nicht erlaubt.",
@@ -116,11 +117,7 @@ export const nearDe = {
   nearStopsInvalid:
     "{n} Zeilen der Läden-Tabelle sind nicht lesbar und werden nicht benutzt. Du findest sie in der Notiz.",
   nearStopKm: "{km} km Luftlinie",
-  nearHidden: "{n} Läden außerhalb des Umkreises ausgeblendet",
-  nearHiddenOne: "1 Laden außerhalb des Umkreises ausgeblendet",
-  nearHiddenRegion: "Läden außerhalb des Umkreises",
-  nearHiddenLess: "Läden außerhalb des Umkreises wieder ausblenden",
-  nearNoneShown: "Keine Läden im Umkreis. Such oben mit „{search}“ oder öffne die ausgeblendeten Läden.",
+  nearNoneShown: "Keine Läden im Umkreis. Such oben mit „{search}“.",
   nearLidlRegion:
     "Die Region der Lidl-Filiale ist unbekannt, deshalb gilt der nationale Prospekt. Liegt die Filiale in deinem Umkreis, führe „{search}“ mit Lidl noch einmal aus: Danach gilt der Prospekt der Region dieser Filiale.",
   nearNotOnRoute: "nicht auf der Route",
@@ -139,6 +136,10 @@ export const nearDe = {
   nearReasonSearchFillsInside:
     "Position fehlt. „{search}“ kann sie nur holen, wenn die Kette angehakt ist und der Laden in deinem Umkreis liegt.",
   nearOutside: "außerhalb des Umkreises",
+  nearOutsideGone: "außerhalb des Umkreises, fällt beim nächsten Ortswechsel oder der nächsten Suche weg",
+  nearPrunedOne: "1 Laden eines früheren Ortes aus der Notiz entfernt.",
+  nearPruned: "{n} Läden früherer Orte aus der Notiz entfernt.",
+  nearOutsideSet: "außerhalb des Umkreises · von dir gesetzt",
   nearUse: "nutzen",
   nearUseYes: "ja",
   nearUseNo: "nein",
