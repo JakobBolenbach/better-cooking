@@ -40,6 +40,24 @@ describe("the cause of a choice for a store the planner may not use", () => {
     const stops = [stop("Penny", "Penny A", "50.9, 8", "100001", "auto")];
     expect(why(note({ store: "Penny", stops }), "Penny")).toEqual({ cause: "outside", dead: true });
   });
+  it("noPlace: the stores are set to auto and the note has no place", () => {
+    const stops = [stop("Penny", "Penny A", "50.01, 8", "100001", "auto")];
+    expect(why(note({ fm: FM("Somewhere", ""), store: "Penny", stops }), "Penny")).toEqual({
+      cause: "noPlace",
+      dead: true,
+    });
+  });
+  it("insideOff: a store inside the radius is set to no while another one is out of the radius", () => {
+    const stops = [
+      stop("Penny", "Penny A", "50.01, 8", "100001", "no"),
+      stop("Penny", "Penny B", "50.9, 8", "100002", "auto"),
+    ];
+    expect(why(note({ store: "Penny", stops }), "Penny")).toEqual({ cause: "insideOff", dead: true });
+  });
+  it("noCoords: the stores have no position, so the radius cannot be checked", () => {
+    const stops = [stop("Penny", "Penny A", "", "100001", "auto")];
+    expect(why(note({ store: "Penny", stops }), "Penny")).toEqual({ cause: "noCoords", dead: true });
+  });
   it("searchFailed: the search failed and the chain stays out with its stores out of use", () => {
     const stops = [stop("Penny", "Penny A", "50.9, 8", "100001", "auto")];
     expect(why(note({ store: "Penny", stops }), "Penny", { penny: "failed" }).cause).toBe("searchFailed");

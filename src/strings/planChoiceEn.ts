@@ -27,4 +27,7 @@ export const planChoiceEn: Record<keyof typeof planChoiceDe, string> = {
   shopChoiceDeadSearchNone: "no store found within the radius",
   shopChoiceDeadNoPrices: "no prices fetched yet",
   shopChoiceDeadRegion: "this chain does not exist in your area",
+  shopChoiceDeadNoPlace: "your Stores note has no place set",
+  shopChoiceDeadInsideOff: "the store inside the radius is set to no",
+  shopChoiceDeadNoCoords: "the stores have no coordinates, so the radius cannot be checked",
 };

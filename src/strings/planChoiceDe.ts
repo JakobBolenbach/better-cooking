@@ -25,4 +25,7 @@ export const planChoiceDe = {
   shopChoiceDeadSearchNone: "im Umkreis keine Filiale gefunden",
   shopChoiceDeadNoPrices: "noch keine Preise geholt",
   shopChoiceDeadRegion: "diese Kette gibt es in deiner Gegend nicht",
+  shopChoiceDeadNoPlace: "in der Läden-Notiz ist kein Ort gesetzt",
+  shopChoiceDeadInsideOff: "die Filiale im Umkreis steht auf „nein“",
+  shopChoiceDeadNoCoords: "die Filialen haben keine Koordinaten, der Umkreis lässt sich nicht prüfen",
 };

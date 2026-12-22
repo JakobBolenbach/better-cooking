@@ -11,6 +11,7 @@ import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { parseItemPins, type ItemPin } from "./itemStorePins";
 import { pinCauses, type PinWhy } from "./pinCauses";
 import { needsInput } from "./nearHint";
+import { planStops } from "./stopsPlan";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import { pieceUnit } from "./pieceWeights";
@@ -266,6 +267,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
       ? {
           pinWhy: pinCauses(new Set(pinned), keyer, {
             place,
+            stops: planStops(storesText).stops.map((x) => x.stop),
             input: !needsInput(storesText),
             ctx: { headers, searches, ...(notes ? { today: notes.today } : {}) },
           }),

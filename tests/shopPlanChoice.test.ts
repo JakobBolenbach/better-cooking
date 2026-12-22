@@ -44,6 +44,35 @@ describe("the reason a store is in the plan", () => {
     expect(withChoice.view.shown).not.toBeCloseTo(free.view.shown, 2);
     expect(withChoice.view.choice?.extra?.without).toBe(free.view.shown);
   });
+  it("names the number for one store with several items: it equals the total after removing exactly those choices", () => {
+    const rows = [row("Near", "Milch", 1), row("Near", "Brot", 1), row("Near", "Knoblauch", 1)];
+    const settings = { perStoreCost: 100, perKm: 0.3 };
+    const two = page(
+      rows,
+      [
+        ["Knoblauch", "Far"],
+        ["Brot", "Far"],
+      ],
+      { settings },
+    );
+    expect(two.view.choice?.reasons).toHaveLength(1);
+    expect(two.view.choice?.extra?.without).toBe(page(rows, [], { settings }).view.shown);
+  });
+  it("names no number when other choices exist: the button removes only one store's choices, the comparison would remove all", () => {
+    const rows = [row("Near", "Milch", 1), row("Near", "Brot", 1), row("Near", "Knoblauch", 1)];
+    const settings = { perStoreCost: 100, perKm: 0.3 };
+    const mixed = page(
+      rows,
+      [
+        ["Knoblauch", "Far"],
+        ["Milch", "Near"],
+      ],
+      { settings },
+    );
+    expect(mixed.view.choice?.reasons.map((r) => r.store)).toEqual(["Far"]);
+    expect(mixed.view.choice?.extra?.way).toBeDefined();
+    expect(mixed.view.choice?.extra?.without).toBeUndefined();
+  });
   it("leaves out the number when the two totals do not differ by 5 cents", () => {
     const rows = [...PRICES, row("Near", "Knoblauch", 0.5)];
     const { view } = page(rows, [["Knoblauch", "Far"]]);

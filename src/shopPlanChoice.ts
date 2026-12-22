@@ -132,7 +132,9 @@ export function choiceView(a: {
   const known = reasons.length > 0 && !a.cut;
   const way = known ? extraWay(a.route, route) : undefined;
   const differs = a.shownWithout !== undefined && Math.abs(a.shown - a.shownWithout) >= 0.05;
-  const sum = known && differs ? a.shownWithout : undefined;
+  // The number is exact only when the comparison removes what the one button removes: one reason line and no other choice by hand anywhere.
+  const only = reasons.length === 1 && Object.values(pins).every((s) => s === reasons[0].store);
+  const sum = known && differs && only ? a.shownWithout : undefined;
   const extra =
     way || sum !== undefined ? { ...(way ? { way } : {}), ...(sum !== undefined ? { without: sum } : {}) } : undefined;
   return { reasons, ...(extra ? { extra } : {}), ineffective };
@@ -175,6 +177,9 @@ const DEAD_WHY = {
   unknown: "shopChoiceDeadUnknown",
   noStore: "shopChoiceDeadNoStore",
   outside: "shopChoiceDeadOutside",
+  noPlace: "shopChoiceDeadNoPlace",
+  insideOff: "shopChoiceDeadInsideOff",
+  noCoords: "shopChoiceDeadNoCoords",
   searchNone: "shopChoiceDeadSearchNone",
   searchFailed: "shopChoiceDeadFailed",
   noPrices: "shopChoiceDeadNoPrices",
