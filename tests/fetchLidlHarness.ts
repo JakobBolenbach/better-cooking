@@ -50,6 +50,8 @@ export function setup(
     /** The `fileSize` the flyer JSON states (null: none); a function gives it per flyer slug. */
     flyerSize?: number | null | ((slug: string) => number | null);
     notes?: Record<string, string>;
+    /** Makes the page requests slow (real milliseconds), so that a chain that is still asking when another one starts shows. */
+    slow?: number;
   } = {},
 ) {
   const v = fakeVault({ "Stores.md": opts.stores ?? STORES, ...opts.notes });
@@ -88,6 +90,7 @@ export function setup(
   const reads: ArrayBuffer[] = [];
   const transport: Transport = async (url) => {
     asked.push(url);
+    if (opts.slow && url.includes("aldi")) await new Promise((r) => setTimeout(r, opts.slow));
     const path = url.replace("https://endpoints.leaflets.schwarz", "");
     const text = path.startsWith("/v4/overview")
       ? overview(WEEK1)

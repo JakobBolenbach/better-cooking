@@ -26,6 +26,21 @@ export const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): Ru
   skipped: why,
 });
 
+/** The line for a chain whose step ended with an error that was not its attempt: nothing was asked, nothing was written. */
+export const errorLine = (name: string): RunEntry => ({
+  name,
+  outcome: { status: "error", products: [], urls: [] },
+  offers: 0,
+  regular: 0,
+});
+
+/** A promise that is resolved from outside. */
+export function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
 /** What the chains of one run share: the guarded fetch of each chain, the choices of the user, the settings of the tap, the chains held back by notes of the beta. */
 export interface RunContext {
   wanted: ReturnType<typeof wantedOf>;
@@ -36,6 +51,8 @@ export interface RunContext {
   /** An automatic try: the smaller regular budget. */
   auto: boolean;
   gets: Map<string, PriceGet>;
+  /** Resolved when the chains without a big file have ended: the one big download of the run waits for it (set by the service for a run). */
+  afterOthers?: Promise<void>;
   /** The chains (ids) that still have a note per store of the beta in the prices folder: nothing is written for them until the migration ran. */
   migrate: ReadonlySet<string>;
   /** The market list of a chain, read at most once per run: the answers (or failures) by address, and the list's own guarded `get`. */
