@@ -105,7 +105,7 @@ describe("stops list and map", () => {
         .querySelector("[data-outside]")!;
     expect(mark("Penny Far").textContent).toBe("outside the radius · set by you");
     expect(mark("Kaufland Far").textContent).toBe("outside the radius");
-    expect(mark("Lidl Far").textContent).toBe("outside the radius, goes with the next search");
+    expect(mark("Lidl Far").textContent).toBe("outside the radius, goes with the next change of place or search");
     expect(g.root.querySelector("[data-hidden-stores]")).toBeNull();
   });
   it("a row set to yes outside the radius keeps its place and the focus on the switch", async () => {

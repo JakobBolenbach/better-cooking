@@ -49,7 +49,12 @@ describe("rows that stay", () => {
     expect(goneIds(text)).toEqual(["2222"]);
   });
   it("a row with a hand id", () => {
-    const text = note([`| Penny | Mine | Weg | ${FAR} | hand:0123abcd | auto |`, row("2222", FAR, "auto")]);
+    // even when the id is in the list of the ids a search added
+    const text = note(
+      [`| Penny | Mine | Weg | ${FAR} | hand:0123abcd | auto |`, row("2222", FAR, "auto")],
+      "",
+      FM.replace('  - "penny|3333"', '  - "hand:0123abcd"'),
+    );
     expect(goneIds(text)).toEqual(["2222"]);
   });
   it("a row with an own price row of the Stores note", () => {
@@ -128,7 +133,7 @@ describe("what is written", () => {
       "en",
     );
     expect(ids(out.text)).toEqual(["1111"]);
-    expect(out.result.counts).toMatchObject({ removed: 0, pruned: 1, failed: ["penny"] });
+    expect(out.result.counts).toMatchObject({ removed: 0, pruned: 1, failed: ["penny"], prunedFailed: ["penny"] });
   });
   it("a search without a place removes nothing", () => {
     const text = note([row("2222", FAR, "auto")]);

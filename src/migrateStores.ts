@@ -100,6 +100,7 @@ export function migrateStoresText(text: string, lang: NoteLang): StoresMigration
       filled: 0,
       removed: 0,
       pruned: 0,
+      prunedFailed: [],
       outside: 0,
       dropped: 0,
       ignored: 0,

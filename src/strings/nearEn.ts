@@ -96,6 +96,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearMergeFilled: "{n} rows got a position or address.",
   nearMergeOutside:
     "{n} stores lie outside the radius and stay in the note because you set them so. The list shows them with the reason.",
+  nearMergeFailedPruned: "Stores unchanged, except stores of earlier places, because the search failed: {chains}.",
   nearMergeFailed: "Stores unchanged because the search failed: {chains}.",
   nearStatusBusy: "Another request is running. You can search afterwards.",
   nearStatusCancelled: "Cancelled, nothing was changed in the Stores note.",
@@ -131,7 +132,7 @@ export const nearEn: Record<keyof typeof nearDe, string> = {
   nearReasonSearchFillsInside:
     "No position. “{search}” can only get it if the chain is ticked and the store is inside your radius.",
   nearOutside: "outside the radius",
-  nearOutsideGone: "outside the radius, goes with the next search",
+  nearOutsideGone: "outside the radius, goes with the next change of place or search",
   nearPrunedOne: "1 store of an earlier place removed from the note.",
   nearPruned: "{n} stores of earlier places removed from the note.",
   nearOutsideSet: "outside the radius · set by you",

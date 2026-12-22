@@ -15,6 +15,7 @@ export const routeEn: Record<keyof typeof routeDe, string> = {
     '{stores}: no position known, not on the route. The drive there is not counted. Add a branch with an address under "Stores & prices".',
   shopRouteOffHand:
     "{stores}: no position known, not on the route. The drive there is counted with your distance entry (there and back).",
+  shopPlanMarketOther: "another {chain} branch",
   shopPlanMarketNote: "Prices of {market}; the route goes to this branch. Offers can differ there.",
   shopPlanSearchFailed:
     '{stores}: search failed, not planned here. Search again under "Stores & prices" or add a branch.',

@@ -21,6 +21,7 @@ import type { PriceRow, ShopStore } from "./shopPlan";
 import type { StopChoice } from "./shopPlanTypes";
 import { storeId, type StoresNote } from "./storesNote";
 import { ownValue } from "./ownKeys";
+import { tr } from "./i18n";
 
 export { ROAD_FACTOR };
 
@@ -89,8 +90,8 @@ function differingMarket(
   chainName: string,
 ): { priceMarket?: string } {
   if (!stop || !market || stop.lat === undefined || stop.id === market) return {};
-  // A market whose row is not in the table (any more) is named by its chain, never by its id.
-  return { priceMarket: names.get(market) ?? chainName };
+  // A market whose row is not in the table (any more) is named by its chain ("prices of another Penny branch"), never by its id.
+  return { priceMarket: names.get(market) ?? tr("shopPlanMarketOther", { chain: chainName }) };
 }
 
 /** The planner's candidate for a chain: its id and name, the stop it chose (position, name, address), the `yes` mark and the hand or straight-line distance. */

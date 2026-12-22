@@ -163,7 +163,7 @@ export class StoresNotes {
     if (!checked.ok) return { written: false, invalid: checked.field };
     await this.host.lists.settle();
     const path = this.host.lists.storesPath();
-    let keep: number | undefined;
+    let placeChanged = false;
     try {
       if (!findFile(this.vault, path)) {
         await this.pinIfNeeded(path);
@@ -174,9 +174,8 @@ export class StoresNotes {
       const text = await this.vault.cachedRead(file);
       const lang = detectNoteLang(linesOf(text)) ?? this.host.noteLang();
       const c = checked.change;
-      // A change of the radius alone removes only rows outside both the old and the new radius.
-      if (c.radius !== undefined && c.text === undefined && c.coords === undefined)
-        keep = Math.max(c.radius, readPlace(frontMatterOf(linesOf(text))).radius);
+      // A change of the radius alone removes nothing: only a new place and a finished search clear the rows of earlier places.
+      placeChanged = c.text !== undefined || c.coords !== undefined;
       await this.host.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
         applyPlace(fm, lang, c);
       });
@@ -184,7 +183,7 @@ export class StoresNotes {
       new Notice(tr("storesFailed", { error: errorText(e) }));
       return { written: false };
     }
-    return { written: true, pruned: await this.pruneFar(path, keep) };
+    return { written: true, ...(placeChanged ? { pruned: await this.pruneFar(path) } : {}) };
   }
 
   /**
@@ -192,16 +191,16 @@ export class StoresNotes {
    * `stops-search`, and gives their number. The note is read first: when no row goes nothing is written. Only called from `setPlace`, never from a read; a failure
    * leaves the rows where they are (they are harmless) and says 0.
    */
-  private async pruneFar(path: string, radius: number | undefined): Promise<number> {
+  private async pruneFar(path: string): Promise<number> {
     try {
       const file = findFile(this.vault, path);
       if (!file) return 0;
       const text = await this.vault.read(file);
       const lang = detectNoteLang(linesOf(text)) ?? this.host.noteLang();
-      if (!pruneFarText(text, lang, radius).gone.length) return 0;
+      if (!pruneFarText(text, lang).gone.length) return 0;
       let gone: ReturnType<typeof pruneFarText>["gone"] = [];
       await changeNote(this.vault, path, (before) => {
-        const out = pruneFarText(before, lang, radius);
+        const out = pruneFarText(before, lang);
         gone = out.gone;
         return out.text;
       });

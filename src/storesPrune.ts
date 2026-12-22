@@ -1,6 +1,6 @@
 // Rows of earlier places that the Stores note does not need (#689, ADR 0012 D4 and D8, amended 21.12.2026). Every store search appends its hits as rows with Use `auto`; a row
 // that is `auto`, lies outside the radius of the note's place and carries nothing of the user is of no use: the plan never uses it (`isUsed`), nobody set it. Those rows go when the
-// user changes the place or the radius and when a store search the user started finishes (never on reading). Leading rule: removing rows never changes the plan.
+// user changes the place (a change of the radius alone removes nothing) and when a store search the user started finishes (never on reading). Leading rule: removing rows never changes which stores the plan uses.
 // A row goes only if all of these hold:
 //  - Use is `auto`, it has coordinates and an id that is no `hand:` id, and the place has coordinates (without them nothing goes);
 //  - the id is in the front matter list `stops-search`: a search added it (a row of the user's that a search later filled in is not in the list);

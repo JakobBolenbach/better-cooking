@@ -97,6 +97,7 @@ export const nearDe = {
   nearMergeFilled: "{n} Zeilen um Position oder Adresse ergänzt.",
   nearMergeOutside:
     "{n} Läden liegen außerhalb des Umkreises und bleiben in der Notiz, weil du sie so gesetzt hast. Die Liste zeigt sie mit dem Hinweis dazu.",
+  nearMergeFailedPruned: "Filialen unverändert, außer Läden früherer Orte, weil die Suche fehlschlug: {chains}.",
   nearMergeFailed: "Filialen unverändert, weil die Suche fehlschlug: {chains}.",
   nearStatusBusy: "Es läuft gerade ein anderer Abruf. Danach kannst du suchen.",
   nearStatusCancelled: "Abgebrochen, in der Läden-Notiz wurde nichts geändert.",
@@ -135,7 +136,7 @@ export const nearDe = {
   nearReasonSearchFillsInside:
     "Position fehlt. „{search}“ kann sie nur holen, wenn die Kette angehakt ist und der Laden in deinem Umkreis liegt.",
   nearOutside: "außerhalb des Umkreises",
-  nearOutsideGone: "außerhalb des Umkreises, fällt bei der nächsten Suche weg",
+  nearOutsideGone: "außerhalb des Umkreises, fällt beim nächsten Ortswechsel oder der nächsten Suche weg",
   nearPrunedOne: "1 Laden eines früheren Ortes aus der Notiz entfernt.",
   nearPruned: "{n} Läden früherer Orte aus der Notiz entfernt.",
   nearOutsideSet: "außerhalb des Umkreises · von dir gesetzt",

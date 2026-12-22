@@ -110,7 +110,7 @@ describe("place and radius", () => {
     const r = service({});
     expect(await r.s.setPlace({ radius: 99999 })).toEqual({ written: false, invalid: "radius" });
     expect(r.files.size).toBe(0);
-    expect(await r.s.setPlace({ radius: 10 })).toEqual({ written: true, pruned: 0 });
+    expect(await r.s.setPlace({ radius: 10 })).toEqual({ written: true });
     expect(r.texts.get("Stores.md")).toBe("# Stores\n");
     expect(r.front.get("Stores.md")).toEqual({ radius: 10 });
   });
@@ -180,38 +180,26 @@ describe("rows of earlier places (#689)", () => {
   const fm = { "place-coordinates": [52.52, 13.405], radius: 15, "stops-search": ["penny|1111", "penny|2222"] };
   it("a change of the place removes the leftovers and their ids in stops-search, and nothing else", async () => {
     const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
-    await r.s.setPlace({ radius: 15 });
+    await r.s.setPlace({ text: "Elsewhere" });
     const text = r.texts.get("Stores.md")!;
     expect(text).not.toContain("| 2222 |");
     expect(text).toContain("| 1111 |");
     expect(text).toContain("| 3333 | yes |");
     expect(r.front.get("Stores.md")?.["stops-search"]).toEqual(["penny|1111"]);
   });
-  it("says how many rows went, and a change of the radius alone removes only rows outside both the old and the new radius", async () => {
-    // Penny B and Penny D lie far away: outside every radius below.
-    const mid = "| Penny | Penny D | | 51.30000, 6.96000 | 4444 | auto |\n";
-    const text = NOTE.replace(FM, FM.replace('  - "penny|2222"\n', '  - "penny|2222"\n  - "penny|4444"\n')) + mid;
-    const f = { ...structuredClone(fm), "stops-search": ["penny|1111", "penny|2222", "penny|4444"] };
-    const a = service({ "Stores.md": text }, { "Stores.md": structuredClone(f) });
-    expect(await a.s.setPlace({ radius: 10 })).toEqual({ written: true, pruned: 2 });
-    // A wider radius than before: the rows between the two stay for now.
-    const b = service(
-      { "Stores.md": text.replace("radius: 15", "radius: 5") },
-      { "Stores.md": { ...structuredClone(f), radius: 5 } },
-    );
-    expect(await b.s.setPlace({ radius: 10 })).toEqual({ written: true, pruned: 2 });
-    const c = service({ "Stores.md": text }, { "Stores.md": structuredClone(f) });
-    expect(await c.s.setPlace({ text: "Elsewhere" })).toEqual({ written: true, pruned: 2 });
+  it("says how many rows went after a change of the place", async () => {
+    const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    expect(await r.s.setPlace({ text: "Elsewhere" })).toEqual({ written: true, pruned: 1 });
   });
-  it("a smaller radius leaves the rows between the new and the old radius for later", async () => {
-    const mid = "| Penny | Penny M | | 52.60000, 13.40500 | 5555 | auto |\n";
-    const text = NOTE + mid;
-    const r = service(
-      { "Stores.md": text },
-      { "Stores.md": { ...structuredClone(fm), "stops-search": ["penny|1111", "penny|2222", "penny|5555"] } },
-    );
-    expect(await r.s.setPlace({ radius: 5 })).toEqual({ written: true, pruned: 1 });
-    expect(r.texts.get("Stores.md")).toContain("| 5555 |");
+  it("a change of the radius alone removes nothing: the search was at 30 km, then 5 km, then 10 km", async () => {
+    const wide = NOTE.replace("radius: 15", "radius: 30");
+    const r = service({ "Stores.md": wide }, { "Stores.md": { ...structuredClone(fm), radius: 30 } });
+    const process = vi.spyOn(r.vault, "process");
+    expect(await r.s.setPlace({ radius: 5 })).toEqual({ written: true });
+    expect(await r.s.setPlace({ radius: 10 })).toEqual({ written: true });
+    expect(process).not.toHaveBeenCalled();
+    expect(r.texts.get("Stores.md")).toBe(wide);
+    expect(r.front.get("Stores.md")?.["stops-search"]).toEqual(["penny|1111", "penny|2222"]);
   });
   it("a place that did not write says so and removes nothing; a removal that fails does not turn a written place into a failure", async () => {
     const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
@@ -219,13 +207,13 @@ describe("rows of earlier places (#689)", () => {
     expect(r.texts.get("Stores.md")).toBe(NOTE);
     const broken = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
     broken.vault.read = () => Promise.reject(new Error("disk"));
-    expect(await broken.s.setPlace({ radius: 15 })).toEqual({ written: true, pruned: 0 });
+    expect(await broken.s.setPlace({ text: "Elsewhere" })).toEqual({ written: true, pruned: 0 });
   });
   it("writes the note only when a row goes (no vault.process for nothing)", async () => {
     const note = NOTE.replace("53.55000, 10.00000 | 2222 | auto", "53.55000, 10.00000 | 2222 | no");
     const r = service({ "Stores.md": note }, { "Stores.md": structuredClone(fm) });
     const process = vi.spyOn(r.vault, "process");
-    await r.s.setPlace({ radius: 15 });
+    expect(await r.s.setPlace({ text: "Elsewhere" })).toEqual({ written: true, pruned: 0 });
     expect(process).not.toHaveBeenCalled();
   });
   it("reading writes nothing: place, text and stops leave the note as it is", async () => {
@@ -239,7 +227,7 @@ describe("rows of earlier places (#689)", () => {
   it("a change of the place with nothing to remove leaves the table and the list alone", async () => {
     const note = NOTE.replace("53.55000, 10.00000 | 2222 | auto", "53.55000, 10.00000 | 2222 | no");
     const r = service({ "Stores.md": note }, { "Stores.md": structuredClone(fm) });
-    await r.s.setPlace({ radius: 15 });
+    await r.s.setPlace({ text: "Elsewhere" });
     expect(r.texts.get("Stores.md")).toBe(note);
   });
 });

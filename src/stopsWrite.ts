@@ -153,12 +153,12 @@ export function pruneFarRows(lines: string[], place: Pick<Place, "coords" | "rad
   return rows;
 }
 
-/** The note's text without the rows of earlier places (the place is the note's own front matter; `radius` replaces its radius: a change of the radius alone prunes outside both the old and the new one), and the rows that went; the text is returned as it was when none goes. */
-export function pruneFarText(text: string, lang: NoteLang, radius?: number): { text: string; gone: StopRow[] } {
+/** The note's text without the rows of earlier places (the place is the note's own front matter), and the rows that went; the text is returned as it was when none goes. */
+export function pruneFarText(text: string, lang: NoteLang): { text: string; gone: StopRow[] } {
   let gone: StopRow[] = [];
   const r = editLines(text, lang, (lines) => {
     const place = readPlace(frontMatterOf(lines));
-    gone = pruneFarRows(lines, { coords: place.coords, radius: radius ?? place.radius });
+    gone = pruneFarRows(lines, place);
     return undefined;
   });
   return { text: r.text, gone };
@@ -172,7 +172,11 @@ function withoutRows(result: MergeResult, gone: readonly StopRow[]): MergeResult
   return {
     ...result,
     rows: result.rows.filter((m) => !(m.stop.id && keys.has(key(m.stop)))),
-    counts: { ...result.counts, pruned: gone.length },
+    counts: {
+      ...result.counts,
+      pruned: gone.length,
+      prunedFailed: result.counts.failed.filter((c) => gone.some((r) => (r.stop.chainId ?? "") === c)),
+    },
     written: result.written.filter((k) => !keys.has(k)),
   };
 }

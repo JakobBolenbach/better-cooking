@@ -188,6 +188,8 @@ export interface MergeLine {
   outside: number;
   /** Chains whose rows stayed as they were because their search failed (names). */
   failed: string[];
+  /** The failed chains (names) that lost rows of earlier places anyway. */
+  failedPruned: string[];
   /** Rows of earlier places taken out of the note by this search (src/storesPrune.ts). */
   pruned: number;
 }
@@ -201,7 +203,8 @@ export function mergeLine(r: MergeResult): MergeLine {
     filled: r.counts.filled,
     outside: r.counts.outside,
     pruned: r.counts.pruned,
-    failed: r.counts.failed.map(name),
+    failed: r.counts.failed.filter((c) => !r.counts.prunedFailed.includes(c)).map(name),
+    failedPruned: r.counts.prunedFailed.map(name),
   };
 }
 

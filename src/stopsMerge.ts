@@ -65,6 +65,8 @@ export interface MergeCounts {
   removed: number;
   /** Rows of earlier places taken out after the merge, whatever the chain's search did (src/storesPrune.ts); counted apart from `removed`. */
   pruned: number;
+  /** Chains whose search failed and that lost rows of earlier places anyway (ids). */
+  prunedFailed: string[];
   outside: number;
   /** Found stores that failed their check (coordinates, id) and were not used. */
   dropped: number;
@@ -131,6 +133,7 @@ export function mergeStops(
     filled: 0,
     removed: 0,
     pruned: 0,
+    prunedFailed: [],
     outside: 0,
     dropped: 0,
     ignored: 0,
