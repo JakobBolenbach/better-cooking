@@ -1,7 +1,7 @@
 // The work of a whole plan run is bounded (#611, src/shopStopChoice.ts `PLAN_EVALUATIONS`): 8 chains with 10 stops each on a ring around home, up to 4 stores, through planShopping.
 import { describe, expect, it, vi } from "vitest";
 import { planShopping } from "../src/shopPlan";
-import { runPlans } from "../src/shopPlanChoice";
+import { planSearches, runPlans } from "../src/shopPlanChoice";
 import type { PlanInput } from "../src/shopPlanItems";
 import type { PriceRow, ShopItem, ShopStore } from "../src/shopPlan";
 import { tourOf, type Tour } from "../src/shopTour";
@@ -104,11 +104,32 @@ describe("the work of the page: the plan and the plan without the choices by han
     );
     expect(ms).toBeLessThan(8000);
   });
-  it("says the comparison run was cut when the first run spent the budget, and not otherwise", () => {
+  it("says the comparison run was cut when its stop choice capped or not every combination was checked, and not otherwise (#691)", () => {
+    // exact and within the cap: even a spent budget (each set gets its minimum) says nothing
     expect(runPlans(input(many), req, true).cut).toBeUndefined();
-    const small = runPlans(input(many), req, true, 500);
-    expect(small.without?.best).toBeTruthy();
-    expect(small.cut).toBe(true);
+    expect(runPlans(input(many), req, true, 0).cut).toBeUndefined();
+    // 8 chains, each cheapest for one item, up to 8 stores, one item chosen by hand: the stop choice reaches its cap in the search
+    const eight: ShopItem[] = Array.from({ length: 8 }, (_, i) => ({
+      key: `y${i}`,
+      name: `Y ${i}`,
+      ...(i === 0 ? { pin: "Chain 7" } : {}),
+    }));
+    const prices8: PriceRow[] = eight.flatMap((it, i) =>
+      Array.from({ length: 8 }, (_, c): PriceRow => ({
+        item: it.key,
+        store: `c${c}`,
+        price: c === i ? 1 : 2 + c / 10,
+      })),
+    );
+    const wide = runPlans({ ...input(eight), prices: prices8 }, { ...req, settings: { maxStores: 8 } }, true);
+    expect(wide.without?.best).toBeTruthy();
+    expect(wide.cut).toBe(true);
+  });
+  it("shares the budget between the two searches and does not change it with a pick of a variant", () => {
+    const pick = planSearches(input(many), req, true);
+    const a = JSON.stringify(pick(2));
+    pick(3);
+    expect(JSON.stringify(pick(2))).toBe(a);
   });
   it("makes no second run without a choice by hand or when the page does not ask for it", () => {
     const plain = many.map((it) => ({ key: it.key, name: it.name }));

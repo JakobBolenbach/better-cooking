@@ -48,7 +48,8 @@ export interface Page {
 export function page(
   rows: string[],
   pins: [string, string][] = [],
-  o: { list?: string; settings?: Partial<typeof REQ.settings>; evaluations?: number } = {},
+  /** `cut`: the comparison run is told to be unreliable (what `runPlans` says when its stop choice hit the cap or not every combination was checked). */
+  o: { list?: string; settings?: Partial<typeof REQ.settings>; evaluations?: number; cut?: true } = {},
 ): Page {
   const text = [...HEAD, ...rows, ...(pins.length ? PIN(...pins) : [])].join("\n") + "\n";
   const base = planInput(o.list ?? LIST, text);
@@ -58,7 +59,8 @@ export function page(
     stores: base.stores.map((s) => ({ ...s, at: AT[s.name], stop: { name: s.name } })),
   };
   const req = { ...REQ, settings: { ...REQ.settings, ...o.settings } };
-  const { result, without, cut } = runPlans(input, req, true, o.evaluations);
+  const { result, without, cut: found } = runPlans(input, req, true, o.evaluations);
+  const cut = found ?? o.cut;
   const view = planView(result, input, {
     ...req,
     ...(without ? { without } : {}),

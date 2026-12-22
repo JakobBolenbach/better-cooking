@@ -211,6 +211,7 @@ export function ShopPlanPage(p: {
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
+            top={view?.search.candidates}
             onMax={setMax}
             stores={input.stores}
             chosen={chosen}

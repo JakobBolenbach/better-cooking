@@ -99,9 +99,9 @@ describe("the sentence about too many chosen stores", () => {
     expect(maxNotice(3, 2, "atMost")).toEqual({ pinned: 3, max: 2, raiseTo: 3 });
   });
 
-  it("offers no raise above the highest maximum of the setting (4): the way out is to take a choice back", () => {
-    expect(maxNotice(5, 4, "atMost")).toEqual({ pinned: 5, max: 4, raiseTo: null });
-    expect(maxNotice(6, 3, "atMost")).toEqual({ pinned: 6, max: 3, raiseTo: null });
+  it("always offers the raise: the maximum has no upper bound (21.12.2026)", () => {
+    expect(maxNotice(5, 4, "atMost")).toEqual({ pinned: 5, max: 4, raiseTo: 5 });
+    expect(maxNotice(9, 3, "atMost")).toEqual({ pinned: 9, max: 3, raiseTo: 9 });
   });
 
   it("counts every store once, however many items are chosen there", () => {
@@ -122,8 +122,9 @@ describe("the sentence about too many chosen stores", () => {
   });
 
   it("keeps the maximum between 1 and 4", () => {
-    expect([0, 1, 2.4, 2.7, 4, 5, 9, Infinity, -Infinity, -3].map(clampMax)).toEqual([1, 1, 2, 3, 4, 4, 4, 4, 1, 1]);
+    expect([0, 1, 2.4, 2.7, 4, 5, 9, 40, -3].map(clampMax)).toEqual([1, 1, 2, 3, 4, 5, 9, 40, 1]);
     expect(clampMax(Number.NaN)).toBe(3);
+    expect(clampMax(Infinity)).toBe(3);
   });
 });
 

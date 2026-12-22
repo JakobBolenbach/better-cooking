@@ -5,7 +5,6 @@ import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { maxNotice, pinnedCount } from "../shopMaxNotice";
-import { MAX_STORES } from "../shopPrices";
 import type { PlanView } from "../shopPlanView";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 import { Stepper } from "./stepper";
@@ -62,41 +61,54 @@ export function useMaxWrite(
 
 const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany", { n });
 
-/** "At most 3 stores" with arrows; at 1 and at the highest value the setting allows the arrow is dimmed. */
-export function MaxStepper({ max, onSet }: { max: number; onSet: SetMax }) {
+/** Why the arrow ends where it does: how many stores the plan could visit. */
+const topText = (top: number): string =>
+  tr(top < 1 ? "shopMaxTopNone" : top === 1 ? "shopMaxTopOne" : "shopMaxTopMany", { n: top });
+
+/**
+ * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same) and a quiet line names that number; the arrow keeps
+ * its label and points to the line. A stored maximum above `top` is kept as it is and shown as `top`: it is no limit then, and the arrows go from there. With no store to visit (`top` below 1)
+ * the stored value is shown, both arrows are off and the line says no store has prices yet.
+ */
+export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onSet: SetMax }) {
+  const limit = top !== undefined && top >= 1 ? top : undefined;
+  const at = (n: number): number => (limit === undefined ? n : Math.max(1, Math.min(n, limit)));
+  const shown = at(max);
+  const atTop = top !== undefined && shown >= top;
   return (
-    <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
-      <span class="rz-leise" id="rz-sp-max-name">
-        {tr("shopMaxLabel")}
-      </span>
-      <Stepper
-        value={stores(max)}
-        prevLabel={tr("shopMaxLess")}
-        nextLabel={tr("shopMaxMore")}
-        onPrev={() => onSet((n) => n - 1)}
-        onNext={() => onSet((n) => n + 1)}
-        prevOff={max <= 1}
-        nextOff={max >= MAX_STORES}
-      />
-    </div>
+    <>
+      <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
+        <span class="rz-leise" id="rz-sp-max-name">
+          {tr("shopMaxLabel")}
+        </span>
+        <Stepper
+          value={stores(shown)}
+          prevLabel={tr("shopMaxLess")}
+          nextLabel={tr("shopMaxMore")}
+          onPrev={() => onSet((n) => at(n) - 1)}
+          onNext={() => onSet((n) => at(n) + 1)}
+          prevOff={shown <= 1 || (top !== undefined && top < 1)}
+          nextOff={atTop}
+          nextDescribedBy={atTop ? "rz-sp-max-grenze" : undefined}
+        />
+      </div>
+      {atTop && (
+        <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-grenze" data-max-top>
+          {topText(top)}
+        </p>
+      )}
+    </>
   );
 }
 
-/**
- * Under the sentence: the button that raises the maximum when more stores are chosen by hand than the maximum allows and raising it is enough; else a note that the choices must be taken back
- * (each store has its own button for that in the reason lines, src/ui/shopPlanChoice.tsx). Nothing otherwise.
- */
+/** Under the sentence "You chose items at … more than your maximum of 3" when more stores are chosen by hand than the maximum: the button that raises the maximum to the number of chosen stores. Nothing otherwise. */
 export function MaxOver(p: { view: PlanView; mode: PlanMode; onSet?: SetMax }) {
   const note = maxNotice(pinnedCount(p.view.pins), p.view.search.maxStores, p.mode);
-  if (!note) return null;
+  if (!note || !p.onSet) return null;
   const { onSet } = p;
-  if (note.raiseTo !== null) {
-    const to = note.raiseTo;
-    return onSet ? (
-      <button type="button" class="rz-knopf rz-sp-max-knopf" onClick={() => onSet(() => to, true)}>
-        {tr("shopMaxRaise", { n: to })}
-      </button>
-    ) : null;
-  }
-  return <p class="rz-leise">{tr("shopMaxTakeBack", { top: MAX_STORES })}</p>;
+  return (
+    <button type="button" class="rz-knopf rz-sp-max-knopf" onClick={() => onSet(() => note.raiseTo, true)}>
+      {tr("shopMaxRaise", { n: note.raiseTo })}
+    </button>
+  );
 }

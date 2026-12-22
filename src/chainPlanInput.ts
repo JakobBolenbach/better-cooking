@@ -128,7 +128,6 @@ function chainStore(
     ...(named ? { stop: named } : {}),
     ...(stop && ownId(stop.id, chain.id) ? { stopId: stop.id } : {}),
     ...(choices.length > 1 ? { stops: choices } : {}),
-    ...(mine.some((m) => m.use === "yes") ? { ja: true } : {}),
     ...(chain.chain?.fullRange ? { fullRange: true as const } : {}),
     ...differingMarket(stop, market, at.names, chain.name),
   };

@@ -25,7 +25,14 @@ import { parseAmount } from "./shopAmount";
 import { bundle } from "./shopBundle";
 import { referenceFor, referenceSources, type ReferenceSource } from "./shopReference";
 import { planSources, type PlanSources } from "./shopPlanSources";
-import { planShopping, type PlanRequest, type ShopItem, type ShopResult, type ShopStore } from "./shopPlan";
+import {
+  planSearch,
+  type PlanPicker,
+  type PlanRequest,
+  type ShopItem,
+  type ShopResult,
+  type ShopStore,
+} from "./shopPlan";
 import { resolveSettings, type PriceRow, type ShopSettings } from "./shopPrices";
 import { split } from "./shoppingEdit";
 import { readItemLine, type Item } from "./shopping";
@@ -307,8 +314,8 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
   };
 }
 
-/** The plan for a request; `chosen` are the store ids of the mode "chosen". */
-export function runPlan(input: PlanInput, req: PlanRequest): ShopResult {
+/** The plan for a request, as the search done once and the choice of the variant to show (`req.storeCount` is not used here); `chosen` are the store ids of the mode "chosen". */
+export function runPlanSearch(input: PlanInput, req: PlanRequest): PlanPicker {
   const sources = input.reference ?? [];
   const s = resolveSettings(req.settings);
   // The reference price of an item is what a missing one counts in the ranking when no candidate sells it (D9); worked out once per item, and only for the items asked for.
@@ -318,9 +325,12 @@ export function runPlan(input: PlanInput, req: PlanRequest): ShopResult {
       memo.set(i, input.items[i] ? referenceFor(input.items[i], sources, s, req.today)?.line.price : undefined);
     return memo.get(i);
   };
-  return planShopping(input.items, input.stores, input.prices, {
+  return planSearch(input.items, input.stores, input.prices, {
     ...(input.home ? { home: input.home } : {}),
     ...(sources.length ? { estimate } : {}),
     ...req,
   });
 }
+
+/** The plan for a request; `chosen` are the store ids of the mode "chosen". */
+export const runPlan = (input: PlanInput, req: PlanRequest): ShopResult => runPlanSearch(input, req)(req.storeCount);

@@ -5,7 +5,8 @@
 import { locale, tr } from "./i18n";
 import { formatEuro } from "./storesView";
 import { joinNames } from "./shopPlanAdvice";
-import { runPlan, type PlanInput } from "./shopPlanItems";
+import { runPlanSearch, type PlanInput } from "./shopPlanItems";
+import type { TourBudget } from "./shopTour";
 import type { PlanRequest, ShopPlan, ShopResult } from "./shopPlan";
 import { PLAN_EVALUATIONS } from "./shopStopChoice";
 import type { PinCause } from "./pinCauses";
@@ -39,22 +40,37 @@ export interface ChoiceView {
 }
 
 /**
- * The plan and the plan without the choices by hand, one run after the other on one budget of evaluations (`PLAN_EVALUATIONS`); the second only when asked for and a choice exists. `cut`: the
- * budget was spent, so the stops of the comparison run are not the best ones and its tour says nothing reliable. `evaluations` is for tests.
+ * The plan and the plan without the choices by hand, searched one after the other on one budget of evaluations (`PLAN_EVALUATIONS`); the second only when asked for and a choice exists. Returns
+ * the pick of the variant to show (`storeCount`): the searches are done once, so a tap on a variant does not search again, and each pick works on its own copy of the budget the searches left.
+ * `cut` of a pick: the stop choice ran out of evaluations (`capped`) or not every combination of stores was checked for the comparison run, so its stops and stores are not proven the best
+ * and its tour says nothing reliable. `evaluations` is for tests.
  */
-export function runPlans(
+export function planSearches(
   input: PlanInput,
   req: PlanRequest,
   withWithout: boolean,
   evaluations = PLAN_EVALUATIONS,
-): { result: ShopResult; without?: ShopResult; cut?: true } {
-  const budget = { left: evaluations };
-  const result = runPlan(input, { ...req, budget });
+): (storeCount?: number) => { result: ShopResult; without?: ShopResult; cut?: true } {
+  const budget: TourBudget = { left: evaluations };
+  const first = runPlanSearch(input, { ...req, budget });
   const free = withWithout ? withoutChoices(input) : null;
-  if (!free) return { result };
-  const without = runPlan(free, { ...req, budget });
-  return { result, without, ...(budget.left <= 0 ? { cut: true as const } : {}) };
+  const second = free ? runPlanSearch(free, { ...req, budget }) : null;
+  return (storeCount) => {
+    const result = first(storeCount);
+    if (!second) return { result };
+    const without = second(storeCount);
+    return { result, without, ...(without.capped || without.cut ? { cut: true as const } : {}) };
+  };
 }
+
+/** The plan and the plan without the choices by hand for the request's own `storeCount`: see `planSearches`. */
+export const runPlans = (
+  input: PlanInput,
+  req: PlanRequest,
+  withWithout: boolean,
+  evaluations = PLAN_EVALUATIONS,
+): { result: ShopResult; without?: ShopResult; cut?: true } =>
+  planSearches(input, req, withWithout, evaluations)(req.storeCount);
 
 /** The input without the choices by hand; null when there is none (nothing to compare with). */
 export function withoutChoices(input: PlanInput): PlanInput | null {

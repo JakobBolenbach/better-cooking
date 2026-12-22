@@ -217,7 +217,7 @@ describe("a plan of reference prices alone", () => {
   });
 });
 
-describe("the bound of eight", () => {
+describe("no bound of candidates", () => {
   it("keeps the cheaper of equal coverage, not the earlier in the table", () => {
     const stores = Array.from({ length: 10 }, (_, i) => `## S${i + 1}\n- Distance: 1 km\n`).join("\n");
     const rows = Array.from(
@@ -230,7 +230,7 @@ describe("the bound of eight", () => {
       today: TODAY,
     });
     const r = runPlan(i, { today: TODAY, mode: "atMost" });
-    expect(r.leftOut).toEqual(["S1", "S2"]);
+    expect(r.candidates).toBe(10);
     expect(r.best?.stores.map((s) => s.name)).toEqual(["S10"]);
   });
 });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SHOP_SETTINGS,
-  MAX_STORES,
   usablePrices,
   isoDay,
   priceForNeed,
@@ -28,8 +27,8 @@ describe("settings", () => {
     });
     expect(resolveSettings()).toEqual(DEFAULT_SHOP_SETTINGS);
   });
-  it("falls back for invalid values and clamps the store count", () => {
-    expect(resolveSettings({ maxStores: 99, perKm: Number.NaN, perStoreCost: -1 })).toMatchObject({
+  it("falls back for invalid values", () => {
+    expect(resolveSettings({ maxStores: -2, perKm: Number.NaN, perStoreCost: -1 })).toMatchObject({
       maxStores: 3,
       perKm: 0.3,
       perStoreCost: 0,
@@ -40,10 +39,10 @@ describe("settings", () => {
       includeAppOnly: false,
     });
   });
-  it("reads a stored 5 to 8 (allowed in beta.5) as the new maximum of 4 (ADR 0012 D7)", () => {
-    expect(MAX_STORES).toBe(4);
-    for (const n of [4, 5, 6, 8]) expect(resolveSettings({ maxStores: n }).maxStores).toBe(4);
-    expect(resolveSettings({ maxStores: 9 }).maxStores).toBe(3);
+  it("keeps a stored maximum as it is, whatever it is: no upper bound (ADR 0012 D7, 21.12.2026)", () => {
+    for (const n of [4, 5, 6, 7, 8, 9, 25, 400]) expect(resolveSettings({ maxStores: n }).maxStores).toBe(n);
+    expect(resolveSettings({ maxStores: 0 }).maxStores).toBe(3);
+    expect(resolveSettings({ maxStores: Infinity }).maxStores).toBe(3);
   });
 });
 

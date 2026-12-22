@@ -4,7 +4,7 @@
 // offered: list items carry no brand. "Cost per extra store" and "Cost per km" sit under the group "More settings" (stage 1 trim);
 // the km cost is always there (so the field never unmounts while typing) and counts only if every store in the plan has a distance.
 import { decimalSeparator, tr, type Key } from "./i18n";
-import { MAX_STORES, type ShopSettings } from "./shopPrices";
+import type { ShopSettings } from "./shopPrices";
 import { shopSettingsOf } from "./shopPlanItems";
 import { parseMoney } from "./storesCells";
 import type { SettingSpec } from "./settingsSpec";
@@ -83,7 +83,7 @@ const EXPERIMENTAL: SettingSpec = {
 
 /** The settings that serve only the price comparison and the plan: shown while it is on, their saved values stay when it is off. */
 const PLAN_SPECS: SettingSpec[] = [
-  numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, max: MAX_STORES, example: "3" }),
+  numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, example: "3" }),
   numberSpec("shopMinSaving", "setShopMinSaving", "briefShopMinSaving", { example: "3" }),
   numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "0", more: true }),
   numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", { example: "0.30", more: true }),

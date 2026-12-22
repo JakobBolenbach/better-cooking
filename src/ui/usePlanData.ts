@@ -3,8 +3,8 @@
 // asks the fetch targets with those stops. One plan, computed once: the fetch bar, the summary and the plan agree.
 import { useMemo } from "preact/hooks";
 import type { ReferenceFlags } from "../shopPlanMissing";
+import { planSearches } from "../shopPlanChoice";
 import { planInput, type PlanInput } from "../shopPlanItems";
-import { runPlans } from "../shopPlanChoice";
 import { planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import type { ShopSettings } from "../shopPrices";
 import { visitedFrom } from "../visitedMarkets";
@@ -46,12 +46,14 @@ export function usePlanData(k: {
   const empty = planEmpty(base);
   const none = mode === "chosen" && chosen.length === 0;
   const req = { today, mode, chosen, settings, reference, ...(storeCount ? { storeCount } : {}) };
-  const key = JSON.stringify([settings, today, mode, chosen, reference, storeCount ?? null]);
-  // With a choice by hand the page also needs the plan without the choices, to say which stores they alone bring in (#690): one more run on the same budget of evaluations. The shopping
-  // list (`lean`) shows no head, so it skips it.
-  const plans = useMemo(() => (empty || none ? null : runPlans(base, req, !k.lean)), [base, key, k.lean]);
+  // The search does not depend on the variant shown: a tap on a variant picks another plan of the same search. With a choice by hand the page also needs the plan without the choices, to say
+  // which stores they alone bring in (#690): one more search on the same budget of evaluations. The shopping list (`lean`) shows no head, so it skips it.
+  const key = JSON.stringify([settings, today, mode, chosen, reference]);
+  const searches = useMemo(() => (empty || none ? null : planSearches(base, req, !k.lean)), [base, key, k.lean]);
+  const plans = useMemo(() => (searches ? searches(storeCount) : null), [searches, storeCount]);
   const result = plans?.result ?? null;
   const without = plans?.without;
+  const cut = plans?.cut;
   // Held by content, so a tick or a tap on a variant that visits the same stops does not read the notes again.
   const found = result ? visitedFrom(result.best) : undefined;
   const visitedKey = JSON.stringify(found ?? null);
@@ -63,8 +65,9 @@ export function usePlanData(k: {
     return sources ? { ...base, sources } : base;
   }, [base, visited, k.lean]);
   const view = useMemo(
-    () => (result ? planView(result, input, { ...req, ...(without ? { without } : {}) }) : null),
-    [result, input, without],
+    () =>
+      result ? planView(result, input, { ...req, ...(without ? { without } : {}), ...(cut ? { cut } : {}) }) : null,
+    [result, input, without, cut],
   );
   return { input, chosen, empty, view, visited };
 }

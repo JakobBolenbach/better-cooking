@@ -5,7 +5,6 @@ import { EPS } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
 import { todayIso } from "../parse";
-import { MAX_CANDIDATES } from "../shopPrices";
 import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView } from "../shopPlanView";
 import { Disclosure } from "./disclosure";
 import type { PlanMode } from "./shopPlanUi";
@@ -286,11 +285,11 @@ export function StateNotes({ view, sourced }: { view: PlanView; sourced?: boolea
   );
 }
 
-/** The detour hints, the stores left out and the notes about the route, folded: the page is a short decision. */
+/** The detour hints, the note that not every combination of stores was tried and the notes about the route, folded: the page is a short decision. */
 export function Notes({ view, mode }: { view: PlanView; mode: PlanMode }) {
   const folded = [
     ...view.hints.map((h) => detourText(h, mode)),
-    view.leftOut.length ? tr("shopPlanLeftOut", { n: MAX_CANDIDATES, stores: view.leftOut.join(", ") }) : "",
+    view.search.cut ? tr("shopPlanCut") : "",
     ...offRouteNotes(view),
   ].filter(Boolean);
   if (folded.length === 0) return null;

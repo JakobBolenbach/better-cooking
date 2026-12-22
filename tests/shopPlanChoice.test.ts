@@ -78,11 +78,11 @@ describe("the reason a store is in the plan", () => {
     const { view } = page(rows, [["Knoblauch", "Far"]]);
     expect(view.choice?.extra?.without).toBeUndefined();
   });
-  it("names neither km nor euro when the comparison run was cut by the budget", () => {
+  it("names neither km nor euro when the comparison run was cut (its stop choice capped or not every combination checked)", () => {
     const rows = [row("Near", "Milch", 1), row("Near", "Brot", 1), row("Near", "Knoblauch", 1)];
     const settings = { perStoreCost: 100, perKm: 0.3 };
     expect(page(rows, [["Knoblauch", "Far"]], { settings }).view.choice?.extra).toBeDefined();
-    const cut = page(rows, [["Knoblauch", "Far"]], { settings, evaluations: 0 });
+    const cut = page(rows, [["Knoblauch", "Far"]], { settings, cut: true });
     expect(cut.view.choice?.reasons[0]?.store).toBe("Far");
     expect(cut.view.choice?.extra).toBeUndefined();
   });

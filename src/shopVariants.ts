@@ -10,7 +10,6 @@
 
 import { EPS, cents } from "./money";
 import { roadKmShown } from "./geoRoute";
-import { MAX_STORES } from "./shopPrices";
 import type { ShopPlan } from "./shopPlanTypes";
 import { isEstimate } from "./shoppingByStore";
 
@@ -172,5 +171,5 @@ export function variantChoices(byStoreCount: readonly (ShopPlan | null)[], shown
 /** The remembered number of stores read from the device's storage (a number or its text); anything else is nothing remembered. */
 export function parseStoreCount(v: unknown): number | undefined {
   const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
-  return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= MAX_STORES ? n : undefined;
+  return typeof n === "number" && Number.isInteger(n) && n >= 1 ? n : undefined;
 }

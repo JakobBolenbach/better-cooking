@@ -3,6 +3,7 @@
 
 import type { LatLng } from "./geo";
 import type { PriceSource, ShopSettings } from "./shopPrices";
+import type { TourBudget } from "./shopTour";
 
 export interface ShopItem {
   /** Generic name as ingredientKey reads it, the same key as in the prices. */
@@ -52,8 +53,6 @@ export interface ShopStore {
   stopId?: string;
   /** The id of the chain the store stands for (`chain.id`), absent for a hand-only store: what the stop id belongs to. */
   chain?: string;
-  /** The user switched a stop of the chain to "yes": a candidate that the bound of eight keeps first (ADR 0012 D8). */
-  ja?: boolean;
   /** Every used stop of the chain that has a position, in table order (at least two, else none): the tour of a set of stores chooses among them, pruned exactly (src/shopStopChoice.ts). `at`, `stop` and `priceMarket` are the nearest one, for a set that has no choice. */
   stops?: StopChoice[];
   /** The prices of the chain are those of this other market (its name), not of the stop the route goes to (ADR 0012 D8): the plan says so. */
@@ -75,7 +74,7 @@ export interface PlanRequest {
   /** Mode "atMost": the number of stores of the variant to show as the plan (src/shopVariants.ts); one that is not offered is ignored and the best one is shown. */
   storeCount?: number;
   /** The evaluations left for the tours of a run (src/shopStopChoice.ts `PLAN_EVALUATIONS`); unset: the run has its own. Two runs of one page (the plan and the plan without the choices by hand, #690) share one. The tour cache is not shared: it is keyed by the places of the stores in the run's own list. */
-  budget?: { left: number };
+  budget?: TourBudget;
 }
 
 export interface PlanLine {
@@ -256,8 +255,12 @@ export interface ShopResult {
   noDistance: string[];
   /** How many of the stores of the plan have a valid distance: the note on missing distances only matters when some do. */
   withDistance: number;
-  /** Names of the stores that did not fit into MAX_CANDIDATES and were not tried. */
-  leftOut: string[];
+  /** Mode "atMost": the number of stores that could be visited (they sell something of the list, or an item was chosen there): the highest useful maximum. */
+  candidates: number;
+  /** Not every combination of stores was checked: the search ended on its budget, or a plan the page shows is the heuristic's (src/shopSetSearch.ts): the best found, not proven the best. The page says so. */
+  cut: boolean;
+  /** The stop choice of some set ended at its cap (src/shopStopChoice.ts): the tour of that set is the best found, not proven the shortest. Kept, the page does not say it. */
+  capped: boolean;
   warnings: ShopWarning[];
   /** Detours of the best plan (both modes). */
   hints: ShopHint[];
