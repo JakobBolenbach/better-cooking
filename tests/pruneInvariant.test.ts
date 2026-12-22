@@ -138,6 +138,16 @@ describe("pruning leaves the stores the plan uses as they were", () => {
       searches: { penny: "failed" },
     });
   });
+  it("the order of the candidates stays the note's when a chain loses its last far rows", () => {
+    for (const [first, second] of [
+      [row("Kaufland", "DE1234", FAR, "auto"), row("Penny", "100001", IN, "auto")],
+      [row("Penny", "100001", IN, "auto"), row("Kaufland", "DE1234", FAR, "auto")],
+    ])
+      same(note([first, second]), {
+        searches: { kaufland: "failed" },
+        catalogs: { kaufland: fetched("kaufland", "2026-12-20", "DE1234") },
+      });
+  });
   it("a market named by a fetched note whose row is gone is shown by the chain, never by its id", () => {
     const text = note([row("Penny", "100001", IN, "auto"), row("Penny", "100002", FAR, "auto")]);
     const n: FetchedNotes = { catalogs: { penny: fetched("penny", "2026-12-20", "100002") }, today: TODAY };

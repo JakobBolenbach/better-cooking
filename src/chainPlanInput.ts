@@ -196,9 +196,11 @@ export function chainPlanData(
     if (!built.needsMarket) return chainWide(built, state, place, input, ownNote(ctx.headers?.[id]));
     return state === "failed" && carriesCandidacy(ctx.headers?.[id], ctx.today);
   };
-  for (const [, c] of keyer.chains) if (c.used > 0 || byRuleThree(c.id)) add(c);
+  // Chains in use come in the note's order; chains that are candidates only by rule (3) come after them in the order of the chain list, whether the note has rows
+  // of them or not, so that removing the rows of earlier places (src/storesPrune.ts) never changes the order of the candidates.
+  for (const [, c] of keyer.chains) if (c.used > 0) add(c);
   for (const built of CHAINS) {
-    if (chains.has(candidateId(built)) || keyer.chains.has(built.id) || !byRuleThree(built.id)) continue;
+    if (chains.has(candidateId(built)) || !byRuleThree(built.id)) continue;
     add({ id: built.id, name: built.name, chain: built });
   }
   const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, names, ctx })));
