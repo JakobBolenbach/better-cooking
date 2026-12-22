@@ -12,7 +12,15 @@
 // Tested in tests/fetchMerge.test.ts.
 
 import type { ChainOutcome, ChainSource, ChainStatus, Market, WantedItem } from "./chains/types";
-import { daysBetween, defaultWeek, fetchedDay, offersFresh, PAUSE_DAYS, ROW_KEEP_DAYS } from "./fetchPlan";
+import {
+  daysBetween,
+  defaultWeek,
+  fetchedDay,
+  newWeekSince,
+  offersFresh,
+  PAUSE_DAYS,
+  ROW_KEEP_DAYS,
+} from "./fetchPlan";
 import { addDays } from "./dates";
 import { countCheck, gaveRows, usableBaseline, type RunEntry } from "./fetchStatus";
 import {
@@ -297,6 +305,7 @@ export function mergeRun(before: string, input: ChainRun): Merged {
   const preview = new Set(offers ? offers.products.filter((p) => p.preview).map((p) => rowId("", p.id)) : []);
   const day = offers ? undefined : dayOfferRows(r, prev);
   const dayWeek = day?.length ? { from: r.today, until: r.today } : undefined;
+  const cause = causeOfRun(run, status);
   const header = buildHeader(prev, r, run, offers, {
     rows,
     preview,
@@ -305,6 +314,7 @@ export function mergeRun(before: string, input: ChainRun): Merged {
     kept,
     status,
     hold,
+    ...(cause ? { cause } : {}),
     ...(dayWeek ? { dayWeek } : {}),
   });
   const catalog: PriceCatalog = {
@@ -327,8 +337,27 @@ export function mergeRun(before: string, input: ChainRun): Merged {
       fetched: regularCount(r),
       notes,
       keptDay: had && prev?.header.fetched ? fetchedDay(prev.header) : undefined,
+      ...keptState(failed, had, prev, run.today),
     }),
   };
+}
+
+/** The short cause of the part that made the run `offline` or `error` (the `error:` field of the note). */
+function causeOfRun(run: ChainRun, status: ChainStatus): string | undefined {
+  if (status !== "offline" && status !== "error") return undefined;
+  return [run.offers, run.regular].find((o) => o?.status === status)?.cause;
+}
+
+/** What a failed run says about the prices of the note: none were there, or the offers kept are of a week that has ended (the head's "new week since"). */
+export function keptState(
+  failed: boolean,
+  had: boolean,
+  prev: PriceCatalog | undefined,
+  today: string,
+): { expired?: true; nothingKept?: true } {
+  if (!failed) return {};
+  if (!had) return { nothingKept: true };
+  return newWeekSince(prev?.header, today) !== undefined ? { expired: true } : {};
 }
 
 /** How many rows of a catalog the note really holds after the writer dropped what does not read back. */

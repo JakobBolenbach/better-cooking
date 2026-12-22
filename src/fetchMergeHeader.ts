@@ -62,6 +62,8 @@ export interface HeaderInput {
   dayWeek?: DayRange;
   /** The day the regular prices were refused or could not be read and are held back (ChainSource.regularApart). */
   hold?: string;
+  /** The short cause of a failed attempt (`offline` or `error`), written as `error:`. */
+  cause?: string;
 }
 
 /** A chain without an offers page (REWE) has read prices or misses of list items: that is its fetch (the note's `fetched`, which the plan and the candidate rules read). */
@@ -123,6 +125,7 @@ export function buildHeader(
         ? { dropped: h.dropped }
         : {}),
     attempt: { day: r.today, result: r.unlistedAll ? "unlisted" : x.status === "partial" ? "ok" : x.status },
+    ...(x.cause ? { error: x.cause } : {}),
     ...(x.hold ? { regularHold: x.hold } : {}),
     ...(h.baseline !== undefined ? { baseline: h.baseline } : {}),
     sources: fresh ? offers.urls : h.sources,

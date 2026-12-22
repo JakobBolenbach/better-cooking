@@ -149,6 +149,10 @@ export interface ChainOutcome {
    * carry no rows, even if some were read before: nothing is written for them (ADR "Errors"). `failedOutcome` returns them empty.
    */
   products: FetchedProduct[];
+  /** `offline` only: why the part did not get through, for the line of the run (`offline`: no answer at all, `server`: a 5xx, `timeout`: no answer in time). */
+  failure?: "offline" | "server" | "timeout" | "unexpected";
+  /** `offline` and `error` only: the short sanitized cause of the failure for the note's `error:` field (src/fetchCause.ts); never a page's text or an address. */
+  cause?: string;
   /** `error` only: the market's own page or search is gone (404, 410), so the line of the run says to search for the market again instead of "something went wrong". */
   marketGone?: true;
   /** Addresses read, in order (for the prices note's `sources`). */
@@ -312,13 +316,17 @@ export type FailKind =
   /** The file is spent for today (a body arrived, a refusal, over the cap, two transfers without a body); the message says which (src/largeBudget.ts). Nothing was requested. */
   | "spent"
   /** The address is not allowed (host not on the chain's list, not public, not https). A bug in a chain module. */
-  | "refused";
+  | "refused"
+  /** The site answered, but not with what was asked for: a 2xx that is no PDF, a status that was not followed (3xx), a store list without stores. Not a lost connection; for a run it is `offline` (as before) with its own line. */
+  | "unexpected";
 
 export class FetchFailure extends Error {
   constructor(
     readonly kind: FailKind,
     message: string,
     readonly url?: string,
+    /** The sanitized cause of a lost connection (`net::ERR_…`), for the note's `error:` field. */
+    readonly detail?: string,
   ) {
     super(message);
     this.name = "FetchFailure";
