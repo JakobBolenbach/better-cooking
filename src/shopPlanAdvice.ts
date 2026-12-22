@@ -10,6 +10,12 @@ import type { LineTotals } from "./shoppingByStore";
 import type { PlanView } from "./shopPlanView";
 import { pickVariant, type VariantView } from "./shopVariants";
 
+/** A plan in which no item has a real price: the plan's stores, and `at` when other stores have prices (then it names its own stores as the ones without). */
+export interface NoPrices {
+  stores: string[];
+  at?: true;
+}
+
 export type PlanAdvice =
   /** Mode "Only these stores": the user decided the stores, nothing is compared. */
   | {
@@ -20,9 +26,16 @@ export type PlanAdvice =
   /** The user chose the store of items by hand (#659) at two or more stores: those stores are in every plan, so no sentence about how many stores suffice is true. */
   | {
       kind: "pinned";
+      /** The stores the sentence names: those without a reason line of their own (#690); none: the sentence is neutral. */
       stores: string[];
+      /** How many stores are chosen. */
+      n: number;
       /** More stores are chosen than the maximum (#675): the sentence says so. */ over?: number;
+      /** The plan has no real price at all: what the sentence adds so that this is not lost behind it. */
+      noPrices?: NoPrices;
     }
+  /** No item of the plan has a real price (0 of N): no sentence about how many stores suffice or save is true, the plan only estimates (#690). */
+  | ({ kind: "noprices" } & NoPrices)
   /** Fewer than two variants are worth showing. `why`: only one store has prices ("one"), the user's limit is one store ("limit"), a second store saves nothing ("nosaving"), or the plan needs several stores and there is no other plan ("plain"). */
   | { kind: "alone"; stores: string[]; why: "one" | "limit" | "nosaving" | "plain" }
   /** The variant with the fewest stores is shown and the user's minimum saving makes it the pick: `more` stores (0: none) save only `saving`. */
@@ -52,21 +65,54 @@ function aloneWhy(view: PlanView, stores: string[]): "one" | "limit" | "nosaving
   return stores.length === 1 ? "nosaving" : "plain";
 }
 
+/** The stores that have a reason line under the sentence (#690): the sentence does not name them again. */
+const reasoned = (view: PlanView): Set<string> => new Set((view.choice?.reasons ?? []).map((r) => r.store));
+
+/** Does any store have a real price for an item of the list? Then a plan without a real price lacks them only at its own stores. */
+const anyPrice = (view: PlanView): boolean =>
+  Object.values(view.storePrices).some((m) => Object.values(m).some((p) => !p.estimate));
+
+/** Mode "Only these stores": the stores the user ticked; the stores visited only for chosen items have their reason line, and are named here only when they have none. */
+function chosenAdvice(view: PlanView, stores: string[]): PlanAdvice {
+  const lines = reasoned(view);
+  const also = view.stores.filter((s) => !s.nothingToBuy && s.pinOnly).map((s) => s.name);
+  const ticked = stores.filter((n) => !also.includes(n));
+  const unexplained = also.filter((n) => !lines.has(n));
+  if (!also.length) return { kind: "chosen", stores };
+  if (!ticked.length) return { kind: "pinned", stores: unexplained, n: also.length };
+  return unexplained.length
+    ? { kind: "chosen", stores: ticked, also: unexplained }
+    : { kind: "chosen", stores: ticked };
+}
+
 /** The advice for the plan shown: which sentence is true for it. Null without anything to say (no plan). */
-export function planAdvice(view: PlanView, mode: "atMost" | "chosen"): PlanAdvice | null {
+export function planAdvice(
+  view: PlanView,
+  mode: "atMost" | "chosen",
+  /** The count under the total: with it, a plan without any real price says so instead of how many stores suffice. */
+  totals?: Pick<LineTotals, "priced" | "open">,
+): PlanAdvice | null {
   const stores = storeNames(view);
   if (stores.length === 0) return null;
-  if (mode === "chosen") {
-    const also = view.stores.filter((s) => !s.nothingToBuy && s.pinOnly).map((s) => s.name);
-    const ticked = stores.filter((n) => !also.includes(n));
-    if (!also.length) return { kind: "chosen", stores };
-    return ticked.length ? { kind: "chosen", stores: ticked, also } : { kind: "pinned", stores: also };
-  }
+  if (mode === "chosen") return chosenAdvice(view, stores);
   const pinned = stores.filter((n) => Object.values(view.pins).includes(n));
+  const lines = reasoned(view);
+  const named = pinned.filter((n) => !lines.has(n));
+  const none: NoPrices | undefined =
+    totals && totals.open > 0 && totals.priced === 0
+      ? { stores, ...(anyPrice(view) ? { at: true as const } : {}) }
+      : undefined;
+  const np = none ? { noPrices: none } : {};
   if (maxNotice(pinnedCount(view.pins), view.search.maxStores, mode))
-    return { kind: "pinned", stores: pinned, over: view.search.maxStores };
+    return { kind: "pinned", stores: named, n: pinned.length, over: view.search.maxStores, ...np };
   // Fewer than two variants: no sentence about how many stores suffice can be true with the pinned stores in every plan. With variants the normal sentences stand: the variants hold the pinned stores.
-  if (pinned.length >= 2 && view.variants.length < 2) return { kind: "pinned", stores: pinned };
+  if (pinned.length >= 2 && view.variants.length < 2) return { kind: "pinned", stores: named, n: pinned.length, ...np };
+  if (none) return { kind: "noprices", ...none };
+  return variantAdvice(view, stores);
+}
+
+/** The sentence about how many stores suffice, from the variants of the page. */
+function variantAdvice(view: PlanView, stores: string[]): PlanAdvice {
   const { variants } = view;
   if (variants.length < 2) return { kind: "alone", stores, why: aloneWhy(view, stores) };
   const base = variants[0];
@@ -141,6 +187,15 @@ function littleText(head: string, more: number, saving: number): string {
     : tr("shopAdviceEnoughLittle", { head, more: storesText(more), sum: money(saving) });
 }
 
+const noPricesText = (a: NoPrices): string =>
+  a.at ? tr("shopAdviceNoPricesAt", { stores: joinNames(a.stores) }) : tr("shopAdviceNoPrices");
+
+/** The sentence about stores chosen by hand: it counts them (more than the maximum) or names those without a reason line of their own, else it is neutral. */
+function pinnedText(a: Extract<PlanAdvice, { kind: "pinned" }>): string {
+  if (a.over !== undefined) return tr("shopAdvicePinnedOver", { n: a.n, max: a.over });
+  return a.stores.length ? tr("shopAdvicePinned", { stores: joinNames(a.stores) }) : tr("shopAdvicePinnedNeutral");
+}
+
 /** The sentence for an advice, in the language of the interface. */
 export function adviceText(a: PlanAdvice): string {
   switch (a.kind) {
@@ -149,9 +204,9 @@ export function adviceText(a: PlanAdvice): string {
         ? tr("shopAdviceChosenAlso", { stores: joinNames(a.stores), also: joinNames(a.also) })
         : tr("shopAdviceChosen", { stores: joinNames(a.stores) });
     case "pinned":
-      return a.over === undefined
-        ? tr("shopAdvicePinned", { stores: joinNames(a.stores) })
-        : tr("shopAdvicePinnedOver", { stores: joinNames(a.stores), max: a.over });
+      return [pinnedText(a), a.noPrices && noPricesText(a.noPrices)].filter(Boolean).join(" ");
+    case "noprices":
+      return noPricesText(a);
     case "alone":
       return tr(ALONE[a.why], { stores: joinNames(a.stores) });
     case "enough":

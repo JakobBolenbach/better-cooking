@@ -26,7 +26,9 @@ export type PinEdit =
   /** Buy the item at the store (replaces the pin of the item, whatever store it named). */
   | ({ kind: "set" } & ItemPin)
   /** Back to the plan's choice: removes the pin of the item, only while it still names this store. */
-  | ({ kind: "remove" } & ItemPin);
+  | ({ kind: "remove" } & ItemPin)
+  /** Several choices taken back in one write (#690), each only while it still names its store. */
+  | { kind: "removeMany"; pins: ItemPin[] };
 
 const sameItem = (a: string, b: string): boolean => ingredientKey(a) === ingredientKey(b);
 /**
@@ -102,6 +104,7 @@ function removePin(lines: string[], e: ItemPin): void {
 /** One change on the lines of the Stores note; `own` is the language the note shows (see `editLines`). */
 export function changePinLines(lines: string[], edit: PinEdit, own: NoteLang): void {
   if (edit.kind === "set") setPin(lines, edit, own);
+  else if (edit.kind === "removeMany") for (const pin of edit.pins) removePin(lines, pin);
   else removePin(lines, edit);
 }
 

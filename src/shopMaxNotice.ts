@@ -24,31 +24,6 @@ export function maxNotice(pinned: number, max: number, mode: "atMost" | "chosen"
 }
 
 type Pins = Readonly<Record<number, string>>;
-type Stops = readonly { name: string; lines: readonly { item?: number }[] }[];
-
-/** The sheet of an item: its line at the store the plan buys it, else, without a line, as an item without a price. */
-export function sheetOf(stores: Stops, item: number): { store: string; item: number; unpriced?: true } {
-  const at = stores.find((st) => st.lines.some((l) => l.item === item));
-  return at ? { store: at.name, item } : { store: "", item, unpriced: true };
-}
-
-/** One entry per store the items are chosen at (in the order of the first item): the store, and the first item chosen there, so "take a choice back" can name the store to give up and open an item of it. */
-export function pinnedStops(view: { pins: Pins; itemNames: readonly string[]; stores: Stops }): {
-  store: string;
-  item: number;
-  name: string;
-}[] {
-  const seen = new Set<string>();
-  return Object.keys(view.pins)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .flatMap((item) => {
-      const store = view.pins[item];
-      if (seen.has(store)) return [];
-      seen.add(store);
-      return [{ store, item, name: view.itemNames[item] ?? "" }];
-    });
-}
 
 /**
  * The number of stores items would be chosen at if `item` were chosen at `store`, when that is more than `max` and `store` is new to the stores chosen by hand for the other items

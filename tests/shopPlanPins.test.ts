@@ -236,11 +236,11 @@ describe("the sentence of the page knows the pins", () => {
     const view = planView(result, input, req)!;
     setLanguage("en");
     expect(adviceText(planAdvice(view, "atMost")!)).toBe(
-      "You chose items at Markt B and Markt C, more than your maximum of 1. The plan adds no other store.",
+      "You chose items at 2 stores, more than your maximum of 1. The plan adds no other store.",
     );
     setLanguage("de");
     expect(adviceText(planAdvice(view, "atMost")!)).toBe(
-      "Du hast Artikel bei Markt B und Markt C gewählt, mehr als dein Maximum von 1. Der Plan nimmt keinen weiteren Laden dazu.",
+      "Du hast Artikel bei 2 Läden gewählt, mehr als dein Maximum von 1. Der Plan nimmt keinen weiteren Laden dazu.",
     );
     setLanguage("en");
   });

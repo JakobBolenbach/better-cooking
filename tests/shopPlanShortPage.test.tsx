@@ -488,6 +488,34 @@ describe("the store of an item chosen by hand (#659)", () => {
     expect(g.root.querySelector(".rz-sp-fehlt")?.textContent).toContain("Mehl");
   });
 
+  it("says in the head why the store is in the plan, with a way back to Automatic that writes the removal (#690)", async () => {
+    const onEdit = vi.fn(async () => true);
+    mount({ stores: WITH_LIDL + PIN("Lidl"), shopMax: 1, onEdit });
+    const why = q(".rz-sp-grund")!;
+    expect(why.textContent).toContain("Lidl is in the plan because you want to buy Mehl there.");
+    await click(why.querySelector("button"));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onEdit).toHaveBeenCalledWith({
+      kind: "pin",
+      edit: { kind: "removeMany", pins: [{ item: "Mehl", store: "Lidl" }] },
+    });
+  });
+
+  it("shows a choice for a store that cannot be used once, as not taking effect, with the same way back (#690)", async () => {
+    const onEdit = vi.fn(async () => true);
+    mount({ stores: STORES + PIN("Nowhere"), onEdit });
+    const dead = [...g.root.querySelectorAll(".rz-sp-grund-tot")];
+    expect(dead).toHaveLength(1);
+    expect(dead[0].textContent).toContain("1 store choice has no effect");
+    expect(dead[0].textContent).toContain("Nowhere: Mehl, no store and no chain of that name");
+    expect(q(".rz-sp-grund:not(.rz-sp-grund-tot)")).toBeNull();
+    await click(dead[0].querySelector(".rz-sp-grund-tot button"));
+    expect(onEdit).toHaveBeenCalledWith({
+      kind: "pin",
+      edit: { kind: "removeMany", pins: [{ item: "Mehl", store: "Nowhere" }] },
+    });
+  });
+
   it("opens from the item without a price on the plan page: the sheet has only 'Buy at', a tap writes the pin and closes it", async () => {
     const onEdit = vi.fn(async () => true);
     mount({ stores: WITH_LIDL + PIN("Lidl"), shopMax: 1, onEdit });
@@ -505,7 +533,7 @@ describe("the store of an item chosen by hand (#659)", () => {
     const sheet = q(".rz-fenster")!;
     expect(sheet.textContent).toContain("Mehl");
     // Penny and Kaufland price flour: the sheet does not claim that no price is known
-    expect(sheet.textContent).toContain("No price in this plan.");
+    expect(sheet.textContent).toContain("No price at Lidl. Penny would have €1.00.");
     expect(sheet.textContent).not.toContain("No price is known");
     expect(checkedRows(sheet)).toEqual(["Lidl"]);
     await click(radioRow(sheet, "Automatic"));

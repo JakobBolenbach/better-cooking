@@ -31,6 +31,7 @@ import { lineTotals } from "../shoppingByStore";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
 import { pinWriter } from "./pinWriter";
+import { ChoiceNote, choiceUndo } from "./shopPlanChoice";
 import { usePlanData } from "./usePlanData";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
@@ -196,7 +197,12 @@ export function ShopPlanPage(p: {
                 onList={p.onList}
                 loud={loud}
                 said={said}
-                extra={<MaxOver view={view} mode={mode} onSet={setMax} onSheet={p.onSheet} />}
+                extra={
+                  <>
+                    <ChoiceNote choice={view.choice} undo={choiceUndo(p.onEdit, remember)} />
+                    <MaxOver view={view} mode={mode} onSet={setMax} />
+                  </>
+                }
               />
               <StateNotes view={view} sourced={!!sources.note} />
             </>
