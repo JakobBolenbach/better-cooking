@@ -1077,6 +1077,20 @@ Node 22 on the development machine, 40 list items, the plan search with the tour
 | 25               | 8, ring         | 25      | heuristic from 3, budget ended | 81         | 405              | yes      | yes    |
 | 40               | 5               | 40      | heuristic from 3, budget ended | 43         | 215              | yes      | no     |
 
+With a store chosen by hand (#690) the page runs a second search, the plan without the choices, on the same evaluations of the stop choice but with its own `SET_BUDGET`. Measured the same way (both searches, one item chosen at a chain, `planSearches`):
+
+| Candidate stores | Stops per chain | Maximum | ms in node | about on a phone | Comparison cut |
+| ---------------- | --------------- | ------- | ---------- | ---------------- | -------------- |
+| 8                | 10, ring        | 4       | 60         | 300              | no             |
+| 10               | 5               | 3       | 19         | 95               | no             |
+| 10               | 10, ring        | 4       | 93         | 465              | no             |
+| 12               | 5               | 4       | 96         | 480              | yes            |
+| 12               | 10, ring        | 4       | 75         | 375              | yes            |
+| 14               | 10, ring        | 5       | 172        | 860              | yes            |
+| 25               | 8, ring         | 25      | 189        | 945              | yes            |
+
+No realistic case (up to 12 candidates, maximum 3 or 4) is over 0.5 s on a phone by the factor 5 (the worst is 480 ms) and none over 1 s, so the second search keeps the full budget; if a later measure shows otherwise it gets half (it would turn heuristic earlier, and its `cut` suppresses km and euro in the reason line).
+
 The figures are CPU time of the best of seven runs on a development machine with some other load (2 on 20 cores), so they are near an upper bound. The slowest case is 91 ms in node, under 0.5 s on a phone by the factor 5. Most of that is the stop choice and the nearest-first order of more than five stops, which the budget `PLAN_EVALUATIONS` bounds as before. The exact searches the old limits allowed (8 candidates up to 4 stores) take 12 to 26 ms. A first draft that gave each plan the same cost after the stop choice had spent its evaluations needed up to 1.3 s in node and was dropped; so was one that decided "fits" at the cost of the moment without finishing a level that the stop choice made dearer, which let a number of stores overshoot the budget and drop the next one (found in review); and one that decided it at the dearest cost, which made 10 candidates with ring stops up to 4 stores and 14 up to 3 inexact without need.
 
 The heuristic against the full search (the same plans built for every set), 40 random cases each (30 for the last), single stops: 15 to 20 candidates up to 3 stores, 10 to 12 candidates up to 6 stores, and 12 to 14 candidates up to 4 stores: the plan of a number of stores was the same in 115 of 120, 237 of 240 and 119 of 120 cases; the best plan of a case was the same in 35 of 40, 39 of 40 and 29 of 30 cases; where it differs, the plan was at worst 7.5 %, 5.4 % and 1.5 % dearer in its choice number. The note "Nicht alle Kombinationen …" showed in 15 of 40, 25 of 40 and 17 of 30 of these cases. Where the heuristic is not exact the plan is still a real plan with the items it covers; the page does not call it the best.

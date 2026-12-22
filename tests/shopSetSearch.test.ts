@@ -209,19 +209,20 @@ function ringChains() {
 }
 
 describe("a pick of a variant has no side effects", () => {
-  it("shows the same plan and hints whichever variant was looked at first", () => {
+  it("shows the same plan and hints for a variant whether another was looked at first or not", () => {
     const d = ringChains();
     const make = () => planSearch(d.items, d.stores, d.prices, req(8));
-    const ab = make();
-    ab(2);
-    const bAfterA = ab(3);
-    const ba = make();
-    const bFirst = ba(3);
-    expect(JSON.stringify(bAfterA)).toBe(JSON.stringify(bFirst));
-    const aAfterB = ba(2);
-    expect(JSON.stringify(aAfterB)).toBe(JSON.stringify(make()(2)));
+    // A: pick(2) directly; B: pick(3) first, then pick(2); the other way round for 3
+    const direct2 = make()(2);
+    const b = make();
+    b(3);
+    const after3 = b(2);
+    expect(JSON.stringify(after3)).toBe(JSON.stringify(direct2));
+    const c = make();
+    c(2);
+    expect(JSON.stringify(c(3))).toBe(JSON.stringify(make()(3)));
     // the evaluations of the stop choice ran out in the search; each pick starts from the state it left
-    expect(bFirst.capped).toBe(true);
+    expect(direct2.capped).toBe(true);
   });
 });
 

@@ -53,6 +53,7 @@ export function usePlanData(k: {
   const plans = useMemo(() => (searches ? searches(storeCount) : null), [searches, storeCount]);
   const result = plans?.result ?? null;
   const without = plans?.without;
+  const cut = plans?.cut;
   // Held by content, so a tick or a tap on a variant that visits the same stops does not read the notes again.
   const found = result ? visitedFrom(result.best) : undefined;
   const visitedKey = JSON.stringify(found ?? null);
@@ -64,8 +65,9 @@ export function usePlanData(k: {
     return sources ? { ...base, sources } : base;
   }, [base, visited, k.lean]);
   const view = useMemo(
-    () => (result ? planView(result, input, { ...req, ...(without ? { without } : {}) }) : null),
-    [result, input, without],
+    () =>
+      result ? planView(result, input, { ...req, ...(without ? { without } : {}), ...(cut ? { cut } : {}) }) : null,
+    [result, input, without, cut],
   );
   return { input, chosen, empty, view, visited };
 }
