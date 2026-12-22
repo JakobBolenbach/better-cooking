@@ -509,7 +509,7 @@ describe("the store of an item chosen by hand (#659)", () => {
     expect(dead[0].textContent).toContain("1 store choice has no effect");
     expect(dead[0].textContent).toContain("Nowhere: Mehl, no store and no chain of that name");
     expect(q(".rz-sp-grund:not(.rz-sp-grund-tot)")).toBeNull();
-    await click(dead[0].querySelector(".rz-sp-grund-menue button"));
+    await click(dead[0].querySelector(".rz-sp-grund-tot button"));
     expect(onEdit).toHaveBeenCalledWith({
       kind: "pin",
       edit: { kind: "removeMany", pins: [{ item: "Mehl", store: "Nowhere" }] },

@@ -31,7 +31,7 @@ import { lineTotals } from "../shoppingByStore";
 import { ReferenceSection } from "./shopPlanRef";
 import { referenceFlags, useSourcesNote } from "./useSourcesNote";
 import { pinWriter } from "./pinWriter";
-import { ChoiceNote, useChoiceWrites } from "./shopPlanChoice";
+import { ChoiceNote, choiceUndo } from "./shopPlanChoice";
 import { usePlanData } from "./usePlanData";
 import { RouteBlock, type RouteKit } from "./shopPlanRoute";
 import type { StoresEdit } from "../storesEdit";
@@ -158,7 +158,6 @@ export function ShopPlanPage(p: {
   );
   const root = useRef<HTMLDivElement>(null);
   const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root, view);
-  const writes = useChoiceWrites(p.onEdit, view, root);
   const loud = !useOtherPrimary(root);
   const none = mode === "chosen" && chosen.length === 0;
   const toggle = (id: string) => p.ui.setPicked(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
@@ -200,7 +199,7 @@ export function ShopPlanPage(p: {
                 said={said}
                 extra={
                   <>
-                    <ChoiceNote choice={view.choice} writes={writes} />
+                    <ChoiceNote choice={view.choice} undo={choiceUndo(p.onEdit, remember)} />
                     <MaxOver view={view} mode={mode} onSet={setMax} />
                   </>
                 }

@@ -145,6 +145,23 @@ function chainPrices(note: StoresNote, keyer: ChainKeyer): Pick<ChainPlanData, "
   return { rowMap, prices };
 }
 
+/**
+ * Rule (3) for a chain with no used stop. A chain without a market (Aldi) by `chainWide`, no note needed; a chain that needs a market by a failed search and a note
+ * of its own fetch that is not too old. Never a chain the user switched off, never one the region rule excludes. One function for the plan's candidates and for the cause shown beside a
+ * choice by hand that names a chain that is none (src/pinCauses.ts).
+ */
+export function candidateByRuleThree(
+  keyer: ChainKeyer,
+  id: string,
+  at: { place: Place; input: boolean; ctx: CandidateContext },
+): boolean {
+  const built = chainOf(id);
+  if (!built || regionExcludes(id, at.place) || switchedOff(keyer, built.id)) return false;
+  const state = at.ctx.searches?.[id];
+  if (!built.needsMarket) return chainWide(built, state, at.place, at.input, ownNote(at.ctx.headers?.[id]));
+  return state === "failed" && carriesCandidacy(at.ctx.headers?.[id], at.ctx.today);
+}
+
 export function chainPlanData(
   note: StoresNote,
   keyer: ChainKeyer,
@@ -183,16 +200,9 @@ export function chainPlanData(
     if (s.km !== undefined) km.set(ref.id, Math.min(km.get(ref.id) ?? Infinity, s.km));
     add(ref);
   }
-  // Rule (3) for a chain with no used stop. A chain without a market (Aldi) by `chainWide`, no note needed; a chain that needs a market by a failed search and a note
-  // of its own fetch that is not too old. Never a chain the user switched off, never one the region rule excludes.
+  // Rule (3) for a chain with no used stop (`candidateByRuleThree`).
   const input = !needsInput(storesText);
-  const byRuleThree = (id: string): boolean => {
-    const built = chainOf(id);
-    if (!built || regionExcludes(id, place) || switchedOff(keyer, built.id)) return false;
-    const state = ctx.searches?.[id];
-    if (!built.needsMarket) return chainWide(built, state, place, input, ownNote(ctx.headers?.[id]));
-    return state === "failed" && carriesCandidacy(ctx.headers?.[id], ctx.today);
-  };
+  const byRuleThree = (id: string): boolean => candidateByRuleThree(keyer, id, { place, input, ctx });
   for (const [, c] of keyer.chains) if (c.used > 0 || byRuleThree(c.id)) add(c);
   for (const built of CHAINS) {
     if (chains.has(candidateId(built)) || keyer.chains.has(built.id) || !byRuleThree(built.id)) continue;

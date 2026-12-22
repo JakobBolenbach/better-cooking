@@ -4,33 +4,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { useRef } from "preact/hooks";
 import { setLanguage } from "../src/i18n";
 import type { PlanView } from "../src/shopPlanView";
-import { ChoiceNote, useChoiceWrites } from "../src/ui/shopPlanChoice";
+import { ChoiceNote, choiceUndo } from "../src/ui/shopPlanChoice";
+import { useMovedFocus } from "../src/ui/buyAt";
 import { Recommendation } from "../src/ui/shopPlanTotal";
 import { OWNER, PRICES, page, row, type Page } from "./choiceFixture";
 import type { StoresEdit } from "../src/storesEdit";
 
 afterEach(() => setLanguage("en"));
 
+Object.assign(globalThis, { activeDocument: document });
 const box = document.createElement("div");
 document.body.append(box);
 afterEach(() => void act(() => render(null, box)));
 
 /** The head as the page builds it: the recommendation with the choice note in `extra`. */
 function Head(p: { page: Page; onEdit?: (e: StoresEdit) => Promise<unknown>; view?: PlanView }) {
-  const root = useRef<HTMLDivElement>(null);
   const view = p.view ?? p.page.view;
-  const writes = useChoiceWrites(p.onEdit, view, root);
+  const remember = useMovedFocus(view, false);
   return (
-    <div ref={root}>
+    <div class="rz-app">
       <Recommendation
         view={view}
         mode="atMost"
         totals={p.page.totals}
         loud={false}
-        extra={<ChoiceNote choice={view.choice} writes={writes} />}
+        extra={<ChoiceNote choice={view.choice} undo={choiceUndo(p.onEdit, remember)} />}
       />
     </div>
   );
@@ -91,8 +91,8 @@ describe("several store choices", () => {
       },
     );
     mount(<Head page={p} onEdit={async () => true} />);
-    expect(text(".rz-sp-grund")).toContain("Far is in the plan because you want to buy Knoblauch and 1 more there.");
-    expect(box.querySelector(".rz-sp-grund button")?.textContent).toBe("Knoblauch and 1 more back to Automatic");
+    expect(text(".rz-sp-grund")).toContain("Far is in the plan because you want to buy Knoblauch and Zimt there.");
+    expect(box.querySelector(".rz-sp-grund button")?.textContent).toBe("Knoblauch and Zimt back to Automatic");
   });
 });
 
@@ -107,15 +107,17 @@ describe("the store choices that do not take effect", () => {
     expect(fold.open).toBe(false);
     expect(fold.querySelector("summary")?.textContent).toBe("2 store choices have no effect");
     expect(fold.querySelectorAll("li")).toHaveLength(1);
-    expect(fold.textContent).toContain("Nowhere: Brot and 1 more, no store and no chain of that name");
+    expect(fold.textContent).toContain("Nowhere: Brot and Knoblauch, no store and no chain of that name");
     expect(box.querySelector(".rz-sp-grund:not(.rz-sp-grund-tot)")).toBeNull();
   });
-  it("have a menu with the way back, which takes both back in one write", async () => {
+  it("have one button per store with the way back, which takes all its choices back in one write", async () => {
     const onEdit = vi.fn(async () => true);
     mount(<Head page={p} onEdit={onEdit} />);
-    const menu = box.querySelector(".rz-sp-grund-menue summary");
-    expect(menu?.getAttribute("aria-label")).toBe("More actions for Nowhere");
-    await act(() => box.querySelector<HTMLButtonElement>(".rz-sp-grund-menue button")?.click());
+    const buttons = box.querySelectorAll<HTMLButtonElement>(".rz-sp-grund-tot button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toBe("Brot and Knoblauch back to Automatic");
+    await act(() => buttons[0].click());
+    expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit).toHaveBeenCalledWith({
       kind: "pin",
       edit: {
@@ -127,7 +129,7 @@ describe("the store choices that do not take effect", () => {
       },
     });
   });
-  it("offer to switch the chain on when all its stores say no", async () => {
+  it("say 'set to no' for a chain whose stores are all off, and offer no switch-on: only the way back", () => {
     const off = {
       ...p.view,
       choice: {
@@ -137,11 +139,10 @@ describe("the store choices that do not take effect", () => {
         ],
       },
     };
-    const onEdit = vi.fn(async () => true);
-    mount(<Head page={{ ...p, view: off }} onEdit={onEdit} />);
-    const buttons = [...box.querySelectorAll<HTMLButtonElement>(".rz-sp-grund-menue button")];
-    expect(buttons.map((b) => b.textContent)).toEqual(["Switch Penny on", "Knoblauch back to Automatic"]);
-    await act(() => buttons[0].click());
-    expect(onEdit).toHaveBeenCalledWith({ kind: "chainOn", chain: "penny" });
+    mount(<Head page={{ ...p, view: off }} onEdit={async () => true} />);
+    expect(text(".rz-sp-grund-tot")).toContain("Penny: Knoblauch, all stores are set to no");
+    expect([...box.querySelectorAll(".rz-sp-grund-tot button")].map((b) => b.textContent)).toEqual([
+      "Knoblauch back to Automatic",
+    ]);
   });
 });

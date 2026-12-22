@@ -2,12 +2,10 @@
 // any real price (no store has one, or only the plan's stores lack them), the sheet of an item without a price at the plan's store, and a choice for a store the planner may not use with its cause.
 // The plans come from the real planner; positions and notes are self-written (tests/choiceFixture.ts).
 import { afterEach, describe, expect, it } from "vitest";
-import { keyerOf } from "../src/chainKeys";
 import { editItemPin } from "../src/itemStorePins";
 import { setLanguage } from "../src/i18n";
-import { pinCauses } from "../src/pinCauses";
 import { adviceText, planAdvice } from "../src/shopPlanAdvice";
-import { extraText, reasonText, withoutChoices } from "../src/shopPlanChoice";
+import { extraText, itemsName, reasonText, withoutChoices } from "../src/shopPlanChoice";
 import { planInput } from "../src/shopPlanItems";
 import { applyStoresEdit } from "../src/storesEdit";
 import { noPriceNote } from "../src/ui/buyAt";
@@ -28,20 +26,47 @@ describe("the reason a store is in the plan", () => {
       /^That makes the way about \d+(\.\d)? km and \d+–\d+ min longer( and the shopping about €\d+\.\d\d dearer)?\.$/,
     );
   });
-  it("says what the choice costs in euro, in German with 'ca.' and 'Ladenwahlen'", () => {
+  it("says in German what the choices change: the way and the number on top without them", () => {
     setLanguage("de");
     const plain = (t: string) => t.replace(/\u00a0/g, " ");
-    expect(plain(extraText({ way: { km: 2.4, min: 3, max: 5 }, euro: 1.2 }, false))).toBe(
-      "Das macht den Weg ca. 2,4 km und 3–5 Min. länger und den Einkauf ca. 1,20 € teurer.",
+    expect(plain(extraText({ way: { km: 2.4, min: 3, max: 5 }, without: 11.67 }, false))).toBe(
+      "Das macht den Weg ca. 2,4 km und 3–5 Min. länger. Ohne diese Ladenwahl läge die Summe oben bei ca. 11,67 €.",
     );
-    expect(plain(extraText({ euro: 1.2 }, true))).toBe(
-      "Zusammen machen diese Ladenwahlen den Einkauf ca. 1,20 € teurer.",
+    expect(plain(extraText({ without: 11.67 }, true))).toBe(
+      "Ohne diese Ladenwahlen läge die Summe oben bei ca. 11,67 €.",
     );
   });
-  it("counts the price of the plan's number: a choice that makes the plan dearer by at least 5 cents", () => {
-    expect(OWNER().view.choice?.extra?.euro).toBeGreaterThanOrEqual(0.05);
+  it("names the number on top without the choices: the displayed total of the plan without them, not a second sum", () => {
+    const rows = [row("Near", "Milch", 1), row("Near", "Brot", 1), row("Near", "Knoblauch", 1)];
+    const settings = { perStoreCost: 100, perKm: 0.3 };
+    const withChoice = page(rows, [["Knoblauch", "Far"]], { settings });
+    const free = page(rows, [], { settings });
+    expect(withChoice.view.shown).not.toBeCloseTo(free.view.shown, 2);
+    expect(withChoice.view.choice?.extra?.without).toBe(free.view.shown);
   });
-  it("says it in German with 'und N weitere' for several items", () => {
+  it("leaves out the number when the two totals do not differ by 5 cents", () => {
+    const rows = [...PRICES, row("Near", "Knoblauch", 0.5)];
+    const { view } = page(rows, [["Knoblauch", "Far"]]);
+    expect(view.choice?.extra?.without).toBeUndefined();
+  });
+  it("names neither km nor euro when the comparison run was cut by the budget", () => {
+    const rows = [row("Near", "Milch", 1), row("Near", "Brot", 1), row("Near", "Knoblauch", 1)];
+    const settings = { perStoreCost: 100, perKm: 0.3 };
+    expect(page(rows, [["Knoblauch", "Far"]], { settings }).view.choice?.extra).toBeDefined();
+    const cut = page(rows, [["Knoblauch", "Far"]], { settings, evaluations: 0 });
+    expect(cut.view.choice?.reasons[0]?.store).toBe("Far");
+    expect(cut.view.choice?.extra).toBeUndefined();
+  });
+  it("lists every item in the reason line and names at most three on the button", () => {
+    const names = ["Knoblauch", "Brot", "Milch", "Mehl", "Zimt"];
+    const items = names.map((name, item) => ({ item, name }));
+    expect(reasonText({ store: "Far", items })).toBe(
+      "Far is in the plan because you want to buy Knoblauch, Brot, Milch, Mehl and Zimt there.",
+    );
+    expect(itemsName(items.slice(0, 3))).toBe("Knoblauch, Brot and Milch");
+    expect(itemsName(items)).toBe("Knoblauch, Brot and 3 more");
+  });
+  it("says it in German, naming the items", () => {
     setLanguage("de");
     const items = [
       { item: 0, name: "Knoblauch" },
@@ -49,7 +74,7 @@ describe("the reason a store is in the plan", () => {
       { item: 2, name: "Milch" },
     ];
     expect(reasonText({ store: "Penny", items })).toBe(
-      "Penny ist dabei, weil du Knoblauch und 2 weitere dort kaufen willst.",
+      "Penny ist dabei, weil du Knoblauch, Brot und Milch dort kaufen willst.",
     );
   });
   it("gives no reason when the plan would visit the chosen store anyway", () => {
@@ -87,36 +112,6 @@ describe("a choice for a store the planner may not use", () => {
     expect(d.store).toBe("Penny");
     expect(d.cause).toBe("noStore");
     expect(d.items.map((i) => i.name)).toEqual(["Brot", "Knoblauch"]);
-  });
-  it("names the cause: no chain of that name, a chain set to no, all its stores outside the radius, a failed search", () => {
-    const stops = (use: string, coords: string) =>
-      `---\nplace: Somewhere\nplace-coordinates: [50, 8]\nradius: 5\n---\n# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny A | Street 1 | ${coords} | 100001 | ${use} |\n`;
-    const cause = (note: string, store: string, failed: string[] = []) =>
-      pinCauses([store], keyerOf(note), failed)[store].cause;
-    expect(cause(stops("yes", "50.01, 8"), "Nirgendwo")).toBe("unknown");
-    expect(cause(stops("no", "50.01, 8"), "Penny")).toBe("off");
-    expect(cause(stops("auto", "50.9, 8"), "Penny")).toBe("outside");
-    expect(cause(stops("auto", "50.9, 8"), "Penny", ["Penny"])).toBe("searchFailed");
-    expect(cause(stops("yes", "50.01, 8"), "Penny")).toBe("other");
-  });
-});
-
-describe("switching a chain on again", () => {
-  const note = (use1: string, use2: string) =>
-    `---\nplace: Somewhere\nplace-coordinates: [50, 8]\nradius: 5\n---\n# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny A | Street 1 | 50.01, 8 | 100001 | ${use1} |\n| Penny | Penny B | Street 2 | 50.02, 8 | 100002 | ${use2} |\n| Aldi Nord | Aldi A | Street 3 | 50.03, 8 | 200001 | no |\n`;
-  it("sets the stops of the chain that say no to auto and touches nothing else", () => {
-    const text = note("no", "no");
-    const on = applyStoresEdit(text, { kind: "chainOn", chain: "penny" }, "en");
-    expect(on).toContain("| Penny A | Street 1 | 50.01, 8 | 100001 | auto |");
-    expect(on).toContain("| Penny B | Street 2 | 50.02, 8 | 100002 | auto |");
-    expect(on).toContain("| Aldi A | Street 3 | 50.03, 8 | 200001 | no |");
-    expect(pinCauses(["Penny"], keyerOf(on), [])["Penny"].cause).toBe("other");
-  });
-  it("leaves stops set to yes alone and does nothing when no stop of the chain says no", () => {
-    const text = note("yes", "no");
-    const on = applyStoresEdit(text, { kind: "chainOn", chain: "penny" }, "en");
-    expect(on).toBe(note("yes", "auto"));
-    expect(applyStoresEdit(on, { kind: "chainOn", chain: "penny" }, "en")).toBe(on);
   });
 });
 
@@ -159,6 +154,26 @@ describe("a plan without any real price", () => {
     expect(view.choice?.reasons[0]?.store).toBe("Far");
     setLanguage("de");
     expect(adviceText(advice as never)).toBe("Bei Far keine Preise, der Plan schätzt dort.");
+  });
+  it("keeps saying so with two or more chosen stores: the neutral sentence about them does not hide it", () => {
+    const { view, totals } = OWNER();
+    const far = view.stores[0];
+    const both = {
+      ...view,
+      variants: [],
+      pins: { 1: "Far", 2: "Near" },
+      stores: [far, { ...far, name: "Near" }],
+      choice: {
+        reasons: [
+          { store: "Far", items: [{ item: 1, name: "Brot" }] },
+          { store: "Near", items: [{ item: 2, name: "Knoblauch" }] },
+        ],
+        ineffective: [],
+      },
+    };
+    expect(adviceText(planAdvice(both, "atMost", totals) as never)).toBe(
+      "You chose stores for single items. No prices at Far and Near, the plan estimates there.",
+    );
   });
   it("keeps the normal sentence when some item has a price", () => {
     const { view } = page(rows);

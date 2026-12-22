@@ -159,8 +159,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanRefAllow: "Allow reference prices …",
   shopMaxRaise: "Raise the maximum to {n}",
   shopMaxRaised: "The maximum is now {n}.",
-  shopMaxTakeBack:
-    "The setting allows no more than {top} stores. Take the store choice back at one of the stores above.",
+  shopMaxTakeBack: "The setting allows no more than {top} stores. Take a store choice back in the item's sheet.",
   shopMaxLabel: "At most",
   shopMaxOne: "1 store",
   shopMaxMany: "{n} stores",

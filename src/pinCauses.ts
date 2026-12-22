@@ -1,11 +1,19 @@
 // Why a choice by hand (#659) names a store the planner may not use (#690): the cause the page names beside the choice. A choice for a store that is not among the stores the planner may use
-// never forces anything; the cause says what the user can do (switch the chain on, take the choice back). Read from the Stores note as the planner reads it (`keyerOf`). Pure.
-// Tested in tests/pinCauses.test.ts.
-import type { ChainKeyer } from "./chainKeys";
-import { foldName } from "./shopPrices";
+// never forces anything. The cause is read with the planner's own predicates (`switchedOff`, `regionExcludes`, the search state, `candidateByRuleThree` of src/chainPlanInput.ts), not a second
+// imitation of them. Pure. Tested in tests/pinCauses.test.ts, one test per branch.
+import { switchedOff, type ChainKeyer } from "./chainKeys";
+import { regionExcludes } from "./chainCandidates";
+import { candidateByRuleThree, type CandidateContext } from "./chainPlanInput";
+import { chainOf } from "./chains";
+import type { Place } from "./storesPlace";
 
-/** `unknown`: no chain or store of that name; `noStore`: the chain has no store in the Stores note; `outside`: its stores are all outside the radius or have no position; `off`: all its stores are set to "no"; `searchFailed`: the store search failed and the region rule excludes it; `other`: none of these. */
-export type PinCause = "unknown" | "noStore" | "outside" | "off" | "searchFailed" | "other";
+/**
+ * `unknown`: no chain or store of that name. `off`: all its stores are set to "no". `region`: the region rule rules the chain out for the place. `outside`: it has stores, none in use (outside the
+ * radius, or without a position). `searchFailed`: the search failed and the chain stays out anyway. `searchNone`: a complete search found no store. `noPrices`: a chain that needs a store and has
+ * no recent note of its own fetch. `noStore`: no store in the Stores note and no search yet. `other`: none of these.
+ */
+export type PinCause =
+  "unknown" | "off" | "region" | "outside" | "searchFailed" | "searchNone" | "noPrices" | "noStore" | "other";
 
 export interface PinWhy {
   cause: PinCause;
@@ -13,33 +21,31 @@ export interface PinWhy {
   chain?: string;
 }
 
+/** What the cause needs besides the note: the place, whether the minimum input is there (`needsInput`) and the planner's context (search states, headers, today). */
+export interface PinCauseContext {
+  place: Place;
+  input: boolean;
+  ctx: CandidateContext;
+}
+
 /** The cause per store name the items are chosen at (the names as `ShopItem.pin` holds them). */
-export function pinCauses(
-  stores: Iterable<string>,
-  keyer: ChainKeyer,
-  searchFailed: readonly string[],
-): Record<string, PinWhy> {
+export function pinCauses(stores: Iterable<string>, keyer: ChainKeyer, at: PinCauseContext): Record<string, PinWhy> {
   const out: Record<string, PinWhy> = {};
   for (const store of stores) {
     const ref = keyer.refOf(store);
-    if (!ref) {
-      out[store] = { cause: "unknown" };
-      continue;
-    }
-    const c = keyer.chains.get(ref.id);
-    const failed = searchFailed.some((n) => foldName(n) === foldName(ref.name) || foldName(n) === foldName(ref.id));
-    const cause: PinCause = !c
-      ? failed
-        ? "searchFailed"
-        : "noStore"
-      : c.stops > 0 && c.denied === c.stops
-        ? "off"
-        : c.used === 0
-          ? failed
-            ? "searchFailed"
-            : "outside"
-          : "other";
-    out[store] = { cause, chain: ref.id };
+    out[store] = ref ? { cause: causeOf(ref.id, keyer, at), chain: ref.id } : { cause: "unknown" };
   }
   return out;
+}
+
+function causeOf(id: string, keyer: ChainKeyer, at: PinCauseContext): PinCause {
+  const c = keyer.chains.get(id);
+  const state = at.ctx.searches?.[id];
+  if (switchedOff(keyer, id)) return "off";
+  if (regionExcludes(id, at.place)) return "region";
+  if (c) return c.used === 0 ? (state === "failed" ? "searchFailed" : "outside") : "other";
+  if (candidateByRuleThree(keyer, id, at)) return "other";
+  if (state === "none") return "searchNone";
+  if (state === "failed") return chainOf(id)?.needsMarket ? "noPrices" : "searchFailed";
+  return "noStore";
 }

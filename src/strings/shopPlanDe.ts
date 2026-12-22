@@ -159,8 +159,7 @@ export const shopPlanDe = {
   shopPlanRefAllow: "Richtpreise erlauben …",
   shopMaxRaise: "Maximum auf {n} erhöhen",
   shopMaxRaised: "Das Maximum ist jetzt {n}.",
-  shopMaxTakeBack:
-    "Die Einstellung lässt höchstens {top} Läden zu. Nimm bei einem der Läden oben die Ladenwahl zurück.",
+  shopMaxTakeBack: "Die Einstellung lässt höchstens {top} Läden zu. Nimm eine Ladenwahl im Blatt des Artikels zurück.",
   shopMaxLabel: "Höchstens",
   shopMaxOne: "1 Laden",
   shopMaxMany: "{n} Läden",

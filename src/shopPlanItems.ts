@@ -10,6 +10,7 @@ import { chainPlanData, type ChainPlanData } from "./chainPlanInput";
 import { parseProductChoices, type ProductChoice } from "./productChoices";
 import { parseItemPins, type ItemPin } from "./itemStorePins";
 import { pinCauses, type PinWhy } from "./pinCauses";
+import { needsInput } from "./nearHint";
 import { isContainer, sizeOf, splitWithSize } from "./containerSize";
 import { ingredientKey } from "./ingredientKey";
 import { pieceUnit } from "./pieceWeights";
@@ -261,7 +262,15 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     ...(home ? { home } : {}),
     ...(homeText ? { homeText } : {}),
     searchFailed,
-    ...(pinned.length ? { pinWhy: pinCauses(new Set(pinned), keyer, searchFailed) } : {}),
+    ...(pinned.length
+      ? {
+          pinWhy: pinCauses(new Set(pinned), keyer, {
+            place,
+            input: !needsInput(storesText),
+            ctx: { headers, searches, ...(notes ? { today: notes.today } : {}) },
+          }),
+        }
+      : {}),
     reference:
       has && !notes.withoutReference
         ? referenceSources({

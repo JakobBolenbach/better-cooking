@@ -4,6 +4,7 @@
 // Tested in tests/shopPlanChoice.test.ts.
 import { locale, tr } from "./i18n";
 import { formatEuro } from "./storesView";
+import { joinNames } from "./shopPlanAdvice";
 import { runPlan, type PlanInput } from "./shopPlanItems";
 import type { PlanRequest, ShopPlan, ShopResult } from "./shopPlan";
 import { PLAN_EVALUATIONS } from "./shopStopChoice";
@@ -26,10 +27,10 @@ export interface DeadChoice {
   chain?: string;
   items: { item: number; name: string }[];
 }
-/** What the choices add to the plan, compared with the plan without them: the tour (km and minutes) and the price (euro, the number of the plan's ranking). Each part only when known and worth saying. */
+/** What the choices change, compared with the plan without them: the tour (km and minutes) and the number on top (what it would be without the choices). Each part only when known and worth saying. */
 export interface Extra {
   way?: { km: number; min: number; max: number };
-  euro?: number;
+  without?: number;
 }
 export interface ChoiceView {
   reasons: ChoiceReason[];
@@ -37,16 +38,22 @@ export interface ChoiceView {
   ineffective: DeadChoice[];
 }
 
-/** The plan and the plan without the choices by hand, one run after the other on one budget of evaluations (`PLAN_EVALUATIONS`); the second only when asked for and a choice exists. */
+/**
+ * The plan and the plan without the choices by hand, one run after the other on one budget of evaluations (`PLAN_EVALUATIONS`); the second only when asked for and a choice exists. `cut`: the
+ * budget was spent, so the stops of the comparison run are not the best ones and its tour says nothing reliable. `evaluations` is for tests.
+ */
 export function runPlans(
   input: PlanInput,
   req: PlanRequest,
   withWithout: boolean,
-): { result: ShopResult; without?: ShopResult } {
-  const budget = { left: PLAN_EVALUATIONS };
+  evaluations = PLAN_EVALUATIONS,
+): { result: ShopResult; without?: ShopResult; cut?: true } {
+  const budget = { left: evaluations };
   const result = runPlan(input, { ...req, budget });
   const free = withWithout ? withoutChoices(input) : null;
-  return { result, ...(free ? { without: runPlan(free, { ...req, budget }) } : {}) };
+  if (!free) return { result };
+  const without = runPlan(free, { ...req, budget });
+  return { result, without, ...(budget.left <= 0 ? { cut: true as const } : {}) };
 }
 
 /** The input without the choices by hand; null when there is none (nothing to compare with). */
@@ -70,13 +77,6 @@ function extraWay(route: RouteView | null, without: RouteView | null): Extra["wa
   const max = route.total.max - without.total.max;
   return km > 0 && max > 0 ? { km, min: Math.max(0, route.total.min - without.total.min), max } : undefined;
 }
-
-/** What the choices cost in the plan's number (the ranking of both plans); only a difference of at least 5 cents. */
-const extraEuro = (plan: ShopPlan, without: ShopPlan | null | undefined): number | undefined => {
-  if (!without) return undefined;
-  const d = Math.round((plan.ranking - without.ranking) * 100) / 100;
-  return d >= 0.05 ? d : undefined;
-};
 
 /** The choices of items at stores the planner may not use, per store. */
 function deadChoices(input: PlanInput, pins: Readonly<Record<number, string>>): DeadChoice[] {
@@ -106,6 +106,11 @@ export function choiceView(a: {
   pins: Readonly<Record<number, string>>;
   route: RouteView | null;
   without?: ShopResult;
+  /** The number on top of the plan shown and of the plan without the choices (the same function builds both, src/shopPlanView.ts). */
+  shown: number;
+  shownWithout?: number;
+  /** The comparison run was cut by the budget: no km and no euro. */
+  cut?: true;
 }): ChoiceView | undefined {
   const { plan, input, pins, without } = a;
   const now = visited(plan);
@@ -124,44 +129,57 @@ export function choiceView(a: {
   const ineffective = deadChoices(input, pins);
   if (reasons.length === 0 && ineffective.length === 0) return undefined;
   const route = without?.best ? routeView(without.best, input.home, input.homeText, without.offRoute) : null;
-  const way = reasons.length ? extraWay(a.route, route) : undefined;
-  const euro = reasons.length ? extraEuro(plan, without?.best) : undefined;
-  return {
-    reasons,
-    ...(way || euro ? { extra: { ...(way ? { way } : {}), ...(euro ? { euro } : {}) } } : {}),
-    ineffective,
-  };
+  const known = reasons.length > 0 && !a.cut;
+  const way = known ? extraWay(a.route, route) : undefined;
+  const differs = a.shownWithout !== undefined && Math.abs(a.shown - a.shownWithout) >= 0.05;
+  const sum = known && differs ? a.shownWithout : undefined;
+  const extra =
+    way || sum !== undefined ? { ...(way ? { way } : {}), ...(sum !== undefined ? { without: sum } : {}) } : undefined;
+  return { reasons, ...(extra ? { extra } : {}), ineffective };
 }
 
-/** The items of a reason as a name: "Knoblauch", or "Knoblauch und 2 weitere". */
+/** Names of items for a button: up to three ("A, B und C"), more: the first two and "und N weitere". */
 export const itemsName = (items: readonly { name: string }[]): string =>
-  items.length > 1 ? tr("shopChoiceItemsMore", { item: items[0].name, n: items.length - 1 }) : (items[0]?.name ?? "");
+  items.length > 3
+    ? tr("shopChoiceItemsMore", {
+        items: items
+          .slice(0, 2)
+          .map((i) => i.name)
+          .join(", "),
+        n: items.length - 2,
+      })
+    : joinNames(items.map((i) => i.name));
 
-/** "Penny ist dabei, weil du Knoblauch dort kaufen willst." (more items: "Knoblauch und 2 weitere"). */
+/** "Penny ist dabei, weil du Knoblauch dort kaufen willst." The reason line names every item. */
 export const reasonText = (r: ChoiceReason): string =>
-  tr("shopChoiceWhy", { store: r.store, items: itemsName(r.items) });
+  tr("shopChoiceWhy", { store: r.store, items: joinNames(r.items.map((i) => i.name)) });
 
-/** What the choices add: "Das macht den Weg ca. 2,4 km und 3–5 Min. länger und den Einkauf ca. 1,20 € teurer."; one sentence for one store, one for several ("Zusammen ..."). */
+/** What the choices change: "Das macht den Weg ca. 2,4 km und 3–5 Min. länger. Ohne diese Ladenwahl läge die Summe oben bei ca. 11,67 €."; one for one store, one for several. */
 export function extraText(extra: Extra, several: boolean): string {
-  const parts: string[] = [];
+  const out: string[] = [];
   if (extra.way) {
     const { km, min, max } = extra.way;
-    parts.push(tr("shopChoiceExtraWay", { km: formatKm(km), min, max }));
+    const way = tr("shopChoiceExtraWay", { km: formatKm(km), min, max });
+    out.push(tr(several ? "shopChoiceExtraAll" : "shopChoiceExtra", { way }));
   }
-  if (extra.euro) parts.push(tr("shopChoiceExtraCost", { sum: formatEuro(extra.euro, locale()) }));
-  return tr(several ? "shopChoiceExtraAll" : "shopChoiceExtra", { parts: parts.join(` ${tr("shopAdviceAnd")} `) });
+  if (extra.without !== undefined)
+    out.push(tr(several ? "shopChoiceWithoutAll" : "shopChoiceWithout", { sum: formatEuro(extra.without, locale()) }));
+  return out.join(" ");
 }
 
-/** "Edeka: Butter und Mehl, kein Laden dieser Kette in der Läden-Notiz": a store whose choices do not take effect, with the cause. */
+/** "Edeka: Butter und Mehl, kein Laden dieser Kette in deiner Läden-Notiz": a store whose choices do not take effect, with the cause. */
 export const deadText = (d: DeadChoice): string =>
-  tr("shopChoiceDeadRow", { store: d.store, items: itemsName(d.items), why: tr(DEAD_WHY[d.cause]) });
+  tr("shopChoiceDeadRow", { store: d.store, items: joinNames(d.items.map((i) => i.name)), why: tr(DEAD_WHY[d.cause]) });
 
 const DEAD_WHY = {
   unknown: "shopChoiceDeadUnknown",
   noStore: "shopChoiceDeadNoStore",
   outside: "shopChoiceDeadOutside",
-  off: "shopChoiceDeadOff",
+  searchNone: "shopChoiceDeadSearchNone",
   searchFailed: "shopChoiceDeadFailed",
+  noPrices: "shopChoiceDeadNoPrices",
+  region: "shopChoiceDeadRegion",
+  off: "shopChoiceDeadOff",
   other: "shopChoiceDeadOther",
 } as const;
 

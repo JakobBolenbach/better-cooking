@@ -48,7 +48,7 @@ export interface Page {
 export function page(
   rows: string[],
   pins: [string, string][] = [],
-  o: { list?: string; settings?: Partial<typeof REQ.settings> } = {},
+  o: { list?: string; settings?: Partial<typeof REQ.settings>; evaluations?: number } = {},
 ): Page {
   const text = [...HEAD, ...rows, ...(pins.length ? PIN(...pins) : [])].join("\n") + "\n";
   const base = planInput(o.list ?? LIST, text);
@@ -58,8 +58,12 @@ export function page(
     stores: base.stores.map((s) => ({ ...s, at: AT[s.name], stop: { name: s.name } })),
   };
   const req = { ...REQ, settings: { ...REQ.settings, ...o.settings } };
-  const { result, without } = runPlans(input, req, true);
-  const view = planView(result, input, { ...req, ...(without ? { without } : {}) }) as PlanView;
+  const { result, without, cut } = runPlans(input, req, true, o.evaluations);
+  const view = planView(result, input, {
+    ...req,
+    ...(without ? { without } : {}),
+    ...(cut ? { cut } : {}),
+  }) as PlanView;
   return { view, input, totals: lineTotals(view, new Set(input.items.map((_, i) => i))) };
 }
 

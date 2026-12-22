@@ -104,6 +104,12 @@ describe("the work of the page: the plan and the plan without the choices by han
     );
     expect(ms).toBeLessThan(8000);
   });
+  it("says the comparison run was cut when the first run spent the budget, and not otherwise", () => {
+    expect(runPlans(input(many), req, true).cut).toBeUndefined();
+    const small = runPlans(input(many), req, true, 500);
+    expect(small.without?.best).toBeTruthy();
+    expect(small.cut).toBe(true);
+  });
   it("makes no second run without a choice by hand or when the page does not ask for it", () => {
     const plain = many.map((it) => ({ key: it.key, name: it.name }));
     expect(runPlans(input(plain), req, true).without).toBeUndefined();

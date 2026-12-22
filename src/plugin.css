@@ -6704,20 +6704,3 @@ h2.rz-bon-folge-titel {
   flex-direction: column;
   gap: 8px;
 }
-.rz-sp-grund-menue {
-  flex: 0 0 auto;
-}
-/* Open, the menu takes its own row so its buttons do not squeeze the text. */
-.rz-sp-grund-menue[open] {
-  flex-basis: 100%;
-}
-.rz-sp-grund-menue summary {
-  list-style: none;
-  cursor: pointer;
-}
-.rz-sp-grund-menue summary::-webkit-details-marker {
-  display: none;
-}
-.rz-root .rz-sp-grund-menue summary.rz-knopf {
-  min-width: 44px;
-}
