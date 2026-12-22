@@ -121,7 +121,7 @@ describe("the maximum on the plan page", () => {
     const end = g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]');
     expect(end?.getAttribute("aria-disabled")).toBe("true");
     const line = g.root.querySelector("[data-max-top]");
-    expect(line?.textContent).toBe("5 stores have prices for your list.");
+    expect(line?.textContent).toBe("5 stores come into question for your list.");
     expect(end?.getAttribute("aria-describedby")).toBe(line?.id);
     await click(end);
     expect(written).toEqual([5]);
@@ -310,7 +310,7 @@ describe("the stepper with few stores to visit", () => {
     setLanguage("en");
     draw(3, 0);
     expect(value()).toBe("3 stores");
-    expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("No store has prices for your list yet.");
+    expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("No store comes into question for your list yet.");
     for (const label of ["More stores", "Fewer stores"])
       expect(g.root.querySelector(`[aria-label="${label}"]`)?.getAttribute("aria-disabled")).toBe("true");
   });
@@ -320,7 +320,7 @@ describe("the stepper with few stores to visit", () => {
       draw(stored, 1);
       expect(value()).toBe("1 store");
       expect(g.root.querySelector('[aria-label="Fewer stores"]')?.getAttribute("aria-disabled")).toBe("true");
-      expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("1 store has prices for your list.");
+      expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("1 store comes into question for your list.");
     }
   });
   it("without a plan yet (no number of stores known) shows the stored value with both arrows free", () => {

@@ -192,6 +192,39 @@ describe("the search apart from the variant shown", () => {
   });
 });
 
+/** 8 chains with 10 stops each on a ring around home, and 8 items each cheapest at one chain: the evaluations of the stop choice run out. */
+function ringChains() {
+  const ring = (c: number): ShopStore => {
+    const stops = Array.from({ length: 10 }, (_, n) => {
+      const a = ((n + c / 8) / 10) * 2 * Math.PI;
+      return { at: { lat: 51 + 0.1 * Math.sin(a), lng: 7 + 0.1 * Math.cos(a) }, stop: { name: `s${c}-${n}` } };
+    });
+    return { id: `c${c}`, name: `C${c}`, at: stops[0].at, stop: stops[0].stop, stops };
+  };
+  const items: ShopItem[] = Array.from({ length: 8 }, (_, i) => ({ key: `k${i}`, name: `K${i}` }));
+  const prices: PriceRow[] = items.flatMap((it, i) =>
+    Array.from({ length: 8 }, (_, c): PriceRow => ({ item: it.key, store: `c${c}`, price: c === i ? 1 : 2 + c / 10 })),
+  );
+  return { items, stores: Array.from({ length: 8 }, (_, c) => ring(c)), prices };
+}
+
+describe("a pick of a variant has no side effects", () => {
+  it("shows the same plan and hints whichever variant was looked at first", () => {
+    const d = ringChains();
+    const make = () => planSearch(d.items, d.stores, d.prices, req(8));
+    const ab = make();
+    ab(2);
+    const bAfterA = ab(3);
+    const ba = make();
+    const bFirst = ba(3);
+    expect(JSON.stringify(bAfterA)).toBe(JSON.stringify(bFirst));
+    const aAfterB = ba(2);
+    expect(JSON.stringify(aAfterB)).toBe(JSON.stringify(make()(2)));
+    // the evaluations of the stop choice ran out in the search; each pick starts from the state it left
+    expect(bFirst.capped).toBe(true);
+  });
+});
+
 describe("the two signals of a search that was not exact", () => {
   it("`cut` (the page says it) is not set while every shown number of stores was searched exactly", () => {
     const d = ladder(6);
@@ -224,31 +257,11 @@ describe("the two signals of a search that was not exact", () => {
   });
 
   it("`capped` (the stop choice reached its cap) is kept in the result and does not make `cut`", () => {
-    // 8 chains with 10 stops each on a ring around home: the evaluations of the stop choice run out
-    const ring = (c: number): ShopStore => {
-      const stops = Array.from({ length: 10 }, (_, n) => {
-        const a = ((n + c / 8) / 10) * 2 * Math.PI;
-        return { at: { lat: 51 + 0.1 * Math.sin(a), lng: 7 + 0.1 * Math.cos(a) }, stop: { name: `s${c}-${n}` } };
-      });
-      return { id: `c${c}`, name: `C${c}`, at: stops[0].at, stop: stops[0].stop, stops };
-    };
-    const items: ShopItem[] = Array.from({ length: 8 }, (_, i) => ({ key: `k${i}`, name: `K${i}` }));
-    const prices: PriceRow[] = items.flatMap((it, i) =>
-      Array.from({ length: 8 }, (_, c): PriceRow => ({
-        item: it.key,
-        store: `c${c}`,
-        price: c === i ? 1 : 2 + c / 10,
-      })),
-    );
-    const r = planShopping(
-      items,
-      Array.from({ length: 8 }, (_, c) => ring(c)),
-      prices,
-      req(8),
-    );
+    const d = ringChains();
+    const r = planShopping(d.items, d.stores, d.prices, req(8));
     expect(r.capped).toBe(true);
     expect(r.cut).toBe(false);
-    const quiet = planShopping(items, Array.from({ length: 8 }, (_, c) => ring(c)).slice(0, 2), prices, req(2));
+    const quiet = planShopping(d.items, d.stores.slice(0, 2), d.prices, req(2));
     expect(quiet.capped).toBe(false);
   });
 });

@@ -272,19 +272,13 @@ export function planSearch(items: ShopItem[], storesIn: ShopStore[], prices: Pri
   if (items.length === 0) return () => base;
   const pin = pinnedAll.map((i) => (i === undefined ? undefined : picked.indexOf(i)));
   const ctx = contextOf({ items, all, stores, perItem, noCompare, pin, tour, travelCounted }, s, prices, req);
-  const done = (best: Built | null, rest: Partial<ShopResult>): ShopResult => {
-    const hints = best ? hintsFor(ctx, best) : [];
-    return finish({ ...base, ...rest, capped: !!tour?.budget.capped, best: best?.plan ?? null, hints }, stores);
+  const done = (c: Context, best: Built | null, rest: Partial<ShopResult>): ShopResult => {
+    const hints = best ? hintsFor(c, best) : [];
+    return finish({ ...base, ...rest, capped: !!c.tour?.budget?.capped, best: best?.plan ?? null, hints }, stores);
   };
   if (req.mode === "chosen" || stores.length === 0) {
-    const only = done(
-      buildPlan(
-        ctx,
-        stores.map((_, i) => i),
-        true,
-      ),
-      {},
-    );
+    const every = stores.map((_, i) => i);
+    const only = done(ctx, buildPlan(ctx, every, true), {});
     return () => only;
   }
   const { byCount, inexact, ended } = searchSets(ctx);
@@ -292,9 +286,21 @@ export function planSearch(items: ShopItem[], storesIn: ShopStore[], prices: Pri
   const variants = variantList(byStoreCount);
   // Said on the page: not every combination of stores was checked, as soon as the heuristic made a plan for any number of stores or the budget ended the search.
   const cut = ended || inexact.size > 0;
+  const after = ctx.tour && {
+    left: ctx.tour.budget?.left ?? 0,
+    capped: !!ctx.tour.budget?.capped,
+    cache: new Map(ctx.tour.cache),
+  };
   return (storeCount) => {
     const chosen = pickVariant(variants, storeCount, s.minSaving);
-    return done(chosen ? byCount[chosen.stores - 1] : null, { byStoreCount, cut });
+    // Every pick starts from the state the search left (its own copy of the tour budget and cache), so the hints of a variant do not depend on which was looked at first.
+    const own: Context = after
+      ? {
+          ...ctx,
+          tour: { ...ctx.tour!, cache: new Map(after.cache), budget: { left: after.left, capped: after.capped } },
+        }
+      : ctx;
+    return done(own, chosen ? byCount[chosen.stores - 1] : null, { byStoreCount, cut });
   };
 }
 

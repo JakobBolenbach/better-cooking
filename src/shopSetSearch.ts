@@ -12,8 +12,8 @@ import { planBetter } from "./shopVariants";
 /** The budget of one search, in plans (sets of stores) built. */
 export const SET_BUDGET = 1000;
 /**
- * What a plan takes from the budget once the evaluations of the stop choice are spent (src/shopStopChoice.ts), and what a set of chains with several stops is counted at when deciding
- * whether a number of stores fits: such a set then still gets `MIN_EVALUATIONS` and costs 0.1 to 0.3 ms against 0.03 ms for a plan with one stop per chain (measured), so 4 units.
+ * What a plan takes from the budget once the evaluations of the stop choice are spent (src/shopStopChoice.ts): such a set still gets `MIN_EVALUATIONS` and costs 0.1 to 0.3 ms
+ * against 0.03 ms for a plan with one stop per chain (measured), so 4 units.
  */
 export const SPENT_COST = 4;
 /** The search ends when this many numbers of stores in a row are no better than the best before them: more stores only add trips and costs then. */
@@ -84,9 +84,9 @@ class Search {
     return (spent ? SPENT_COST : 1) * big;
   }
 
-  /** What a number of stores must afford per set to be searched exactly: the dearest a plan can get, so a number of stores never overshoots the budget. */
-  private worstCost(size: number): number {
-    return this.touring() ? this.cost(size, true) : 1;
+  /** Whether the stop choice has spent its evaluations: a plan then costs more. */
+  private spent(): boolean {
+    return (this.ctx.tour?.budget?.left ?? 1) <= 0;
   }
 
   /** The plan of a set, built once; a plan already built costs nothing. */
@@ -94,20 +94,26 @@ class Search {
     const sorted = [...subset].sort((a, b) => a - b);
     const key = sorted.join(",");
     if (this.memo.has(key)) return this.memo.get(key) ?? null;
-    this.left -= this.cost(sorted.length, (this.ctx.tour?.budget?.left ?? 1) <= 0);
+    this.left -= this.cost(sorted.length, this.spent());
     const built = buildPlan(this.ctx, sorted, false);
     this.memo.set(key, built);
     return built;
   }
 
-  /** Every set of k stores. */
-  private exact(k: number): Built | null {
+  /**
+   * Every set of k stores, each at the cost of the moment. When the stop choice runs out of evaluations inside the level and the sets still to build at the dearer cost no longer fit
+   * `left`, the rest of the level is left for the heuristic (`unfinished`): the budget is never overshot, and a level that was cheap all the way stays exact.
+   */
+  private exact(k: number, sets: number): { best: Built | null; unfinished: boolean } {
     let best: Built | null = null;
+    let done = 0;
     for (const subset of subsetsWith(this.ctx.stores.length, k, this.required)) {
+      if (done > 0 && (sets - done) * this.cost(k, this.spent()) > this.left) return { best, unfinished: true };
       const built = this.build(subset);
+      done++;
       if (built && better(built, best)) best = built;
     }
-    return best;
+    return { best, unfinished: false };
   }
 
   /** The best built sets of k stores (up to `BEAM`), the better first, on a tie the earlier built. */
@@ -160,9 +166,14 @@ class Search {
       if (k > first && !base) break;
       // The one set of the required stores alone is always built.
       const sets = setCount(this.free.length, this.required.length, k);
-      const fits = sets * this.worstCost(k) <= this.left || sets === 1;
-      if (!fits) this.inexact.add(k);
-      const best = fits ? this.exact(k) : this.heuristic(base, k);
+      const fits = sets === 1 || sets * this.cost(k, this.spent()) <= this.left;
+      const found = fits ? this.exact(k, sets) : { best: null, unfinished: true };
+      let best = found.best;
+      if (found.unfinished) {
+        this.inexact.add(k);
+        const rest = this.heuristic(base, k);
+        if (rest && better(rest, best)) best = rest;
+      }
       if (!best) break;
       this.byCount[k - 1] = best;
       if (better(best, top)) [top, worse] = [best, 0];
