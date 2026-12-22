@@ -200,6 +200,11 @@ export function NearBlock(p: {
       <p class="rz-near-ort-ist" role="status" data-place={place.coords ? "set" : "unset"}>
         {place.coords && place.text ? tr("nearPlaceSet", { text: place.text }) : tr("nearPlaceNotSet")}
       </p>
+      {near.pruned > 0 && (
+        <p class="rz-leise" role="status" data-near-pruned>
+          {near.pruned === 1 ? tr("nearPrunedOne") : tr("nearPruned", { n: near.pruned })}
+        </p>
+      )}
       <Radius place={place} locked={near.searching || p.holder != null} onRadius={(km) => void near.setRadius(km)} />
       <Chains
         near={near}

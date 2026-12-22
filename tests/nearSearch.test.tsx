@@ -111,6 +111,19 @@ describe("search", () => {
     expect(r.querySelector('[data-chain="rewe"]')).toBeNull();
     expect(r.querySelector("[data-near-merge]")?.textContent).toContain("New: 1, removed: 0, kept: 0.");
   });
+  it("says apart that stores of earlier places were removed, also for a chain the search did not read", async () => {
+    st.confirmed = true;
+    const head = "| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n";
+    await mount(
+      PLACE.replace("radius: 15\n", 'radius: 15\nstops-search:\n  - "kaufland|DE1234"\n') +
+        `\n## Branches\n\n${head}| Kaufland | Kaufland Weit | | 53.55000, 10.00000 | DE1234 | auto |\n`,
+    );
+    await click("[data-near-search]");
+    const m = g.root.querySelector("[data-near-merge]")!.textContent;
+    expect(m).toContain("1 store of an earlier place removed from the note.");
+    expect(m).toContain("removed: 0");
+    expect(st.text).not.toContain("Kaufland Weit");
+  });
   it("adds a chain anyway as a stop without position and then says so", async () => {
     st.confirmed = true;
     await mount(PLACE);

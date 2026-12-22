@@ -95,7 +95,17 @@ export function migrateStoresText(text: string, lang: NoteLang): StoresMigration
       if (gone) lines.splice(span.start, end - span.start + 1);
       out.sections.push({ name: s.name, gone });
     }
-    const counts = { added: out.added.length, filled: 0, removed: 0, outside: 0, dropped: 0, ignored: 0, failed: [] };
+    const counts = {
+      added: out.added.length,
+      filled: 0,
+      removed: 0,
+      pruned: 0,
+      prunedFailed: [],
+      outside: 0,
+      dropped: 0,
+      ignored: 0,
+      failed: [],
+    };
     applyStopsMerge(
       lines,
       { rows: out.added.map((stop) => ({ stop, changed: false, outside: false })), removed: [], counts, written: [] },

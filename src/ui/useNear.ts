@@ -26,6 +26,8 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
   const [candidates, setCandidates] = useState<GeoCandidate[]>([]);
   const [offline, setOffline] = useState(false);
   const [says, setSays] = useState<Message | null>(null);
+  /** The rows of earlier places the last change of place or radius took out of the note (#689). */
+  const [pruned, setPruned] = useState(0);
 
   const lookup = async () => {
     if (busy.current) return;
@@ -59,6 +61,7 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
       town: townOfCandidate(c) ?? null,
     });
     if (!r.written) return setSays({ key: "nearPlaceSaveFailed" });
+    setPruned(r.pruned ?? 0);
     setCandidates([]);
     setOffline(false);
     setSays(null);
@@ -69,13 +72,15 @@ function usePlace(api: NearApi, place: Place, busy: { current: boolean }) {
     if (busy.current) return;
     const r = await api.setPlace({ radius: km });
     if (!r.written) setSays({ key: "nearPlaceSaveFailed" });
+    else setPruned(r.pruned ?? 0);
   };
   /** A search starts: the candidates of an earlier lookup are for a place the search no longer runs for. */
   const forget = () => {
+    setPruned(0);
     setCandidates([]);
     setOffline(false);
   };
-  return { typed, setTyped, looking, lookup, candidates, offline, placeSays: says, pick, setRadius, forget };
+  return { typed, setTyped, looking, lookup, candidates, offline, placeSays: says, pruned, pick, setRadius, forget };
 }
 
 /** The search: the ticked chains, the notice of the first one, the run with its progress and result. */
