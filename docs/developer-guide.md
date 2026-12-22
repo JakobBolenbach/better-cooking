@@ -229,7 +229,7 @@ The rules are in [AGENTS.md](../AGENTS.md); the short version:
 
 ## Releases
 
-Releases are built by CI from a version tag; build output is never committed. Nothing is pushed to `main` directly, also not for a release.
+Releases are built by CI from a version tag; build output is never committed. Nothing is pushed to `main` directly, also not for a release. Which number a release gets (major, minor, patch or beta) and when a beta is needed is decided in [ADR 0023](adr/0023-versioning-scheme.md).
 
 1. **Release pull request** `chore(release): x.y.z` from a branch. It
    - moves the entries under "Unreleased" in `CHANGELOG.md` into a section for the new version with the date;
