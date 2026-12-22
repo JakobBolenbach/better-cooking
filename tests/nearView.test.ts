@@ -228,10 +228,29 @@ describe("mergeLine", () => {
     const result = {
       rows: [{ from }, { from }, {}],
       removed: [{}],
-      counts: { added: 1, filled: 1, removed: 1, outside: 0, dropped: 0, ignored: 0, failed: ["globus"] },
+      counts: {
+        added: 1,
+        filled: 1,
+        removed: 1,
+        pruned: 2,
+        prunedFailed: ["penny"],
+        outside: 0,
+        dropped: 0,
+        ignored: 0,
+        failed: ["globus", "penny"],
+      },
       written: [],
     } as unknown as MergeResult;
-    expect(mergeLine(result)).toEqual({ added: 1, removed: 1, kept: 2, filled: 1, outside: 0, failed: ["Globus"] });
+    expect(mergeLine(result)).toEqual({
+      added: 1,
+      removed: 1,
+      kept: 2,
+      filled: 1,
+      outside: 0,
+      pruned: 2,
+      failed: ["Globus"],
+      failedPruned: ["Penny"],
+    });
   });
 });
 

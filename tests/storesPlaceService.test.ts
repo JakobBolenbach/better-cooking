@@ -90,7 +90,7 @@ describe("place and radius", () => {
       { "Stores.md": { title: "Mine", tags: ["a"], place: "alt" } },
     );
     const res = await r.s.setPlace({ coords: { lat: 52.5234, lng: 13.4098 }, radius: 20 });
-    expect(res).toEqual({ written: true });
+    expect(res).toEqual({ written: true, pruned: 0 });
     expect(r.front.get("Stores.md")).toEqual({
       title: "Mine",
       tags: ["a"],
@@ -170,6 +170,65 @@ describe("a search merge", () => {
     expect(text).toContain("| 3333 | auto |");
     expect(text).not.toContain("| 1111 |");
     expect(r.front.get("Stores.md")).toEqual({});
+  });
+});
+
+describe("rows of earlier places (#689)", () => {
+  const FM =
+    '---\nplace-coordinates: [52.52, 13.405]\nradius: 15\nstops-search:\n  - "penny|1111"\n  - "penny|2222"\n---\n';
+  const NOTE = `${FM}# Stores\n\n## Branches\n\n${HEAD}| Penny | Penny A | | 52.53000, 13.41000 | 1111 | auto |\n| Penny | Penny B | | 53.55000, 10.00000 | 2222 | auto |\n| Penny | Penny C | | 53.55000, 10.00000 | 3333 | yes |\n`;
+  const fm = { "place-coordinates": [52.52, 13.405], radius: 15, "stops-search": ["penny|1111", "penny|2222"] };
+  it("a change of the place removes the leftovers and their ids in stops-search, and nothing else", async () => {
+    const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    await r.s.setPlace({ text: "Elsewhere" });
+    const text = r.texts.get("Stores.md")!;
+    expect(text).not.toContain("| 2222 |");
+    expect(text).toContain("| 1111 |");
+    expect(text).toContain("| 3333 | yes |");
+    expect(r.front.get("Stores.md")?.["stops-search"]).toEqual(["penny|1111"]);
+  });
+  it("says how many rows went after a change of the place", async () => {
+    const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    expect(await r.s.setPlace({ text: "Elsewhere" })).toEqual({ written: true, pruned: 1 });
+  });
+  it("a change of the radius alone removes nothing: the search was at 30 km, then 5 km, then 10 km", async () => {
+    const wide = NOTE.replace("radius: 15", "radius: 30");
+    const r = service({ "Stores.md": wide }, { "Stores.md": { ...structuredClone(fm), radius: 30 } });
+    const process = vi.spyOn(r.vault, "process");
+    expect(await r.s.setPlace({ radius: 5 })).toEqual({ written: true });
+    expect(await r.s.setPlace({ radius: 10 })).toEqual({ written: true });
+    expect(process).not.toHaveBeenCalled();
+    expect(r.texts.get("Stores.md")).toBe(wide);
+    expect(r.front.get("Stores.md")?.["stops-search"]).toEqual(["penny|1111", "penny|2222"]);
+  });
+  it("a place that did not write says so and removes nothing; a removal that fails does not turn a written place into a failure", async () => {
+    const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    expect(await r.s.setPlace({ radius: 99999 })).toEqual({ written: false, invalid: "radius" });
+    expect(r.texts.get("Stores.md")).toBe(NOTE);
+    const broken = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    broken.vault.read = () => Promise.reject(new Error("disk"));
+    expect(await broken.s.setPlace({ text: "Elsewhere" })).toEqual({ written: true, pruned: 0 });
+  });
+  it("writes the note only when a row goes (no vault.process for nothing)", async () => {
+    const note = NOTE.replace("53.55000, 10.00000 | 2222 | auto", "53.55000, 10.00000 | 2222 | no");
+    const r = service({ "Stores.md": note }, { "Stores.md": structuredClone(fm) });
+    const process = vi.spyOn(r.vault, "process");
+    expect(await r.s.setPlace({ text: "Elsewhere" })).toEqual({ written: true, pruned: 0 });
+    expect(process).not.toHaveBeenCalled();
+  });
+  it("reading writes nothing: place, text and stops leave the note as it is", async () => {
+    const r = service({ "Stores.md": NOTE }, { "Stores.md": structuredClone(fm) });
+    await r.s.place();
+    await r.s.read();
+    await r.s.stops();
+    expect(r.texts.get("Stores.md")).toBe(NOTE);
+    expect(r.touched).toEqual([]);
+  });
+  it("a change of the place with nothing to remove leaves the table and the list alone", async () => {
+    const note = NOTE.replace("53.55000, 10.00000 | 2222 | auto", "53.55000, 10.00000 | 2222 | no");
+    const r = service({ "Stores.md": note }, { "Stores.md": structuredClone(fm) });
+    await r.s.setPlace({ text: "Elsewhere" });
+    expect(r.texts.get("Stores.md")).toBe(note);
   });
 });
 

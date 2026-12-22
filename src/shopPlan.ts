@@ -35,7 +35,7 @@ import { pinIndexes, pinnedStores } from "./shopPlanPins";
 import type { Built, Context } from "./shopPlanBuild";
 import { isLatLng } from "./geo";
 import { PLAN_EVALUATIONS } from "./shopStopChoice";
-import type { Tour, TourBudget } from "./shopTour";
+import type { Tour } from "./shopTour";
 import type { NormalValue, PlanRequest, ShopHint, ShopItem, ShopResult, ShopStore } from "./shopPlanTypes";
 
 export type * from "./shopPlanTypes";
@@ -249,7 +249,11 @@ export function planSearch(items: ShopItem[], storesIn: ShopStore[], prices: Pri
   const stores = picked.map((i) => all[i]);
   const tour =
     req.home && isLatLng(req.home)
-      ? { home: req.home, cache: new Map<string, Tour>(), budget: { left: PLAN_EVALUATIONS } as TourBudget }
+      ? {
+          home: req.home,
+          cache: new Map<string, Tour>(),
+          budget: req.budget ?? { left: PLAN_EVALUATIONS },
+        }
       : undefined;
   // Tour mode: every store is placed by its stop or "not on the route"; the old rule names the stores without a distance.
   const noDistance = tour ? [] : stores.filter((st) => !validKm(st)).map((st) => st.name);

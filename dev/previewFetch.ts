@@ -1,5 +1,5 @@
 // Preview of "Fetch prices" (#238): ?holen=1 shows the bar as it is at rest (the first-run notice already confirmed), ?holen=referenz the question about the reference host alone (Aldi Nord, own box), ?holen=abgelehnt a device that said no to the reference box (the menu has the way back), ?holen=frage with the
-// notice still to confirm (tap the button), ?holen=sucht a store search that holds the request gate (the buttons wait and the bar says why, #300), ?holen=lauf a run frozen half-way, ?holen=zaehlt (and zaehlt2) the same with the requests, seconds and time left of each chain, ?holen=fertig the summary of a finished run, ?holen=lidlzu the line of a flyer that gave nothing usable, ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way with the size it states (#676), ?holen=lidlfertig the summary after that run (with ?lidl=1 the Stores note has a Lidl store and the notice names the size; add ?mobil for the word about memory). ?veraltet=1 (with
+// notice still to confirm (tap the button), ?holen=sucht a store search that holds the request gate (the buttons wait and the bar says why, #300), ?holen=lauf a run frozen half-way, ?holen=zaehlt (and zaehlt2) the same with the requests, seconds and time left of each chain, ?holen=fertig the summary of a finished run, ?holen=offline the summary when no chain could be reached, ?holen=gemischt single failures (no answer, no answer in time, a server problem, with the earlier prices valid and of an ended week), ?holen=lidlzu the line of a flyer that gave nothing usable, ?holen=lidlspaet the same download after 180 s, ?holen=lidl the download of the Lidl flyer half-way with the size it states (#676), ?holen=lidlfertig the summary after that run (with ?lidl=1 the Stores note has a Lidl store and the notice names the size; add ?mobil for the word about memory). ?veraltet=1 (with
 // ?preise=1) makes the note of Aldi a week old. A tap on the button runs a pretend fetch (no network): offers, then regular prices.
 import { chainOf } from "../src/chains";
 import type { ChainInUse, FetchState, PricesApi } from "../src/fetchProgress";
@@ -23,6 +23,15 @@ const lidlEntry = (flyer: NonNullable<RunEntry["flyer"]>, status: "changed" | "p
   flyer,
 });
 
+const down = (name: string, why: NonNullable<RunEntry["why"]>, expired = false): RunEntry => ({
+  name,
+  outcome: { status: "offline", products: [], urls: [] },
+  offers: 0,
+  regular: 0,
+  why,
+  ...(expired ? { expired: true as const } : {}),
+});
+
 const DONE: RunEntry[] = [
   ok("Aldi Nord", 306, 14),
   { ...ok("Penny", 0, 0), outcome: { status: "blocked", products: [], urls: [] }, keptDay: "2026-11-30" },
@@ -41,6 +50,29 @@ export function previewFetch(mode: string | null, render: () => void): PricesApi
       running: true,
       stores: [{ id: "lidl", name: "Lidl", step: "flyer", since: Date.now() - 23_000, mb: 75 }],
       entries: null,
+    };
+  if (mode === "offline")
+    state = {
+      running: false,
+      stores: [],
+      entries: [
+        down("Kaufland", "offline"),
+        down("Penny", "timeout"),
+        down("Lidl", "server"),
+        { ...ok("REWE", 0, 0), nothingDue: true },
+      ],
+    };
+  if (mode === "gemischt")
+    state = {
+      running: false,
+      stores: [],
+      entries: [
+        down("Kaufland", "offline"),
+        down("Penny", "timeout", true),
+        down("Lidl", "server"),
+        down("Fristo", "unexpected"),
+        ok("Aldi Nord", 306, 14),
+      ],
     };
   if (mode === "lidlfertig") state = { running: false, stores: [], entries: [{ ...ok("Lidl", 159, 0), dropped: 280 }] };
   // ?holen=lidlspaet: the download has run for 200 s ("takes longer than 180 s and keeps running").

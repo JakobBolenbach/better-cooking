@@ -66,7 +66,7 @@ export function Recommendation(p: {
   /** Said to a screen reader in the live region once, not shown (the maximum was raised). */
   said?: string;
 }) {
-  const advice = planAdvice(p.view, p.mode);
+  const advice = planAdvice(p.view, p.mode, p.totals);
   return (
     <section class="rz-sp-rat">
       <div role="status" aria-live="polite" aria-atomic="true" class="rz-sp-rat-kopf">

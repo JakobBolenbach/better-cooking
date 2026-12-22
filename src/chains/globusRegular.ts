@@ -122,7 +122,7 @@ interface Run {
 }
 
 /** Failures of one search answer that end the reading but keep what was read. */
-const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "server", "tooLarge"]);
+const SOFT: ReadonlySet<string> = new Set(["timeout", "offline", "server", "unexpected", "tooLarge"]);
 
 const gone = "Globus: the product search has no product list.";
 

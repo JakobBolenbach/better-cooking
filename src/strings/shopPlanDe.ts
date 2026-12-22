@@ -26,7 +26,6 @@ export const shopPlanDe = {
   shopBuyMore: "Weitere Läden",
   shopBuyLess: "Weitere Läden ausblenden",
   shopBuyNoPrice: "kein Preis",
-  shopBuyAutoNoPrice: "{store}, ohne Preis",
   shopBuyKeeps: "Eine Ladenwahl bleibt, bis du Automatisch wählst.",
   shopPlanOwnChoice: "Deine Wahl in der Läden-Notiz",
   shopPlanNothingHere: "Hier gibt es nichts zu kaufen.",

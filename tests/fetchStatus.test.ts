@@ -47,7 +47,7 @@ describe("classifyResponse", () => {
     for (const status of [500, 502, 504, 599]) expect(classifyResponse(res(status)), String(status)).toBe("server");
   });
   it("calls an unexpected status that is no server error offline", () => {
-    for (const status of [301, 302, 304]) expect(classifyResponse(res(status)), String(status)).toBe("offline");
+    for (const status of [301, 302, 304]) expect(classifyResponse(res(status)), String(status)).toBe("unexpected");
   });
   it("a server failure ends a run as offline, like before (the price fetch keeps its wording)", () => {
     expect(failedOutcome(new FetchFailure("server", "answer 502"), []).status).toBe("offline");
@@ -130,7 +130,7 @@ describe("summarizeRun", () => {
     expect(entryText(entry("blocked", { keptDay: "2026-11-30" }), "de")).toMatch(/30\.11\.2026/);
     expect(entryText(entry("blocked"), "de")).toMatch(/abgelehnt/);
     expect(entryText(entry("changed"), "en")).toBe("The page of Aldi Nord changed; Better Cooking needs an update.");
-    expect(entryText(entry("offline"), "en")).toMatch(/no connection/);
+    expect(entryText(entry("offline"), "en")).toMatch(/no answer/);
     expect(entryText(entry("error"), "en")).toMatch(/went wrong/);
   });
 

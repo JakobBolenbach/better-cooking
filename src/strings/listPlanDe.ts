@@ -9,7 +9,7 @@ export const listPlanDe = {
   listPriceDetails: "Preis von {item}: {price}. Details anzeigen und Laden wählen",
   listAsOf: "Stand {date}",
   listSheetTitle: "Preis bei {store}",
-  listSheetNoPriceText: "Kein Preis in diesem Plan.",
+  listSheetNoPriceText: "Kein Laden im Plan hat dafür einen Preis.",
   listSheetNoPriceAnywhere: "Für diesen Artikel ist kein Preis bekannt.",
   listBuyAtHint: "Laden wählen",
   listBuyAtRow: "Laden für {item} wählen",

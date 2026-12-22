@@ -3,6 +3,7 @@
 
 import type { LatLng } from "./geo";
 import type { PriceSource, ShopSettings } from "./shopPrices";
+import type { TourBudget } from "./shopTour";
 
 export interface ShopItem {
   /** Generic name as ingredientKey reads it, the same key as in the prices. */
@@ -72,6 +73,8 @@ export interface PlanRequest {
   home?: LatLng;
   /** Mode "atMost": the number of stores of the variant to show as the plan (src/shopVariants.ts); one that is not offered is ignored and the best one is shown. */
   storeCount?: number;
+  /** The evaluations left for the tours of a run (src/shopStopChoice.ts `PLAN_EVALUATIONS`); unset: the run has its own. Two runs of one page (the plan and the plan without the choices by hand, #690) share one. The tour cache is not shared: it is keyed by the places of the stores in the run's own list. */
+  budget?: TourBudget;
 }
 
 export interface PlanLine {

@@ -190,6 +190,8 @@ describe("more stores chosen by hand than the maximum", () => {
     await click(buttonOf(g.root, /Raise the maximum to 5/));
     expect(written).toEqual([5]);
     expect(over()).toBe(false);
+    // no list of buttons under the sentence: the way back of a choice is in the reason lines (src/ui/shopPlanChoice.tsx)
+    expect(g.root.querySelector(".rz-sp-max-liste")).toBeNull();
   });
 
   it("is quiet in 'Only these stores', where the user picks the stores", () => {

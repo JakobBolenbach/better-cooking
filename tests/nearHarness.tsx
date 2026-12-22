@@ -47,6 +47,8 @@ export const st: {
   geocodeAnswer: GeocodeResult;
   /** When set, the next edits answer this and write nothing (the note changed under the tap). */
   editAnswer: StoresResult | undefined;
+  /** What `setPlace` says it pruned (rows of earlier places), #689. */
+  pruned: number | undefined;
   /** When set, the search answers this and writes nothing. */
   searchAnswer: RadiusResult | undefined;
   /** The plan page's hint asked to start at the place field. */
@@ -66,6 +68,7 @@ export const st: {
   withPrices: false,
   geocodeAnswer: FOUND,
   editAnswer: undefined,
+  pruned: undefined,
   searchAnswer: undefined,
   startAtField: false,
   startAtChain: null,
@@ -129,7 +132,7 @@ const api: NearApi = {
     const end = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
     const yaml = Object.entries(fm).map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
     st.text = ["---", ...yaml, "---", ...(end > 0 ? lines.slice(end + 1) : lines)].join("\n");
-    return Promise.resolve({ written: true });
+    return Promise.resolve({ written: true, ...(st.pruned ? { pruned: st.pruned } : {}) });
   },
   requests: gate,
   confirmed: () => st.confirmed,

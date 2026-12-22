@@ -84,6 +84,16 @@ describe("place", () => {
     expect(g.root.querySelector('[data-radius="20"]')?.getAttribute("aria-checked")).toBe("true");
     expect(g.root.textContent).toContain("20 km: about 26–39 min by car");
   });
+  it("says how many stores of earlier places a change of the radius took out of the note", async () => {
+    await mount(PLACE);
+    expect(g.root.querySelector("[data-near-pruned]")).toBeNull();
+    st.pruned = 3;
+    await click('[data-radius="20"]');
+    expect(g.root.querySelector("[data-near-pruned]")?.textContent).toBe(
+      "3 stores of earlier places removed from the note.",
+    );
+    st.pruned = undefined;
+  });
   it("lists the chains that cannot be searched, each with its reason", async () => {
     await mount(PLACE);
     const t = g.root.querySelector(".rz-near-nicht")!.textContent;

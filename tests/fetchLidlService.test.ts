@@ -29,6 +29,23 @@ describe("Lidl's flyer in a run", () => {
     expect(r.texts.get("Prices/Aldi Nord.md")).toBeDefined();
   });
 
+  it("downloads the flyer only after the other chains are done, so that it does not slow their requests (#688)", async () => {
+    let at: string[] | undefined;
+    const seen: { asked?: string[] } = {};
+    const download = async () => {
+      at = (seen.asked ?? []).filter((u) => u.includes("aldi-nord"));
+      const data = new ArrayBuffer(64);
+      new Uint8Array(data).set(new TextEncoder().encode("%PDF-1.7"));
+      return { status: 200, headers: { "content-type": "application/pdf" }, data, bytes: 64 };
+    };
+    const r = setup({ stores: WITH_ALDI, download, slow: 10 });
+    seen.asked = r.asked;
+    await r.fetcher.run();
+    const all = r.asked.filter((u) => u.includes("aldi-nord"));
+    expect(all.length).toBeGreaterThan(0);
+    expect(at).toEqual(all);
+  });
+
   it("is read by the run: note with offers, the flyer's id, the dropped count, progress steps with the size the flyer states", async () => {
     const r = setup({ flyerSize: 75_000_000 });
     const sizes: (number | undefined)[] = [];

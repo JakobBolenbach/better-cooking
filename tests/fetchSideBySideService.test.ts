@@ -228,7 +228,7 @@ describe("two chains of one run", () => {
     expect(w.log.filter((x) => x.start > cancelledAt)).toEqual([]);
   });
 
-  it("keeps the other chains and the lines of the summary when the code of one chain throws", async () => {
+  it("keeps the lines and the notes of the chains when a listener throws as the first one is shown as done", async () => {
     // A listener of the state throws once, when the first chain is shown as done: the run goes on with the other chain.
     const gate = new RequestGate();
     const w = watch();
@@ -242,12 +242,12 @@ describe("two chains of one run", () => {
     await r.fetcher.run();
     const entries = r.fetcher.state().entries ?? [];
     expect(entries.map((e) => e.name)).toEqual(["Aldi Nord", "Aldi Süd"]);
-    // One line is the error of the chain whose code threw; the other chain was fetched and wrote its note.
-    const errors = entries.filter((e) => e.outcome.status === "error");
-    expect(errors).toHaveLength(1);
-    const other = entries.find((e) => e.outcome.status !== "error")!;
-    const read = parseCatalog(r.texts.get(`Prices/${other.name}.md`) ?? "");
-    expect(read.ok && read.catalog.offers.length).toBeGreaterThan(0);
+    // The listener threw after a chain was finished and written: both lines stay what they are (#688), both notes are written.
+    expect(entries.filter((e) => e.outcome.status === "error")).toHaveLength(0);
+    for (const e of entries) {
+      const read = parseCatalog(r.texts.get(`Prices/${e.name}.md`) ?? "");
+      expect(read.ok && read.catalog.offers.length).toBeGreaterThan(0);
+    }
     expect(r.fetcher.state().running).toBe(false);
     expect(r.fetcher.state().stores.map((s) => s.step)).toEqual(["done", "done"]);
     expect(gate.held()).toBeNull();

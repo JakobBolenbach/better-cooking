@@ -3,7 +3,8 @@
 // asks the fetch targets with those stops. One plan, computed once: the fetch bar, the summary and the plan agree.
 import { useMemo } from "preact/hooks";
 import type { ReferenceFlags } from "../shopPlanMissing";
-import { planInput, runPlanSearch, type PlanInput } from "../shopPlanItems";
+import { planSearches } from "../shopPlanChoice";
+import { planInput, type PlanInput } from "../shopPlanItems";
 import { planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import type { ShopSettings } from "../shopPrices";
 import { visitedFrom } from "../visitedMarkets";
@@ -45,10 +46,13 @@ export function usePlanData(k: {
   const empty = planEmpty(base);
   const none = mode === "chosen" && chosen.length === 0;
   const req = { today, mode, chosen, settings, reference, ...(storeCount ? { storeCount } : {}) };
-  // The search does not depend on the variant shown: a tap on a variant picks another plan of the same search.
+  // The search does not depend on the variant shown: a tap on a variant picks another plan of the same search. With a choice by hand the page also needs the plan without the choices, to say
+  // which stores they alone bring in (#690): one more search on the same budget of evaluations. The shopping list (`lean`) shows no head, so it skips it.
   const key = JSON.stringify([settings, today, mode, chosen, reference]);
-  const search = useMemo(() => (empty || none ? null : runPlanSearch(base, req)), [base, key]);
-  const result = useMemo(() => (search ? search(storeCount) : null), [search, storeCount]);
+  const searches = useMemo(() => (empty || none ? null : planSearches(base, req, !k.lean)), [base, key, k.lean]);
+  const plans = useMemo(() => (searches ? searches(storeCount) : null), [searches, storeCount]);
+  const result = plans?.result ?? null;
+  const without = plans?.without;
   // Held by content, so a tick or a tap on a variant that visits the same stops does not read the notes again.
   const found = result ? visitedFrom(result.best) : undefined;
   const visitedKey = JSON.stringify(found ?? null);
@@ -59,6 +63,9 @@ export function usePlanData(k: {
     const { sources } = planInput(shopping, stores, { ...notes, visited });
     return sources ? { ...base, sources } : base;
   }, [base, visited, k.lean]);
-  const view = useMemo(() => (result ? planView(result, input, req) : null), [result, input]);
+  const view = useMemo(
+    () => (result ? planView(result, input, { ...req, ...(without ? { without } : {}) }) : null),
+    [result, input, without],
+  );
   return { input, chosen, empty, view, visited };
 }

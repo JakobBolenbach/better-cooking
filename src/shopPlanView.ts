@@ -3,6 +3,7 @@
 // Tested in tests/shopPlanView.test.ts.
 
 import { otherStoresOf, pinsOf } from "./shopPlanPins";
+import { choiceView, withoutChoices, type ChoiceView } from "./shopPlanChoice";
 import { lineView, ownExpired, type LineView } from "./shopPlanLineView";
 export { lineView, type LineView, type PartView } from "./shopPlanLineView";
 import type { PlanInput } from "./shopPlanItems";
@@ -56,6 +57,8 @@ export interface PlanView {
   itemNames: string[];
   /** The stores the user chose by hand for items (#659), by the item's place: the name of the store as the plan shows it. Only stores among those the planner may use; a pin to another store is not here. */
   pins: Record<number, string>;
+  /** Why stores are in the plan because of a choice by hand, what that costs in way, and the choices that do not take effect (#690); unset when there is nothing to say. */
+  choice?: ChoiceView;
   /** The usable price of each item at each used store, by the item's place (src/shopPlanStorePrices.ts): what "Buy at" shows beside the stores. */
   storePrices: Record<number, Record<string, StorePrice>>;
   /** The used stores the plan does not visit, in the order of the Stores note: what "Buy at" offers after the stops of the plan. */
@@ -113,6 +116,10 @@ export interface ViewRequest {
   /** The mode and the chosen stores of the plan: which stores' real prices beat a substitute (see usablePrices). */
   mode?: "chosen" | "atMost";
   chosen?: string[];
+  /** The plan the planner makes without the choices by hand (src/shopPlanChoice.ts), for the same request: what "because of the choice" is measured against. */
+  without?: ShopResult;
+  /** The comparison run was cut by the budget of evaluations: its tour is not trustworthy, so the page names neither km nor euro (src/shopPlanChoice.ts). */
+  cut?: true;
 }
 
 /** Names of the stores whose fetched-prices note is in the given state. */
@@ -205,13 +212,8 @@ function storeView(st: PlanStore, c: StoreCtx): StoreView {
   };
 }
 
-/** The result for the page; null without a plan (no items). */
-export function planView(result: ShopResult, input: PlanInput, req: ViewRequest): PlanView | null {
-  const plan = result.best;
-  if (!plan) return null;
-  const s = resolveSettings(req.settings);
-  const prices = priceLookup(input, s, req);
-  const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
+/** What the total of a result is made of: its reference prices, variants and the items it does not buy. The one reading for the plan shown and for the plan without the choices by hand (#690). */
+function totalParts(result: ShopResult, plan: ShopPlan, input: PlanInput, req: ViewRequest, s: ShopSettings) {
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
   const variants = variantChoices(result.byStoreCount, plan);
@@ -220,10 +222,37 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const missing = missingViews(plan, input, req.today, s, refs).map(({ usual, ...m }) =>
     usual !== undefined && (plan.fullRange || buttons) ? { ...m, usual } : m,
   );
+  return { refLines, variants, buttons, missing, totals: totalsOf(plan, missing, refLines.length, buttons) };
+}
+
+/** The result for the page; null without a plan (no items). */
+export function planView(result: ShopResult, input: PlanInput, req: ViewRequest): PlanView | null {
+  const plan = result.best;
+  if (!plan) return null;
+  const s = resolveSettings(req.settings);
+  const prices = priceLookup(input, s, req);
+  const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
+  const { refLines, variants, missing, totals } = totalParts(result, plan, input, req, s);
   const sources = sourcesView(input, missing, req.today, req.reference);
+  const pins = pinsOf(input.items, input.stores);
+  // The number on top without the choices by hand: the same function builds it for both plans.
+  const free = req.without?.best && withoutChoices(input);
+  const without =
+    req.without?.best && free ? totalParts(req.without, req.without.best, free, req, s).totals.shown : undefined;
+  const choice = choiceView({
+    plan,
+    input,
+    pins,
+    route,
+    shown: totals.shown,
+    ...(req.without ? { without: req.without } : {}),
+    ...(without !== undefined ? { shownWithout: without } : {}),
+    ...(req.cut ? { cut: true } : {}),
+  });
   return {
     itemNames: input.items.map((it) => it.name),
-    pins: pinsOf(input.items, input.stores),
+    pins,
+    ...(choice ? { choice } : {}),
     storePrices: storePricesOf(input, prices),
     otherStores: otherStoresOf(input.stores, plan.stores),
     stores: plan.stores.map((st) => storeView(st, { input, prices, route, tour: result.tour, today: req.today })),
@@ -240,7 +269,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
     missing,
     ...(sources ? { sources } : {}),
     priceSum: plan.priceSum,
-    ...totalsOf(plan, missing, refLines.length, buttons),
+    ...totals,
     travelCost: plan.travelCost,
     storeCost: plan.storeCost,
     travelCounted: result.travelCounted,

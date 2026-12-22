@@ -123,12 +123,12 @@ export function parseStore(json: string, wantedId: string): Market | null {
   };
 }
 
-/** The store pages of the sitemap (one request); a sitemap that is not readable or has no store page is a failure (`offline`: the site changed). */
+/** The store pages of the sitemap (one request); a sitemap that is not readable or has no store page is a failure (`unexpected`: the site changed). */
 export async function listKauflandStores(get: Get): Promise<StoreSlug[]> {
   const sitemap = await get(`${ORIGIN}${SITEMAP_PATH}`);
   const stores = sitemap.status === 200 ? parseSitemap(sitemap.text) : [];
   if (!stores.length)
-    throw new FetchFailure("offline", "Kaufland: the store list has no store pages.", `${ORIGIN}${SITEMAP_PATH}`);
+    throw new FetchFailure("unexpected", "Kaufland: the store list has no store pages.", `${ORIGIN}${SITEMAP_PATH}`);
   return stores;
 }
 
