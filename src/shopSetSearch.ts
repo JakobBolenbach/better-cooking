@@ -6,10 +6,15 @@
 
 import { buildPlan } from "./shopPlanBuild";
 import type { Built, Context } from "./shopPlanBuild";
+import { MAX_ROUTE_STOPS } from "./geoRoute";
 import { planBetter } from "./shopVariants";
 
-/** Plans (sets of stores) one search builds at most. A plan costs 0.03 ms with one stop per chain, up to 0.3 ms once the evaluations of the stop choice are spent (src/shopStopChoice.ts). */
+/** The budget of one search, in plans (sets of stores) built. */
 export const SET_BUDGET = 1000;
+/**
+ * What a plan takes from the budget once the evaluations of the stop choice are spent (src/shopStopChoice.ts), and what a set of chains with several stops is counted at when deciding
+ * whether a number of stores fits: such a set then still gets `MIN_EVALUATIONS` and costs 0.1 to 0.3 ms against 0.03 ms for a plan with one stop per chain (measured), so 4 units.
+ */
 export const SPENT_COST = 4;
 /** The search ends when this many numbers of stores in a row are no better than the best before them: more stores only add trips and costs then. */
 export const PATIENCE = 3;
@@ -70,9 +75,18 @@ class Search {
     this.free = ctx.stores.map((_, i) => i).filter((i) => !required.includes(i));
   }
 
-  /** What one more plan takes from the budget. */
-  private cost(): number {
-    return (this.ctx.tour?.budget?.left ?? 1) <= 0 ? SPENT_COST : 1;
+  /** Whether the tours of the sets draw on the budget of the stop choice: a place is known and some chain has several stops. */
+  private readonly touring = (): boolean => !!this.ctx.tour && this.ctx.stores.some((s) => (s.stops?.length ?? 0) > 1);
+
+  /** What a plan of `size` stores takes from the budget: one unit, `SPENT_COST` once the stop choice has spent its evaluations, and double for more than `MAX_ROUTE_STOPS` stores (the order of their stops is found by the dearer nearest-first rule, 2 to 3 times the work). */
+  private cost(size: number, spent: boolean): number {
+    const big = this.touring() && size > MAX_ROUTE_STOPS ? 2 : 1;
+    return (spent ? SPENT_COST : 1) * big;
+  }
+
+  /** What a number of stores must afford per set to be searched exactly: the dearest a plan can get, so a number of stores never overshoots the budget. */
+  private worstCost(size: number): number {
+    return this.touring() ? this.cost(size, true) : 1;
   }
 
   /** The plan of a set, built once; a plan already built costs nothing. */
@@ -80,7 +94,7 @@ class Search {
     const sorted = [...subset].sort((a, b) => a - b);
     const key = sorted.join(",");
     if (this.memo.has(key)) return this.memo.get(key) ?? null;
-    this.left -= this.cost();
+    this.left -= this.cost(sorted.length, (this.ctx.tour?.budget?.left ?? 1) <= 0);
     const built = buildPlan(this.ctx, sorted, false);
     this.memo.set(key, built);
     return built;
@@ -146,7 +160,7 @@ class Search {
       if (k > first && !base) break;
       // The one set of the required stores alone is always built.
       const sets = setCount(this.free.length, this.required.length, k);
-      const fits = sets * this.cost() <= this.left || sets === 1;
+      const fits = sets * this.worstCost(k) <= this.left || sets === 1;
       if (!fits) this.inexact.add(k);
       const best = fits ? this.exact(k) : this.heuristic(base, k);
       if (!best) break;

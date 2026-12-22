@@ -3,7 +3,7 @@
 // asks the fetch targets with those stops. One plan, computed once: the fetch bar, the summary and the plan agree.
 import { useMemo } from "preact/hooks";
 import type { ReferenceFlags } from "../shopPlanMissing";
-import { planInput, runPlan, type PlanInput } from "../shopPlanItems";
+import { planInput, runPlanSearch, type PlanInput } from "../shopPlanItems";
 import { planEmpty, planView, type PlanEmpty } from "../shopPlanView";
 import type { ShopSettings } from "../shopPrices";
 import { visitedFrom } from "../visitedMarkets";
@@ -45,8 +45,10 @@ export function usePlanData(k: {
   const empty = planEmpty(base);
   const none = mode === "chosen" && chosen.length === 0;
   const req = { today, mode, chosen, settings, reference, ...(storeCount ? { storeCount } : {}) };
-  const key = JSON.stringify([settings, today, mode, chosen, reference, storeCount ?? null]);
-  const result = useMemo(() => (empty || none ? null : runPlan(base, req)), [base, key]);
+  // The search does not depend on the variant shown: a tap on a variant picks another plan of the same search.
+  const key = JSON.stringify([settings, today, mode, chosen, reference]);
+  const search = useMemo(() => (empty || none ? null : runPlanSearch(base, req)), [base, key]);
+  const result = useMemo(() => (search ? search(storeCount) : null), [search, storeCount]);
   // Held by content, so a tick or a tap on a variant that visits the same stops does not read the notes again.
   const found = result ? visitedFrom(result.best) : undefined;
   const visitedKey = JSON.stringify(found ?? null);

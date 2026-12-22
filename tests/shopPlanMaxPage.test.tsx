@@ -117,10 +117,12 @@ describe("the maximum on the plan page", () => {
     await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
     expect(written).toEqual([5]);
     expect(value()).toBe("5 stores");
-    // at the end the arrow says why, and so does a quiet line
-    const end = g.root.querySelector('.rz-sp-max-wahl [aria-label="No more stores have prices for your list."]');
+    // at the end the arrow is off, keeps its label and points to a quiet line that names the number
+    const end = g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]');
     expect(end?.getAttribute("aria-disabled")).toBe("true");
-    expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("No more stores have prices for your list.");
+    const line = g.root.querySelector("[data-max-top]");
+    expect(line?.textContent).toBe("5 stores have prices for your list.");
+    expect(end?.getAttribute("aria-describedby")).toBe(line?.id);
     await click(end);
     expect(written).toEqual([5]);
   });
@@ -304,14 +306,13 @@ describe("the stepper with few stores to visit", () => {
     void act(() => render(h(MaxStepper, { max, top, onSet: set }), g.root));
     return set;
   };
-  it("with no store to visit shows the stored value, never another, and goes nowhere up", () => {
+  it("with no store to visit shows the stored value, never another, both arrows off, and says no store has prices yet", () => {
     setLanguage("en");
     draw(3, 0);
     expect(value()).toBe("3 stores");
-    expect(g.root.querySelector("[data-max-top]")).not.toBeNull();
-    expect(
-      g.root.querySelector('[aria-label="No more stores have prices for your list."]')?.getAttribute("aria-disabled"),
-    ).toBe("true");
+    expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("No store has prices for your list yet.");
+    for (const label of ["More stores", "Fewer stores"])
+      expect(g.root.querySelector(`[aria-label="${label}"]`)?.getAttribute("aria-disabled")).toBe("true");
   });
   it("with one store to visit shows 1 whatever is stored, both arrows off", () => {
     setLanguage("en");
@@ -319,7 +320,7 @@ describe("the stepper with few stores to visit", () => {
       draw(stored, 1);
       expect(value()).toBe("1 store");
       expect(g.root.querySelector('[aria-label="Fewer stores"]')?.getAttribute("aria-disabled")).toBe("true");
-      expect(g.root.querySelector("[data-max-top]")).not.toBeNull();
+      expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("1 store has prices for your list.");
     }
   });
   it("without a plan yet (no number of stores known) shows the stored value with both arrows free", () => {

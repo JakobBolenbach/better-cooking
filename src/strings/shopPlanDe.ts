@@ -166,6 +166,8 @@ export const shopPlanDe = {
   shopMaxMany: "{n} Läden",
   shopMaxLess: "Weniger Läden",
   shopMaxMore: "Mehr Läden",
-  shopMaxTop: "Mehr Läden haben keine Preise für deine Liste.",
+  shopMaxTopMany: "{n} Läden haben Preise für deine Liste.",
+  shopMaxTopOne: "1 Laden hat Preise für deine Liste.",
+  shopMaxTopNone: "Noch kein Laden hat Preise für deine Liste.",
   shopMaxWould: "dein {n} gewählter Laden, Maximum {max}",
 };

@@ -1,7 +1,7 @@
 // The search for the best sets of stores has no bound of stores (ADR 0012 D7, amended 21.12.2026): exact while the sets fit the budget (the plans of a maximum up to 4 and up to 8
 // candidates are the ones of the full search), a heuristic beyond, deterministic, and it says so when the budget cut it short. Self-written data.
 import { describe, expect, it } from "vitest";
-import { planShopping } from "../src/shopPlan";
+import { planSearch, planShopping } from "../src/shopPlan";
 import type { PlanRequest, PriceRow, ShopItem, ShopPlan, ShopStore } from "../src/shopPlan";
 import { SET_BUDGET, setCount } from "../src/shopSetSearch";
 import { variantList } from "../src/shopVariants";
@@ -15,11 +15,17 @@ function rng(seed: number): () => number {
   return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
 }
 
-function data(stores: number, items: number, seed: number, cover = 0.6) {
+/** `stops` above 1: each chain has that many stops on a ring around home (the stop choice then works on tours of several chains). */
+function data(stores: number, items: number, seed: number, cover = 0.6, stops = 1) {
   const rnd = rng(seed);
   const shops: ShopStore[] = Array.from({ length: stores }, (_, i) => {
     const at = { lat: 51 + (rnd() - 0.5) * 0.3, lng: 7 + (rnd() - 0.5) * 0.3 };
-    return { id: `s${i}`, name: `S${i}`, km: 1 + i, at, stop: { name: `S${i}` } };
+    if (stops <= 1) return { id: `s${i}`, name: `S${i}`, km: 1 + i, at, stop: { name: `S${i}` } };
+    const ring = Array.from({ length: stops }, (_, n) => {
+      const a = ((n + i / stores) / stops) * 2 * Math.PI;
+      return { at: { lat: 51 + 0.08 * Math.sin(a), lng: 7 + 0.08 * Math.cos(a) }, stop: { name: `S${i}-${n}` } };
+    });
+    return { id: `s${i}`, name: `S${i}`, km: 1 + i, at: ring[0].at, stop: ring[0].stop, stops: ring };
   });
   const list: ShopItem[] = Array.from({ length: items }, (_, i) => ({ key: `k${i}`, name: `K${i}` }));
   const prices: PriceRow[] = [];
@@ -88,19 +94,28 @@ describe("the number of sets", () => {
 });
 
 describe("up to 4 stores of up to 8 candidates: the same plan as the full search", () => {
-  // 50 seeded cases, maximum 1 to 4, with and without a place: every store count and the variants the page shows against an oracle that builds every set.
+  // 65 seeded cases (the last 15 with chains of several stops), maximum 1 to 4, with and without a place: every store count and the variants the page shows against an oracle that builds every set.
   const oracles = (d: ReturnType<typeof data>, base: PlanRequest) => [1, 2, 3, 4].map((k) => bruteForce(d, k, base));
-  for (let seed = 1; seed <= 50; seed++) {
-    it(`case ${seed}`, () => {
+  for (let seed = 1; seed <= 65; seed++) {
+    // cases 51 to 65: chains with 3 stops each on a ring, always with a place: the tours are chosen together (src/shopStopChoice.ts)
+    const ring = seed > 50;
+    it(`case ${seed}${ring ? " (chains with several stops)" : ""}`, () => {
       const rnd = rng(seed * 7919);
-      const d = data(2 + Math.floor(rnd() * 7), 3 + Math.floor(rnd() * 10), seed, 0.4 + rnd() * 0.4);
+      const d = data(
+        2 + Math.floor(rnd() * (ring ? 5 : 7)),
+        3 + Math.floor(rnd() * 10),
+        seed,
+        0.4 + rnd() * 0.4,
+        ring ? 3 : 1,
+      );
       // even cases with a place (tours), odd ones without
-      const home = seed % 2 === 0 ? {} : { home: undefined };
+      const home = ring || seed % 2 === 0 ? {} : { home: undefined };
       const base = req(4, home);
       const oracle = oracles(d, base);
       for (const max of [1, 2, 3, 4]) {
         const r = planShopping(d.list, d.shops, d.prices, req(max, home));
         expect(r.cut).toBe(false);
+        expect(r.capped).toBe(false);
         r.byStoreCount.forEach((plan, i) => {
           expect(plan?.choice).toBe(oracle[i]?.choice);
           expect(plan?.stores.map((s) => s.id).sort()).toEqual(oracle[i]?.stores.map((s) => s.id).sort());
@@ -164,6 +179,19 @@ describe("beyond the exact search", () => {
   }, 30000);
 });
 
+describe("the search apart from the variant shown", () => {
+  it("a pick of another variant takes the plans of the same search and does not search again", () => {
+    const d = ladder(6);
+    const pick = planSearch(d.list, d.shops, d.prices, req(6));
+    const two = pick(2);
+    const three = pick(3);
+    expect(three.byStoreCount).toBe(two.byStoreCount);
+    expect(two.best?.stores).toHaveLength(2);
+    expect(three.best?.stores).toHaveLength(3);
+    expect(planShopping(d.list, d.shops, d.prices, req(6, { storeCount: 3 })).best?.total).toBe(three.best?.total);
+  });
+});
+
 describe("the two signals of a search that was not exact", () => {
   it("`cut` (the page says it) is not set while every shown number of stores was searched exactly", () => {
     const d = ladder(6);
@@ -187,13 +215,12 @@ describe("the two signals of a search that was not exact", () => {
     expect(r.byStoreCount.some((p) => p === null)).toBe(true);
   });
 
-  it("a plan found when the budget ends keeps the best set found for that number of stores, no gap", () => {
+  it("keeps the best plan found for the number of stores the budget ended in, and no number of stores before it is left out", () => {
     const d = ladder(40);
     const r = planShopping(d.list, d.shops, d.prices, req(40));
-    const found = r.byStoreCount.filter((p) => p !== null).length;
-    // the plans are the first numbers of stores without a hole
-    expect(r.byStoreCount.slice(0, found).every((p) => p !== null)).toBe(true);
-    expect(found).toBeGreaterThanOrEqual(3);
+    // 40 stores: 40 sets of 1 and 780 of 2 fit the budget, the 9880 sets of 3 do not: the budget ends in the middle of that level
+    expect(r.byStoreCount.map((p) => p?.stores.length ?? 0).slice(0, 5)).toEqual([1, 2, 3, 0, 0]);
+    expect(r.cut).toBe(true);
   });
 
   it("`capped` (the stop choice reached its cap) is kept in the result and does not make `cut`", () => {

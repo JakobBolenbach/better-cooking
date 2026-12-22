@@ -191,21 +191,6 @@ function pickStores(all: ShopStore[], priced: number[], forced: number[], req: P
   return { picked: all.map((_, i) => i).filter((i) => ids.includes(all[i].id) || forced.includes(i)), warnings };
 }
 
-/** The plan of the mode "atMost": the winner per store count, and the one to show: the variant of the requested store count when it is offered (src/shopVariants.ts), else the first selection (`pickVariant`). */
-function planAtMost(ctx: Context, req: PlanRequest): Pick<ShopResult, "byStoreCount" | "cut"> & { best: Built | null } {
-  const { byCount, inexact, ended } = searchSets(ctx);
-  const byStoreCount = byCount.map((b) => b?.plan ?? null);
-  const variants = variantList(byStoreCount);
-  const chosen = pickVariant(variants, req.storeCount, ctx.s.minSaving);
-  // Said on the page: the search ended on its budget, or a plan the page shows is the heuristic's (not proven the best).
-  const shown = [...variants.map((v) => v.stores), ...(chosen ? [chosen.stores] : [])];
-  return {
-    byStoreCount,
-    cut: ended || shown.some((k) => inexact.has(k)),
-    best: chosen ? byCount[chosen.stores - 1] : null,
-  };
-}
-
 /** What the planner works on: the candidate stores with their prices per item, the pins, the tour and the stand-ins of missing items. */
 interface Inputs {
   items: ShopItem[];
@@ -245,13 +230,11 @@ function contextOf(i: Inputs, s: ShopSettings, prices: PriceRow[], req: PlanRequ
   };
 }
 
-/** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
-export function planShopping(
-  items: ShopItem[],
-  storesIn: ShopStore[],
-  prices: PriceRow[],
-  req: PlanRequest,
-): ShopResult {
+/** The plan of a request once the search is done: only the choice of the variant to show is left (`storeCount`), so a tap on a variant does not search again. */
+export type PlanPicker = (storeCount?: number) => ShopResult;
+
+/** The search of `planShopping` apart from the variant it shows: see `PlanPicker`. */
+export function planSearch(items: ShopItem[], storesIn: ShopStore[], prices: PriceRow[], req: PlanRequest): PlanPicker {
   const s = resolveSettings(req.settings);
   const seen = new Set<string>();
   const all = storesIn.filter((st) => !seen.has(st.id) && !!seen.add(st.id));
@@ -286,16 +269,43 @@ export function planShopping(
     warnings,
     hints: [],
   };
-  if (items.length === 0) return base;
+  if (items.length === 0) return () => base;
   const pin = pinnedAll.map((i) => (i === undefined ? undefined : picked.indexOf(i)));
   const ctx = contextOf({ items, all, stores, perItem, noCompare, pin, tour, travelCounted }, s, prices, req);
-  const every = stores.map((_, i) => i);
-  const { best, ...rest } =
-    req.mode === "chosen" || stores.length === 0
-      ? { best: buildPlan(ctx, every, true), byStoreCount: [], cut: false }
-      : planAtMost(ctx, req);
-  const hints = best ? hintsFor(ctx, best) : [];
-  return finish({ ...base, ...rest, capped: !!tour?.budget.capped, best: best?.plan ?? null, hints }, stores);
+  const done = (best: Built | null, rest: Partial<ShopResult>): ShopResult => {
+    const hints = best ? hintsFor(ctx, best) : [];
+    return finish({ ...base, ...rest, capped: !!tour?.budget.capped, best: best?.plan ?? null, hints }, stores);
+  };
+  if (req.mode === "chosen" || stores.length === 0) {
+    const only = done(
+      buildPlan(
+        ctx,
+        stores.map((_, i) => i),
+        true,
+      ),
+      {},
+    );
+    return () => only;
+  }
+  const { byCount, inexact, ended } = searchSets(ctx);
+  const byStoreCount = byCount.map((b) => b?.plan ?? null);
+  const variants = variantList(byStoreCount);
+  // Said on the page: not every combination of stores was checked, as soon as the heuristic made a plan for any number of stores or the budget ended the search.
+  const cut = ended || inexact.size > 0;
+  return (storeCount) => {
+    const chosen = pickVariant(variants, storeCount, s.minSaving);
+    return done(chosen ? byCount[chosen.stores - 1] : null, { byStoreCount, cut });
+  };
+}
+
+/** Plans for the request: see the header of this file. Stores with the same id as an earlier one are ignored. */
+export function planShopping(
+  items: ShopItem[],
+  storesIn: ShopStore[],
+  prices: PriceRow[],
+  req: PlanRequest,
+): ShopResult {
+  return planSearch(items, storesIn, prices, req)(req.storeCount);
 }
 
 /** In tour mode the visited stores of the best plan that are not on the route are named. */

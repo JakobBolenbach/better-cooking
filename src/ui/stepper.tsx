@@ -10,6 +10,8 @@ export function Stepper(p: {
   onNext: () => void;
   prevOff?: boolean;
   nextOff?: boolean;
+  /** The id of a line that explains the arrow at the end of the range (read after its label). */
+  nextDescribedBy?: string;
   /** The value is announced when it changes (only where no other live region says it). */
   live?: boolean;
   /** Something after the arrows, such as the chip "This week". */
@@ -34,6 +36,7 @@ export function Stepper(p: {
         class="rz-symbol"
         aria-label={p.nextLabel}
         aria-disabled={p.nextOff ? "true" : undefined}
+        aria-describedby={p.nextDescribedBy}
         onClick={() => !p.nextOff && p.onNext()}
       >
         <Icon n="rechts" large={22} />

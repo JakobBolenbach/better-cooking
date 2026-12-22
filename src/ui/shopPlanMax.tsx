@@ -61,9 +61,14 @@ export function useMaxWrite(
 
 const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany", { n });
 
+/** Why the arrow ends where it does: how many stores the plan could visit. */
+const topText = (top: number): string =>
+  tr(top < 1 ? "shopMaxTopNone" : top === 1 ? "shopMaxTopOne" : "shopMaxTopMany", { n: top });
+
 /**
- * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same) and a quiet line says why. A stored maximum above
- * `top` is kept as it is and shown as `top`: it is no limit then, and the arrows go from there. Without a store to visit (`top` below 1) the stored value is shown.
+ * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same) and a quiet line names that number; the arrow keeps
+ * its label and points to the line. A stored maximum above `top` is kept as it is and shown as `top`: it is no limit then, and the arrows go from there. With no store to visit (`top` below 1)
+ * the stored value is shown, both arrows are off and the line says no store has prices yet.
  */
 export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onSet: SetMax }) {
   const limit = top !== undefined && top >= 1 ? top : undefined;
@@ -79,16 +84,17 @@ export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onS
         <Stepper
           value={stores(shown)}
           prevLabel={tr("shopMaxLess")}
-          nextLabel={tr(atTop ? "shopMaxTop" : "shopMaxMore")}
+          nextLabel={tr("shopMaxMore")}
           onPrev={() => onSet((n) => at(n) - 1)}
           onNext={() => onSet((n) => at(n) + 1)}
-          prevOff={shown <= 1}
+          prevOff={shown <= 1 || (top !== undefined && top < 1)}
           nextOff={atTop}
+          nextDescribedBy={atTop ? "rz-sp-max-grenze" : undefined}
         />
       </div>
       {atTop && (
-        <p class="rz-leise rz-sp-max-grenze" data-max-top>
-          {tr("shopMaxTop")}
+        <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-grenze" data-max-top>
+          {topText(top)}
         </p>
       )}
     </>

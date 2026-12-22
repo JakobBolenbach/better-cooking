@@ -20,7 +20,7 @@ export const MAX_EVALUATIONS = 8000;
 /** Least evaluations a set gets when the budget of the whole plan is spent (src/shopTour.ts): enough for the start solution, so the stops are still chosen sensibly. */
 export const MIN_EVALUATIONS = 300;
 
-/** Evaluations for the sets of one plan run together (up to 162 sets in the mode "atMost", plus the detour hints): about 120 ms; the sets after it get `MIN_EVALUATIONS` each. */
+/** Evaluations for the sets of one plan run together (the sets of the search of src/shopSetSearch.ts, a few hundred in the mode "atMost" with many chains, plus the detour hints): about 120 ms; the sets after it get `MIN_EVALUATIONS` each. */
 export const PLAN_EVALUATIONS = 40000;
 
 export interface StopsChosen {
