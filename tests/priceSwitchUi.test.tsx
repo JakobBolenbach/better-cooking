@@ -15,6 +15,9 @@ import { SETTING_SPECS, specsIn } from "../src/settingsSpecs";
 import { SETTING_CATEGORY } from "../src/settingsCategories";
 import { settingVisible } from "../src/settingsSpec";
 import { fakeStore } from "./settingsStoreFake";
+import { DEFAULTS } from "../src/settings";
+import { migrateSettings } from "../src/migrate";
+import { shopSettingsOf } from "../src/shopPlanItems";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -108,11 +111,11 @@ describe("the settings", () => {
     expect(ids).toContain("shoppingList");
     expect(ids).toContain("cardsNote");
   });
-  it("do not hold the maximum of stores: it is set on the plan page only (#705), a stored value stays", () => {
-    const st = fakeStore({ shopExperimental: true, shopMaxStores: 5 });
+  it("do not hold the maximum of stores: it is set on the plan page only (#705), the plan still reads a saved value", () => {
     expect(SETTING_SPECS.some((s) => s.keys.includes("shopMaxStores"))).toBe(false);
     expect(SETTING_CATEGORY.shopMaxStores).toBe("internal");
-    expect(st.settings().shopMaxStores).toBe(5);
+    const loaded = { ...DEFAULTS, ...migrateSettings({ shopExperimental: true, shopMaxStores: 5 }) };
+    expect(shopSettingsOf(loaded).maxStores).toBe(5);
   });
   it("show them with the setting on", () => {
     const ids = shown({ shopExperimental: true });

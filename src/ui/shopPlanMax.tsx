@@ -68,22 +68,16 @@ const topText = (top: number): string =>
 /**
  * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same) and a quiet line names that number; the arrow keeps
  * its label and points to the line. A stored maximum above `top` is kept as it is and shown as `top`: it is no limit then, and the arrows go from there. With no store to visit (`top` below 1)
- * the stored value is shown, both arrows are off and the line says no store has prices yet. `bestOnly` ("Only these stores", where the maximum does not apply): a quiet line says so.
+ * the stored value is shown, both arrows are off and the line says no store has prices yet.
  */
-export function MaxStepper(p: { max: number; top?: number; onSet: SetMax; bestOnly?: boolean }) {
-  const { max, top, onSet, bestOnly } = p;
+export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onSet: SetMax }) {
   const limit = top !== undefined && top >= 1 ? top : undefined;
   const at = (n: number): number => (limit === undefined ? n : Math.max(1, Math.min(n, limit)));
   const shown = at(max);
   const atTop = top !== undefined && shown >= top;
   return (
     <>
-      <div
-        class="rz-sp-max-wahl"
-        role="group"
-        aria-labelledby="rz-sp-max-name"
-        aria-describedby={bestOnly ? "rz-sp-max-modus" : undefined}
-      >
+      <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
         <span class="rz-leise" id="rz-sp-max-name">
           {tr("shopMaxLabel")}
         </span>
@@ -98,11 +92,6 @@ export function MaxStepper(p: { max: number; top?: number; onSet: SetMax; bestOn
           nextDescribedBy={atTop ? "rz-sp-max-grenze" : undefined}
         />
       </div>
-      {bestOnly && (
-        <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-modus" data-max-mode>
-          {tr("shopMaxBestOnly")}
-        </p>
-      )}
       {atTop && (
         <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-grenze" data-max-top>
           {topText(top)}

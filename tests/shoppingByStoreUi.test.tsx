@@ -111,7 +111,7 @@ function mount(
     readOnly?: boolean;
     /** Edits of the Stores note change its text, like the plugin does. */
     liveStores?: boolean;
-    /** The setting "Stores per plan", and the kind of plan of the page. */
+    /** The maximum of stores (`shopMaxStores`), and the kind of plan of the page. */
     maxStores?: number;
     mode?: "chosen";
   } = {},

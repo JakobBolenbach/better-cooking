@@ -158,7 +158,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopMaxRaise: "Raise the maximum to {n}",
   shopMaxRaised: "The maximum is now {n}.",
   shopMaxLabel: "At most",
-  shopMaxBestOnly: "Applies to “Best plan” only.",
   shopMaxOne: "1 store",
   shopMaxMany: "{n} stores",
   shopMaxLess: "Fewer stores",

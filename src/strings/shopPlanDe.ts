@@ -158,7 +158,6 @@ export const shopPlanDe = {
   shopMaxRaise: "Maximum auf {n} erhöhen",
   shopMaxRaised: "Das Maximum ist jetzt {n}.",
   shopMaxLabel: "Höchstens",
-  shopMaxBestOnly: "Gilt nur für „Bester Plan“.",
   shopMaxOne: "1 Laden",
   shopMaxMany: "{n} Läden",
   shopMaxLess: "Weniger Läden",
