@@ -5256,6 +5256,7 @@ span.rz-sp-reihe {
   display: block;
   width: min(100%, 640px);
   height: auto;
+  max-height: calc(100cqh - 80px); /* room for the gap and the number below, so the bars never reach the close button */
   background: #fff;
 }
 .rz-kk-voll-qr {
