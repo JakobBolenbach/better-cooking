@@ -18,9 +18,15 @@ export const WWW_ORIGIN = `https://${WWW_HOST}`;
 /** More page ranges than this are not read (the real flyer has 18). */
 export const MAX_RANGES = 60;
 
-/** A flyer slug as the retailer names it: "kw49-26-op-mp" (this week), "kw50-26-op" (next week), "kw51-26-vop", "kw53-26-op-mp-regional". */
-const SLUG = /^kw(\d{2})-(\d{2})-([a-z]{2,4}(?:-[a-z]{1,10}){0,3})$/;
-/** The flyer's own address in its page data: `"canonicalUrl":"https://prospekt.aldi-sued.de/kw49-26-op-mp/"`. */
+/**
+ * A flyer slug that starts with week and year, as the retailer names it: "kw49-26-op-mp" (this week), "kw50-26-op" (next week),
+ * "kw51-26-vop", "kw53-26-op-mp-regional". Only the guess of next week's slug needs this form.
+ */
+const WEEKLY = /^kw(\d{2})-(\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+/**
+ * The flyer's own address in its page data: `"canonicalUrl":"https://prospekt.aldi-sued.de/kw49-26-op-mp/"`. Any slug of these characters
+ * and this length is safe as a path segment and is read, whatever it is called.
+ */
 const CANONICAL = /"canonicalUrl":"https:\/\/prospekt\.aldi-sued\.de\/([a-z0-9-]{4,48})\/"/;
 const TOKEN = /"cacheToken":"([A-Za-z0-9+/=_-]{8,200})"/;
 /** The validity sentence of the page: "Aktuelle Angebote für: Montag 30.11.2026 I Donnerstag 03.12.2026 ...". */
@@ -59,7 +65,7 @@ export function parseFlyerPage(html: string): FlyerPage | null {
   const slug = CANONICAL.exec(html)?.[1];
   const token = TOKEN.exec(html)?.[1];
   const sentence = VALIDITY.exec(html)?.[1];
-  if (!slug || !SLUG.test(slug) || !token || !sentence) return null;
+  if (!slug || !token || !sentence) return null;
   const days = validityDays(sentence).sort();
   if (!days.length) return null;
   // The week comes from the first day. A day outside Monday to Saturday of that week (Christmas Sunday, a Saturday after New Year in a
@@ -98,10 +104,10 @@ export const hotspotsUrl = (f: { slug: string; token: string }, range: string): 
  * The slugs that may be next week's flyer, most likely first ("kw49-26-op-mp" gives "kw50-26-op"). A slug with a further suffix
  * ("-op-mp-regional") is asked for with that suffix first and then in the plain form; "-mp" belongs to the current week only. At the turn of
  * the year the number of weeks (52 or 53) is not known here, so both ways are listed. A slug that is not published answers 404 and the next
- * one is tried.
+ * one is tried. A slug that does not start with week and year gives no candidate: no preview is asked for.
  */
 export function nextSlugs(slug: string): string[] {
-  const m = SLUG.exec(slug);
+  const m = WEEKLY.exec(slug);
   if (!m) return [];
   const week = +m[1];
   const year = +m[2];

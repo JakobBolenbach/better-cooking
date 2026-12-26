@@ -1,5 +1,6 @@
 // `pnpm e2e:aldi`: Aldi Süd against the live flyer site in a throwaway vault. A store section for Aldi Süd is written into the Stores note (the page
-// has no per-market search any more, see `pnpm e2e:near`), then one real "Fetch prices" run reads the flyer and, for the list items, the products sitemap and product pages of www.aldi-sued.de. Counts (requests, offers, earlier prices, regular rows, preview rows) and screenshots go to dev/e2e/.run/aldi. Local dev
+// has no per-market search any more, see `pnpm e2e:near`), then one real "Fetch prices" run reads the flyer and, for the list items, the products sitemap and product pages of www.aldi-sued.de. Counts (requests, offers, earlier prices, regular rows, preview rows) and screenshots go to dev/e2e/.run/aldi, and so do the flyer pages as served (flyer-N-STATUS.html) with their
+// response headers (flyer-N-STATUS.headers.json); these stay local, dev/e2e/.run is not committed. Local dev
 // tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9336), UI_LANG, HEADLESS=0, SKIP_BUILD=1, CHAIN_TIMEOUT_S (default 240).
 // It touches nothing outside dev/e2e/.run.
 import { spawnSync } from "node:child_process";
