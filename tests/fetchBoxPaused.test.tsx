@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 // The box of "Fetch prices" for a paused chain and after a run (#704): a pause is never a reason for the red box, the chain never leaves the box,
-// and its line says what happened and how to try by hand.
+// its line says what happened and how to try by
+// hand, an empty summary is not drawn and ended offers are named once.
 import { afterEach, describe, expect, it } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { addDays } from "../src/dates";
 import { barModel, needsFetch } from "../src/fetchBar";
 import type { PricesApi } from "../src/fetchProgress";
+import type { RunEntry } from "../src/fetchStatus";
 import { setLanguage } from "../src/i18n";
 import { todayIso } from "../src/parse";
 import type { CatalogHeader } from "../src/priceCatalog";
@@ -31,9 +33,9 @@ const old = { from: addDays(today, -12), until: addDays(today, -7) };
 const expired = (result: "blocked" | "changed"): string =>
   note({ fetched: `${old.from}T09:00`, week: old, attempt: { day: today, result } });
 
-const api = (auto: boolean): PricesApi => ({
+const api = (auto: boolean, entries: RunEntry[] | null = null): PricesApi => ({
   mobile: false,
-  state: () => ({ running: false, stores: [], entries: null }),
+  state: () => ({ running: false, stores: [], entries }),
   subscribe: () => () => undefined,
   run: async () => undefined,
   cancel: () => undefined,
@@ -48,10 +50,21 @@ const api = (auto: boolean): PricesApi => ({
   auto: async () => undefined,
   chainsInUse: () => [],
 });
-const mount = (auto: boolean, text: string): void =>
+const mount = (auto: boolean, text: string, entries: RunEntry[] | null = null): void =>
   void act(() =>
-    render(h(FetchPricesBar, { api: api(auto), stores: STORES, catalogs: { "aldi-nord": text }, hint: true }), g.root),
+    render(
+      h(FetchPricesBar, { api: api(auto, entries), stores: STORES, catalogs: { "aldi-nord": text }, hint: true }),
+      g.root,
+    ),
   );
+const failed = (status: "blocked" | "offline", extra: Partial<RunEntry> = {}): RunEntry => ({
+  name: "Aldi Nord",
+  outcome: { status, products: [], urls: [] },
+  offers: 0,
+  regular: 0,
+  ...extra,
+});
+
 describe("a paused chain", () => {
   it.each(["blocked", "changed"] as const)("is no reason for the red box, with ended offers or none (%s)", (result) => {
     for (const text of [expired(result), note({ attempt: { day: today, result } })]) {
@@ -76,5 +89,19 @@ describe("a paused chain", () => {
     mount(true, note({ attempt: { day: today, result: "changed" } }));
     expect(g.root.textContent).toContain("Aldi Nord: Die Seite sah anders aus als erwartet.");
     expect(g.root.textContent).not.toContain("Update");
+  });
+});
+
+describe("the summary in the box", () => {
+  it("is not drawn when the box says everything already", () => {
+    mount(true, expired("blocked"), [failed("blocked", { expired: true })]);
+    expect(g.root.querySelector(".rz-holen-ergebnis")).toBeNull();
+  });
+
+  it("does not call the offers of a chain ended a second time", () => {
+    const text = note({ fetched: `${old.from}T09:00`, week: old, attempt: { day: today, result: "offline" } });
+    mount(true, text, [failed("offline", { why: "offline", expired: true })]);
+    expect(g.root.textContent).not.toContain("The offers are of a past week");
+    expect(g.root.textContent).toContain("For Aldi Nord the plan works with the usual prices");
   });
 });

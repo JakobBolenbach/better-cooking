@@ -205,13 +205,19 @@ const gapKey = (gap: Gap | undefined): Key =>
     }) as const
   )[gap!] ?? "fetchGapOther";
 
+/** What the box says in lines of its own, by chain name: paused chains, and chains whose offers ended. */
+export interface SaidInBox {
+  paused?: ReadonlySet<string>;
+  ended?: ReadonlySet<string>;
+}
+
 /** The user's line for one chain ("Aldi Nord: 306 offers, 14 regular prices", "Penny refused the request ..."). */
-export function entryText(e: RunEntry, lang: Lang): string {
-  const line = entryLine(e, lang);
+export function entryText(e: RunEntry, lang: Lang, said: SaidInBox = {}): string {
+  const line = entryLine(e, lang, said);
   return e.national && !e.skipped ? `${line} (${trIn(lang, "fetchNational")})` : line;
 }
 
-function entryLine(e: RunEntry, lang: Lang): string {
+function entryLine(e: RunEntry, lang: Lang, said: SaidInBox): string {
   const name = e.name;
   if (e.nothingDue) return due(e, lang);
   if (e.skipped) {
@@ -242,7 +248,7 @@ function entryLine(e: RunEntry, lang: Lang): string {
     return trIn(lang, key[e.flyer], { name });
   }
   // What happens to the earlier prices: kept while they are valid, else the plan goes on with the usual ones (estimates); nothing when there were none.
-  const tail = tailOf([e], lang);
+  const tail = e.nothingKept ? "" : pricesOf([e], lang, said);
   switch (e.outcome.status) {
     case "ok":
       return trIn(lang, "fetchOk", { name, parts: parts(e, lang) });
@@ -270,12 +276,6 @@ function entryLine(e: RunEntry, lang: Lang): string {
   }
 }
 
-/** The sentence about the earlier prices for the failed chains: none when they had none, "usual prices" when a week ended for one of them, else "kept". */
-function tailOf(failed: readonly RunEntry[], lang: Lang): string {
-  if (failed.every((e) => e.nothingKept)) return "";
-  return trIn(lang, failed.some((e) => e.expired) ? "fetchTailExpired" : "fetchTailKept");
-}
-
 /** A line whose `{tail}` was empty: no double or trailing space. */
 const tidy = (line: string): string => line.replace(/ {2,}/g, " ").trim();
 
@@ -295,13 +295,27 @@ function actionOf(failed: readonly RunEntry[], lang: Lang): string {
   return why.includes("server") ? trIn(lang, "fetchActionLater", { button }) : "";
 }
 
-/** The prices sentence after several failures; when only some of them read as expired, those are named (#697). */
-function pricesOf(failed: readonly RunEntry[], lang: Lang): string {
-  const known = failed.filter((e) => !e.nothingKept);
+/**
+ * What happens to the earlier prices of the failed chains: nothing when they had none or their paused line says it; else "kept", "the offers ended,
+ * the plan works with the usual prices", or both with the chains of each named. A chain the box calls ended already is not called so again (#704).
+ */
+function pricesOf(failed: readonly RunEntry[], lang: Lang, said: SaidInBox): string {
+  const known = failed.filter((e) => !e.nothingKept && !said.paused?.has(e.name));
+  if (!known.length) return "";
+  const kept = known.filter((e) => !e.expired);
+  if (kept.length === known.length) return trIn(lang, "fetchTailKept");
   const expired = known.filter((e) => e.expired);
-  if (!expired.length || expired.length === known.length) return tailOf(known, lang);
-  const names = expired.map((e) => e.name).join(", ");
-  return `${names}: ${trIn(lang, "fetchTailExpired")} ${trIn(lang, "fetchTailKeptRest")}`;
+  const ended = expired.filter((e) => said.ended?.has(e.name));
+  const unsaid = expired.filter((e) => !ended.includes(e));
+  const names = (list: readonly RunEntry[]): string => list.map((e) => e.name).join(", ");
+  const sentence = trIn(lang, "fetchTailExpired");
+  return [
+    !unsaid.length ? "" : unsaid.length === known.length ? sentence : `${names(unsaid)}: ${sentence}`,
+    ended.length ? trIn(lang, "fetchTailUsualFor", { names: names(ended) }) : "",
+    kept.length ? trIn(lang, "fetchTailKeptFor", { names: names(kept) }) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** The chain was asked (or had nothing due) and all is well: nothing to do for the user. */
@@ -325,20 +339,24 @@ function fineLines(entries: readonly RunEntry[], lang: Lang): string[] {
 /**
  * The summary of a run, one line per thing to know, joined with line breaks: what did not work first (#704), then once what to do and what happens to the
  * earlier prices, then the chains that are fine. When none of the chains that were asked answered (at least two; a chain with nothing due is not counted)
- * that is one sentence. `paused` are the chains whose refusal or changed page the box says in a line of its own, so they are left out here.
+ * that is one sentence. `said` is what the box says in lines of its own: the refusal or changed page of a paused chain is left out here, and so is
+ * what its line says about the prices.
  */
-export function summarizeRun(entries: RunEntry[], lang: Lang, paused: ReadonlySet<string> = new Set()): string {
+export function summarizeRun(entries: RunEntry[], lang: Lang, said: SaidInBox = {}): string {
   const asked = entries.filter((e) => !e.nothingDue && !e.skipped);
   const all = asked.length >= 2 && asked.every(unreached);
   const failed = entries.filter((e) => shortFailure(e) && (!all || unreached(e)));
   const told = (e: RunEntry): boolean =>
-    paused.has(e.name) && !e.skipped && !e.flyer && (e.outcome.status === "blocked" || e.outcome.status === "changed");
+    !!said.paused?.has(e.name) &&
+    !e.skipped &&
+    !e.flyer &&
+    (e.outcome.status === "blocked" || e.outcome.status === "changed");
   const problems = entries.filter((e) => !fine(e) && !failed.includes(e) && !told(e));
   return [
-    ...problems.map((e) => entryText(e, lang)),
+    ...problems.map((e) => entryText(e, lang, said)),
     ...(all ? [trIn(lang, "fetchAllOffline")] : failed.map((e) => entryText(e, lang))),
     actionOf(failed, lang),
-    pricesOf(failed, lang),
+    pricesOf(failed, lang, said),
     ...fineLines(entries, lang),
   ]
     .filter(Boolean)

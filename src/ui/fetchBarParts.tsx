@@ -76,9 +76,14 @@ function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>)
   return [what, prices, until, retry].filter(Boolean).join(" ");
 }
 
-/** The last run, one paragraph per line; a chain the box already says is paused is not said again. */
-function Summary(p: { entries: RunEntry[]; lang: ReturnType<typeof language>; paused: readonly Paused[] }) {
-  const lines = summarizeRun(p.entries, p.lang, new Set(p.paused.map((s) => s.name)));
+/** The last run, one paragraph per line; what the box says already (a paused chain, ended offers) is not said again. */
+function Summary(p: { entries: RunEntry[]; lang: ReturnType<typeof language>; model: BarModel }) {
+  const { model } = p;
+  const lines = summarizeRun(p.entries, p.lang, {
+    paused: new Set(model.paused.map((s) => s.name)),
+    ended: new Set([...model.lastWeek, ...model.old.map((o) => o.name)]),
+  });
+  if (!lines) return null;
   return (
     <div class="rz-holen-ergebnis" role="status">
       {lines.split("\n").map((line) => (
@@ -116,7 +121,7 @@ export function StatusLines(p: {
       )}
       {(model.idle.length > 0 || model.idleRows.length > 0) && <IdleLines model={model} onPlace={p.onPlace} />}
       {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
-      {entries && <Summary entries={entries} lang={lang} paused={model.paused} />}
+      {entries && <Summary entries={entries} lang={lang} model={model} />}
     </>
   );
 }

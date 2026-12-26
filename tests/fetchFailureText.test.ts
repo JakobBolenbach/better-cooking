@@ -165,7 +165,7 @@ describe("the summary of a run", () => {
   it("names the chains whose offers ended when only some did, and says nothing about prices where there were none", () => {
     const mixed = de([entry("A", { expired: true }), entry("B")]).join(" ");
     expect(mixed).toContain("A: Die Angebote sind von einer vergangenen Woche");
-    expect(mixed).toContain("Bei den übrigen bleiben die bisherigen Preise.");
+    expect(mixed).toContain("Die bisherigen Preise von B bleiben.");
     const all = de([entry("A", { expired: true }), entry("B", { expired: true })]).join(" ");
     expect(all).not.toContain("A: Die Angebote");
     expect(all).not.toContain("übrigen");
@@ -220,10 +220,10 @@ describe("the summary of a run", () => {
   });
 
   it("leaves out the refusal or changed page the box says in a line of its own, not a flyer's line", () => {
-    const text = summarizeRun([ok("A"), entry("Penny", {}, "changed")], "de", new Set(["Penny"]));
+    const text = summarizeRun([ok("A"), entry("Penny", {}, "changed")], "de", { paused: new Set(["Penny"]) });
     expect(text).toBe("A: 3 Angebote ✓");
     const flyer = entry("Lidl", { flyer: "unusable" }, "changed");
-    expect(summarizeRun([flyer], "de", new Set(["Lidl"]))).toContain("Lidl: Der Prospekt wurde gelesen");
+    expect(summarizeRun([flyer], "de", { paused: new Set(["Lidl"]) })).toContain("Lidl: Der Prospekt wurde gelesen");
   });
 });
 
