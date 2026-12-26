@@ -12,8 +12,12 @@ import { useShopPlanUi } from "../src/ui/shopPlanUi";
 import { usePageNav } from "../src/ui/usePageNav";
 import { SettingsPage } from "../src/ui/settingsPage";
 import { SETTING_SPECS, specsIn } from "../src/settingsSpecs";
+import { SETTING_CATEGORY } from "../src/settingsCategories";
 import { settingVisible } from "../src/settingsSpec";
 import { fakeStore } from "./settingsStoreFake";
+import { DEFAULTS } from "../src/settings";
+import { migrateSettings } from "../src/migrate";
+import { shopSettingsOf } from "../src/shopPlanItems";
 import { useGuide } from "./setupHarness";
 
 const g = useGuide();
@@ -82,7 +86,6 @@ describe("the view's page", () => {
 
 describe("the settings", () => {
   const PLAN = [
-    "shopMaxStores",
     "shopMinSaving",
     "shopStoreCost",
     "shopKmCost",
@@ -107,6 +110,12 @@ describe("the settings", () => {
     expect(st.settings().shopKmCost).toBe(0.8);
     expect(ids).toContain("shoppingList");
     expect(ids).toContain("cardsNote");
+  });
+  it("do not hold the maximum of stores: it is set on the plan page only (#705), the plan still reads a saved value", () => {
+    expect(SETTING_SPECS.some((s) => s.keys.includes("shopMaxStores"))).toBe(false);
+    expect(SETTING_CATEGORY.shopMaxStores).toBe("internal");
+    const loaded = { ...DEFAULTS, ...migrateSettings({ shopExperimental: true, shopMaxStores: 5 }) };
+    expect(shopSettingsOf(loaded).maxStores).toBe(5);
   });
   it("show them with the setting on", () => {
     const ids = shown({ shopExperimental: true });

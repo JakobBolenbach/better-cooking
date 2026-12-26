@@ -1,5 +1,6 @@
 // `pnpm e2e:aldi`: Aldi Süd against the live flyer site in a throwaway vault. A store section for Aldi Süd is written into the Stores note (the page
-// has no per-market search any more, see `pnpm e2e:near`), then one real "Fetch prices" run reads the flyer and, for the list items, the products sitemap and product pages of www.aldi-sued.de. Counts (requests, offers, earlier prices, regular rows, preview rows) and screenshots go to dev/e2e/.run/aldi. Local dev
+// has no per-market search any more, see `pnpm e2e:near`), then one real "Fetch prices" run reads the flyer and, for the list items, the products sitemap and product pages of www.aldi-sued.de. Counts (requests, offers, earlier prices, regular rows, preview rows) and screenshots go to dev/e2e/.run/aldi, and so do the flyer pages as served (flyer-N-STATUS.html) with their
+// response headers (flyer-N-STATUS.headers.json); these stay local, dev/e2e/.run is not committed. Local dev
 // tool, not part of CI and not part of `pnpm e2e`. Env: BC_E2E_PORT (default 9336), UI_LANG, HEADLESS=0, SKIP_BUILD=1, CHAIN_TIMEOUT_S (default 240).
 // It touches nothing outside dev/e2e/.run.
 import { spawnSync } from "node:child_process";
@@ -80,12 +81,15 @@ try {
       entry.bytes = r.arrayBuffer?.byteLength ?? 0;
       const headers = {};
       for (const [k, v] of Object.entries(r.headers ?? {})) headers[k.toLowerCase()] = String(v);
+      entry.headers = headers;
       let text = "";
       try {
         text = r.text;
       } catch {
         /* not text */
       }
+      // The flyer pages themselves are kept (in .run only): their slug and what they say about a region.
+      if (/^https:\/\/prospekt\.aldi-sued\.de\/([a-z0-9-]+\/)?$/.test(url)) entry.page = text;
       return { status: r.status, text, headers, bytes: r.arrayBuffer?.byteLength ?? 0 };
     };
   }, ID);
@@ -128,6 +132,16 @@ try {
   await shot("3-summary");
   const asked = await page.evaluate(() => (window.__asked ?? []).map((r) => r.url));
   console.log("REQUESTS:", asked.length, "hosts:", [...new Set(asked.map((u) => new URL(u).hostname))].join(", "));
+  const flyer = await page.evaluate(() =>
+    (window.__asked ?? []).filter((r) => new URL(r.url).hostname === "prospekt.aldi-sued.de"),
+  );
+  console.log("FLYER ANSWERS:\n" + flyer.map((r) => `${r.status} ${r.bytes} ${new URL(r.url).pathname}`).join("\n"));
+  flyer
+    .filter((r) => r.page !== undefined)
+    .forEach((r, i) => {
+      fs.writeFileSync(path.join(out, `flyer-${i}-${r.status}.html`), r.page);
+      fs.writeFileSync(path.join(out, `flyer-${i}-${r.status}.headers.json`), JSON.stringify(r.headers, null, 2));
+    });
   const note = await page.evaluate(async () => {
     const f = app.vault.getMarkdownFiles().find((x) => /^(Prices|Preise)\/Aldi/.test(x.path));
     return f ? { path: f.path, text: await app.vault.read(f) } : null;
