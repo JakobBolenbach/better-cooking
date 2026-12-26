@@ -6,7 +6,7 @@ import type { RequestCount } from "./fetchCounts";
 import type { RunEntry } from "./fetchStatus";
 import type { RegionsByChain, SearchState } from "./searchState";
 
-export type Step = "waiting" | "offers" | "flyer" | "late" | "reading" | "regular" | "done";
+export type Step = "waiting" | "offers" | "held" | "flyer" | "late" | "reading" | "regular" | "done";
 
 export interface StoreProgress {
   id: string;

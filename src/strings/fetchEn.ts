@@ -56,6 +56,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchStepWaiting: "waiting",
   fetchStepOffers: "offers …",
   fetchStepRegular: "regular prices …",
+  fetchStepHeld: "the flyer follows after the other chains",
   fetchStepFlyer: "downloading the flyer …",
   fetchStepFlyerSize: "Lidl flyer ({mb} MB) …",
   fetchStepReading: "reading the flyer …",

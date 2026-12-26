@@ -55,7 +55,7 @@ export interface RunOptions {
   /** Awaited before the one big download starts (the other chains of the run first, so that it does not take their bandwidth). */
   beforeDownload?: () => Promise<void>;
   /** Called when a part starts, and, for a big document, when its download starts (with the size the document states, in MB), runs long (`late`) and its reading starts. */
-  onStep?: (step: "offers" | "regular" | "flyer" | "late" | "reading", later?: boolean, mb?: number) => void;
+  onStep?: (step: "offers" | "regular" | "held" | "flyer" | "late" | "reading", later?: boolean, mb?: number) => void;
 }
 
 const CUTTING = new Set(["limit", "cancelled", "timeout", "offline", "server", "unexpected"]);
@@ -84,8 +84,12 @@ function watchedBinary(get: GetBinary, mark: { cut: boolean }): GetBinary {
   };
 }
 
-/** The big download of the run: under the budget of the day when there is a ledger, and reporting when it runs long. */
-function binaryOf(get: PriceGet, options: RunOptions): GetBinary & { release?(): void; until?(day: string): void } {
+/** The big download of the run: under the budget of the day when there is a ledger, and reporting when it runs long (`started`: the wait for the other chains is over). */
+function binaryOf(
+  get: PriceGet,
+  options: RunOptions,
+  started: () => void,
+): GetBinary & { release?(): void; until?(day: string): void } {
   const slow = (): void => options.onStep?.("late");
   const inner: GetBinary & { release?(): void; until?(day: string): void } = options.ledger
     ? budgeted(
@@ -102,6 +106,7 @@ function binaryOf(get: PriceGet, options: RunOptions): GetBinary & { release?():
   // Nothing of the download (not even the record of the day's try) happens before the other chains are done.
   const waited: GetBinary & { release?(): void; until?(day: string): void } = async (address) => {
     await wait();
+    started();
     return inner(address);
   };
   if (inner.release) waited.release = () => inner.release?.();
@@ -112,7 +117,8 @@ function binaryOf(get: PriceGet, options: RunOptions): GetBinary & { release?():
 /** What a chain with one big document gets beyond `get`: the binary fetch, the PDF reader, the flyer the note knows, and where the read is. */
 function extrasOf(chain: ChainSource, get: PriceGet, mark: { cut: boolean }, options: RunOptions): OfferExtras {
   if (!chain.large) return {};
-  const binary = binaryOf(get, options);
+  let size: number | undefined;
+  const binary = binaryOf(get, options, () => options.onStep?.("flyer", undefined, size));
   return {
     ...(options.known ? { known: options.known } : {}),
     binary: watchedBinary(binary, mark),
@@ -121,7 +127,9 @@ function extrasOf(chain: ChainSource, get: PriceGet, mark: { cut: boolean }, opt
       if (stage === "done") binary.release?.();
       else if (stage === "download") {
         if (until) binary.until?.(until);
-        options.onStep?.("flyer", undefined, mb);
+        // While the other chains are still asking, nothing is downloaded yet: the bar says so instead of counting seconds (#697).
+        size = mb;
+        options.onStep?.(options.beforeDownload ? "held" : "flyer", undefined, mb);
       } else options.onStep?.("reading");
     },
   };

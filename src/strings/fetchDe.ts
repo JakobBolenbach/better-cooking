@@ -54,6 +54,7 @@ export const fetchDe = {
   fetchStepWaiting: "wartet",
   fetchStepOffers: "Angebote …",
   fetchStepRegular: "Normalpreise …",
+  fetchStepHeld: "Prospekt folgt nach den anderen Ketten",
   fetchStepFlyer: "Prospekt wird geladen …",
   fetchStepFlyerSize: "Lidl-Prospekt ({mb} MB) …",
   fetchStepReading: "Prospekt wird gelesen …",
