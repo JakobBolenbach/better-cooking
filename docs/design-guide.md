@@ -80,6 +80,10 @@ Obsidian styles `input` and `select` itself. The preview does not show that; onl
 - Fields and touch targets are 44 px high (`min-height: 44px`), with the radius of `.rz-feld input`.
 - Use a segmented choice or a clear label instead of a three-way dropdown that needs an explanation line.
 
+## Badges on cards
+
+- All badges of a recipe card sit in one row that wraps (`rz-karte-marken`): the status left, the import or "Being improved" badge right. Do not place a badge on its own. "Tried and tested" is a green check without visible text (the word stays for screen readers and as tooltip); every other badge has its words.
+
 ## Disclosures
 
 - A control that opens more text says what it does and follows its state: "More" closed, "Less" open ("Weitere Einstellungen" and "Weitere Einstellungen ausblenden", "Show the new version" and "Hide the new version"); the accessible name follows too ("Show more about X" and "Show less about X"). A label that is a noun and stays true when open ("Choose parts", "Before and after: Ingredients") may keep its words.
