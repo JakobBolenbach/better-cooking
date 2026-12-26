@@ -38,13 +38,13 @@ describe("the bar's model", () => {
     expect(m.missing).toEqual([]);
     expect(needsFetch(m)).toBe(false);
   });
-  it("offers of a past week give the banner data", () => {
+  it("offers of a past week are of last week", () => {
     const m = barModel(
       STORES,
       { "aldi-nord": note({ fetched: "2026-11-24", week: { from: "2026-11-23", until: "2026-11-29" } }) },
       "2026-12-02",
     );
-    expect(m.stale).toEqual({ week: { from: "2026-11-23", until: "2026-11-29" }, since: "2026-11-30" });
+    expect(m.lastWeek).toEqual(["Aldi Nord"]);
   });
   describe("the bar mirrors what a tap would fetch (issue #610)", () => {
     const regular = Array.from({ length: 9 }, (_, i) => ({
@@ -99,27 +99,28 @@ describe("the bar's model", () => {
       expect(text).toContain("offers: 0");
       expect(text).toContain("regular: 9");
       const m = barModel(STORES, { "aldi-nord": text }, "2026-12-12");
-      expect(m).toMatchObject({ missing: [], damaged: [], staleNoWeek: true });
+      expect(m).toMatchObject({ missing: [], damaged: [], noOffers: ["Aldi Nord"] });
       expect(needsFetch(m)).toBe(true);
     });
     it("so does a chain-wide Aldi Nord (its search failed, no stop) with a reference note", () => {
       const front = "---\nplace: Köln\nplace-coordinates: [50.94, 6.96]\nradius: 15\n---\n# Stores\n";
       const m = barModel(front, { "aldi-nord": referenceNote() }, "2026-12-12", { "aldi-nord": "failed" });
       expect(m.fetchable).toBe(1);
-      expect(m.staleNoWeek).toBe(true);
+      expect(m.noOffers).toEqual(["Aldi Nord"]);
     });
     it("a chain proper with old offers is still stale, a missing note is still missing", () => {
       const old = note({ fetched: "2026-11-24", week: { from: "2026-11-23", until: "2026-11-29" } });
-      expect(barModel(STORES, { "aldi-nord": old }, "2026-12-12").stale).toBeDefined();
+      expect(barModel(STORES, { "aldi-nord": old }, "2026-12-12").old).toEqual([
+        { name: "Aldi Nord", until: "2026-11-29" },
+      ]);
       const noWeek = note({ attempt: { day: "2026-12-12", result: "ok" } });
-      expect(barModel(STORES, { "aldi-nord": noWeek }, "2026-12-12").staleNoWeek).toBe(true);
+      expect(barModel(STORES, { "aldi-nord": noWeek }, "2026-12-12").missing).toEqual(["Aldi Nord"]);
       expect(barModel(STORES, {}, "2026-12-12").missing).toContain("Aldi Nord");
     });
     it("a chain without an offers page (REWE) is never stale, with or without offer rows of an earlier day", () => {
       const m = barModel(REWE_STORES, { rewe: reweNote([]) }, "2026-12-12");
       expect(m.fetchable).toBe(1);
-      expect(m).toMatchObject({ staleNoWeek: false });
-      expect(m.stale).toBeUndefined();
+      expect(m).toMatchObject({ noOffers: [], lastWeek: [], old: [] });
       // yesterday's day offers (the note's week is that one day): the next day they are past, and a tap would not fetch offers for REWE
       const day = { from: "2026-12-11", until: "2026-12-11" };
       const row = {
@@ -133,10 +134,45 @@ describe("the bar's model", () => {
         id: "o1",
       };
       const yesterday = barModel(REWE_STORES, { rewe: reweNote([row], day) }, "2026-12-14");
-      expect(yesterday.stale).toBeUndefined();
-      expect(yesterday.staleNoWeek).toBe(false);
+      expect(yesterday).toMatchObject({ noOffers: [], lastWeek: [], old: [] });
       expect(needsFetch(yesterday)).toBe(false);
     });
+  });
+  it("names the chains of last week, and apart those whose offers ended longer ago (#704)", () => {
+    const week = { from: "2026-11-30", until: "2026-12-05" };
+    const m = barModel(STORES, { "aldi-nord": note({ fetched: "2026-12-01", week }) }, "2026-12-09");
+    expect(m).toMatchObject({ lastWeek: ["Aldi Nord"], old: [] });
+    expect(needsFetch(m)).toBe(true);
+    const later = barModel(STORES, { "aldi-nord": note({ fetched: "2026-12-01", week }) }, "2026-12-15");
+    expect(later).toMatchObject({ lastWeek: [], old: [{ name: "Aldi Nord", until: "2026-12-05" }] });
+  });
+  it("offers that start on a coming day are named so, and are no reason for the red box (#704)", () => {
+    const week = { from: "2026-12-07", until: "2026-12-12" };
+    const m = barModel(STORES, { "aldi-nord": note({ fetched: "2026-12-06", week }) }, "2026-12-06");
+    expect(m.pending).toEqual([{ name: "Aldi Nord", from: "2026-12-07" }]);
+    expect(needsFetch(m)).toBe(false);
+    const monday = barModel(STORES, { "aldi-nord": note({ fetched: "2026-12-06", week }) }, "2026-12-07");
+    expect(monday).toMatchObject({ pending: [], early: ["Aldi Nord"] });
+    expect(needsFetch(monday)).toBe(false);
+  });
+  it("a pause after a changed page is no reason for the red box while the old offers hold (#704)", () => {
+    const changed = (week: { from: string; until: string }, fetched: string) =>
+      note({ fetched, week, attempt: { day: "2026-12-07", result: "changed" } });
+    const holds = barModel(
+      STORES,
+      { "aldi-nord": changed({ from: "2026-12-07", until: "2026-12-12" }, "2026-12-06") },
+      "2026-12-08",
+    );
+    expect(holds.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-14", result: "changed", prices: "none" }]);
+    expect(holds).toMatchObject({ early: [], noOffers: [] });
+    expect(needsFetch(holds)).toBe(false);
+    const over = barModel(
+      STORES,
+      { "aldi-nord": changed({ from: "2026-11-30", until: "2026-12-05" }, "2026-12-01") },
+      "2026-12-08",
+    );
+    expect(over.paused[0]).toMatchObject({ prices: "expired" });
+    expect(over.lastWeek).toEqual(["Aldi Nord"]);
   });
   it("a damaged note is damaged, not missing (the plan says the same, so the bar names it apart)", () => {
     const damaged = note({ fetched: "2026-12-01" }).replace("offers: 0", "offers: 3");
@@ -150,18 +186,18 @@ describe("the bar's model", () => {
       { "aldi-nord": note({ attempt: { day: "2026-12-01", result: "blocked" } }) },
       "2026-12-02",
     );
-    expect(m.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-08" }]);
-    expect(m.staleNoWeek).toBe(true);
+    expect(m.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-08", result: "blocked", prices: "none" }]);
+    expect(m.missing).toEqual(["Aldi Nord"]);
   });
   it("the pause is the chain's: a refusal answers for the host, so another market of the chain stays paused too", () => {
     const text = pennyNote({ market: "555555", attempt: { day: "2026-12-01", result: "blocked" } });
     const stores = (id: string) =>
       `# Stores\n\n## Penny\n- Chain: penny\n- Market: ${id} · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n`;
     expect(barModel(stores("555555"), { penny: text }, "2026-12-02").paused).toEqual([
-      { name: "Penny", until: "2026-12-08" },
+      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none" },
     ]);
     expect(barModel(stores("100001"), { penny: text }, "2026-12-02").paused).toEqual([
-      { name: "Penny", until: "2026-12-08" },
+      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none" },
     ]);
   });
   it("every market of the chain unlisted is named on its own (7 days): not stale, not missing, no reason for the red bar", () => {
@@ -180,7 +216,7 @@ describe("the bar's model", () => {
       missing: [],
       damaged: [],
       paused: [],
-      staleNoWeek: false,
+      noOffers: [],
     });
     expect(needsFetch(m)).toBe(false);
     // another market of the chain is chosen (a stop added): the chain is fetchable again

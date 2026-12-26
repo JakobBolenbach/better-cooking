@@ -87,8 +87,12 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "{name}: the last download of the flyer was not finished (cancelled, too slow, Obsidian closed, or the flyer could not be read). The automatic fetch leaves Lidl out until the end of the flyer's week; a tap on “Fetch prices” downloads it.",
   fetchSummaryTitle: "Last fetch",
   fetchNone: "No prices fetched yet. One tap fetches offers and regular prices for your stores.",
-  fetchStale: "Offers of {from}–{until} · new week since {day}",
-  fetchStaleNoWeek: "Offers are out of date",
+  fetchLastWeek: "{stores}: offers of last week",
+  fetchExpiredFor: "Offers ended: {stores}",
+  fetchUntil: "{name} (until {day})",
+  fetchNoOffersFor: "{stores}: no offers yet",
+  fetchPendingFor: "{stores}: offers only from {day}",
+  fetchEarlyFor: "{stores}: so far only the preview of this week",
   fetchNoFetchable:
     "The chains in use still need a store with the chain's own market number (search under “Where do you shop?”), or Better Cooking does not know the chain. Their prices come by hand.",
   fetchUnlistedFor:
@@ -98,7 +102,9 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchIdlePlace: "Enter your place",
   fetchIdleRows:
     "{stores}: the row is on “auto” but has no coordinates, so the distance cannot be measured and nothing is fetched or planned for it. Search for it again under “Where do you shop?” and take it.",
-  fetchPausedFor: "Not fetched automatically for now (until the day in brackets): {stores}",
+  fetchPausedChanged: "{name}: the page changed, Better Cooking needs an update.",
+  fetchPausedBlocked: "{name}: the site refused the request.",
+  fetchPausedUntil: "Not fetched automatically before {day}.",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain:

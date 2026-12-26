@@ -86,8 +86,12 @@ export const fetchDe = {
     "{name}: Der letzte Download des Prospekts wurde nicht fertig (abgebrochen, zu lang, Obsidian beendet oder der Prospekt ließ sich nicht lesen). Der automatische Abruf lässt Lidl bis zum Ende der Prospektwoche aus; ein Tipp auf „Preise holen“ lädt ihn.",
   fetchSummaryTitle: "Zuletzt geholt",
   fetchNone: "Noch keine Preise geholt. Ein Tipp holt Angebote und Normalpreise für deine Läden.",
-  fetchStale: "Angebote vom {from}–{until} · neue Woche seit {day}",
-  fetchStaleNoWeek: "Angebote sind nicht mehr aktuell",
+  fetchLastWeek: "{stores}: Angebote von letzter Woche",
+  fetchExpiredFor: "Abgelaufene Angebote: {stores}",
+  fetchUntil: "{name} (bis {day})",
+  fetchNoOffersFor: "{stores}: noch keine Angebote",
+  fetchPendingFor: "{stores}: Angebote erst ab {day}",
+  fetchEarlyFor: "{stores}: bisher nur die Vorschau auf diese Woche",
   fetchNoFetchable:
     "Bei den Ketten fehlt noch eine Filiale mit der Marktnummer der Kette (Suche unter „Wo kaufst du ein?“), oder Better Cooking kennt die Kette nicht. Die Preise dort kommen von Hand.",
   fetchUnlistedFor:
@@ -97,7 +101,9 @@ export const fetchDe = {
   fetchIdlePlace: "Gib deinen Ort an",
   fetchIdleRows:
     "{stores}: die Zeile steht auf „auto“, hat aber keine Koordinaten, deshalb lässt sich die Entfernung nicht messen und nichts wird geholt oder geplant. Bitte den Laden unter „Wo kaufst du ein?“ neu suchen und übernehmen.",
-  fetchPausedFor: "Vorerst nicht automatisch geholt (bis zum Tag in Klammern): {stores}",
+  fetchPausedChanged: "{name}: Die Seite hat sich geändert, Better Cooking braucht ein Update.",
+  fetchPausedBlocked: "{name}: Die Seite hat die Anfrage abgelehnt.",
+  fetchPausedUntil: "Automatisch wird erst ab dem {day} wieder geholt.",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain:

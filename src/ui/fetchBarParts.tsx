@@ -1,6 +1,6 @@
 // Parts of the "Fetch prices" bar (src/ui/fetchPricesBar.tsx): the progress, the status and hint lines and the ⋯ menu.
 import { useEffect, useState } from "preact/hooks";
-import { shortDay, weekdayOf, type BarModel } from "../fetchBar";
+import { shortDay, weekdayOf, type BarModel, type Paused } from "../fetchBar";
 import type { PricesApi } from "../fetchProgress";
 import { summarizeRun } from "../fetchStatus";
 import { language, tr } from "../i18n";
@@ -47,17 +47,32 @@ export function IdleLines(p: { model: BarModel; onPlace?: () => void }) {
   );
 }
 
-/** The one line that says why the bar asks for a fetch (the first that applies). */
-function reasonLine(model: BarModel, hint: boolean | undefined, lang: ReturnType<typeof language>): string {
-  if (model.missing.length) return tr("fetchMissingFor", { stores: model.missing.join(", ") });
-  if (model.damaged.length && hint) return tr("fetchDamagedFor", { stores: model.damaged.join(", ") });
-  if (model.stale)
-    return tr("fetchStale", {
-      from: shortDay(model.stale.week.from, lang),
-      until: shortDay(model.stale.week.until, lang),
-      day: weekdayOf(model.stale.since, lang),
-    });
-  return model.staleNoWeek ? tr("fetchStaleNoWeek") : "";
+/** The lines that say what is the matter, by chain name (#704): one per state that applies. */
+function reasonLines(model: BarModel, hint: boolean | undefined, lang: ReturnType<typeof language>): string[] {
+  const names = (stores: readonly string[]): string => stores.join(", ");
+  const lines: string[] = [];
+  if (model.missing.length) lines.push(tr("fetchMissingFor", { stores: names(model.missing) }));
+  if (model.damaged.length && hint) lines.push(tr("fetchDamagedFor", { stores: names(model.damaged) }));
+  if (model.lastWeek.length) lines.push(tr("fetchLastWeek", { stores: names(model.lastWeek) }));
+  if (model.old.length) {
+    const stores = model.old.map((o) => tr("fetchUntil", { name: o.name, day: shortDay(o.until, lang) }));
+    lines.push(tr("fetchExpiredFor", { stores: names(stores) }));
+  }
+  if (model.noOffers.length) lines.push(tr("fetchNoOffersFor", { stores: names(model.noOffers) }));
+  for (const from of [...new Set(model.pending.map((p) => p.from))].sort()) {
+    const stores = model.pending.filter((p) => p.from === from).map((p) => p.name);
+    lines.push(tr("fetchPendingFor", { stores: names(stores), day: weekdayOf(from, lang) }));
+  }
+  if (model.early.length) lines.push(tr("fetchEarlyFor", { stores: names(model.early) }));
+  return lines;
+}
+
+/** A paused chain in one line: what happened, what stays, and from when the automatic fetch asks again. */
+function pausedLine(p: Paused, lang: ReturnType<typeof language>): string {
+  const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
+  const prices = p.prices === "kept" ? tr("fetchTailKept") : p.prices === "expired" ? tr("fetchTailExpired") : "";
+  const until = tr("fetchPausedUntil", { day: shortDay(p.until, lang) });
+  return [what, prices, until].filter(Boolean).join(" ");
 }
 
 /** The status lines above the buttons: why, paused stores, unlisted stores, hints, nothing to fetch, the last run. */
@@ -70,18 +85,20 @@ export function StatusLines(p: {
 }) {
   const { model } = p;
   const lang = language();
-  const line = reasonLine(model, p.hint, lang);
   const entries = p.api.state().entries;
   return (
     <>
-      {line && <p class="rz-holen-zeile">{line}</p>}
-      {p.auto && model.paused.length > 0 && (
-        <p class="rz-holen-zeile rz-leise">
-          {tr("fetchPausedFor", {
-            stores: model.paused.map((s) => `${s.name} (${shortDay(s.until, lang)})`).join(", "),
-          })}
+      {reasonLines(model, p.hint, lang).map((line) => (
+        <p key={line} class="rz-holen-zeile">
+          {line}
         </p>
-      )}
+      ))}
+      {p.auto &&
+        model.paused.map((s) => (
+          <p key={s.name} class="rz-holen-zeile rz-leise">
+            {pausedLine(s, lang)}
+          </p>
+        ))}
       {model.unlisted.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
