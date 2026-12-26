@@ -25,8 +25,8 @@ export interface BarModel {
   lastWeek: string[];
   /** Chains whose offers ended longer ago, with the last day they held. */
   old: { name: string; until: string }[];
-  /** Chains whose note holds only offers that start on a coming day: nothing newer can come before, so nothing is missing. */
-  pending: { name: string; from: string }[];
+  /** Chains whose note holds only offers that start on a coming day: nothing newer can come before, so nothing is missing. `far`: more than 6 days away. */
+  pending: { name: string; from: string; far?: true }[];
   /** Chains whose week has begun while the note still holds what was read ahead of it (a preview); the offers hold. */
   early: string[];
   /** Chains whose note holds prices or an attempt, and no offers of any week. */
@@ -71,7 +71,7 @@ function sortChain(
   // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
   if (chain.noOffers || offersFresh(here, today)) return;
   const from = pendingFrom(here, today);
-  if (from) model.pending.push({ name, from });
+  if (from) model.pending.push({ name, from, ...(daysBetween(today, from) > 6 ? { far: true as const } : {}) });
   else if (held?.week && since) {
     if (daysBetween(since, today) < 7) model.lastWeek.push(name);
     else model.old.push({ name, until: held.week.until });

@@ -60,8 +60,10 @@ function reasonLines(model: BarModel, hint: boolean | undefined, lang: ReturnTyp
   }
   if (model.noOffers.length) lines.push(tr("fetchNoOffersFor", { stores: names(model.noOffers) }));
   for (const from of [...new Set(model.pending.map((p) => p.from))].sort()) {
-    const stores = model.pending.filter((p) => p.from === from).map((p) => p.name);
-    lines.push(tr("fetchPendingFor", { stores: names(stores), day: weekdayOf(from, lang) }));
+    const due = model.pending.filter((p) => p.from === from);
+    // A week ahead the weekday would read as today's or the next one, so the date is written.
+    const day = due[0].far ? shortDay(from, lang) : weekdayOf(from, lang);
+    lines.push(tr("fetchPendingFor", { stores: names(due.map((p) => p.name)), day }));
   }
   if (model.early.length) lines.push(tr("fetchEarlyFor", { stores: names(model.early) }));
   return lines;

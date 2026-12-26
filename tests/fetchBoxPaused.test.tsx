@@ -105,3 +105,16 @@ describe("the summary in the box", () => {
     expect(g.root.textContent).toContain("For Aldi Nord the plan works with the usual prices");
   });
 });
+
+describe("offers that start a week from now", () => {
+  it("are named with the date, nearer ones with the weekday", () => {
+    for (const [ahead, shown] of [
+      [7, /offers only from \d/],
+      [2, /offers only from [A-Z][a-z]+day/],
+    ] as const) {
+      const from = addDays(today, ahead);
+      mount(false, note({ fetched: `${today}T09:00`, week: { from, until: addDays(from, 5) } }));
+      expect(g.root.textContent).toMatch(shown);
+    }
+  });
+});
