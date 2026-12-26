@@ -96,7 +96,7 @@ export function ShopPlanPage(p: {
   /** Writes the store of an item chosen by hand to the Stores note ("Buy at" in the price sheet). */
   onEdit?: (edit: StoresEdit) => Promise<unknown>;
   settings: Settings;
-  /** Writes the setting "Stores per plan" (the same one the settings page writes); unset: no stepper and no button to raise it. */
+  /** Writes the maximum of stores (`shopMaxStores`, set nowhere else); unset: no stepper and no button to raise it. */
   onMaxStores?: (next: (current: number) => number) => Promise<unknown> | void;
   ui: ShopPlanUi;
   /** The map and the link of the route (#337): the version for the tiles' User-Agent, the tile transport, phone or computer. Unset: no map. */

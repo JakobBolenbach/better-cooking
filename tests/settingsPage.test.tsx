@@ -177,7 +177,8 @@ describe("one store with the settings tab", () => {
     expect(group.querySelector("summary")?.textContent).toBe("More settings");
     expect(group.querySelector("#rz-set-shopStoreCost")).not.toBeNull();
     expect(g.root.querySelector(".rz-setup-aendern > .rz-set-felder #rz-set-shopStoreCost")).toBeNull();
-    expect(field("shopMaxStores")).not.toBeNull();
+    expect(field("shopMaxStores")).toBeNull();
+    expect(field("shopMinSaving")).not.toBeNull();
     expect(group.querySelector("#rz-set-shopKmCost")).not.toBeNull();
   });
 

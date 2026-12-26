@@ -55,6 +55,7 @@ import { unitsList } from "./previewUnits";
 import type { NearApi } from "../src/nearApi";
 import { previewNear } from "./previewNear";
 import { previewFetch } from "./previewFetch";
+import { previewBox } from "./previewFetchBox";
 import { addToPlan, dayHeading, days, entryLine } from "../src/mealPlan";
 import { TimerStore } from "../src/timerStore";
 import { Chime } from "../src/timerSound";
@@ -248,6 +249,9 @@ if (q.get("route") === "1") storesNote.set(routeStores(noteLang, todayIso()));
 // ?varianten=3|2|ohneweg|luecke|ersatz|aus|wahl|wahltot|wahlpreis|wahlkein|wahlmehr (with ?einkaufsplan=1; aus: Aldi Süd set to yes without a position, so the plan marks it "not on the route" with its button): the plan variants with 1, 2 and 3 stores, only 1 and 2, without a place (no km), and with some prices left out ("davon nicht in diesem Plan"; ersatz: an item priced only by a substitute, "davon geschätzt"; light: the line "Light Feta" priced by a full-fat Feta), see dev/previewVariants.ts.
 // ?produkte=1 (with ?einkauf=1&sort=store and ?preise=1, or on the plan page): the plan buys from the fetched-prices note of Aldi alone, so its lines name products.
 if (q.get("produkte") === "1") storesNote.set(productsStores(noteLang));
+// ?holen=kasten-… (with ?laeden=1): the Stores note and the prices notes behind the box of "Fetch prices".
+const box = previewBox(q.get("holen"));
+if (box) storesNote.set(box.stores);
 const variantsDemo = variantsPreview(noteLang, todayIso(), q.get("varianten"));
 if (variantsDemo) {
   shopping = variantsDemo.shopping;
@@ -610,6 +614,7 @@ function renderPreview() {
         ...(q.get("markt") === "1" ? marketStateCatalogs(todayIso()) : {}),
         // ?varianten=ersatz: the note of Globus with a substitute product for the onions.
         ...(variantsDemo?.catalogs ?? {}),
+        ...(box?.catalogs ?? {}),
       },
       prices: pricesApi,
       // The map of the plan's route draws placeholder tiles (no request); `mobil=1` is a phone for the Google Maps link.

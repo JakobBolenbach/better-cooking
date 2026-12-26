@@ -292,7 +292,7 @@ describe("the Fetch prices bar", () => {
       "Penny: the markets are not in the chain's list any more (looked at again after 7 days, or with “Fetch again”). Search for stores near you under “Where do you shop?” and take one of the chain.",
     );
     expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
-    expect(g.root.textContent).not.toContain("out of date");
+    expect(g.root.textContent).not.toContain("Offers ended");
   });
   it("names a store the automatic fetch is paused for, with the day, while the automatic fetch is on", () => {
     const stores =
@@ -315,10 +315,35 @@ describe("the Fetch prices bar", () => {
       "en",
     );
     mount(api({ auto: true }), stores, { "aldi-nord": aldi });
-    expect(g.root.textContent).toContain("Not fetched automatically for now");
-    expect(g.root.textContent).toContain("Aldi Nord (");
+    expect(g.root.textContent).toContain("Aldi Nord: the site refused the request.");
+    expect(g.root.textContent).toContain("Not fetched automatically before");
     mount(api({ auto: false }), stores, { "aldi-nord": aldi });
-    expect(g.root.textContent).not.toContain("Not fetched automatically for now");
+    expect(g.root.textContent).toContain("Aldi Nord: the site refused the request.");
+    expect(g.root.textContent).not.toContain("Not fetched automatically before");
+  });
+  it("a pause after a changed page keeps the box calm while the old offers hold, and says it in one line (#704)", () => {
+    const day = todayIso();
+    const aldi = formatCatalog(
+      {
+        header: {
+          chain: "aldi-nord",
+          format: "chain",
+          fetched: `${day}T10:00`,
+          week: { from: day, until: day },
+          attempt: { day, result: "changed" },
+          sources: [],
+          misses: [],
+        },
+        offers: [],
+        regular: [],
+      },
+      "Aldi",
+      "en",
+    );
+    mount(api({ auto: true }), STORES, { "aldi-nord": aldi });
+    expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
+    expect(g.root.querySelector(".rz-knopf-haupt")).toBeNull();
+    expect(g.root.textContent).toContain("Aldi Nord: the page looked different than expected.");
   });
   it("an unticked box confirms without the automatic fetch", () => {
     const a = api({ confirmed: false });
@@ -400,7 +425,7 @@ regular: 0
 | --- | --- | --- | --- | --- |
 `;
     mount(api(), STORES, { "aldi-nord": stale });
-    expect(g.root.textContent).toContain("Offers of 1 Jan–7 Jan · new week since");
+    expect(g.root.textContent).toContain("Offers ended: Aldi Nord (until 7 Jan)");
   });
 
   it("a store search that changes an answer (the Stores note stays) draws the bar again (issue #610)", () => {
@@ -431,12 +456,12 @@ regular: 0
       ),
     );
     // Aldi Nord is chain-wide (its search failed) and holds only a reference note: its offers are due.
-    expect(g.root.textContent).toContain("Offers are out of date");
+    expect(g.root.textContent).toContain("No prices yet for Aldi Nord");
     // A later search reads the chain completely and finds no store: the chain is no target, the note and the props are the same.
     state = "none";
     version++;
     void act(() => listeners.forEach((fn) => fn()));
-    expect(g.root.textContent).not.toContain("Offers are out of date");
+    expect(g.root.textContent).not.toContain("No prices yet for Aldi Nord");
   });
 
   describe("the Lidl flyer comes with the normal fetch (#676)", () => {

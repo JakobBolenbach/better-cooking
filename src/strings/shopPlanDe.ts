@@ -53,9 +53,6 @@ export const shopPlanDe = {
   shopPlanOld: "alter Preis, gesehen {date}",
   shopPlanEmptyPrices: "Noch keine Preise. Trag sie von Hand unter „Läden & Preise“ ein.",
   shopPlanEmptyItems: "Auf deiner Einkaufsliste steht nichts Offenes.",
-  setShopMax: "Läden pro Plan",
-  briefShopMax:
-    "Wie viele Läden ein Plan höchstens besucht; mehr als für deine Liste in Frage kommen, heißt ohne Grenze.",
   setShopMinSaving: "Mindestersparnis je weiterem Laden",
   briefShopMinSaving:
     "Ein Plan mit mehr Läden wird nur zuerst gezeigt, wenn er je weiterem Laden mindestens so viel spart, in Euro.",

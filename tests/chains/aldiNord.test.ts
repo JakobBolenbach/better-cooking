@@ -250,18 +250,20 @@ describe("fetchAldiOffers", () => {
     expect(refused.products).toEqual([]);
   });
 
-  it("keeps this week and says partial when the preview is offline or unreadable", async () => {
+  it("keeps this week, with a note only, when the preview is offline or unreadable", async () => {
     const offline = await fetchAldiOffers(
       fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: new FetchFailure("offline", "no connection") }).get,
       TODAY,
     );
-    expect(offline.status).toBe("partial");
+    expect(offline.status).toBe("ok");
+    expect(offline.note).toMatch(/preview page was not read/);
     expect(offline.products).toHaveLength(5);
     const broken = await fetchAldiOffers(
       fakeGet({ [OFFERS_PATH]: week, [PREVIEW_PATH]: "<html>other</html>" }).get,
       TODAY,
     );
-    expect(broken.status).toBe("partial");
+    expect(broken.status).toBe("ok");
+    expect(broken.note).toMatch(/could not be read/);
     expect(broken.products).toHaveLength(5);
   });
 

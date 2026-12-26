@@ -14,6 +14,7 @@ import {
   type ChainStatus,
   type DocState,
   type FailKind,
+  type Gap,
 } from "./chains/types";
 
 /** Statuses of a refusal (rate limit, forbidden, unauthorized, service unavailable). */
@@ -79,25 +80,26 @@ export function countCheck(count: number, baseline: number | undefined): ChainOu
   return count >= baseline * BASELINE_SHARE ? null : "changed";
 }
 
-const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: ChainOutcome["docState"] }> = {
-  blocked: { status: "blocked", note: "The site refused the request." },
-  offline: { status: "offline", note: "No connection or no usable answer." },
-  server: { status: "offline", note: "The server answered with an error." },
-  timeout: { status: "offline", note: "The site did not answer in time." },
-  unexpected: { status: "offline", note: "The site answered with something other than what was asked for." },
-  tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
-  limit: { status: "partial", note: "The limit of requests or bytes for this run was reached." },
-  cancelled: { status: "partial", note: "Cancelled." },
-  busy: { status: "partial", note: "An earlier download is still running in the background.", docState: "busy" },
-  // Guard of the one-file-per-run rule (src/priceFetch.ts): a run has one chain and one flyer, so it is not reached today.
-  another: {
-    status: "partial",
-    note: "Another file was read in this run; this one follows with the next tap.",
-    docState: "second",
-  },
-  spent: { status: "partial", note: "This file is not downloaded again today." },
-  refused: { status: "error", note: "An address was not allowed." },
-};
+const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: ChainOutcome["docState"]; gap?: Gap }> =
+  {
+    blocked: { status: "blocked", note: "The site refused the request." },
+    offline: { status: "offline", note: "No connection or no usable answer." },
+    server: { status: "offline", note: "The server answered with an error." },
+    timeout: { status: "offline", note: "The site did not answer in time." },
+    unexpected: { status: "offline", note: "The site answered with something other than what was asked for." },
+    tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
+    limit: { status: "partial", note: "The limit of requests or bytes for this run was reached.", gap: "limit" },
+    cancelled: { status: "partial", note: "Cancelled.", gap: "cancelled" },
+    busy: { status: "partial", note: "An earlier download is still running in the background.", docState: "busy" },
+    // Guard of the one-file-per-run rule (src/priceFetch.ts): a run has one chain and one flyer, so it is not reached today.
+    another: {
+      status: "partial",
+      note: "Another file was read in this run; this one follows with the next tap.",
+      docState: "second",
+    },
+    spent: { status: "partial", note: "This file is not downloaded again today." },
+    refused: { status: "error", note: "An address was not allowed." },
+  };
 
 /** Why a failure that ended a part `offline` did not get through, for the line of the run. */
 const FAILURE: Partial<Record<FailKind, NonNullable<ChainOutcome["failure"]>>> = {
@@ -133,6 +135,7 @@ export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
       urls,
       note: f.note,
       ...(docState ? { docState } : {}),
+      ...(f.gap ? { gap: f.gap } : {}),
       ...(failure ? { failure } : {}),
       ...(cause ? { cause } : {}),
     };
@@ -160,6 +163,8 @@ export interface RunEntry {
   keptDay?: string;
   /** The chain failed and the offers kept are of a week that has ended: the line says the plan works with the usual prices, not that the earlier prices are kept. */
   expired?: true;
+  /** A partial run: why, for the line. */
+  gap?: Gap;
   /** The chain failed and the note held no prices: nothing to keep, so the line says nothing about earlier prices. */
   nothingKept?: true;
   /** Nothing was due for the chain: it asked nothing and read nothing (set where the run decides that, not guessed from the counts). */
@@ -187,14 +192,34 @@ function parts(e: RunEntry, lang: Lang): string {
   return out.length ? out.join(", ") : trIn(lang, "fetchNothingNew");
 }
 
+/** The words for why a run is partial; "not everything was read" where no code says more. */
+const gapKey = (gap: Gap | undefined): Key =>
+  (
+    ({
+      limit: "fetchGapLimit",
+      cancelled: "fetchGapCancelled",
+      connection: "fetchGapConnection",
+      unreadable: "fetchGapUnreadable",
+      missing: "fetchGapMissing",
+      oldFlyer: "fetchGapOldFlyer",
+    }) as const
+  )[gap!] ?? "fetchGapOther";
+
+/** What the box says in lines of its own, by chain name: paused chains, and chains whose offers ended. */
+export interface SaidInBox {
+  paused?: ReadonlySet<string>;
+  ended?: ReadonlySet<string>;
+}
+
 /** The user's line for one chain ("Aldi Nord: 306 offers, 14 regular prices", "Penny refused the request ..."). */
-export function entryText(e: RunEntry, lang: Lang): string {
-  const line = entryLine(e, lang);
+export function entryText(e: RunEntry, lang: Lang, said: SaidInBox = {}): string {
+  const line = entryLine(e, lang, said);
   return e.national && !e.skipped ? `${line} (${trIn(lang, "fetchNational")})` : line;
 }
 
-function entryLine(e: RunEntry, lang: Lang): string {
+function entryLine(e: RunEntry, lang: Lang, said: SaidInBox): string {
   const name = e.name;
+  if (e.nothingDue) return due(e, lang);
   if (e.skipped) {
     const key = {
       unavailable: "fetchUnavailable",
@@ -223,18 +248,18 @@ function entryLine(e: RunEntry, lang: Lang): string {
     return trIn(lang, key[e.flyer], { name });
   }
   // What happens to the earlier prices: kept while they are valid, else the plan goes on with the usual ones (estimates); nothing when there were none.
-  const tail = tailOf([e], lang);
+  const tail = e.nothingKept ? "" : pricesOf([e], lang, said);
   switch (e.outcome.status) {
     case "ok":
       return trIn(lang, "fetchOk", { name, parts: parts(e, lang) });
     case "partial":
-      return trIn(lang, "fetchPartial", { name, parts: parts(e, lang) });
+      return trIn(lang, "fetchPartial", { name, parts: parts(e, lang), why: trIn(lang, gapKey(e.gap)) });
     case "blocked":
       return e.keptDay && !e.expired
         ? trIn(lang, "fetchBlockedKept", { name, day: formatDate(e.keptDay, lang) })
         : tidy(trIn(lang, "fetchBlocked", { name, tail }));
     case "changed":
-      return trIn(lang, "fetchChanged", { name });
+      return tidy(trIn(lang, "fetchChanged", { name, tail }));
     case "offline": {
       const key = {
         offline: "fetchOffline",
@@ -249,12 +274,6 @@ function entryLine(e: RunEntry, lang: Lang): string {
         ? tidy(trIn(lang, "fetchMarketSearch", { name, tail }))
         : trIn(lang, "fetchError", { name });
   }
-}
-
-/** The sentence about the earlier prices for the failed chains: none when they had none, "usual prices" when a week ended for one of them, else "kept". */
-function tailOf(failed: readonly RunEntry[], lang: Lang): string {
-  if (failed.every((e) => e.nothingKept)) return "";
-  return trIn(lang, failed.some((e) => e.expired) ? "fetchTailExpired" : "fetchTailKept");
 }
 
 /** A line whose `{tail}` was empty: no double or trailing space. */
@@ -277,24 +296,71 @@ function actionOf(failed: readonly RunEntry[], lang: Lang): string {
 }
 
 /**
- * The summary of a run: one line per chain, joined with " · ". The chains that did not get through are told by their short reasons, then once what to do and what
- * happens to the earlier prices. When none of the chains that were asked answered (at least two; a chain with nothing due is not counted) that is one
- * sentence, and a chain with nothing due is "nichts fällig" next to it.
+ * What happens to the earlier prices of the failed chains: nothing when they had none or their paused line says it; else "kept", "the offers ended,
+ * the plan works with the usual prices", or both with the chains of each named. A chain the box calls ended already is not called so again (#704).
  */
-export function summarizeRun(entries: RunEntry[], lang: Lang): string {
+function pricesOf(failed: readonly RunEntry[], lang: Lang, said: SaidInBox): string {
+  const known = failed.filter((e) => !e.nothingKept && !said.paused?.has(e.name));
+  if (!known.length) return "";
+  const kept = known.filter((e) => !e.expired);
+  if (kept.length === known.length) return trIn(lang, "fetchTailKept");
+  const expired = known.filter((e) => e.expired);
+  const ended = expired.filter((e) => said.ended?.has(e.name));
+  const unsaid = expired.filter((e) => !ended.includes(e));
+  const names = (list: readonly RunEntry[]): string => list.map((e) => e.name).join(", ");
+  const sentence = trIn(lang, "fetchTailExpired");
+  return [
+    !unsaid.length ? "" : unsaid.length === known.length ? sentence : `${names(unsaid)}: ${sentence}`,
+    ended.length ? trIn(lang, "fetchTailUsualFor", { names: names(ended) }) : "",
+    kept.length ? trIn(lang, "fetchTailKeptFor", { names: names(kept) }) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** The chain was asked (or had nothing due) and all is well: nothing to do for the user. */
+const fine = (e: RunEntry): boolean => !e.flyer && e.outcome.status === "ok";
+
+/** The chains that are fine, at the end: several plain ones by name in one line, a chain with a detail (rows left out, national flyer) in its own. */
+function fineLines(entries: readonly RunEntry[], lang: Lang): string[] {
+  const names = (list: readonly RunEntry[]): string => list.map((e) => e.name).join(", ");
+  const idle = entries.filter((e) => e.nothingDue);
+  const plain = entries.filter((e) => fine(e) && !e.nothingDue && !e.skipped && !e.dropped && !e.national);
+  const rest = entries.filter((e) => fine(e) && !e.nothingDue && !plain.includes(e));
+  return [
+    ...rest.map((e) => entryText(e, lang)),
+    ...(plain.length > 1
+      ? [trIn(lang, "fetchDoneFor", { names: names(plain) })]
+      : plain.map((e) => entryText(e, lang))),
+    ...(idle.length ? [trIn(lang, "fetchNothingDue", { name: names(idle) })] : []),
+  ];
+}
+
+/**
+ * The summary of a run, one line per thing to know, joined with line breaks: what did not work first (#704), then once what to do and what happens to the
+ * earlier prices, then the chains that are fine. When none of the chains that were asked answered (at least two; a chain with nothing due is not counted)
+ * that is one sentence. `said` is what the box says in lines of its own: the refusal or changed page of a paused chain is left out here, and so is
+ * what its line says about the prices.
+ */
+export function summarizeRun(entries: RunEntry[], lang: Lang, said: SaidInBox = {}): string {
   const asked = entries.filter((e) => !e.nothingDue && !e.skipped);
   const all = asked.length >= 2 && asked.every(unreached);
   const failed = entries.filter((e) => shortFailure(e) && (!all || unreached(e)));
-  const others = entries
-    .filter((e) => !failed.includes(e))
-    .map((e) => (all && e.nothingDue ? due(e, lang) : entryText(e, lang)));
-  const after = [actionOf(failed, lang), tailOf(failed, lang)].filter(Boolean).join(" ");
-  const head = all
-    ? [trIn(lang, "fetchAllOffline"), after].filter(Boolean).join(" ")
-    : failed.length
-      ? `${failed.map((e) => entryText(e, lang)).join(" · ")}. ${after}`.trim()
-      : "";
-  return [...others, ...(head ? [head] : [])].join(" · ");
+  const told = (e: RunEntry): boolean =>
+    !!said.paused?.has(e.name) &&
+    !e.skipped &&
+    !e.flyer &&
+    (e.outcome.status === "blocked" || e.outcome.status === "changed");
+  const problems = entries.filter((e) => !fine(e) && !failed.includes(e) && !told(e));
+  return [
+    ...problems.map((e) => entryText(e, lang, said)),
+    ...(all ? [trIn(lang, "fetchAllOffline")] : failed.map((e) => entryText(e, lang))),
+    actionOf(failed, lang),
+    pricesOf(failed, lang, said),
+    ...fineLines(entries, lang),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 const due = (e: RunEntry, lang: Lang): string => trIn(lang, "fetchNothingDue", { name: e.name });

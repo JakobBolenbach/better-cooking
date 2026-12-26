@@ -214,7 +214,9 @@ export async function fetchAldiOffers(get: Get, today: string): Promise<ChainOut
     if (failed.status === "blocked") return failed;
     note = `Aldi Nord: the preview page was not read (${failed.status}).`;
   }
-  return { status: note ? "partial" : "ok", products, urls, ...(note ? { note } : {}), ...(week ? { week } : {}) };
+  // A note here is only about next week's page: this week was read whole.
+  const counted = now.products.length;
+  return { status: "ok", products, urls, counted, ...(note ? { note } : {}), ...(week ? { week } : {}) };
 }
 
 export const aldiNord: ChainSource = {

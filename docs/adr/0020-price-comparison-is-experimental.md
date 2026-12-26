@@ -15,7 +15,7 @@ On 08.12.2026 the owner tested 1.3.0-beta.2. The shopping plan with fetched pric
 With the setting off:
 
 - the shopping list has no **Plan** and no **Stores & prices** button, the two pages cannot be reached, and a view that is on one of them (a saved or requested page) shows the shopping list;
-- the settings that serve only the plan are not shown (stores per plan, minimum saving, cost per store and per km, age of a price, automatic fetch, reference and app-only prices, the Stores note path); their saved values stay untouched;
+- the settings that serve only the plan are not shown (stores per plan _(superseded 26.12.2026, #705)_, minimum saving, cost per store and per km, age of a price, automatic fetch, reference and app-only prices, the Stores note path); their saved values stay untouched;
 - **no request** is made for prices, stores, places (Photon), Overpass or map tiles, and no automatic fetch runs. The guard is in the services, not only in the buttons;
 - the receipt review has no box **Add regular prices to my price book**, and nothing is written into the price book;
 - the purchase history keeps a visible way in (a button next to **Import a receipt** in the settings, the command, and, since the design pass of 09.12.2026 (#510), a chip **Purchase history** on the shopping list that is there with the switch off). Loyalty cards, the receipt import and the sorting of the list by category stay as they are.

@@ -104,31 +104,28 @@ describe("the settings of the plan", () => {
   });
 
   it("shows the value the plan uses, also when data.json holds one that is not valid", () => {
-    const max = SHOP_SPECS.find((s) => s.id === "shopMaxStores")!;
-    expect(max.type === "text" && max.get({ ...DEFAULTS, shopMaxStores: -2 })).toBe("3");
+    const old = SHOP_SPECS.find((s) => s.id === "shopOldDays")!;
+    expect(old.type === "text" && old.get({ ...DEFAULTS, shopOldDays: -2 })).toBe("90");
   });
 
   it("saves a valid value and refuses an invalid one with a hint", async () => {
     const st = fakeStore();
     const spec = (id: string) => SHOP_SPECS.find((s) => s.id === id)!;
-    expect(await commitSetting(spec("shopMaxStores"), st, "2")).toEqual({ saved: true });
-    expect(st.settings().shopMaxStores).toBe(2);
-    // no upper bound: 9 and 25 are saved as typed
-    for (const n of ["9", "25"]) expect(await commitSetting(spec("shopMaxStores"), st, n)).toEqual({ saved: true });
-    expect(st.settings().shopMaxStores).toBe(25);
-    await commitSetting(spec("shopMaxStores"), st, "2");
-    for (const bad of ["0", "2,5", "x"]) {
-      const r = await commitSetting(spec("shopMaxStores"), st, bad);
+    const days = spec("shopOldDays");
+    expect(await commitSetting(days, st, "30")).toEqual({ saved: true });
+    expect(st.settings().shopOldDays).toBe(30);
+    for (const bad of ["-1", "2,5", "x"]) {
+      const r = await commitSetting(days, st, bad);
       expect(r.saved, bad).toBe(false);
       expect(r.hint).toBeTruthy();
     }
-    expect(st.settings().shopMaxStores).toBe(2);
+    expect(st.settings().shopOldDays).toBe(30);
     const km = spec("shopKmCost");
     expect(km.more).toBe(true);
     expect(await commitSetting(km, st, "0,5")).toEqual({ saved: true });
     expect(st.settings().shopKmCost).toBe(0.5);
     expect(spec("shopStoreCost").more).toBe(true);
-    expect(spec("shopMaxStores").more).toBeUndefined();
+    expect(days.more).toBeUndefined();
   });
 });
 

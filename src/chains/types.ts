@@ -141,8 +141,24 @@ export type ChainStatus =
   /** Anything unexpected (a bug); nothing is written. */
   | "error";
 
+/** Why a run is `partial`, as a code the line of the run words (the `note` is English and for the log). */
+export type Gap =
+  /** The limit of requests or bytes of one run was reached. */
+  | "limit"
+  | "cancelled"
+  /** A lost connection, a timeout or no usable answer on a part. */
+  | "connection"
+  /** Single pages or answers could not be read. */
+  | "unreadable"
+  /** Single details are missing (prices without the app, a validity, a day that does not fit). */
+  | "missing"
+  /** The flyer read is last week's; the new one is not published yet. */
+  | "oldFlyer";
+
 export interface ChainOutcome {
   status: ChainStatus;
+  /** `partial` only: why. */
+  gap?: Gap;
   /**
    * The rows to write. One rule for every chain and for the caller (PR 6): `products` and `misses` are filled only for `ok` and
    * `partial` (a limit, a cancel, a timeout on a product page; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
@@ -185,6 +201,7 @@ export interface ChainOutcome {
   /**
    * Offers: the rows of the whole page when the offers are few (Fristo: two highlights, sometimes none, beside about 20 permanent prices).
    * The count test (at least 5 rows, 30 % of the last count) and the note's baseline use this number instead of `products.length`.
+   * Aldi Nord, Aldi Süd and Penny: this week's rows without next week's preview, so that a run without a preview is compared like with like.
    */
   counted?: number;
   /**

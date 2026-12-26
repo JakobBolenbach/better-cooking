@@ -283,6 +283,7 @@ function failureOutcome(run: Run, e: unknown): ChainOutcome {
   if (soft && onProductPage && (products.length || misses.length))
     return {
       status: "partial",
+      gap: e.kind === "tooLarge" ? "unreadable" : "connection",
       products,
       urls,
       misses,

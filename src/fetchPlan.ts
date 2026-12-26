@@ -72,6 +72,21 @@ export function offersFresh(header: CatalogHeader | undefined, today: string): b
   return within(window, today) && within(window, day);
 }
 
+/**
+ * The first day of the offers a note holds when they were fetched ahead of it (next week's flyer, already online): nothing newer comes before
+ * that day, so they are not due until then. Only up to a week ahead, so a wrong day in a note cannot keep a chain from being asked.
+ */
+export function pendingFrom(header: CatalogHeader | undefined, today: string): string | undefined {
+  const day = fetchedDay(header);
+  const from = header?.week?.from;
+  if (!day || !from || from <= today) return undefined;
+  return daysBetween(today, from) <= 7 && daysBetween(day, from) <= 7 ? from : undefined;
+}
+
+/** Is there a reason to read the offers: the ones in the note are neither fresh nor waiting for their week to start. */
+export const offersDue = (header: CatalogHeader | undefined, today: string): boolean =>
+  !offersFresh(header, today) && !pendingFrom(header, today);
+
 /** The first day of the week that follows the one the note holds, when today is past it; undefined while the note is current. */
 export function newWeekSince(header: CatalogHeader | undefined, today: string): string | undefined {
   if (!header?.week) return undefined;
@@ -301,7 +316,7 @@ export function planStore(
     offers:
       chain.noOffers !== true &&
       options.regularOnly !== true &&
-      (options.force === true || !offersFresh(catalog?.header, today)),
+      (options.force === true || offersDue(catalog?.header, today)),
     wanted:
       chain.fetchRegular && !regularHeld(chain, catalog?.header, today, options)
         ? dueItems(items, catalog, today, {

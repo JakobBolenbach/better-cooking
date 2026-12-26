@@ -39,6 +39,12 @@ function whyOf(run: ChainRun, status: ChainStatus): Pick<RunEntry, "why"> {
   return { why: part?.failure ?? "offline" };
 }
 
+/** Why a partial run is partial, from the part that is (the offers part first). */
+function gapOf(run: ChainRun, status: ChainStatus): Pick<RunEntry, "gap"> {
+  const gap = status === "partial" ? [run.offers, run.regular].find((o) => o?.status === "partial")?.gap : undefined;
+  return gap ? { gap } : {};
+}
+
 /** The summary line of one chain; `run` is the run as given, `r` the run as it was merged (voided when it failed). */
 export function runEntry(run: ChainRun, r: ChainRun, i: EntryInput): RunEntry {
   const { status, offers, kept, notes } = i;
@@ -60,5 +66,6 @@ export function runEntry(run: ChainRun, r: ChainRun, i: EntryInput): RunEntry {
     ...(i.expired ? { expired: true as const } : {}),
     ...(i.nothingKept ? { nothingKept: true as const } : {}),
     ...whyOf(run, status),
+    ...gapOf(run, status),
   };
 }

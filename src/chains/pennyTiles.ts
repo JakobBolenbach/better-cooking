@@ -5,12 +5,14 @@
 
 import { failedOutcome } from "../fetchStatus";
 import { parseTiles, type PennyTile } from "./pennyRest";
-import { FetchFailure, type ChainOutcome, type Get } from "./types";
+import { FetchFailure, type ChainOutcome, type Gap, type Get } from "./types";
 
 export interface TileRun {
   tiles: Map<string, PennyTile>;
   /** Set when something is missing: the run is `partial` with this note. */
   note?: string;
+  /** With `note`: why. */
+  gap?: Gap;
   /** Set when the run must end without rows (a refusal, a bug). */
   failed?: ChainOutcome;
   /** Set when reading ended early (connection, timeout, limit, cancel): the rest of the run (next week's page) is not started. */
@@ -49,8 +51,13 @@ export async function readTiles(
       }
       const f = failedOutcome(e, urls);
       if (f.status === "blocked" || f.status === "error") return { tiles, failed: f };
-      return { tiles, stopped: true, note: `Penny: ${f.note ?? SKIPPED} Some prices are missing.` };
+      return {
+        tiles,
+        stopped: true,
+        gap: f.gap ?? "connection",
+        note: `Penny: ${f.note ?? SKIPPED} Some prices are missing.`,
+      };
     }
   }
-  return { tiles, ...(note ? { note } : {}) };
+  return { tiles, ...(note ? { note, gap: "unreadable" } : {}) };
 }

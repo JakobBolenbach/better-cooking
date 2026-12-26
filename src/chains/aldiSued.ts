@@ -8,7 +8,7 @@
 // Tests: tests/chains/aldiSued.test.ts.
 
 import { failedOutcome, implausibleShare } from "../fetchStatus";
-import type { ChainOutcome, ChainSource, FetchedProduct, Get } from "./types";
+import type { ChainOutcome, ChainSource, FetchedProduct, Gap, Get } from "./types";
 import { addDays, changed, offerWeek, previewRows } from "./offerWeek";
 import { isoDay } from "./common";
 import {
@@ -134,6 +134,8 @@ interface Timing {
   /** The flyer is next week's already: its rows are a preview, never this week's offers. */
   preview: boolean;
   note?: string;
+  /** The note says that this week's offers are not all there (not set for a mere hint about next week). */
+  gap?: Gap;
 }
 
 /**
@@ -153,6 +155,7 @@ function weekTiming(page: FlyerPage, today: string): Timing {
     return {
       week: page.week,
       preview: false,
+      gap: "oldFlyer",
       note: `Aldi Süd: this is last week's flyer (until ${page.week.until}); the new one is not published yet.`,
     };
   return { week: offerWeek([page.week], today), preview: false };
@@ -163,7 +166,7 @@ function timingOf(page: FlyerPage, today: string): Timing {
   const t = weekTiming(page, today);
   if (!page.outside.length) return t;
   const odd = `Aldi Süd: the flyer names days outside its week (${page.outside.join(", ")}); the first day decides the week.`;
-  return { ...t, note: [t.note, odd].filter(Boolean).join(" ") };
+  return { ...t, gap: t.gap ?? "missing", note: [t.note, odd].filter(Boolean).join(" ") };
 }
 
 const markPreview = (rows: FetchedProduct[], t: Timing): FetchedProduct[] =>
@@ -186,6 +189,7 @@ function partialFromCut(e: unknown, page: FlyerPage | null, read: Read, urls: st
     .join(" ");
   return {
     status: "partial",
+    gap: failed.gap ?? "connection",
     products: markPreview(read.products, t),
     urls,
     note,
@@ -218,10 +222,21 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
   if (bad) return changed(urls, `Aldi Süd: ${bad}`);
   const t = timingOf(page, today);
   const products = markPreview(now.products, t);
+  // Counted before next week's rows are added to `products`.
+  const counted = now.products.length;
   const notes: string[] = [];
+  // What makes this week incomplete; the notes about next week's flyer are only hints.
+  const gaps: Gap[] = [];
   if (t.note) notes.push(t.note);
-  if (now.gaps) notes.push("Aldi Süd: some pages of the flyer could not be read.");
-  if (now.outside) notes.push(outsideNote(now.outside));
+  if (t.gap) gaps.push(t.gap);
+  if (now.gaps) {
+    notes.push("Aldi Süd: some pages of the flyer could not be read.");
+    gaps.unshift("unreadable");
+  }
+  if (now.outside) {
+    notes.push(outsideNote(now.outside));
+    gaps.push("missing");
+  }
   // The flyer is already next week's: there is no next flyer to look for.
   if (!t.preview)
     try {
@@ -236,12 +251,14 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
     }
   const note = notes.join(" ");
   return {
-    status: note ? "partial" : "ok",
+    status: gaps.length ? "partial" : "ok",
+    ...(gaps.length ? { gap: gaps[0] } : {}),
     products,
     urls,
     ...(note ? { note } : {}),
     ...(t.week ? { week: t.week } : {}),
-    ...(t.preview ? { previewOnly: true } : {}),
+    // Next week's flyer alone has nothing but preview rows: then they are what is counted.
+    ...(t.preview ? { previewOnly: true } : { counted }),
   };
 }
 

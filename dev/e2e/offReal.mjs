@@ -90,7 +90,7 @@ try {
     rows.some((l) => /Purchase history|Einkaufsverlauf/.test(l)),
     "the settings offer the purchase history",
   );
-  check(!(await page.$(`${VIEW} #rz-set-shopMaxStores`)), "the plan's settings are not shown");
+  check(!(await page.$(`${VIEW} #rz-set-shopMinSaving`)), "the plan's settings are not shown");
   check(!!(await page.$(`${VIEW} #rz-set-shopExperimental`)), "the setting itself is shown");
   await page.screenshot({ path: path.join(out, "settings-shopping-off.png") });
   const viaWrapper = await page.evaluate(() => window.__asked ?? []);

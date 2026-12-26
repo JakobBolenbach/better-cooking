@@ -18,7 +18,7 @@ import { regionOfStop, type RegionEntry } from "./chainRegions";
 import { CHAINS, chainOf } from "./chains";
 import { foundRegionsFor, notFoundFor, searchesFor, type RegionsByChain, type SearchState } from "./searchState";
 import type { ChainSource, Market } from "./chains/types";
-import { offersFresh } from "./fetchPlan";
+import { offersDue } from "./fetchPlan";
 import { addDays } from "./dates";
 import { linesOf } from "./noteSections";
 import type { CatalogHeader } from "./priceCatalog";
@@ -155,7 +155,7 @@ function followRoute(
   },
 ): Stop[] {
   const kept = at.header?.market ? nearest.find((s) => s.id === at.header?.market) : undefined;
-  const due = at.force || !offersFresh(at.header, at.today);
+  const due = at.force || offersDue(at.header, at.today);
   const seen = at.visited ? nearest.find((s) => s.id === at.visited) : undefined;
   const usable = seen && !(chain.large && !hasOfferRegion(regionOfStop(seen, at.header, at.found)?.region));
   const first = (due && usable ? [seen, kept] : [kept]).filter((s): s is Stop => !!s);

@@ -177,7 +177,8 @@ describe("two chains of one run", () => {
     const sued = parseCatalog(r.texts.get("Prices/Aldi Süd.md") ?? "");
     expect(sued.ok && sued.catalog.offers.length).toBeGreaterThan(0);
     const nord = r.fetcher.state().entries?.find((e) => e.name === "Aldi Nord");
-    expect(nord?.outcome.status).not.toBe("ok");
+    // Its next week's page was not asked for any more: a note, this week's offers are whole (#704).
+    expect(nord?.outcome.note).toMatch(/preview page was not read/);
   });
 
   it("are both marked as tried today by an automatic try, none of the two marks lost", async () => {

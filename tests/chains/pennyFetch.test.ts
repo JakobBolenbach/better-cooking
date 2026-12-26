@@ -93,6 +93,8 @@ describe("fetchPennyOffers", () => {
     expect(previews[0]).toMatchObject({ price: 0.89, from: "2026-12-07" });
     expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-05" });
     expect(new Set(out.products.map((p) => p.id)).size).toBe(out.products.length);
+    // The count test and the baseline are of this week alone, so next week's page does not raise them (#704).
+    expect(out.counted).toBe(out.products.length - previews.length);
   });
 
   it("is partial with the app prices of the page when a category's tiles are not there", async () => {
@@ -180,7 +182,9 @@ describe("fetchPennyOffers", () => {
       .replace(/<link rel="canonical"[^>]*>/, "")
       .replace(/data-current-week="[^"]*"/, "");
     const out = await fetchPennyOffers(MARKET, fakeGet({ ...normalTable(), [PAGE_PATH]: html }, ORIGIN).get, TODAY);
-    expect(out.status).toBe("partial");
+    // No data is missing: the note is a hint, not a gap (#704).
+    expect(out.status).toBe("ok");
+    expect(out).not.toHaveProperty("gap");
     expect(out.note).toMatch(/could not be checked/);
   });
 
@@ -190,6 +194,16 @@ describe("fetchPennyOffers", () => {
       const out = await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY);
       expect(out.status).toBe("ok");
       expect(out.products.some((p) => p.preview)).toBe(false);
+    }
+  });
+
+  it("keeps this week as a whole run when only next week's page cannot be read (#704)", async () => {
+    for (const next of [new FetchFailure("offline", "x"), "<html>other</html>"]) {
+      const table = { ...normalTable(), "/angebote/2026-50/99Z-01-01": next };
+      const out = await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY);
+      expect(out.status).toBe("ok");
+      expect(out.note).toMatch(/next week/);
+      expect(out).not.toHaveProperty("gap");
     }
   });
 
