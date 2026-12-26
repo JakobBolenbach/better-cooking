@@ -31,7 +31,7 @@ export const BAR_SELECTOR = ".mobile-navbar, .status-bar";
  * the WebView, and the HTML navigation bar is hidden, so there is nothing to measure. Obsidian reports the height the
  * bar takes, in px from the bottom edge of the screen, in a CSS variable on the body. The class and the variable are
  * internal and undocumented; without the class nothing changes, and without a readable value the fallback that
- * Obsidian's own stylesheet uses counts.
+ * Obsidian's own stylesheet uses counts. A reported 0 counts as 0; what Obsidian sets when it hides the bar is unverified.
  */
 export const NATIVE_CHROME_CLASS = "has-native-chrome";
 export const NATIVE_TOOLBAR_VAR = "--native-toolbar-clearance";
@@ -39,7 +39,8 @@ const NATIVE_TOOLBAR_FALLBACK = 76;
 
 /** The native bottom bar as a bar of `bottomInset`, from the computed value of the variable and the screen size. */
 export function nativeToolbarBox(value: string, screen: { width: number; height: number }): Box {
-  const px = /^\s*\d+(\.\d+)?px\s*$/.test(value) ? parseFloat(value) : NATIVE_TOOLBAR_FALLBACK;
+  // A missing or unreadable value (calc() and env() are not worked out) takes the fallback; a plain zero needs no unit.
+  const px = /^\s*(\d+(\.\d+)?px|0)\s*$/.test(value) ? parseFloat(value) : NATIVE_TOOLBAR_FALLBACK;
   return { left: 0, right: screen.width, top: screen.height - px, bottom: screen.height };
 }
 

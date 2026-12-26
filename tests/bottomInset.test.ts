@@ -39,15 +39,19 @@ describe("native toolbar of Obsidian mobile 1.16 (issue #701)", () => {
   });
   it("takes Obsidian's own fallback of 76 px when the variable is missing or unreadable", () => {
     expect(clearance("")).toBe(84);
-    expect(clearance("calc(1px + 2px)")).toBe(84);
     expect(clearance("-5px")).toBe(84);
+  });
+  it("does not work out calc() or env(): both take the fallback of 76 px", () => {
+    expect(nativeToolbarBox("calc(84px + 0px)", screen).top).toBe(844 - 76);
+    expect(nativeToolbarBox("env(safe-area-inset-bottom)", screen).top).toBe(844 - 76);
   });
   it("counts only the part of the bar that lies over the view", () => {
     expect(clearance("84px", { ...phone, bottom: 800 })).toBe(48); // 40 px of the bar, plus the gap
     expect(clearance("84px", { ...phone, bottom: 700 })).toBe(0);
   });
-  it("adds nothing for a reported height of zero; the safe area stays", () => {
+  it("adds nothing for a reported height of zero, with or without a unit; the safe area stays", () => {
     expect(clearance("0px")).toBe(34);
+    expect(clearance(" 0 ")).toBe(34);
   });
 });
 
