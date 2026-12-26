@@ -42,7 +42,7 @@ const DONE: RunEntry[] = [
 export function previewFetch(mode: string | null, render: () => void): PricesApi {
   // ?holen=referenz: a device that confirmed the first-run notice before is asked about Aldi Nord (reference prices) alone; ?holen=frage also names it.
   let confirmed = mode !== "frage";
-  let auto = mode !== "frage";
+  let auto = mode !== "frage" && mode !== "kasten-handbetrieb";
   let referenceTicked = mode !== "referenz" && mode !== "frage" && mode !== "abgelehnt";
   let answered = mode === "abgelehnt";
   let state: FetchState = {
