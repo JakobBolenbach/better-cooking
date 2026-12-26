@@ -7,7 +7,8 @@
  * Elements of the active scroller (the open detail layer, else the main area of the view) that reach past its right edge.
  * Left out: what sits inside a deliberate sideways scroller or clipper (overflow-x auto, scroll or hidden, such as the
  * category chips) and what is fixed to the window (the bubble, the bottom bar) or covers the whole view on purpose (the layer
- * of a dialog, `.rz-fenster-grund`, which also lies over the scroll bar; what it holds is measured against the layer, not the scroller).
+ * of a dialog, `.rz-fenster-grund`, and the full screen of a card, `.rz-kk-voll`, which also lie over the scroll bar; what they hold is
+ * measured against the layer, not the scroller).
  * @returns {string} empty when nothing sticks out, else a short description
  */
 export function sidewaysOverflow(view) {
@@ -16,11 +17,12 @@ export function sidewaysOverflow(view) {
   if (!scroller) return "";
   const box = scroller.getBoundingClientRect();
   const edge = box.left + scroller.clientLeft + scroller.clientWidth;
+  const layers = ".rz-fenster-grund, .rz-kk-voll";
   // Only the layer itself is exempt: what a dialog holds is measured like the rest (it must not stick out of the view).
   const inside = (el, name, self = false) => {
     const s = getComputedStyle(el);
     return name === "fixed"
-      ? s.position === "fixed" || (self && el.classList.contains("rz-fenster-grund"))
+      ? s.position === "fixed" || (self && el.matches(layers))
       : ["auto", "scroll", "hidden"].includes(s.overflowX);
   };
   const out = [];
@@ -29,7 +31,7 @@ export function sidewaysOverflow(view) {
   for (const el of scroller.querySelectorAll("*")) {
     const r = el.getBoundingClientRect();
     // what a dialog holds is measured against its layer (which covers the scroll bar), not against the scroller's content box
-    const layer = el.closest(".rz-fenster-grund");
+    const layer = el.closest(layers);
     const limit = layer && layer !== el ? layer.getBoundingClientRect().right : edge;
     if (r.width === 0 || r.height === 0 || r.right <= limit + 1) continue;
     if (inside(el, "fixed", true)) continue;

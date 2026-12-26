@@ -5,7 +5,7 @@
 // ?neu=1 (hint on what is new after an update), ?neu=modal (and its page), ?neu=viele (longer page).
 // ?startfehler=1 (line of a failed improvement start), ?verbessern=1 ("Improve with Claude"), ?verwaist=abweichend|wartet (card, and with &rezept=Focaccia the page agrees with it, #221), ?quellenlos=1 (recipes without a link: the question before "Improve with …").
 // URL parameters: ?lang=en&notizen=de&theme=dunkel&palette=obsidian|calm&rezept=<Name>&kochen=1&import=1&suche=…&versuch=1&leer=1&ordnerfehlt=1&auftrag=1&erstefassung=1
-// Obsidian mobile: ?mobil=1 (header, navigation bar over the view), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
+// Obsidian mobile: ?mobil=1 (header, navigation bar over the view; &nativ=1: native interface of 1.16), &sicher=47,34,0,0 (safe areas top, bottom, left, right),
 // ?umstellen=1 shows the banner "Switch to prices per chain" and its dialog (stores and notes of an earlier beta; umstellen=fertig: switched).
 // ?karte=1 shows the stores map (#320) with placeholder tiles (karte=zu: before the tap on "Show map", karte=gesperrt: the tile server blocks).
 // ?nahe=1 opens the page "Stores & prices" with "Where do you shop?" (#330; nahe=leer: empty note with the hint, nahe=ort: place set, nahe=liste: place and stops, nahe=lidl: the stops with a Lidl store of unknown region, nahe=bestaetigt: the notice of the first search confirmed; combine with einkaufsplan=1&laeden=leer for the hint on the plan page). Place lookups: "50667 Köln", "Neustadt" (several), "Nirgendwo" (none), "Offline" (postcode fallback), "Fehler" (service failed).
@@ -840,6 +840,10 @@ if (q.has("mobil") || q.has("statusleiste")) {
     activeDocument.body.classList.add("mobil-nachbau", "is-mobile");
     for (const [k, v] of Object.entries({ top, bottom, left, right }))
       activeDocument.body.style.setProperty(`--sim-${k}`, `${v}px`);
+    if (q.has("nativ")) {
+      activeDocument.body.classList.add("has-native-chrome");
+      activeDocument.body.style.setProperty("--native-toolbar-clearance", "84px");
+    }
   }
   const frame = activeDocument.getElementById("mobil")!;
   render(
@@ -854,6 +858,9 @@ if (q.has("mobil") || q.has("statusleiste")) {
           ["Zurück", "Vor", "Neu", "Suche", "Menü"].map((t) => h("span", null, t)),
         ),
       mobile && h("div", { class: "sim-sicher" }),
+      mobile &&
+        q.has("nativ") &&
+        ["zurueck", "mehr", "leiste"].map((n) => h("div", { class: `sim-nativ sim-nativ-${n}` })),
       q.has("statusleiste") && h("div", { class: "status-bar" }, "Status bar"),
       h("div", { class: "sim-tastatur" }, "Tastatur"),
     ),

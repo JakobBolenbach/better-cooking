@@ -1,0 +1,141 @@
+// The "Native interface" of Obsidian mobile 1.16 (#701): header buttons and bottom bar are native views above the page,
+// which neither the emulation of `pnpm e2e` nor elementFromPoint knows. This round sets what Obsidian sets on a phone
+// (body class and variables), puts boxes where the native views take the taps and checks that no control of the plugin
+// meets one. The sizes of the boxes are assumptions (bottom bar 28 px above the edge, 56 px high); not a device test.
+import { BON, recipesFor } from "./pages.mjs";
+
+const BODY_CLASS = "has-native-chrome";
+const BOX_CLASS = "bc-e2e-native";
+const VARS = {
+  "--safe-area-inset-top": "47px",
+  "--safe-area-inset-bottom": "34px",
+  "--native-header-top": "47px",
+  "--native-button-size": "44px",
+  "--native-toolbar-clearance": "84px",
+};
+/** [left | null, right | null, top | null, bottom | null, width | null, height] in px of the screen. */
+const BOXES = [
+  [16, null, 47, null, 44, 44], // back
+  [null, 16, 47, null, 88, 44], // more
+  [28, 28, null, 28, null, 56], // bottom bar
+];
+
+async function simulate(page, on) {
+  await page.evaluate(
+    ({ on, cls, box, vars, boxes }) => {
+      const body = document.body;
+      body.classList.toggle(cls, on);
+      document.querySelectorAll(`.${box}`).forEach((el) => el.remove());
+      for (const [k, v] of Object.entries(vars)) {
+        if (on) body.style.setProperty(k, v);
+        else body.style.removeProperty(k);
+      }
+      const px = (v) => (v === null ? "auto" : `${v}px`);
+      for (const [left, right, top, bottom, width, height] of on ? boxes : []) {
+        const el = body.appendChild(document.createElement("div"));
+        el.className = box;
+        Object.assign(el.style, { position: "fixed", zIndex: "99999", borderRadius: "999px" });
+        Object.assign(el.style, { background: "rgba(120, 60, 200, 0.45)", height: px(height), width: px(width) });
+        Object.assign(el.style, { left: px(left), right: px(right), top: px(top), bottom: px(bottom) });
+      }
+      app.workspace.trigger("resize"); // the view measures its insets again
+    },
+    { on, cls: BODY_CLASS, box: BOX_CLASS, vars: VARS, boxes: BOXES },
+  );
+  await page.waitForTimeout(600);
+}
+
+/** Every element of `sel` lies inside the window, meets none of the boxes and is what a tap in its middle hits. */
+async function checkClear({ page, problems, tag }, sel) {
+  const found = await page.evaluate(
+    ({ sel, box }) => {
+      const boxes = [...document.querySelectorAll(`.${box}`)].map((b) => b.getBoundingClientRect());
+      const rect = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(",");
+      const els = [...document.querySelectorAll(sel)].filter((el) => el.getBoundingClientRect().height > 0);
+      const bad = els.flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = boxes.find((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (hit) return [`${rect(r)} meets the native box ${rect(hit)}`];
+        if (r.top < 0 || r.bottom > innerHeight) return [`${rect(r)} leaves the window`];
+        return at && el.contains(at) ? [] : [`${rect(r)} is covered by ${at?.className}`];
+      });
+      return { count: els.length, bad, rects: els.map((el) => rect(el.getBoundingClientRect())) };
+    },
+    { sel, box: BOX_CLASS },
+  );
+  console.log(`${tag}: ${sel}: ${found.rects.join(" | ")}`);
+  if (!found.count) problems.push(`${tag}: ${sel} is missing`);
+  for (const b of found.bad) problems.push(`${tag}: ${sel} ${b}`);
+}
+
+async function cardScreen(ctx) {
+  const { page, view, shot, open } = ctx;
+  await open({ page: "cards" });
+  await page.locator(`${view} .rz-kk-knopf`).first().click();
+  await page.locator(".rz-kk-voll").waitFor({ state: "visible", timeout: 5000 });
+  await page.waitForTimeout(600);
+  await shot("cards-qr-full");
+  await checkClear(ctx, ".rz-kk-voll-zu");
+  await checkClear(ctx, ".rz-kk-voll-knopf");
+  await page.keyboard.press("Escape");
+}
+
+async function cookingFooter(ctx, recipe) {
+  const { page, view, shot, open } = ctx;
+  await open({ recipe });
+  await page
+    .locator(`${view} button`)
+    .filter({ hasText: /^(Cook|Kochen)$/ })
+    .first()
+    .click();
+  await page.locator(".rz-koch-fuss").waitFor({ state: "visible", timeout: 5000 });
+  await page.waitForTimeout(600); // cooking mode slides up
+  await shot("cooking");
+  await checkClear(ctx, ".rz-koch-fuss button");
+  await page.keyboard.press("Escape");
+}
+
+/** A pasted bon up to the review; it is discarded, so nothing is saved and the next round starts clean. */
+async function receiptFooter(ctx) {
+  const { page, view, shot, open } = ctx;
+  await open({ page: "receipts" });
+  await page.locator(`${view} .rz-bon-text button`).click();
+  await page.locator(`${view} textarea`).fill(BON);
+  await page
+    .locator(`${view} .rz-bon-seite .rz-knopf`)
+    .filter({ hasText: /^(Read text|Text lesen)$/ })
+    .click();
+  await page.locator(".rz-bon-fuss").waitFor({ state: "visible", timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot("receipts-review");
+  await checkClear(ctx, ".rz-bon-fuss button");
+  await page.locator(".rz-bon-fuss button").first().click();
+  const confirm = page.locator(".rz-bon-fuss .rz-knopf-gefahr");
+  if (await confirm.isVisible()) await confirm.click();
+  await page.locator(".rz-bon-fuss").waitFor({ state: "detached", timeout: 5000 });
+}
+
+/** Runs in the emulated phone, once per theme. `ctx`: { page, view, out, lang, problems, pluginId }. */
+export async function checkNativeChrome({ page, view, out, lang, problems, pluginId }, tag) {
+  const open = async (start) => {
+    await page.evaluate(([id, s]) => app.plugins.plugins[id].open(s), [pluginId, start]);
+    await page.waitForSelector(view, { state: "visible" });
+    await page.waitForTimeout(800);
+  };
+  const shot = (name) => page.screenshot({ path: `${out}/${tag}-${name}.png` });
+  const ctx = { page, view, problems, tag, open, shot };
+  await simulate(page, true);
+  try {
+    const steps = [cardScreen, (c) => cookingFooter(c, recipesFor(lang).plain), receiptFooter];
+    for (const step of steps) {
+      try {
+        await step(ctx);
+      } catch (e) {
+        problems.push(`${tag}: ${e.message.split("\n")[0]}`);
+      }
+    }
+  } finally {
+    await simulate(page, false);
+  }
+}

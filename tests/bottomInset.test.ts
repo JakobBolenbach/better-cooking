@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bottomClearance, bottomInset, keyboardOverlap, safeOverlap, scrollDelta } from "../src/bottomInset";
+import {
+  bottomClearance,
+  bottomInset,
+  keyboardOverlap,
+  nativeToolbarBox,
+  safeOverlap,
+  scrollDelta,
+} from "../src/bottomInset";
 
 const view = { left: 0, right: 1000, top: 0, bottom: 800 };
 
@@ -18,6 +25,29 @@ describe("bottomInset", () => {
     expect(bottomInset(view, [{ left: 1010, right: 1200, top: 772, bottom: 796 }])).toBe(0); // under a sidebar
     expect(bottomInset(view, [{ left: 0, right: 1000, top: 800, bottom: 824 }])).toBe(0); // below the view
     expect(bottomInset(view, [{ left: 0, right: 100, top: 0, bottom: 0 }])).toBe(0); // display: none
+  });
+});
+
+describe("native toolbar of Obsidian mobile 1.16 (issue #701)", () => {
+  const phone = { left: 0, right: 390, top: 95, bottom: 844 };
+  const screen = { width: 390, height: 844 };
+  const clearance = (value: string, view = phone) =>
+    bottomClearance({ view, bars: [nativeToolbarBox(value, screen)], viewportHeight: 844, safe: 34 }).unten;
+
+  it("keeps clear of what Obsidian reports, measured from the bottom edge of the screen", () => {
+    expect(clearance(" 84px")).toBe(92);
+  });
+  it("takes Obsidian's own fallback of 76 px when the variable is missing or unreadable", () => {
+    expect(clearance("")).toBe(84);
+    expect(clearance("calc(1px + 2px)")).toBe(84);
+    expect(clearance("-5px")).toBe(84);
+  });
+  it("counts only the part of the bar that lies over the view", () => {
+    expect(clearance("84px", { ...phone, bottom: 800 })).toBe(48); // 40 px of the bar, plus the gap
+    expect(clearance("84px", { ...phone, bottom: 700 })).toBe(0);
+  });
+  it("adds nothing for a reported height of zero; the safe area stays", () => {
+    expect(clearance("0px")).toBe(34);
   });
 });
 

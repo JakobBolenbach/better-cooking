@@ -5187,14 +5187,16 @@ span.rz-sp-reihe {
 }
 /* Full screen at the till: black on white whatever the theme, a scanner needs the contrast. */
 .rz-kk-voll {
-  position: fixed;
+  /* Inside .rz-root like the other layers, not fixed to the screen: with the native interface of Obsidian mobile the
+     header buttons are native views above the page and took the taps on the close cross (#701). */
+  position: absolute;
   inset: 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(16px, var(--rz-unten, env(safe-area-inset-bottom))) max(16px, env(safe-area-inset-left));
-  /* --rz-unten is measured (src/insets.ts): the floating bar of Obsidian mobile lies over this layer, and the toggle sits at its foot */
+  padding: 16px max(16px, env(safe-area-inset-right)) max(16px, var(--rz-unten, env(safe-area-inset-bottom)))
+    max(16px, env(safe-area-inset-left));
+  /* --rz-unten is measured (src/insets.ts): the bar of Obsidian mobile lies over this layer, and the toggle sits at its foot */
   background: #fff;
   color: #000;
 }
