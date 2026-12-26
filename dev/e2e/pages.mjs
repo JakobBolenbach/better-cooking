@@ -100,7 +100,7 @@ async function readQrPicture({ page, shot, view }) {
  * window (on a phone the bar of the view and the navigation bar once seemed to cover them), then the cross closes it.
  */
 async function showQrFull({ page, shot, view }) {
-  // a photo as well, so that the full screen has the toggle at its foot (it sits where the bar of Obsidian mobile lies)
+  // a photo as well, so that the full screen has the toggle at its foot (it sits where the bar of Obsidian mobile lies; dev/e2e/nativeChrome.mjs checks the native bars)
   await page
     .locator(".rz-kk-datei")
     .nth(1)
@@ -380,7 +380,7 @@ async function shootByStore({ page, shot, view }) {
 }
 
 /** An invented REWE bon (nothing real): pasted into the page "Receipts", read, checked in the review and saved; the note must exist in the vault with the marker. */
-const BON = [
+export const BON = [
   "REWE Markt GmbH",
   "Beispielweg 1",
   "EUR",

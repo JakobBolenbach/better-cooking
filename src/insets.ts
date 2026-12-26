@@ -1,7 +1,16 @@
 // Measures what covers the edges of the plugin view and sets --rz-unten / --rz-tastatur / --rz-links / --rz-rechts
 // on it. Runs in Obsidian (src/view.ts) and in the browser preview (dev/preview.tsx) with the same code.
 // Logic: src/bottomInset.ts.
-import { BAR_SELECTOR, bottomClearance, safeOverlap, type Visual } from "./bottomInset";
+import {
+  BAR_SELECTOR,
+  bottomClearance,
+  NATIVE_CHROME_CLASS,
+  NATIVE_TOOLBAR_VAR,
+  nativeToolbarBox,
+  safeOverlap,
+  type Box,
+  type Visual,
+} from "./bottomInset";
 import { cssPx, setCssVar } from "./cssProps";
 
 export interface Safe {
@@ -47,13 +56,23 @@ function visible(el: HTMLElement): boolean {
   return el.checkVisibility ? el.checkVisibility({ checkVisibilityCSS: true, opacityProperty: true }) : true;
 }
 
+/** The bars over the bottom of the window: the visible HTML bars, and the native one that only a variable tells of. */
+function bottomBars(doc: Document, win: Window): Box[] {
+  const bars: Box[] = Array.from(doc.querySelectorAll<HTMLElement>(BAR_SELECTOR))
+    .filter(visible)
+    .map((b) => b.getBoundingClientRect());
+  if (doc.body.classList.contains(NATIVE_CHROME_CLASS)) {
+    const value = win.getComputedStyle(doc.body).getPropertyValue(NATIVE_TOOLBAR_VAR);
+    bars.push(nativeToolbarBox(value, { width: win.innerWidth, height: win.innerHeight }));
+  }
+  return bars;
+}
+
 /** Measures in the document of `el` (popout windows have their own) and sets the CSS variables. */
 export function applyInsets(el: HTMLElement, over: InsetOverrides = {}): void {
   const doc = el.ownerDocument;
   const win = doc.defaultView ?? window;
-  const bars = Array.from(doc.querySelectorAll<HTMLElement>(BAR_SELECTOR))
-    .filter(visible)
-    .map((b) => b.getBoundingClientRect());
+  const bars = bottomBars(doc, win);
   const vv = win.visualViewport;
   const visual = over.visual ?? (vv ? { top: vv.offsetTop, height: vv.height, scale: vv.scale } : undefined);
   const safe = over.safe ?? readSafe(el);

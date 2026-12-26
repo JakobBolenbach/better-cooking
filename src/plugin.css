@@ -5204,14 +5204,15 @@ span.rz-sp-reihe {
 }
 /* Full screen at the till: black on white whatever the theme, a scanner needs the contrast. */
 .rz-kk-voll {
-  position: fixed;
+  /* Inside .rz-root like the other layers, not fixed to the screen: with the native interface of Obsidian mobile the
+     header buttons are native views above the page and took the taps on the close cross (#701). */
+  position: absolute;
   inset: 0;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(16px, var(--rz-unten, env(safe-area-inset-bottom))) max(16px, env(safe-area-inset-left));
-  /* --rz-unten is measured (src/insets.ts): the floating bar of Obsidian mobile lies over this layer, and the toggle sits at its foot */
+  padding: 16px max(16px, var(--rz-rechts)) max(16px, var(--rz-unten)) max(16px, var(--rz-links));
+  /* --rz-unten is measured (src/insets.ts): the bar of Obsidian mobile lies over this layer, and the toggle sits at its foot */
   background: #fff;
   color: #000;
 }
@@ -5249,16 +5250,18 @@ span.rz-sp-reihe {
   justify-content: center;
   gap: 20px;
   text-align: center;
+  container-type: size; /* the QR code takes its limit from the height that header and footer leave */
 }
 .rz-kk-voll-code {
   display: block;
   width: min(100%, 640px);
   height: auto;
+  max-height: calc(100cqh - 80px); /* room for the gap and the number below, so the bars never reach the close button */
   background: #fff;
 }
 .rz-kk-voll-qr {
   display: block;
-  width: min(100%, 560px, 70vh);
+  width: min(100%, 560px, 100cqh);
   height: auto;
   aspect-ratio: 1;
   background: #fff;

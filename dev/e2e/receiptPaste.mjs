@@ -1,5 +1,5 @@
-// A picture pasted onto the import step of the receipts, in the real Obsidian (issues #504, #548). The picture is put on the system clipboard with Electron's own
-// `clipboard.writeImage` and pasted with a real Ctrl+V, after a click on plain text of the page, after a click on the drop zone and a dismissed file chooser, and
+// A picture pasted onto the import step of the receipts, in the real Obsidian (issues #504, #548). The picture is put on the system clipboard with the web
+// Clipboard API (Electron 45 of Obsidian 1.16 no longer gives the page Electron's `clipboard`) and pasted with a real Ctrl+V, after a click on plain text of the page, after a click on the drop zone and a dismissed file chooser, and
 // with the focus on the leaf around the page; a synthetic paste event is never a pass. Once more with the paste event swallowed before the page sees it, so that
 // only the key fallback (`navigator.clipboard.read()`) can take the picture. What proves the paste: the page's own message about a picture (no AI is set up in this vault, and
 // the intro of the page does not say it), which only a read of the picture gives. The negative case: the same paste into a note that is open in another pane
@@ -9,15 +9,15 @@ const TAKEN = /This is a picture|Das ist ein Bild/;
 const importText = (page) =>
   page.evaluate((sel) => document.querySelector(sel)?.textContent ?? "", `${VIEW} .rz-bon-import`);
 
-/** A small PNG on the system clipboard; false where Electron's clipboard is not reachable from the page. */
+/** A small PNG on the system clipboard; false where the clipboard refuses it. */
 const putPicture = (page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
     try {
-      const { clipboard, nativeImage } = window.require("electron");
       const c = document.createElement("canvas");
       c.width = c.height = 8;
       c.getContext("2d").fillRect(0, 0, 8, 8);
-      clipboard.writeImage(nativeImage.createFromDataURL(c.toDataURL("image/png")));
+      const blob = await new Promise((done) => c.toBlob(done, "image/png"));
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
       return true;
     } catch {
       return false;

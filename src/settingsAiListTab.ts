@@ -11,9 +11,10 @@ import type { Row, RowContext } from "./settingsRows";
 import { settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 
-/** Focuses an element once the tab is drawn again. */
-function focusLater(selector: string) {
-  window.setTimeout(() => activeDocument.querySelector<HTMLElement>(selector)?.focus(), 0);
+/** Focuses an element once the tab is drawn again. It is looked for in the document of the list itself, which need not
+ *  be the active one. */
+function focusLater(doc: Document, selector: string) {
+  window.setTimeout(() => doc.querySelector<HTMLElement>(selector)?.focus(), 0);
 }
 
 /** The settings tab: the list in the description of one row, "Add an AI" as its button. */
@@ -68,7 +69,7 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
           void Promise.resolve(run()).then((ok) => {
             ctx.redraw();
             const target = typeof after === "function" ? after(ok) : after;
-            if (target && ok !== false) focusLater(target);
+            if (target && ok !== false) focusLater(list.ownerDocument, target);
           }),
       );
       return b;
@@ -105,7 +106,7 @@ function drawRow(list: HTMLElement, r: AiRow, api: AiListApi, ctx: RowContext) {
         onConfirm: () =>
           api.remove(r.id).then((ok) => {
             ctx.redraw();
-            focusLater(ok ? "[data-ki-add]" : `[data-ki-bin="${r.id}"]`);
+            focusLater(list.ownerDocument, ok ? "[data-ki-add]" : `[data-ki-bin="${r.id}"]`);
           }),
       });
     });

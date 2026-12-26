@@ -225,6 +225,16 @@ describe("the list in the settings tab", () => {
     expect(document.activeElement).toBe(s.controls[0].buttonEl);
   });
 
+  it("looks for the focus target in the tab's own document, which need not be the active one (#701)", async () => {
+    const t = setup();
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    // Drawn first (the DOM helpers of Obsidian are patched into this document only), then moved over.
+    t.draw();
+    frame.contentDocument!.body.appendChild(t.container);
+    await t.press("Set as default", "ab12cd34");
+    expect(frame.contentDocument!.activeElement?.closest('[data-ki="ab12cd34"]')).toBeTruthy();
+  });
+
   it("tells the user when the secret storage refuses, and leaves the AI and its key", async () => {
     const t = setup();
     t.draw();

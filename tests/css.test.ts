@@ -291,3 +291,26 @@ describe("the open list of a select box (#560)", () => {
     }
   });
 });
+
+// The full screen of a loyalty card (#701). No layout engine here, so the declarations are checked; the sizes are
+// looked at in the preview and in `pnpm e2e`.
+describe("the full screen of a card", () => {
+  const body = (selector: string) => rules.find((r) => r.selector === selector)?.body ?? "";
+
+  it("keeps clear of the notch with the measured side insets, like the other layers", () => {
+    const layer = body(".rz-kk-voll");
+    expect(layer).toContain("max(16px, var(--rz-rechts))");
+    expect(layer).toContain("max(16px, var(--rz-links))");
+    expect(layer).not.toMatch(/safe-area-inset-(left|right)/);
+  });
+
+  it("limits the QR code by the height the layer leaves for it, not by the height of the window", () => {
+    expect(body(".rz-kk-voll-mitte")).toMatch(/container-type:\s*size/);
+    expect(body(".rz-kk-voll-qr")).toMatch(/width:\s*min\(100%, 560px, 100cqh\)/);
+    expect(body(".rz-kk-voll-qr")).not.toMatch(/\dv[hw]\b/);
+  });
+
+  it("keeps the barcode and its number inside the layer in landscape, so it never lies over the close button", () => {
+    expect(body(".rz-kk-voll-code")).toMatch(/max-height:\s*calc\(100cqh - 80px\)/);
+  });
+});

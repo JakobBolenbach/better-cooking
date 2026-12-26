@@ -9,6 +9,7 @@ import { checkReceiptImage } from "./receiptImage.mjs";
 import { checkSelectColors } from "./selectColors.mjs";
 import { checkAiRemoveInTab } from "./aiRemoveAsk.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
+import { checkNativeChrome } from "./nativeChrome.mjs";
 import { isIgnoredError, isPluginError } from "./errors.mjs";
 
 const ID = "better-cooking";
@@ -271,6 +272,10 @@ export async function shoot({ port, outDir, lang, runDir }) {
   await round(page, out, "phone-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));
   await round(page, out, "phone-dark", lang, problems);
+  const native = { page, view: VIEW, out, lang, problems, pluginId: ID };
+  await checkNativeChrome(native, "native-dark");
+  await page.evaluate(() => app.changeTheme("moonstone"));
+  await checkNativeChrome(native, "native-light");
   await page.evaluate(() => app.emulateMobile(false)); // leave the user data clean
 
   const failures = errors.filter((e) => !isIgnoredError(e));

@@ -8,16 +8,16 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 
-export const OBSIDIAN_VERSION = "1.15.1";
-// Official release assets of github.com/obsidianmd/obsidian-releases (tag v1.15.1), by CPU architecture.
+export const OBSIDIAN_VERSION = "1.16.2";
+// Official release assets of github.com/obsidianmd/obsidian-releases (tag v1.16.2), by CPU architecture.
 export const OBSIDIAN_ASSETS = {
   x64: {
     name: `obsidian-${OBSIDIAN_VERSION}.tar.gz`,
-    sha256: "09074f0635ecf366307d808d0fec06c01a87a0bcc66da6d34126ceece0eb8519",
+    sha256: "22c9fb2747ce7c960e030087cc3d6fc2a1e4402a09fdb82ec131485a348527bd",
   },
   arm64: {
     name: `obsidian-${OBSIDIAN_VERSION}-arm64.tar.gz`,
-    sha256: "acc219e57e2630c4936e7655126572b62167ea02c2e66f8c25c948ad072b4e70",
+    sha256: "d70c630c179119f6f8916e6bdd3ea419cadf2d910fe1d4f0626be74d32bae0b8",
   },
 };
 

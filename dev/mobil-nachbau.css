@@ -37,11 +37,6 @@ body.mobil-nachbau {
   color: #dadada;
   font: 600 15px sans-serif;
 }
-/* The full screen of a loyalty card is a fixed layer over the whole window, header included, as in Obsidian (#413). */
-:root:has(.rz-kk-voll) .mobil-nachbau .view-header,
-:root:has(.rz-kk-voll).mobil-nachbau .view-header {
-  visibility: hidden;
-}
 .mobil-nachbau .mobile-navbar {
   position: fixed;
   z-index: 100;
@@ -57,6 +52,36 @@ body.mobil-nachbau {
   color: #dadada;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
   font: 13px sans-serif;
+}
+/* ?nativ=1: the "Native interface" of Obsidian mobile 1.16 (#701). The HTML navigation bar is hidden; header buttons and
+   the bottom bar are native views above the page, drawn here as boxes where they take the taps. */
+.mobil-nachbau.has-native-chrome .mobile-navbar {
+  visibility: hidden;
+}
+.sim-nativ {
+  position: fixed;
+  z-index: 160;
+  border-radius: 999px;
+  background: rgba(60, 60, 67, 0.55);
+}
+.sim-nativ-zurueck,
+.sim-nativ-mehr {
+  top: var(--sim-top);
+  height: 44px;
+}
+.sim-nativ-zurueck {
+  left: 16px;
+  width: 44px;
+}
+.sim-nativ-mehr {
+  right: 16px;
+  width: 88px;
+}
+.sim-nativ-leiste {
+  left: 28px;
+  right: 28px;
+  bottom: 28px;
+  height: 56px;
 }
 .sim-tastatur {
   position: fixed;
