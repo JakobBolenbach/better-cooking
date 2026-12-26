@@ -18,10 +18,10 @@ export const WWW_ORIGIN = `https://${WWW_HOST}`;
 /** More page ranges than this are not read (the real flyer has 18). */
 export const MAX_RANGES = 60;
 
-/** A flyer slug as the retailer names it: "kw49-26-op-mp" (this week), "kw50-26-op" (next week), "kw51-26-vop". */
-const SLUG = /^kw(\d{2})-(\d{2})-([a-z]{2,4}(?:-[a-z]{1,3})?)$/;
+/** A flyer slug as the retailer names it: "kw49-26-op-mp" (this week), "kw50-26-op" (next week), "kw51-26-vop", "kw53-26-op-mp-regional". */
+const SLUG = /^kw(\d{2})-(\d{2})-([a-z]{2,4}(?:-[a-z]{1,10}){0,3})$/;
 /** The flyer's own address in its page data: `"canonicalUrl":"https://prospekt.aldi-sued.de/kw49-26-op-mp/"`. */
-const CANONICAL = /"canonicalUrl":"https:\/\/prospekt\.aldi-sued\.de\/([a-z0-9-]{4,24})\/"/;
+const CANONICAL = /"canonicalUrl":"https:\/\/prospekt\.aldi-sued\.de\/([a-z0-9-]{4,48})\/"/;
 const TOKEN = /"cacheToken":"([A-Za-z0-9+/=_-]{8,200})"/;
 /** The validity sentence of the page: "Aktuelle Angebote für: Montag 30.11.2026 I Donnerstag 03.12.2026 ...". */
 const VALIDITY = /Aktuelle Angebote f(?:ü|ue|&uuml;|&#252;)r:([^"<]{0,300})/;
@@ -95,19 +95,26 @@ export const hotspotsUrl = (f: { slug: string; token: string }, range: string): 
   `${ORIGIN}/${f.slug}/page/${range}/hotspots_data.json?version=${encodeURIComponent(f.token)}`;
 
 /**
- * The slugs that may be next week's flyer, most likely first ("kw49-26-op-mp" gives "kw50-26-op"). At the turn of the year the number of
- * weeks (52 or 53) is not known here, so both ways are listed; a slug that is not published answers 404 and the next one is tried.
+ * The slugs that may be next week's flyer, most likely first ("kw49-26-op-mp" gives "kw50-26-op"). A slug with a further suffix
+ * ("-op-mp-regional") is asked for with that suffix first and then in the plain form; "-mp" belongs to the current week only. At the turn of
+ * the year the number of weeks (52 or 53) is not known here, so both ways are listed. A slug that is not published answers 404 and the next
+ * one is tried.
  */
 export function nextSlugs(slug: string): string[] {
   const m = SLUG.exec(slug);
   if (!m) return [];
   const week = +m[1];
   const year = +m[2];
+  const extra = m[3]
+    .split("-")
+    .slice(1)
+    .filter((part) => part !== "mp");
+  const kinds = extra.length ? [["op", ...extra].join("-"), "op"] : ["op"];
   const pad = (n: number): string => String(n).padStart(2, "0");
-  const next = (w: number, y: number): string => `kw${pad(w)}-${pad(y % 100)}-op`;
-  if (week < 52) return [next(week + 1, year)];
-  if (week === 52) return [next(53, year), next(1, year + 1)];
-  return [next(1, year + 1)];
+  const next = (w: number, y: number): string[] => kinds.map((kind) => `kw${pad(w)}-${pad(y % 100)}-${kind}`);
+  if (week < 52) return next(week + 1, year);
+  if (week === 52) return [...next(53, year), ...next(1, year + 1)];
+  return next(1, year + 1);
 }
 
 /** How far outside its week a start day may lie (a preview day, the day after a Christmas Saturday) and still be read as that week's. */

@@ -80,12 +80,15 @@ try {
       entry.bytes = r.arrayBuffer?.byteLength ?? 0;
       const headers = {};
       for (const [k, v] of Object.entries(r.headers ?? {})) headers[k.toLowerCase()] = String(v);
+      entry.headers = headers;
       let text = "";
       try {
         text = r.text;
       } catch {
         /* not text */
       }
+      // The flyer pages themselves are kept (in .run only): their slug and what they say about a region.
+      if (/^https:\/\/prospekt\.aldi-sued\.de\/([a-z0-9-]+\/)?$/.test(url)) entry.page = text;
       return { status: r.status, text, headers, bytes: r.arrayBuffer?.byteLength ?? 0 };
     };
   }, ID);
@@ -128,6 +131,16 @@ try {
   await shot("3-summary");
   const asked = await page.evaluate(() => (window.__asked ?? []).map((r) => r.url));
   console.log("REQUESTS:", asked.length, "hosts:", [...new Set(asked.map((u) => new URL(u).hostname))].join(", "));
+  const flyer = await page.evaluate(() =>
+    (window.__asked ?? []).filter((r) => new URL(r.url).hostname === "prospekt.aldi-sued.de"),
+  );
+  console.log("FLYER ANSWERS:\n" + flyer.map((r) => `${r.status} ${r.bytes} ${new URL(r.url).pathname}`).join("\n"));
+  flyer
+    .filter((r) => r.page !== undefined)
+    .forEach((r, i) => {
+      fs.writeFileSync(path.join(out, `flyer-${i}-${r.status}.html`), r.page);
+      fs.writeFileSync(path.join(out, `flyer-${i}-${r.status}.headers.json`), JSON.stringify(r.headers, null, 2));
+    });
   const note = await page.evaluate(async () => {
     const f = app.vault.getMarkdownFiles().find((x) => /^(Prices|Preise)\/Aldi/.test(x.path));
     return f ? { path: f.path, text: await app.vault.read(f) } : null;
