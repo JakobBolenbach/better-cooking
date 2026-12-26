@@ -70,7 +70,7 @@ function reasonLines(model: BarModel, hint: boolean | undefined, lang: ReturnTyp
 /** A paused chain in one line: what happened, what stays, and from when the automatic fetch asks again. */
 function pausedLine(p: Paused, lang: ReturnType<typeof language>): string {
   const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
-  const prices = p.prices === "kept" ? tr("fetchTailKept") : p.prices === "expired" ? tr("fetchTailExpired") : "";
+  const prices = p.prices === "kept" ? tr("fetchTailKept") : p.prices === "expired" ? tr("fetchPausedExpired") : "";
   const until = tr("fetchPausedUntil", { day: shortDay(p.until, lang) });
   return [what, prices, until].filter(Boolean).join(" ");
 }

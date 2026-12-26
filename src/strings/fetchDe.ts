@@ -106,6 +106,7 @@ export const fetchDe = {
     "{stores}: die Zeile steht auf „auto“, hat aber keine Koordinaten, deshalb lässt sich die Entfernung nicht messen und nichts wird geholt oder geplant. Bitte den Laden unter „Wo kaufst du ein?“ neu suchen und übernehmen.",
   fetchPausedChanged: "{name}: Die Seite hat sich geändert, Better Cooking braucht ein Update.",
   fetchPausedBlocked: "{name}: Die Seite hat die Anfrage abgelehnt.",
+  fetchPausedExpired: "Bis neue Angebote da sind, rechnet der Plan mit den üblichen Preisen.",
   fetchPausedUntil: "Automatisch wird erst ab dem {day} wieder geholt.",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",

@@ -107,6 +107,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "{stores}: the row is on “auto” but has no coordinates, so the distance cannot be measured and nothing is fetched or planned for it. Search for it again under “Where do you shop?” and take it.",
   fetchPausedChanged: "{name}: the page changed, Better Cooking needs an update.",
   fetchPausedBlocked: "{name}: the site refused the request.",
+  fetchPausedExpired: "Until new offers are there, the plan works with the usual prices.",
   fetchPausedUntil: "Not fetched automatically before {day}.",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
