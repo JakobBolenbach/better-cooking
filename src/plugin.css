@@ -1370,15 +1370,32 @@ settings:
 .rz-root button.rz-karte:hover .rz-karte-bild img {
   transform: scale(1.03);
 }
-.rz-karte-bild .rz-marke {
+/* The badges of a card share one row that wraps, so no two can lie on each other (#702). */
+.rz-karte-marken {
   position: absolute;
-  left: 10px;
-  top: 10px;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.rz-karte-marken .rz-marke {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
-.rz-karte-bild .rz-marke-import {
-  left: auto;
-  right: 10px;
+.rz-karte-marken .rz-marke-import {
+  margin-left: auto;
+}
+/* "Tried and tested" on a card: a check in a green circle, no text. */
+.rz-karte-marken .rz-marke-bewaehrt {
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  /* The ink, not --k-kraut: white on the light green of the Obsidian palette stays under 3:1. */
+  background: var(--k-kraut-tinte);
+  color: var(--k-flaeche);
 }
 .rz-karte-text {
   display: flex;
