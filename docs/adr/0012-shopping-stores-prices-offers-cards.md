@@ -1116,3 +1116,11 @@ D7 "may be at most 4", "Stored values of 5 to 8 are clamped to 4" and "At most 8
 
 - Code: `MAX_STORES`, `MAX_CANDIDATES` and `ShopStore.ja` are removed; `ShopResult.leftOut` is replaced by `candidates`, `cut` and `capped`; `src/shopSetSearch.ts` holds the search; `clampMax` and the check of the remembered number of stores (`parseStoreCount`) have no upper bound; `TourBudget` carries `capped`.
 - docs/user-guide.md, docs/architecture.md, the settings text and CHANGELOG.md ("Changed") say so.
+
+## Amended 26.12.2026 (#704, #697): what the box after a fetch says
+
+Owner test of 1.4.1-beta.4 (26.12.2026): the box on "Stores & prices" said the offers were out of date, named no chain, and stayed red for a chain that was paused. The owner's decision is that messages say what is really the matter. Everything below is the Engineer's choice of how, for the owner to confirm.
+
+### Engineer choices
+
+- **Offers that start later are not due (D "When").** A note whose offers were fetched ahead of their week (next week's flyer was online already) is not asked again until the first day of that week, neither by a tap on "Fetch prices" nor by the automatic fetch: nothing newer can come before. "Fetch again" still asks. This holds only up to 7 days ahead. It does not make the offers "fresh": rule "Offers are fresh" is unchanged.
