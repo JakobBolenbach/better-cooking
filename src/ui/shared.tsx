@@ -92,8 +92,16 @@ export function Stars({
   );
 }
 
+/** "Tried and tested" is a green check alone (#702): the word stays for screen readers and as tooltip. */
 export function StatusBadge({ s }: { s: Status }) {
-  const ic: Record<Status, IconName> = { bewaehrt: "siegel", ausprobieren: "kolben", verworfen: "daumen" };
+  const ic: Record<Status, IconName> = { bewaehrt: "haken", ausprobieren: "kolben", verworfen: "daumen" };
+  if (s === "bewaehrt")
+    return (
+      <span class="rz-marke rz-marke-bewaehrt" title={statusLabel(s)}>
+        <Icon n={ic[s]} large={15} />
+        <span class="rz-sr">{statusLabel(s)}</span>
+      </span>
+    );
   return (
     <span class={`rz-marke rz-marke-${s}`}>
       <Icon n={ic[s]} large={13} />
