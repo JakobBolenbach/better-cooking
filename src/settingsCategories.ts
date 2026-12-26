@@ -1,6 +1,6 @@
 // The categories of the page "Settings" in the view and the order of the settings tab (#250), and the settings that are not
-// options of the user. Every key of `Settings` is either a setting in src/settingsSpecs*.ts (each one in a category) or listed
-// in `INTERNAL_KEYS`; tests/settingsSpec.test.ts fails when a new key is neither, so none is forgotten.
+// options of the settings. Every key of `Settings` is either a setting in src/settingsSpecs*.ts (each one in a category) or
+// "internal" in `SETTING_CATEGORY`; tests/settingsSpec.test.ts fails when a new key is neither, so none is forgotten.
 import type { Key } from "./i18n";
 import type { Settings } from "./settings";
 import type { ChangeStep } from "./setupChange";
@@ -21,8 +21,8 @@ export type Category = (typeof CATEGORIES)[number]["id"];
 export type SettingsStart = Category | "video";
 
 /**
- * The category of every key of `Settings`, or "internal" for state of the plugin that no one sets by hand (seen hints, remembered
- * addresses). Exhaustive on purpose: a new key does not compile until it has a category here, and tests/settingsSpec.test.ts
+ * The category of every key of `Settings`, or "internal" for a key that has no field in the settings: state of the plugin (seen
+ * hints, remembered addresses) and `shopMaxStores`, which the user sets on the plan page only (#705). Exhaustive on purpose: a new key does not compile until it has a category here, and tests/settingsSpec.test.ts
  * checks that the definitions in src/settingsSpecs*.ts agree with it.
  */
 export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
@@ -44,7 +44,7 @@ export const SETTING_CATEGORY: Record<keyof Settings, Category | "internal"> = {
   shoppingList: "shopping",
   stores: "shopping",
   storesNote: "shopping",
-  shopMaxStores: "shopping",
+  shopMaxStores: "internal",
   shopStoreCost: "shopping",
   shopKmCost: "shopping",
   shopMinSaving: "shopping",

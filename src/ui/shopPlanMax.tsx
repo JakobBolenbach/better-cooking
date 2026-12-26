@@ -1,5 +1,5 @@
 // The maximum of stores on the page "Shopping plan" (#675): the setting as a small stepper beside the kinds of plan, and, under the sentence of the recommendation, the way out when more stores
-// are chosen by hand than the maximum allows (raise it; the way back per store is in src/ui/shopPlanChoice.tsx). The stepper writes the same setting as the settings page (`shopMaxStores`), so the plan is worked out again at once. Part of the UI from
+// are chosen by hand than the maximum allows (raise it; the way back per store is in src/ui/shopPlanChoice.tsx). The stepper is the only place where the user sets `shopMaxStores` (#705); the plan is worked out again at once. Part of the UI from
 // src/ui/shopPlanPage.tsx (Preact).
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -13,7 +13,7 @@ import { Stepper } from "./stepper";
 export type SetMax = (next: (current: number) => number, focus?: boolean) => void;
 
 /**
- * Writing the maximum from the plan page: the setting is written through the host (`onMaxStores`); the app draws the page again with the new settings (like after a write in the settings page),
+ * Writing the maximum from the plan page: the setting is written through the host (`onMaxStores`); the app draws the page again with the new settings,
  * and the plan follows. After "Raise the maximum to N" the button is gone, so the sentence takes the focus once the plan is drawn again and the new maximum is said (`said`).
  */
 export function useMaxWrite(
@@ -68,16 +68,22 @@ const topText = (top: number): string =>
 /**
  * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same) and a quiet line names that number; the arrow keeps
  * its label and points to the line. A stored maximum above `top` is kept as it is and shown as `top`: it is no limit then, and the arrows go from there. With no store to visit (`top` below 1)
- * the stored value is shown, both arrows are off and the line says no store has prices yet.
+ * the stored value is shown, both arrows are off and the line says no store has prices yet. `bestOnly` ("Only these stores", where the maximum does not apply): a quiet line says so.
  */
-export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onSet: SetMax }) {
+export function MaxStepper(p: { max: number; top?: number; onSet: SetMax; bestOnly?: boolean }) {
+  const { max, top, onSet, bestOnly } = p;
   const limit = top !== undefined && top >= 1 ? top : undefined;
   const at = (n: number): number => (limit === undefined ? n : Math.max(1, Math.min(n, limit)));
   const shown = at(max);
   const atTop = top !== undefined && shown >= top;
   return (
     <>
-      <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
+      <div
+        class="rz-sp-max-wahl"
+        role="group"
+        aria-labelledby="rz-sp-max-name"
+        aria-describedby={bestOnly ? "rz-sp-max-modus" : undefined}
+      >
         <span class="rz-leise" id="rz-sp-max-name">
           {tr("shopMaxLabel")}
         </span>
@@ -92,6 +98,11 @@ export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onS
           nextDescribedBy={atTop ? "rz-sp-max-grenze" : undefined}
         />
       </div>
+      {bestOnly && (
+        <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-modus" data-max-mode>
+          {tr("shopMaxBestOnly")}
+        </p>
+      )}
       {atTop && (
         <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-grenze" data-max-top>
           {topText(top)}

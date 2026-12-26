@@ -153,6 +153,28 @@ describe("the maximum on the plan page", () => {
   });
 });
 
+describe("the stepper in 'Only these stores' (#705: the plan page is the only place left for the maximum)", () => {
+  it("is there too, writes the setting and says that the maximum applies to the best plan only", async () => {
+    setLanguage("en");
+    const { written } = mount(NOTE, 3, "chosen");
+    expect(value()).toBe("3 stores");
+    expect(g.root.querySelector("[data-max-mode]")?.textContent).toBe("Applies to “Best plan” only.");
+    const group = g.root.querySelector(".rz-sp-max-wahl");
+    expect(group?.getAttribute("aria-describedby")).toBe(g.root.querySelector("[data-max-mode]")?.id);
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]'));
+    expect(written).toEqual([2]);
+    expect(value()).toBe("2 stores");
+  });
+
+  it("has no such line in the best plan", async () => {
+    setLanguage("en");
+    mount(NOTE, 3);
+    await open();
+    expect(g.root.querySelector("[data-max-mode]")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-max-wahl")?.getAttribute("aria-describedby")).toBeNull();
+  });
+});
+
 describe("more stores chosen by hand than the maximum", () => {
   it("says so in the sentence and offers to raise the maximum; the plan still visits the chosen stores", async () => {
     setLanguage("en");

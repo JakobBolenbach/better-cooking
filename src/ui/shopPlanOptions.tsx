@@ -48,7 +48,6 @@ function Controls(p: {
           </button>
         ))}
       </div>
-      {p.mode === "atMost" && p.onMax && <MaxStepper max={p.max} top={p.top} onSet={p.onMax} />}
       {p.mode === "chosen" && (
         <fieldset class="rz-sp-laeden">
           <legend class="rz-leise">{tr("shopPlanPick")}</legend>
@@ -60,6 +59,7 @@ function Controls(p: {
           ))}
         </fieldset>
       )}
+      {p.onMax && <MaxStepper max={p.max} top={p.top} onSet={p.onMax} bestOnly={p.mode === "chosen"} />}
     </div>
   );
 }
