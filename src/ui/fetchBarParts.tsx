@@ -2,7 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { shortDay, weekdayOf, type BarModel, type Paused } from "../fetchBar";
 import type { PricesApi } from "../fetchProgress";
-import { summarizeRun } from "../fetchStatus";
+import { summarizeRun, type RunEntry } from "../fetchStatus";
 import { language, tr } from "../i18n";
 import { ProgressList } from "./fetchProgressList";
 
@@ -75,6 +75,18 @@ function pausedLine(p: Paused, lang: ReturnType<typeof language>): string {
   return [what, prices, until].filter(Boolean).join(" ");
 }
 
+/** The last run, one paragraph per line; a chain the box already says is paused is not said again. */
+function Summary(p: { entries: RunEntry[]; lang: ReturnType<typeof language>; paused: readonly Paused[] }) {
+  const lines = summarizeRun(p.entries, p.lang, new Set(p.paused.map((s) => s.name)));
+  return (
+    <div class="rz-holen-ergebnis" role="status">
+      {lines.split("\n").map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  );
+}
+
 /** The status lines above the buttons: why, paused stores, unlisted stores, hints, nothing to fetch, the last run. */
 export function StatusLines(p: {
   api: PricesApi;
@@ -95,7 +107,7 @@ export function StatusLines(p: {
       ))}
       {p.auto &&
         model.paused.map((s) => (
-          <p key={s.name} class="rz-holen-zeile rz-leise">
+          <p key={s.name} class="rz-leise">
             {pausedLine(s, lang)}
           </p>
         ))}
@@ -104,11 +116,7 @@ export function StatusLines(p: {
       )}
       {(model.idle.length > 0 || model.idleRows.length > 0) && <IdleLines model={model} onPlace={p.onPlace} />}
       {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
-      {entries && (
-        <p class="rz-holen-ergebnis" role="status">
-          {summarizeRun(entries, lang)}
-        </p>
-      )}
+      {entries && <Summary entries={entries} lang={lang} paused={p.auto ? model.paused : []} />}
     </>
   );
 }

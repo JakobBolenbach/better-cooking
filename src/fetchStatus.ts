@@ -213,6 +213,7 @@ export function entryText(e: RunEntry, lang: Lang): string {
 
 function entryLine(e: RunEntry, lang: Lang): string {
   const name = e.name;
+  if (e.nothingDue) return due(e, lang);
   if (e.skipped) {
     const key = {
       unavailable: "fetchUnavailable",
@@ -294,25 +295,54 @@ function actionOf(failed: readonly RunEntry[], lang: Lang): string {
   return why.includes("server") ? trIn(lang, "fetchActionLater", { button }) : "";
 }
 
+/** The prices sentence after several failures; when only some of them read as expired, those are named (#697). */
+function pricesOf(failed: readonly RunEntry[], lang: Lang): string {
+  const known = failed.filter((e) => !e.nothingKept);
+  const expired = known.filter((e) => e.expired);
+  if (!expired.length || expired.length === known.length) return tailOf(known, lang);
+  const names = expired.map((e) => e.name).join(", ");
+  return `${names}: ${trIn(lang, "fetchTailExpired")} ${trIn(lang, "fetchTailKeptRest")}`;
+}
+
+/** The chain was asked (or had nothing due) and all is well: nothing to do for the user. */
+const fine = (e: RunEntry): boolean => !e.flyer && e.outcome.status === "ok";
+
+/** The chains that are fine, at the end: several plain ones by name in one line, a chain with a detail (rows left out, national flyer) in its own. */
+function fineLines(entries: readonly RunEntry[], lang: Lang): string[] {
+  const names = (list: readonly RunEntry[]): string => list.map((e) => e.name).join(", ");
+  const idle = entries.filter((e) => e.nothingDue);
+  const plain = entries.filter((e) => fine(e) && !e.nothingDue && !e.skipped && !e.dropped && !e.national);
+  const rest = entries.filter((e) => fine(e) && !e.nothingDue && !plain.includes(e));
+  return [
+    ...rest.map((e) => entryText(e, lang)),
+    ...(plain.length > 1
+      ? [trIn(lang, "fetchDoneFor", { names: names(plain) })]
+      : plain.map((e) => entryText(e, lang))),
+    ...(idle.length ? [trIn(lang, "fetchNothingDue", { name: names(idle) })] : []),
+  ];
+}
+
 /**
- * The summary of a run: one line per chain, joined with " · ". The chains that did not get through are told by their short reasons, then once what to do and what
- * happens to the earlier prices. When none of the chains that were asked answered (at least two; a chain with nothing due is not counted) that is one
- * sentence, and a chain with nothing due is "nichts fällig" next to it.
+ * The summary of a run, one line per thing to know, joined with line breaks: what did not work first (#704), then once what to do and what happens to the
+ * earlier prices, then the chains that are fine. When none of the chains that were asked answered (at least two; a chain with nothing due is not counted)
+ * that is one sentence. `paused` are the chains whose refusal or changed page the box says in a line of its own, so they are left out here.
  */
-export function summarizeRun(entries: RunEntry[], lang: Lang): string {
+export function summarizeRun(entries: RunEntry[], lang: Lang, paused: ReadonlySet<string> = new Set()): string {
   const asked = entries.filter((e) => !e.nothingDue && !e.skipped);
   const all = asked.length >= 2 && asked.every(unreached);
   const failed = entries.filter((e) => shortFailure(e) && (!all || unreached(e)));
-  const others = entries
-    .filter((e) => !failed.includes(e))
-    .map((e) => (all && e.nothingDue ? due(e, lang) : entryText(e, lang)));
-  const after = [actionOf(failed, lang), tailOf(failed, lang)].filter(Boolean).join(" ");
-  const head = all
-    ? [trIn(lang, "fetchAllOffline"), after].filter(Boolean).join(" ")
-    : failed.length
-      ? `${failed.map((e) => entryText(e, lang)).join(" · ")}. ${after}`.trim()
-      : "";
-  return [...others, ...(head ? [head] : [])].join(" · ");
+  const told = (e: RunEntry): boolean =>
+    paused.has(e.name) && !e.skipped && !e.flyer && (e.outcome.status === "blocked" || e.outcome.status === "changed");
+  const problems = entries.filter((e) => !fine(e) && !failed.includes(e) && !told(e));
+  return [
+    ...problems.map((e) => entryText(e, lang)),
+    ...(all ? [trIn(lang, "fetchAllOffline")] : failed.map((e) => entryText(e, lang))),
+    actionOf(failed, lang),
+    pricesOf(failed, lang),
+    ...fineLines(entries, lang),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 const due = (e: RunEntry, lang: Lang): string => trIn(lang, "fetchNothingDue", { name: e.name });

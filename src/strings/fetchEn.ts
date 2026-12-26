@@ -27,6 +27,8 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchAllOffline: "None of the chains that were asked answered.",
   fetchActionCheck: "Check the internet connection, then tap “{button}” again.",
   fetchActionLater: "Tap “{button}” again later.",
+  fetchDoneFor: "Fetched: {names} ✓",
+  fetchTailKeptRest: "For the others the earlier prices are kept.",
   fetchNothingDue: "{name}: nothing due",
   fetchError: "{name}: something went wrong",
   fetchTailKept: "The earlier prices are kept.",

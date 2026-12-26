@@ -3,6 +3,7 @@ import { FetchFailure, type BinaryResponse, type FetchResponse } from "../src/ch
 import { createHostPace } from "../src/hostPace";
 import { createPriceGet, type Clock } from "../src/priceFetch";
 import { entryText, failedOutcome, summarizeRun, type RunEntry } from "../src/fetchStatus";
+import { errorLine } from "../src/fetchRunContext";
 import { mergeRun } from "../src/fetchMerge";
 import { many, outcome, run, WEEK, write } from "./fetchMergeHelpers";
 
@@ -129,80 +130,100 @@ describe("the line of a failed chain", () => {
 });
 
 describe("the summary of a run", () => {
-  const de = (e: RunEntry[]) => summarizeRun(e, "de");
+  const de = (e: RunEntry[]) => summarizeRun(e, "de").split("\n");
   const check = "Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“.";
+  const kept = "Die bisherigen Preise bleiben.";
 
-  it("tells the failures by their short reasons, then once what to do and what happens to the earlier prices", () => {
-    const text = de([ok("Aldi Nord"), entry("Kaufland"), entry("Penny", { why: "timeout" })]);
-    expect(text).toBe(
-      `Aldi Nord: 3 Angebote ✓ · Kaufland: keine Antwort · Penny: nicht rechtzeitig geantwortet. ${check} Die bisherigen Preise bleiben.`,
-    );
-    expect(text.match(/Preise holen/g)).toHaveLength(1);
+  it("puts the problems first, then once what to do and what happens to the earlier prices, then the chains that are fine", () => {
+    expect(de([ok("Aldi Nord"), entry("Kaufland"), entry("Penny", { why: "timeout" }), ok("Fristo")])).toEqual([
+      "Kaufland: keine Antwort",
+      "Penny: nicht rechtzeitig geantwortet",
+      check,
+      kept,
+      "Geholt: Aldi Nord, Fristo ✓",
+    ]);
+    expect(de([ok("Aldi Nord"), entry("Penny", {}, "changed")])).toEqual([
+      "Die Seite von Penny hat sich geändert; Better Cooking braucht ein Update.",
+      "Aldi Nord: 3 Angebote ✓",
+    ]);
   });
 
   it("names the internet only when a failure was no answer or no answer in time", () => {
-    expect(de([entry("A", { why: "server" })])).toBe(
-      "A: die Seite hat gerade ein Problem. Tippe später erneut auf „Preise holen“. Die bisherigen Preise bleiben.",
-    );
-    expect(de([entry("A", { why: "server" }), entry("B", { why: "offline" })])).toContain("Internetverbindung");
-    expect(de([entry("A", { why: "unexpected" })])).toBe(
-      "A: die Seite hat etwas anderes geliefert als erwartet. Die bisherigen Preise bleiben.",
-    );
-    expect(de([entry("A", {}, "error")])).toBe("A: etwas ist schiefgegangen. Die bisherigen Preise bleiben.");
+    expect(de([entry("A", { why: "server" })])).toEqual([
+      "A: die Seite hat gerade ein Problem",
+      "Tippe später erneut auf „Preise holen“.",
+      kept,
+    ]);
+    expect(de([entry("A", { why: "server" }), entry("B", { why: "offline" })])).toContain(check);
+    expect(de([entry("A", { why: "unexpected" })])).toEqual([
+      "A: die Seite hat etwas anderes geliefert als erwartet",
+      kept,
+    ]);
+    expect(de([entry("A", {}, "error")])).toEqual(["A: etwas ist schiefgegangen", kept]);
   });
 
-  it("says the plan works with the usual prices once when a week ended for one of them, and nothing when there were none", () => {
-    const expired = de([entry("A", { expired: true }), entry("B")]);
-    expect(expired).toContain("üblichen Preisen");
-    expect(expired).not.toContain("bisherigen Preise bleiben");
-    expect(expired.match(/üblichen/g)).toHaveLength(1);
-    expect(de([entry("A", { nothingKept: true }), entry("B", { nothingKept: true })])).toBe(
-      `Keine der angefragten Ketten hat geantwortet. ${check}`,
-    );
+  it("names the chains whose offers ended when only some did, and says nothing about prices where there were none", () => {
+    const mixed = de([entry("A", { expired: true }), entry("B")]).join(" ");
+    expect(mixed).toContain("A: Die Angebote sind von einer vergangenen Woche");
+    expect(mixed).toContain("Bei den übrigen bleiben die bisherigen Preise.");
+    const all = de([entry("A", { expired: true }), entry("B", { expired: true })]).join(" ");
+    expect(all).not.toContain("A: Die Angebote");
+    expect(all).not.toContain("übrigen");
+    expect(de([entry("A", { nothingKept: true }), entry("B", { nothingKept: true })])).toEqual([
+      "Keine der angefragten Ketten hat geantwortet.",
+      check,
+    ]);
+  });
+
+  it("promises nothing for a chain whose step broke, whose note is not known (#697)", () => {
+    expect(de([errorLine("A")])).toEqual(["A: etwas ist schiefgegangen"]);
   });
 
   it("is one sentence when none of the chains that were asked answered", () => {
-    const text = de([entry("A"), entry("B", { why: "timeout" }), entry("C", { why: "server" })]);
-    expect(text).toBe(`Keine der angefragten Ketten hat geantwortet. ${check} Die bisherigen Preise bleiben.`);
+    expect(de([entry("A"), entry("B", { why: "timeout" }), entry("C", { why: "server" })])).toEqual([
+      "Keine der angefragten Ketten hat geantwortet.",
+      check,
+      kept,
+    ]);
     expect(summarizeRun([entry("A"), entry("B")], "en")).toBe(
-      "None of the chains that were asked answered. Check the internet connection, then tap “Fetch prices” again. The earlier prices are kept.",
+      "None of the chains that were asked answered.\nCheck the internet connection, then tap “Fetch prices” again.\nThe earlier prices are kept.",
     );
   });
 
-  it("shows a chain with nothing due as 'nichts fällig' beside it, and does not count it or a skipped chain against 'none'", () => {
-    const text = de([entry("A"), entry("B"), nothing("REWE"), entry("C", { skipped: "cancelled" })]);
-    expect(text).toContain("Keine der angefragten Ketten hat geantwortet.");
-    expect(text).toContain("REWE: nichts fällig");
-    expect(text).not.toContain("nichts Neues");
-    expect(text).toContain("C: abgebrochen");
-    expect(text).not.toContain("A:");
-    expect(summarizeRun([entry("A"), entry("B"), nothing("REWE")], "en")).toContain("REWE: nothing due");
+  it("says 'nothing due' the same way everywhere, at the end, and does not count it or a skipped chain against 'none'", () => {
+    const lines = de([
+      entry("A"),
+      nothing("REWE"),
+      entry("B"),
+      nothing("Fristo"),
+      entry("C", { skipped: "cancelled" }),
+    ]);
+    expect(lines).toContain("Keine der angefragten Ketten hat geantwortet.");
+    expect(lines.at(-1)).toBe("REWE, Fristo: nichts fällig");
+    expect(lines[0]).toBe("C: abgebrochen");
+    expect(de([ok("A"), nothing("REWE")])).toEqual(["A: 3 Angebote ✓", "REWE: nichts fällig"]);
+    expect(entryText(nothing("REWE"), "en")).toBe("REWE: nothing due");
   });
 
   it("a chain that was reached with nothing new is no 'nothing due': it breaks 'none answered'", () => {
-    const text = de([entry("A"), entry("B"), reached("REWE")]);
-    expect(text).not.toContain("Keine der angefragten");
-    expect(text).toContain("A: keine Antwort");
-    expect(text).toContain("REWE: nichts Neues ✓");
+    const lines = de([entry("A"), entry("B"), reached("REWE")]);
+    expect(lines).not.toContain("Keine der angefragten Ketten hat geantwortet.");
+    expect(lines).toContain("A: keine Antwort");
+    expect(lines).toContain("REWE: nichts Neues ✓");
   });
 
-  it("a site that answered with the wrong thing was reached: it breaks 'none answered', and promises nothing", () => {
-    const text = de([entry("A"), entry("B", { why: "unexpected" })]);
-    expect(text).not.toContain("Keine der angefragten");
-    expect(text).toContain("B: die Seite hat etwas anderes geliefert als erwartet");
-    expect(text).toContain("A: keine Antwort");
-  });
-
-  it("is short: the mixed case says each sentence once", () => {
-    const text = de([
-      ok("Aldi Nord"),
-      entry("Kaufland"),
-      entry("Penny", { why: "timeout", expired: true }),
-      entry("Lidl", { why: "server" }),
+  it("keeps a chain with a detail in a line of its own", () => {
+    expect(de([ok("A"), ok("B"), { ...ok("Lidl"), dropped: 280 }])).toEqual([
+      "Lidl: 3 Angebote, 280 Zeilen nicht übernommen ✓",
+      "Geholt: A, B ✓",
     ]);
-    expect(text).toBe(
-      "Aldi Nord: 3 Angebote ✓ · Kaufland: keine Antwort · Penny: nicht rechtzeitig geantwortet · Lidl: die Seite hat gerade ein Problem. Prüfe die Internetverbindung und tippe dann erneut auf „Preise holen“. Die Angebote sind von einer vergangenen Woche; der Plan rechnet mit den üblichen Preisen, bis neue da sind.",
-    );
+  });
+
+  it("leaves out the refusal or changed page the box says in a line of its own, not a flyer's line", () => {
+    const text = summarizeRun([ok("A"), entry("Penny", {}, "changed")], "de", new Set(["Penny"]));
+    expect(text).toBe("A: 3 Angebote ✓");
+    const flyer = entry("Lidl", { flyer: "unusable" }, "changed");
+    expect(summarizeRun([flyer], "de", new Set(["Lidl"]))).toContain("Lidl: Der Prospekt wurde gelesen");
   });
 });
 

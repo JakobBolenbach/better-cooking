@@ -26,6 +26,8 @@ export const fetchDe = {
   fetchAllOffline: "Keine der angefragten Ketten hat geantwortet.",
   fetchActionCheck: "Prüfe die Internetverbindung und tippe dann erneut auf „{button}“.",
   fetchActionLater: "Tippe später erneut auf „{button}“.",
+  fetchDoneFor: "Geholt: {names} ✓",
+  fetchTailKeptRest: "Bei den übrigen bleiben die bisherigen Preise.",
   fetchNothingDue: "{name}: nichts fällig",
   fetchError: "{name}: etwas ist schiefgegangen",
   fetchTailKept: "Die bisherigen Preise bleiben.",

@@ -134,9 +134,9 @@ describe("summarizeRun", () => {
     expect(entryText(entry("error"), "en")).toMatch(/went wrong/);
   });
 
-  it("joins the chains with a middle dot", () => {
+  it("puts each chain on its own line, problems first", () => {
     const text = summarizeRun([entry("ok"), { ...entry("blocked"), name: "Penny" }], "en");
-    expect(text.split(" · ")).toHaveLength(2);
-    expect(text).toMatch(/^Aldi Nord: 306 offers, 14 regular prices ✓ · Penny refused/);
+    expect(text.split("\n")).toHaveLength(2);
+    expect(text).toMatch(/^Penny refused.*\nAldi Nord: 306 offers, 14 regular prices ✓$/);
   });
 });
