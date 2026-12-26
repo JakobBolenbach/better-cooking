@@ -130,7 +130,7 @@ async function fallbackRound(ctx, recipe) {
   const { page, view, problems, tag } = ctx;
   await simulate(page, true, true);
   const found = await page.evaluate((v) => {
-    const root = document.querySelector(v);
+    const root = document.querySelector(`${v} .rz-root`);
     return {
       variable: getComputedStyle(document.body).getPropertyValue("--native-toolbar-clearance").trim(),
       unten: root ? root.style.getPropertyValue("--rz-unten") : "",
