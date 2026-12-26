@@ -7,6 +7,7 @@ import { readReceiptPdf } from "./receiptPdf.mjs";
 import { checkReceiptBatch } from "./receiptBatch.mjs";
 import { checkReceiptRunSurvives } from "./receiptRunSurvives.mjs";
 import { checkCookText } from "./cookText.mjs";
+import { shootCardBadges } from "./cardBadges.mjs";
 
 /** The recipes the shots use, by vault path and UI language. Fixed on purpose: a renamed fixture fails with a clear message. */
 const RECIPES = {
@@ -634,7 +635,7 @@ async function checkReceiptHistory({ page, shot, view }) {
 export function pagesFor(lang) {
   const r = recipesFor(lang);
   return [
-    { name: "overview", start: { page: "overview" } }, // with the "Imports" section (two jobs written by setupVault)
+    { name: "overview", start: { page: "overview" }, after: shootCardBadges }, // with the "Imports" section (two jobs written by setupVault)
     { name: "recipe", start: { recipe: r.plain } },
     { name: "recipe-groups", start: { recipe: r.groups }, after: scrollToIngredients },
     { name: "shopping", start: { page: "shopping" }, after: shootRecipeNameStates },
