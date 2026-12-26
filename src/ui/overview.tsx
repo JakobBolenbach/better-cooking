@@ -223,19 +223,21 @@ export function Card({ r, hits, onClick }: { r: RecipeView; hits?: Hit; onClick:
     <button type="button" class="rz-karte" onClick={onClick}>
       <span class="rz-karte-bild">
         <Image src={r.imageSrc} alt="" />
-        {r.status !== "ausprobieren" && <StatusBadge s={r.status} />}
-        {r.improving && (
-          <span class="rz-marke rz-marke-import rz-marke-verbessert">
-            <Icon n="lader" large={13} className="rz-dreht" />
-            {tr("improvingBadge")}
-          </span>
-        )}
-        {!r.improving && r.importState && r.importState !== "fertig" && (
-          <span class="rz-marke rz-marke-import">
-            <Icon n="warnung" large={13} />
-            {tr("importState", { state: importStateLabel(r.importState) })}
-          </span>
-        )}
+        <span class="rz-karte-marken">
+          {r.status !== "ausprobieren" && <StatusBadge s={r.status} />}
+          {r.improving && (
+            <span class="rz-marke rz-marke-import rz-marke-verbessert">
+              <Icon n="lader" large={13} className="rz-dreht" />
+              {tr("improvingBadge")}
+            </span>
+          )}
+          {!r.improving && r.importState && r.importState !== "fertig" && (
+            <span class="rz-marke rz-marke-import">
+              <Icon n="warnung" large={13} />
+              {tr("importState", { state: importStateLabel(r.importState) })}
+            </span>
+          )}
+        </span>
       </span>
       <span class="rz-karte-text">
         <span class="rz-karte-titel">{r.title}</span>
