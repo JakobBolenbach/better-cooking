@@ -180,7 +180,9 @@ describe("fetchPennyOffers", () => {
       .replace(/<link rel="canonical"[^>]*>/, "")
       .replace(/data-current-week="[^"]*"/, "");
     const out = await fetchPennyOffers(MARKET, fakeGet({ ...normalTable(), [PAGE_PATH]: html }, ORIGIN).get, TODAY);
-    expect(out.status).toBe("partial");
+    // No data is missing: the note is a hint, not a gap (#704).
+    expect(out.status).toBe("ok");
+    expect(out).not.toHaveProperty("gap");
     expect(out.note).toMatch(/could not be checked/);
   });
 

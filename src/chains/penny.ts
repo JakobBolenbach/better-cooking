@@ -101,10 +101,8 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
   const read = await readCurrent(get, week, region, urls);
   if ("outcome" in read) return read.outcome;
   const { page } = read;
-  if (read.note) {
-    notes.push(read.note);
-    gaps.push("missing");
-  }
+  // A page that could not be checked lacks no data: the note is kept, the run is not partial for it.
+  if (read.note) notes.push(read.note);
 
   const wanted = tileCategories(page.offers);
   const run = await readTiles(
