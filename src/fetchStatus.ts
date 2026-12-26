@@ -14,6 +14,7 @@ import {
   type ChainStatus,
   type DocState,
   type FailKind,
+  type Gap,
 } from "./chains/types";
 
 /** Statuses of a refusal (rate limit, forbidden, unauthorized, service unavailable). */
@@ -79,25 +80,26 @@ export function countCheck(count: number, baseline: number | undefined): ChainOu
   return count >= baseline * BASELINE_SHARE ? null : "changed";
 }
 
-const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: ChainOutcome["docState"] }> = {
-  blocked: { status: "blocked", note: "The site refused the request." },
-  offline: { status: "offline", note: "No connection or no usable answer." },
-  server: { status: "offline", note: "The server answered with an error." },
-  timeout: { status: "offline", note: "The site did not answer in time." },
-  unexpected: { status: "offline", note: "The site answered with something other than what was asked for." },
-  tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
-  limit: { status: "partial", note: "The limit of requests or bytes for this run was reached." },
-  cancelled: { status: "partial", note: "Cancelled." },
-  busy: { status: "partial", note: "An earlier download is still running in the background.", docState: "busy" },
-  // Guard of the one-file-per-run rule (src/priceFetch.ts): a run has one chain and one flyer, so it is not reached today.
-  another: {
-    status: "partial",
-    note: "Another file was read in this run; this one follows with the next tap.",
-    docState: "second",
-  },
-  spent: { status: "partial", note: "This file is not downloaded again today." },
-  refused: { status: "error", note: "An address was not allowed." },
-};
+const FAILED: Record<FailKind, { status: ChainStatus; note: string; docState?: ChainOutcome["docState"]; gap?: Gap }> =
+  {
+    blocked: { status: "blocked", note: "The site refused the request." },
+    offline: { status: "offline", note: "No connection or no usable answer." },
+    server: { status: "offline", note: "The server answered with an error." },
+    timeout: { status: "offline", note: "The site did not answer in time." },
+    unexpected: { status: "offline", note: "The site answered with something other than what was asked for." },
+    tooLarge: { status: "changed", note: "An answer was larger than the size cap and was discarded." },
+    limit: { status: "partial", note: "The limit of requests or bytes for this run was reached.", gap: "limit" },
+    cancelled: { status: "partial", note: "Cancelled.", gap: "cancelled" },
+    busy: { status: "partial", note: "An earlier download is still running in the background.", docState: "busy" },
+    // Guard of the one-file-per-run rule (src/priceFetch.ts): a run has one chain and one flyer, so it is not reached today.
+    another: {
+      status: "partial",
+      note: "Another file was read in this run; this one follows with the next tap.",
+      docState: "second",
+    },
+    spent: { status: "partial", note: "This file is not downloaded again today." },
+    refused: { status: "error", note: "An address was not allowed." },
+  };
 
 /** Why a failure that ended a part `offline` did not get through, for the line of the run. */
 const FAILURE: Partial<Record<FailKind, NonNullable<ChainOutcome["failure"]>>> = {
@@ -133,6 +135,7 @@ export function failedOutcome(error: unknown, urls: string[]): ChainOutcome {
       urls,
       note: f.note,
       ...(docState ? { docState } : {}),
+      ...(f.gap ? { gap: f.gap } : {}),
       ...(failure ? { failure } : {}),
       ...(cause ? { cause } : {}),
     };
@@ -160,6 +163,8 @@ export interface RunEntry {
   keptDay?: string;
   /** The chain failed and the offers kept are of a week that has ended: the line says the plan works with the usual prices, not that the earlier prices are kept. */
   expired?: true;
+  /** A partial run: why, for the line. */
+  gap?: Gap;
   /** The chain failed and the note held no prices: nothing to keep, so the line says nothing about earlier prices. */
   nothingKept?: true;
   /** Nothing was due for the chain: it asked nothing and read nothing (set where the run decides that, not guessed from the counts). */
@@ -186,6 +191,19 @@ function parts(e: RunEntry, lang: Lang): string {
   if (e.dropped) out.push(trIn(lang, "fetchDropped", { n: e.dropped }));
   return out.length ? out.join(", ") : trIn(lang, "fetchNothingNew");
 }
+
+/** The words for why a run is partial; "not everything was read" where no code says more. */
+const gapKey = (gap: Gap | undefined): Key =>
+  (
+    ({
+      limit: "fetchGapLimit",
+      cancelled: "fetchGapCancelled",
+      connection: "fetchGapConnection",
+      unreadable: "fetchGapUnreadable",
+      missing: "fetchGapMissing",
+      oldFlyer: "fetchGapOldFlyer",
+    }) as const
+  )[gap!] ?? "fetchGapOther";
 
 /** The user's line for one chain ("Aldi Nord: 306 offers, 14 regular prices", "Penny refused the request ..."). */
 export function entryText(e: RunEntry, lang: Lang): string {
@@ -228,7 +246,7 @@ function entryLine(e: RunEntry, lang: Lang): string {
     case "ok":
       return trIn(lang, "fetchOk", { name, parts: parts(e, lang) });
     case "partial":
-      return trIn(lang, "fetchPartial", { name, parts: parts(e, lang) });
+      return trIn(lang, "fetchPartial", { name, parts: parts(e, lang), why: trIn(lang, gapKey(e.gap)) });
     case "blocked":
       return e.keptDay && !e.expired
         ? trIn(lang, "fetchBlockedKept", { name, day: formatDate(e.keptDay, lang) })

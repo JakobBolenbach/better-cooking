@@ -45,7 +45,8 @@ describe("the flyer against today", () => {
   it("on a Sunday that already leads to next week: preview rows, next week's own week, and a note", async () => {
     const { get, calls } = fakeGet(nextOnly(), ORIGIN);
     const out = await fetchAldiSuedOffers(get, "2026-12-06");
-    expect(out.status).toBe("partial");
+    // A hint about next week, nothing is missing from a week (#704).
+    expect(out.status).toBe("ok");
     expect(out.week).toEqual(NEXT_WEEK);
     expect(out.note).toMatch(/already is next week's \(from 2026-12-07\)/);
     expect(out.products.length).toBeGreaterThan(0);
@@ -65,6 +66,7 @@ describe("the flyer against today", () => {
     expect(out.status).toBe("partial");
     expect(out.week).toEqual(WEEK);
     expect(out.note).toMatch(/last week's flyer \(until 2026-12-05\)/);
+    expect(out.gap).toBe("oldFlyer");
     expect(out.products).toHaveLength(4);
     expect(out.products.some((p) => p.preview)).toBe(false);
   });

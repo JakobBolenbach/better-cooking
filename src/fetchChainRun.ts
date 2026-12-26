@@ -204,7 +204,13 @@ export async function runChain(
     regular = await attempt(get, () => fetchRegular(market, plan.wanted, budget, today));
     // No connection in the regular part is a gap, the offers stay; a refusal, a changed page or an error there void the run (ADR "Errors").
     if (gaveRows(offers) && regular.status === "offline")
-      regular = { ...regular, status: "partial", products: [], note: regular.note ?? "regular prices not read" };
+      regular = {
+        ...regular,
+        status: "partial",
+        gap: "connection",
+        products: [],
+        note: regular.note ?? "regular prices not read",
+      };
     // A `partial` regular part (a gap, a spent request limit, a cancel), and any part of a chain that says what it asked (`asked`: REWE,
     // Globus, which asks nothing while its flyer is not this week's), reports only the items it really asked, so that the remembered
     // misses of the others are not erased (#483).

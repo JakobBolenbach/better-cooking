@@ -193,6 +193,16 @@ describe("fetchPennyOffers", () => {
     }
   });
 
+  it("keeps this week as a whole run when only next week's page cannot be read (#704)", async () => {
+    for (const next of [new FetchFailure("offline", "x"), "<html>other</html>"]) {
+      const table = { ...normalTable(), "/angebote/2026-50/99Z-01-01": next };
+      const out = await fetchPennyOffers(MARKET, fakeGet(table, ORIGIN).get, TODAY);
+      expect(out.status).toBe("ok");
+      expect(out.note).toMatch(/next week/);
+      expect(out).not.toHaveProperty("gap");
+    }
+  });
+
   it("limits the offer week to a week when one offer runs into the next", async () => {
     const long = NORMAL.map((s, i) => ({
       ...s,

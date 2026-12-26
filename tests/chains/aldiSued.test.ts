@@ -306,11 +306,12 @@ describe("fetchAldiSuedOffers", () => {
     expect(out.products).toHaveLength(4);
   });
 
-  it("is partial when the preview fails for another reason than a refusal", async () => {
+  it("keeps this week, with a note only, when the preview fails for another reason than a refusal", async () => {
     const table = runTable(["1"], [WEEK49_FOOD]);
     table["/kw50-26-op/"] = new FetchFailure("offline", "down");
     const out = await fetchAldiSuedOffers(fakeGet(table, ORIGIN).get, TODAY);
-    expect(out.status).toBe("partial");
+    expect(out.status).toBe("ok");
+    expect(out.note).toMatch(/preview flyer was not read/);
     expect(out.products).toHaveLength(4);
   });
 

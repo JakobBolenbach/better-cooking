@@ -194,6 +194,7 @@ async function searchItem(
 function finish(run: Run): ChainOutcome {
   return {
     status: run.unreadable ? "partial" : "ok",
+    ...(run.unreadable ? { gap: "unreadable" as const } : {}),
     products: [...run.products.values()],
     ...(run.offers.size ? { dayOffers: [...run.offers.values()] } : {}),
     urls: run.urls,
@@ -240,6 +241,7 @@ export async function fetchReweRegular(
       ? {
           ...failed,
           status: "partial",
+          gap: failed.gap ?? (failed.status === "changed" ? "unreadable" : "connection"),
           products: [...run.products.values()],
           misses: run.misses,
           asked: run.asked,

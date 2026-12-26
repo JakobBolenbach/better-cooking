@@ -97,6 +97,7 @@ export function offersOutcome(page: ParsedMarketPage, url: string, today: string
   if (page.highlightBoxes > 0 && !page.highlights.length)
     return {
       status: "partial",
+      gap: "missing",
       products: [],
       urls: [url],
       counted,

@@ -141,8 +141,24 @@ export type ChainStatus =
   /** Anything unexpected (a bug); nothing is written. */
   | "error";
 
+/** Why a run is `partial`, as a code the line of the run words (the `note` is English and for the log). */
+export type Gap =
+  /** The limit of requests or bytes of one run was reached. */
+  | "limit"
+  | "cancelled"
+  /** A lost connection, a timeout or no usable answer on a part. */
+  | "connection"
+  /** Single pages or answers could not be read. */
+  | "unreadable"
+  /** Single details are missing (prices without the app, a validity, a day that does not fit). */
+  | "missing"
+  /** The flyer read is last week's; the new one is not published yet. */
+  | "oldFlyer";
+
 export interface ChainOutcome {
   status: ChainStatus;
+  /** `partial` only: why. */
+  gap?: Gap;
   /**
    * The rows to write. One rule for every chain and for the caller (PR 6): `products` and `misses` are filled only for `ok` and
    * `partial` (a limit, a cancel, a timeout on a product page; `partial` rows are valid, the missing part is in `note`). `blocked`, `changed`, `offline` and `error`
