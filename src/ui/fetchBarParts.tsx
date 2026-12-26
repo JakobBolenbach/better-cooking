@@ -48,11 +48,12 @@ export function IdleLines(p: { model: BarModel; onPlace?: () => void }) {
 }
 
 /** The lines that say what is the matter, by chain name (#704): one per state that applies. */
-function reasonLines(model: BarModel, hint: boolean | undefined, lang: ReturnType<typeof language>): string[] {
+function reasonLines(model: BarModel, lang: ReturnType<typeof language>): string[] {
   const names = (stores: readonly string[]): string => stores.join(", ");
   const lines: string[] = [];
   if (model.missing.length) lines.push(tr("fetchMissingFor", { stores: names(model.missing) }));
-  if (model.damaged.length && hint) lines.push(tr("fetchDamagedFor", { stores: names(model.damaged) }));
+  // Every state that makes the box red has its line, also on a page that shows a store search (no hint, #704).
+  if (model.damaged.length) lines.push(tr("fetchDamagedFor", { stores: names(model.damaged) }));
   if (model.lastWeek.length) lines.push(tr("fetchLastWeek", { stores: names(model.lastWeek) }));
   if (model.old.length) {
     const stores = model.old.map((o) => tr("fetchUntil", { name: o.name, day: shortDay(o.until, lang) }));
@@ -108,7 +109,7 @@ export function StatusLines(p: {
   const entries = p.api.state().entries;
   return (
     <>
-      {reasonLines(model, p.hint, lang).map((line) => (
+      {reasonLines(model, lang).map((line) => (
         <p key={line} class="rz-holen-zeile">
           {line}
         </p>

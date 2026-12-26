@@ -118,3 +118,17 @@ describe("offers that start a week from now", () => {
     }
   });
 });
+
+describe("a damaged prices note", () => {
+  const damaged = "---\nbetter-cooking: fetched-prices\nchain: aldi-nord\nformat: nonsense\n---\n# Aldi Nord\n";
+  it("is named in the box wherever it makes the box red, also where the page shows a store search", () => {
+    expect(barModel(STORES, { "aldi-nord": damaged }, today).damaged).toEqual(["Aldi Nord"]);
+    void act(() =>
+      render(
+        h(FetchPricesBar, { api: api(false), stores: STORES, catalogs: { "aldi-nord": damaged }, hint: false }),
+        g.root,
+      ),
+    );
+    expect(g.root.textContent).toContain("The prices for Aldi Nord are damaged");
+  });
+});
