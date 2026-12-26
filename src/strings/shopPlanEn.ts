@@ -54,9 +54,6 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanOld: "old price, seen {date}",
   shopPlanEmptyPrices: "No prices yet. Enter them by hand on Stores & prices.",
   shopPlanEmptyItems: "Nothing open on your shopping list.",
-  setShopMax: "Stores per plan",
-  briefShopMax:
-    "Most stores a plan may visit; more than the stores that come into question for your list means no limit.",
   setShopMinSaving: "Minimum saving per extra store",
   briefShopMinSaving: "A plan with more stores comes first only if it saves this much per extra store, in EUR.",
   setShopStoreCost: "Cost per extra store",

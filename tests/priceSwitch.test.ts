@@ -125,7 +125,7 @@ describe("switched off while a run is on", () => {
 
 describe("onlyWithPlan", () => {
   it("keeps a visibility the setting already had: both must hold", () => {
-    const base = { id: "x", category: "shopping", name: "setShopMax", keys: [], type: "custom" } as never;
+    const base = { id: "x", category: "shopping", name: "setShopOld", keys: [], type: "custom" } as never;
     const spec = onlyWithPlan({ ...(base as object), visible: () => false } as never);
     expect(spec.visible?.(fakeStore({ shopExperimental: true }))).toBe(false);
     const plain = onlyWithPlan(base);

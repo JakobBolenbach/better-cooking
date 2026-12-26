@@ -153,13 +153,25 @@ describe("the maximum on the plan page", () => {
   });
 });
 
+describe("the stepper in 'Only these stores' (#705: the maximum has no effect there)", () => {
+  it("is not there, beside the store ticks, and nothing is written", async () => {
+    setLanguage("en");
+    const { written } = mount(NOTE, 2, "chosen");
+    await open();
+    expect(g.root.querySelectorAll(".rz-sp-laeden input").length).toBe(STORES.length);
+    expect(g.root.querySelector(".rz-sp-max-wahl")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-steuer p")).toBeNull();
+    expect(written).toEqual([]);
+  });
+});
+
 describe("more stores chosen by hand than the maximum", () => {
   it("says so in the sentence and offers to raise the maximum; the plan still visits the chosen stores", async () => {
     setLanguage("en");
     const { written } = mount(pinned(4), 3);
     expect(sentence()).toContain("more than your maximum of 3");
     expect(sentence()).toContain("The plan adds no other store");
-    expect(g.root.querySelector(".rz-sp-max")).toBeNull();
+    expect(g.root.querySelectorAll(".rz-sp-max-knopf").length).toBe(1);
     expect(stops()).toBe(4);
     await click(buttonOf(g.root, /Raise the maximum to 4/));
     expect(written).toEqual([4]);
@@ -190,8 +202,7 @@ describe("more stores chosen by hand than the maximum", () => {
     await click(buttonOf(g.root, /Raise the maximum to 5/));
     expect(written).toEqual([5]);
     expect(over()).toBe(false);
-    // no list of buttons under the sentence: the way back of a choice is in the reason lines (src/ui/shopPlanChoice.tsx)
-    expect(g.root.querySelector(".rz-sp-max-liste")).toBeNull();
+    expect(g.root.querySelector(".rz-sp-max-knopf")).toBeNull();
   });
 
   it("is quiet in 'Only these stores', where the user picks the stores", () => {

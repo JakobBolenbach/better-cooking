@@ -1,5 +1,5 @@
 // The maximum of stores on the page "Shopping plan" (#675): the setting as a small stepper beside the kinds of plan, and, under the sentence of the recommendation, the way out when more stores
-// are chosen by hand than the maximum allows (raise it; the way back per store is in src/ui/shopPlanChoice.tsx). The stepper writes the same setting as the settings page (`shopMaxStores`), so the plan is worked out again at once. Part of the UI from
+// are chosen by hand than the maximum allows (raise it; the way back per store is in src/ui/shopPlanChoice.tsx). The stepper is the only place where the user sets `shopMaxStores` (#705); the plan is worked out again at once. Part of the UI from
 // src/ui/shopPlanPage.tsx (Preact).
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -13,7 +13,7 @@ import { Stepper } from "./stepper";
 export type SetMax = (next: (current: number) => number, focus?: boolean) => void;
 
 /**
- * Writing the maximum from the plan page: the setting is written through the host (`onMaxStores`); the app draws the page again with the new settings (like after a write in the settings page),
+ * Writing the maximum from the plan page: the setting is written through the host (`onMaxStores`); the app draws the page again with the new settings,
  * and the plan follows. After "Raise the maximum to N" the button is gone, so the sentence takes the focus once the plan is drawn again and the new maximum is said (`said`).
  */
 export function useMaxWrite(

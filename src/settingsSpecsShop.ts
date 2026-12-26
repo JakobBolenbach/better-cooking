@@ -3,6 +3,7 @@
 // A field shows the value the plan uses (an invalid value in data.json shows as the default). The brand rule of the planner is not
 // offered: list items carry no brand. "Cost per extra store" and "Cost per km" sit under the group "More settings" (stage 1 trim);
 // the km cost is always there (so the field never unmounts while typing) and counts only if every store in the plan has a distance.
+// The maximum of stores has no field here: it is set on the plan page only (`shopMaxStores`, src/ui/shopPlanMax.tsx, #705).
 import { decimalSeparator, tr, type Key } from "./i18n";
 import type { ShopSettings } from "./shopPrices";
 import { shopSettingsOf } from "./shopPlanItems";
@@ -12,9 +13,8 @@ import { toggle } from "./settingsSpec";
 import type { Settings } from "./settings";
 import { onlyWithPlan } from "./priceSwitch";
 
-type NumberKey = "shopMaxStores" | "shopMinSaving" | "shopStoreCost" | "shopKmCost" | "shopOldDays";
+type NumberKey = "shopMinSaving" | "shopStoreCost" | "shopKmCost" | "shopOldDays";
 const FIELD: Record<NumberKey, keyof ShopSettings> = {
-  shopMaxStores: "maxStores",
   shopMinSaving: "minSaving",
   shopStoreCost: "perStoreCost",
   shopKmCost: "perKm",
@@ -32,8 +32,6 @@ function numberSpec(
   brief: Key,
   p: {
     whole?: boolean;
-    min?: number;
-    max?: number;
     example: string;
     more?: boolean;
   },
@@ -50,7 +48,7 @@ function numberSpec(
     get: (s: Settings) => show(shopSettingsOf(s)[FIELD[id]] as number),
     parse: (input) => {
       const n = p.whole ? readWhole(input) : parseMoney(input);
-      const ok = n !== undefined && n >= (p.min ?? 0) && n <= (p.max ?? Infinity);
+      const ok = n !== undefined && n >= 0;
       return ok ? { ok: true, patch: { [id]: n } } : { ok: false, hint: tr("shopSettingBad") };
     },
   };
@@ -83,7 +81,6 @@ const EXPERIMENTAL: SettingSpec = {
 
 /** The settings that serve only the price comparison and the plan: shown while it is on, their saved values stay when it is off. */
 const PLAN_SPECS: SettingSpec[] = [
-  numberSpec("shopMaxStores", "setShopMax", "briefShopMax", { whole: true, min: 1, example: "3" }),
   numberSpec("shopMinSaving", "setShopMinSaving", "briefShopMinSaving", { example: "3" }),
   numberSpec("shopStoreCost", "setShopStoreCost", "briefShopStoreCost", { example: "0", more: true }),
   numberSpec("shopKmCost", "setShopKmCost", "briefShopKmCost", { example: "0.30", more: true }),
