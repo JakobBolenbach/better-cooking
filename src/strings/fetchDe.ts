@@ -18,7 +18,7 @@ export const fetchDe = {
   fetchBlocked: "{name} hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen). {tail}",
   fetchBlockedKept:
     "{name} hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen). Die Preise vom {day} bleiben.",
-  fetchChanged: "Die Seite von {name} hat sich geändert; Better Cooking braucht ein Update.",
+  fetchChanged: "{name}: Die Seite sah anders aus als erwartet. {tail}",
   fetchOffline: "{name}: keine Antwort",
   fetchTimeout: "{name}: nicht rechtzeitig geantwortet",
   fetchServer: "{name}: die Seite hat gerade ein Problem",
@@ -104,10 +104,11 @@ export const fetchDe = {
   fetchIdlePlace: "Gib deinen Ort an",
   fetchIdleRows:
     "{stores}: die Zeile steht auf „auto“, hat aber keine Koordinaten, deshalb lässt sich die Entfernung nicht messen und nichts wird geholt oder geplant. Bitte den Laden unter „Wo kaufst du ein?“ neu suchen und übernehmen.",
-  fetchPausedChanged: "{name}: Die Seite hat sich geändert, Better Cooking braucht ein Update.",
+  fetchPausedChanged: "{name}: Die Seite sah anders aus als erwartet.",
   fetchPausedBlocked: "{name}: Die Seite hat die Anfrage abgelehnt.",
-  fetchPausedExpired: "Bis neue Angebote da sind, rechnet der Plan mit den üblichen Preisen.",
+  fetchPausedExpired: "Die Angebote sind abgelaufen; bis neue da sind, rechnet der Plan mit den üblichen Preisen.",
   fetchPausedUntil: "Automatisch wird erst ab dem {day} wieder geholt.",
+  fetchPausedRetry: "Von Hand kannst du es mit „{button}“ (Menü ⋯) erneut versuchen.",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain:

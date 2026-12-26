@@ -31,7 +31,7 @@ export interface BarModel {
   early: string[];
   /** Chains whose note holds prices or an attempt, and no offers of any week. */
   noOffers: string[];
-  /** Chains a refusal or a changed page has paused, with the day until which nothing is tried automatically; the bar says so while the automatic fetch is on. */
+  /** Chains a refusal or a changed page has paused, with the day until which nothing is tried automatically. They are in no other list: a tap does not mend them. */
   paused: Paused[];
   /** Chains in use whose markets are all out of the chain's list (the `unlisted` entries of the note, for 7 days): "Find stores" fixes it, a fetch cannot. */
   unlisted: string[];
@@ -62,8 +62,10 @@ function sortChain(
   const since = chain.noOffers ? undefined : newWeekSince(held, today);
   const until = pausedUntil(here, today);
   if (until) {
+    // A paused chain says its own line and nothing else: no tap mends it, so it is no reason for the red box, whatever its note holds (#704).
     const result = here?.attempt?.result === "blocked" ? "blocked" : "changed";
     model.paused.push({ name, until, result, prices: since ? "expired" : rows ? "kept" : "none" });
+    return;
   }
   // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
   // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
@@ -74,8 +76,7 @@ function sortChain(
     if (daysBetween(since, today) < 7) model.lastWeek.push(name);
     else model.old.push({ name, until: held.week.until });
   } else if (held?.week && held.week.from <= today && fetchedDay(held)) {
-    // The offers hold today. A paused chain says its own line, the box is not red for it (#704).
-    if (until) return;
+    // The offers hold today.
     if ((fetchedDay(held) ?? "") < held.week.from) model.early.push(name);
     else model.noOffers.push(name);
   } else if (rows === 0 && !fetchedDay(held)) model.missing.push(name);

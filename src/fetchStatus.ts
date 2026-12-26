@@ -253,7 +253,7 @@ function entryLine(e: RunEntry, lang: Lang): string {
         ? trIn(lang, "fetchBlockedKept", { name, day: formatDate(e.keptDay, lang) })
         : tidy(trIn(lang, "fetchBlocked", { name, tail }));
     case "changed":
-      return trIn(lang, "fetchChanged", { name });
+      return tidy(trIn(lang, "fetchChanged", { name, tail }));
     case "offline": {
       const key = {
         offline: "fetchOffline",

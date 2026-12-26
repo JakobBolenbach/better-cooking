@@ -67,12 +67,13 @@ function reasonLines(model: BarModel, hint: boolean | undefined, lang: ReturnTyp
   return lines;
 }
 
-/** A paused chain in one line: what happened, what stays, and from when the automatic fetch asks again. */
-function pausedLine(p: Paused, lang: ReturnType<typeof language>): string {
+/** A paused chain in one line: what happened, what stays, from when the automatic fetch asks again (while it is on) and how to try by hand. */
+function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>): string {
   const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
   const prices = p.prices === "kept" ? tr("fetchTailKept") : p.prices === "expired" ? tr("fetchPausedExpired") : "";
-  const until = tr("fetchPausedUntil", { day: shortDay(p.until, lang) });
-  return [what, prices, until].filter(Boolean).join(" ");
+  const until = auto ? tr("fetchPausedUntil", { day: shortDay(p.until, lang) }) : "";
+  const retry = tr("fetchPausedRetry", { button: tr("fetchAgain") });
+  return [what, prices, until, retry].filter(Boolean).join(" ");
 }
 
 /** The last run, one paragraph per line; a chain the box already says is paused is not said again. */
@@ -105,18 +106,17 @@ export function StatusLines(p: {
           {line}
         </p>
       ))}
-      {p.auto &&
-        model.paused.map((s) => (
-          <p key={s.name} class="rz-leise">
-            {pausedLine(s, lang)}
-          </p>
-        ))}
+      {model.paused.map((s) => (
+        <p key={s.name} class="rz-leise">
+          {pausedLine(s, p.auto, lang)}
+        </p>
+      ))}
       {model.unlisted.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
       {(model.idle.length > 0 || model.idleRows.length > 0) && <IdleLines model={model} onPlace={p.onPlace} />}
       {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
-      {entries && <Summary entries={entries} lang={lang} paused={p.auto ? model.paused : []} />}
+      {entries && <Summary entries={entries} lang={lang} paused={model.paused} />}
     </>
   );
 }

@@ -318,6 +318,7 @@ describe("the Fetch prices bar", () => {
     expect(g.root.textContent).toContain("Aldi Nord: the site refused the request.");
     expect(g.root.textContent).toContain("Not fetched automatically before");
     mount(api({ auto: false }), stores, { "aldi-nord": aldi });
+    expect(g.root.textContent).toContain("Aldi Nord: the site refused the request.");
     expect(g.root.textContent).not.toContain("Not fetched automatically before");
   });
   it("a pause after a changed page keeps the box calm while the old offers hold, and says it in one line (#704)", () => {
@@ -342,7 +343,7 @@ describe("the Fetch prices bar", () => {
     mount(api({ auto: true }), STORES, { "aldi-nord": aldi });
     expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
     expect(g.root.querySelector(".rz-knopf-haupt")).toBeNull();
-    expect(g.root.textContent).toContain("Aldi Nord: the page changed, Better Cooking needs an update.");
+    expect(g.root.textContent).toContain("Aldi Nord: the page looked different than expected.");
   });
   it("an unticked box confirms without the automatic fetch", () => {
     const a = api({ confirmed: false });

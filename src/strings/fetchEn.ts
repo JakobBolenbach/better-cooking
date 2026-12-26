@@ -19,7 +19,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchGapOther: "not everything was read",
   fetchBlocked: "{name} refused the request (the site blocks automated requests). {tail}",
   fetchBlockedKept: "{name} refused the request (the site blocks automated requests). Prices of {day} are kept.",
-  fetchChanged: "The page of {name} changed; Better Cooking needs an update.",
+  fetchChanged: "{name}: the page looked different than expected. {tail}",
   fetchOffline: "{name}: no answer",
   fetchTimeout: "{name}: did not answer in time",
   fetchServer: "{name}: the site has a problem right now",
@@ -105,10 +105,11 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchIdlePlace: "Enter your place",
   fetchIdleRows:
     "{stores}: the row is on “auto” but has no coordinates, so the distance cannot be measured and nothing is fetched or planned for it. Search for it again under “Where do you shop?” and take it.",
-  fetchPausedChanged: "{name}: the page changed, Better Cooking needs an update.",
+  fetchPausedChanged: "{name}: the page looked different than expected.",
   fetchPausedBlocked: "{name}: the site refused the request.",
-  fetchPausedExpired: "Until new offers are there, the plan works with the usual prices.",
+  fetchPausedExpired: "The offers have ended; until new ones are in, the plan works with the usual prices.",
   fetchPausedUntil: "Not fetched automatically before {day}.",
+  fetchPausedRetry: "You can try again by hand with “{button}” (menu ⋯).",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain:

@@ -143,7 +143,7 @@ describe("the summary of a run", () => {
       "Geholt: Aldi Nord, Fristo ✓",
     ]);
     expect(de([ok("Aldi Nord"), entry("Penny", {}, "changed")])).toEqual([
-      "Die Seite von Penny hat sich geändert; Better Cooking braucht ein Update.",
+      "Penny: Die Seite sah anders aus als erwartet. Die bisherigen Preise bleiben.",
       "Aldi Nord: 3 Angebote ✓",
     ]);
   });

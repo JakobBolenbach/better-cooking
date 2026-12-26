@@ -172,7 +172,8 @@ describe("the bar's model", () => {
       "2026-12-08",
     );
     expect(over.paused[0]).toMatchObject({ prices: "expired" });
-    expect(over.lastWeek).toEqual(["Aldi Nord"]);
+    expect(over.lastWeek).toEqual([]);
+    expect(needsFetch(over)).toBe(false);
   });
   it("a damaged note is damaged, not missing (the plan says the same, so the bar names it apart)", () => {
     const damaged = note({ fetched: "2026-12-01" }).replace("offers: 0", "offers: 3");
@@ -187,7 +188,7 @@ describe("the bar's model", () => {
       "2026-12-02",
     );
     expect(m.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-08", result: "blocked", prices: "none" }]);
-    expect(m.missing).toEqual(["Aldi Nord"]);
+    expect(m.missing).toEqual([]);
   });
   it("the pause is the chain's: a refusal answers for the host, so another market of the chain stays paused too", () => {
     const text = pennyNote({ market: "555555", attempt: { day: "2026-12-01", result: "blocked" } });
