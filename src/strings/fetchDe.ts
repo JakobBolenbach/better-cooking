@@ -109,7 +109,7 @@ export const fetchDe = {
   fetchPausedBlocked: "{name}: Die Seite hat die Anfrage abgelehnt.",
   fetchPausedExpired: "Die Angebote sind abgelaufen; bis neue da sind, rechnet der Plan mit den üblichen Preisen.",
   fetchPausedUntil: "Automatisch wird erst ab dem {day} wieder geholt.",
-  fetchPausedRetry: "Von Hand kannst du es mit „{button}“ (Menü ⋯) erneut versuchen.",
+  fetchPausedRetry: "Von Hand kannst du es jederzeit mit „{button}“ (Menü ⋯) versuchen.",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
   fetchNoChain:
