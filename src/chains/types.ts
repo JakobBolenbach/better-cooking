@@ -201,6 +201,7 @@ export interface ChainOutcome {
   /**
    * Offers: the rows of the whole page when the offers are few (Fristo: two highlights, sometimes none, beside about 20 permanent prices).
    * The count test (at least 5 rows, 30 % of the last count) and the note's baseline use this number instead of `products.length`.
+   * Aldi Nord, Aldi Süd and Penny: this week's rows without next week's preview, so that a run without a preview is compared like with like.
    */
   counted?: number;
   /**

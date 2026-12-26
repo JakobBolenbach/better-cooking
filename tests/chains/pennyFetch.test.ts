@@ -93,6 +93,8 @@ describe("fetchPennyOffers", () => {
     expect(previews[0]).toMatchObject({ price: 0.89, from: "2026-12-07" });
     expect(out.week).toEqual({ from: "2026-11-30", until: "2026-12-05" });
     expect(new Set(out.products.map((p) => p.id)).size).toBe(out.products.length);
+    // The count test and the baseline are of this week alone, so next week's page does not raise them (#704).
+    expect(out.counted).toBe(out.products.length - previews.length);
   });
 
   it("is partial with the app prices of the page when a category's tiles are not there", async () => {

@@ -222,6 +222,8 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
   if (bad) return changed(urls, `Aldi Süd: ${bad}`);
   const t = timingOf(page, today);
   const products = markPreview(now.products, t);
+  // Counted before next week's rows are added to `products`.
+  const counted = now.products.length;
   const notes: string[] = [];
   // What makes this week incomplete; the notes about next week's flyer are only hints.
   const gaps: Gap[] = [];
@@ -255,7 +257,8 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
     urls,
     ...(note ? { note } : {}),
     ...(t.week ? { week: t.week } : {}),
-    ...(t.preview ? { previewOnly: true } : {}),
+    // Next week's flyer alone has nothing but preview rows: then they are what is counted.
+    ...(t.preview ? { previewOnly: true } : { counted }),
   };
 }
 

@@ -139,6 +139,7 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
     ...(gaps.length ? { gap: gaps[0] } : {}),
     products,
     urls,
+    counted: current.length,
     ...(note ? { note } : {}),
     ...(weekDays ? { week: weekDays } : {}),
   };

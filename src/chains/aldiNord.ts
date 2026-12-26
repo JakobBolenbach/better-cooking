@@ -215,7 +215,8 @@ export async function fetchAldiOffers(get: Get, today: string): Promise<ChainOut
     note = `Aldi Nord: the preview page was not read (${failed.status}).`;
   }
   // A note here is only about next week's page: this week was read whole.
-  return { status: "ok", products, urls, ...(note ? { note } : {}), ...(week ? { week } : {}) };
+  const counted = now.products.length;
+  return { status: "ok", products, urls, counted, ...(note ? { note } : {}), ...(week ? { week } : {}) };
 }
 
 export const aldiNord: ChainSource = {
