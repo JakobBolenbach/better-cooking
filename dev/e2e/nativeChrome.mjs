@@ -19,15 +19,18 @@ const BOXES = [
   [null, 16, 47, null, 88, 44], // more
   [28, 28, null, 28, null, 56], // bottom bar
 ];
+/** The class without the variable: the plugin takes 76 px, so the box of the bar reaches that far and no further. */
+const FALLBACK_BOXES = [...BOXES.slice(0, 2), [28, 28, null, 20, null, 56]];
+const FALLBACK_UNTEN = "84px"; // 76 px and the gap of 8 px, for a view that ends at the bottom of the screen
 
-async function simulate(page, on) {
+async function simulate(page, on, fallback = false) {
   await page.evaluate(
     ({ on, cls, box, vars, boxes }) => {
       const body = document.body;
       body.classList.toggle(cls, on);
       document.querySelectorAll(`.${box}`).forEach((el) => el.remove());
       for (const [k, v] of Object.entries(vars)) {
-        if (on) body.style.setProperty(k, v);
+        if (v !== null && on) body.style.setProperty(k, v);
         else body.style.removeProperty(k);
       }
       const px = (v) => (v === null ? "auto" : `${v}px`);
@@ -40,7 +43,13 @@ async function simulate(page, on) {
       }
       app.workspace.trigger("resize"); // the view measures its insets again
     },
-    { on, cls: BODY_CLASS, box: BOX_CLASS, vars: VARS, boxes: BOXES },
+    {
+      on,
+      cls: BODY_CLASS,
+      box: BOX_CLASS,
+      vars: fallback ? { ...VARS, "--native-toolbar-clearance": null } : VARS,
+      boxes: fallback ? FALLBACK_BOXES : BOXES,
+    },
   );
   await page.waitForTimeout(600);
 }
@@ -116,6 +125,24 @@ async function receiptFooter(ctx) {
   await page.locator(".rz-bon-fuss").waitFor({ state: "detached", timeout: 5000 });
 }
 
+/** The class without the variable: the measured bottom clearance is the one of the fallback, and the footer stays clear. */
+async function fallbackRound(ctx, recipe) {
+  const { page, view, problems, tag } = ctx;
+  await simulate(page, true, true);
+  const found = await page.evaluate((v) => {
+    const root = document.querySelector(v);
+    return {
+      variable: getComputedStyle(document.body).getPropertyValue("--native-toolbar-clearance").trim(),
+      unten: root ? root.style.getPropertyValue("--rz-unten") : "",
+    };
+  }, view);
+  console.log(`${tag}: fallback: variable "${found.variable}", --rz-unten ${found.unten}`);
+  if (found.variable) problems.push(`${tag}: fallback: the variable is still set (${found.variable})`);
+  if (found.unten !== FALLBACK_UNTEN)
+    problems.push(`${tag}: fallback: --rz-unten is ${found.unten}, expected ${FALLBACK_UNTEN}`);
+  await cookingFooter({ ...ctx, shot: (name) => ctx.shot(`fallback-${name}`) }, recipe);
+}
+
 /** Runs in the emulated phone, once per theme. `ctx`: { page, view, out, lang, problems, pluginId }. */
 export async function checkNativeChrome({ page, view, out, lang, problems, pluginId }, tag) {
   const open = async (start) => {
@@ -127,7 +154,8 @@ export async function checkNativeChrome({ page, view, out, lang, problems, plugi
   const ctx = { page, view, problems, tag, open, shot };
   await simulate(page, true);
   try {
-    const steps = [cardScreen, (c) => cookingFooter(c, recipesFor(lang).plain), receiptFooter];
+    const { plain } = recipesFor(lang);
+    const steps = [cardScreen, (c) => cookingFooter(c, plain), receiptFooter, (c) => fallbackRound(c, plain)];
     for (const step of steps) {
       try {
         await step(ctx);

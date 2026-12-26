@@ -11,8 +11,8 @@ import type { Row, RowContext } from "./settingsRows";
 import { settingDesc } from "./settingsSpec";
 import { specById } from "./settingsSpecs";
 
-/** Focuses an element once the tab is drawn again, in the document of the tab: with the native interface of Obsidian
- *  mobile the settings may live in a document that is not the active one. */
+/** Focuses an element once the tab is drawn again. It is looked for in the document of the list itself, which need not
+ *  be the active one. */
 function focusLater(doc: Document, selector: string) {
   window.setTimeout(() => doc.querySelector<HTMLElement>(selector)?.focus(), 0);
 }
