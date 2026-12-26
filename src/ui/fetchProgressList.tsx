@@ -11,6 +11,7 @@ import { Elapsed, timed } from "./fetchElapsed";
 const STEP = {
   waiting: "fetchStepWaiting",
   offers: "fetchStepOffers",
+  held: "fetchStepHeld",
   flyer: "fetchStepFlyer",
   late: "fetchStepLate",
   reading: "fetchStepReading",

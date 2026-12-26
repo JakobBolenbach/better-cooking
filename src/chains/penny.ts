@@ -19,6 +19,7 @@ import {
   type ChainOutcome,
   type ChainSource,
   type FetchedProduct,
+  type Gap,
   type Get,
   type Market,
   type MarketSearch,
@@ -95,9 +96,12 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
   if (!week || !REGION.test(region)) return { ...NO_REGION };
   const urls: string[] = [];
   const notes: string[] = [];
+  // What makes the run partial; a note without one is only a hint (next week's page).
+  const gaps: Gap[] = [];
   const read = await readCurrent(get, week, region, urls);
   if ("outcome" in read) return read.outcome;
   const { page } = read;
+  // A page that could not be checked lacks no data: the note is kept, the run is not partial for it.
   if (read.note) notes.push(read.note);
 
   const wanted = tileCategories(page.offers);
@@ -110,11 +114,18 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
     market?.nextRegion ? 0 : 1,
   );
   if (run.failed) return run.failed;
-  if (wanted.cut) notes.push("Penny: more categories with app offers than one run reads.");
+  if (wanted.cut) {
+    notes.push("Penny: more categories with app offers than one run reads.");
+    gaps.push("limit");
+  }
   const current = applyTiles(page.offers, run.tiles);
   const weekDays = offerWeek(ranges(current), today);
   const products = current.map((o) => o.row);
-  notes.push(...structureNotes(page), ...(run.note ? [run.note] : []));
+  const structure = structureNotes(page);
+  notes.push(...structure, ...(run.note ? [run.note] : []));
+  // What the tiles could not give comes before what the page lacks: it is what a new fetch can mend.
+  if (run.gap) gaps.unshift(run.gap);
+  if (structure.length) gaps.push("missing");
   // A market that moves to another region next week would get this region's page; after a lost connection, limit or cancel nothing more is read.
   if (!market?.nextRegion && !run.stopped) {
     const next = await readNextWeek(get, addDays(today, 7), region, urls);
@@ -124,9 +135,11 @@ export async function fetchPennyOffers(market: Market | null, get: Get, today: s
   }
   const note = [...new Set(notes)].join(" ");
   return {
-    status: note ? "partial" : "ok",
+    status: gaps.length ? "partial" : "ok",
+    ...(gaps.length ? { gap: gaps[0] } : {}),
     products,
     urls,
+    counted: current.length,
     ...(note ? { note } : {}),
     ...(weekDays ? { week: weekDays } : {}),
   };

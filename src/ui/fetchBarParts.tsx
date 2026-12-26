@@ -1,8 +1,8 @@
 // Parts of the "Fetch prices" bar (src/ui/fetchPricesBar.tsx): the progress, the status and hint lines and the ⋯ menu.
 import { useEffect, useState } from "preact/hooks";
-import { shortDay, weekdayOf, type BarModel } from "../fetchBar";
+import { shortDay, weekdayOf, type BarModel, type Paused } from "../fetchBar";
 import type { PricesApi } from "../fetchProgress";
-import { summarizeRun } from "../fetchStatus";
+import { summarizeRun, type RunEntry } from "../fetchStatus";
 import { language, tr } from "../i18n";
 import { ProgressList } from "./fetchProgressList";
 
@@ -47,17 +47,53 @@ export function IdleLines(p: { model: BarModel; onPlace?: () => void }) {
   );
 }
 
-/** The one line that says why the bar asks for a fetch (the first that applies). */
-function reasonLine(model: BarModel, hint: boolean | undefined, lang: ReturnType<typeof language>): string {
-  if (model.missing.length) return tr("fetchMissingFor", { stores: model.missing.join(", ") });
-  if (model.damaged.length && hint) return tr("fetchDamagedFor", { stores: model.damaged.join(", ") });
-  if (model.stale)
-    return tr("fetchStale", {
-      from: shortDay(model.stale.week.from, lang),
-      until: shortDay(model.stale.week.until, lang),
-      day: weekdayOf(model.stale.since, lang),
-    });
-  return model.staleNoWeek ? tr("fetchStaleNoWeek") : "";
+/** The lines that say what is the matter, by chain name (#704): one per state that applies. */
+function reasonLines(model: BarModel, lang: ReturnType<typeof language>): string[] {
+  const names = (stores: readonly string[]): string => stores.join(", ");
+  const lines: string[] = [];
+  if (model.missing.length) lines.push(tr("fetchMissingFor", { stores: names(model.missing) }));
+  // Every state that makes the box red has its line, also on a page that shows a store search (no hint, #704).
+  if (model.damaged.length) lines.push(tr("fetchDamagedFor", { stores: names(model.damaged) }));
+  if (model.lastWeek.length) lines.push(tr("fetchLastWeek", { stores: names(model.lastWeek) }));
+  if (model.old.length) {
+    const stores = model.old.map((o) => tr("fetchUntil", { name: o.name, day: shortDay(o.until, lang) }));
+    lines.push(tr("fetchExpiredFor", { stores: names(stores) }));
+  }
+  if (model.noOffers.length) lines.push(tr("fetchNoOffersFor", { stores: names(model.noOffers) }));
+  for (const from of [...new Set(model.pending.map((p) => p.from))].sort()) {
+    const due = model.pending.filter((p) => p.from === from);
+    // A week ahead the weekday would read as today's or the next one, so the date is written.
+    const day = due[0].far ? shortDay(from, lang) : weekdayOf(from, lang);
+    lines.push(tr("fetchPendingFor", { stores: names(due.map((p) => p.name)), day }));
+  }
+  if (model.early.length) lines.push(tr("fetchEarlyFor", { stores: names(model.early) }));
+  return lines;
+}
+
+/** A paused chain in one line: what happened, what stays, from when the automatic fetch asks again (while it is on) and how to try by hand. */
+function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>): string {
+  const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
+  const prices = p.prices === "kept" ? tr("fetchTailKept") : p.prices === "expired" ? tr("fetchPausedExpired") : "";
+  const until = auto ? tr("fetchPausedUntil", { day: shortDay(p.until, lang) }) : "";
+  const retry = tr("fetchPausedRetry", { button: tr("fetchAgain") });
+  return [what, prices, until, retry].filter(Boolean).join(" ");
+}
+
+/** The last run, one paragraph per line; what the box says already (a paused chain, ended offers) is not said again. */
+function Summary(p: { entries: RunEntry[]; lang: ReturnType<typeof language>; model: BarModel }) {
+  const { model } = p;
+  const lines = summarizeRun(p.entries, p.lang, {
+    paused: new Set(model.paused.map((s) => s.name)),
+    ended: new Set([...model.lastWeek, ...model.old.map((o) => o.name)]),
+  });
+  if (!lines) return null;
+  return (
+    <div class="rz-holen-ergebnis" role="status">
+      {lines.split("\n").map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  );
 }
 
 /** The status lines above the buttons: why, paused stores, unlisted stores, hints, nothing to fetch, the last run. */
@@ -70,28 +106,25 @@ export function StatusLines(p: {
 }) {
   const { model } = p;
   const lang = language();
-  const line = reasonLine(model, p.hint, lang);
   const entries = p.api.state().entries;
   return (
     <>
-      {line && <p class="rz-holen-zeile">{line}</p>}
-      {p.auto && model.paused.length > 0 && (
-        <p class="rz-holen-zeile rz-leise">
-          {tr("fetchPausedFor", {
-            stores: model.paused.map((s) => `${s.name} (${shortDay(s.until, lang)})`).join(", "),
-          })}
+      {reasonLines(model, lang).map((line) => (
+        <p key={line} class="rz-holen-zeile">
+          {line}
         </p>
-      )}
+      ))}
+      {model.paused.map((s) => (
+        <p key={s.name} class="rz-leise">
+          {pausedLine(s, p.auto, lang)}
+        </p>
+      ))}
       {model.unlisted.length > 0 && (
         <p class="rz-holen-zeile">{tr("fetchUnlistedFor", { stores: model.unlisted.join(", ") })}</p>
       )}
       {(model.idle.length > 0 || model.idleRows.length > 0) && <IdleLines model={model} onPlace={p.onPlace} />}
       {model.fetchable === 0 && <p class="rz-leise">{tr("fetchNoFetchable")}</p>}
-      {entries && (
-        <p class="rz-holen-ergebnis" role="status">
-          {summarizeRun(entries, lang)}
-        </p>
-      )}
+      {entries && <Summary entries={entries} lang={lang} model={model} />}
     </>
   );
 }

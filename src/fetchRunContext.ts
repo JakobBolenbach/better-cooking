@@ -26,12 +26,16 @@ export const skipped = (name: string, why: NonNullable<RunEntry["skipped"]>): Ru
   skipped: why,
 });
 
-/** The line for a chain whose step ended with an error that was not its attempt: nothing was asked, nothing was written. */
+/**
+ * The line for a chain whose step ended with an error that was not its attempt: nothing was asked, nothing was written. What its note holds is not
+ * known here, so the line promises nothing about earlier prices (`nothingKept`, #697).
+ */
 export const errorLine = (name: string): RunEntry => ({
   name,
   outcome: { status: "error", products: [], urls: [] },
   offers: 0,
   regular: 0,
+  nothingKept: true,
 });
 
 /** A promise that is resolved from outside. */

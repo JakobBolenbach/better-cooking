@@ -7,6 +7,7 @@ vi.mock("obsidian", async () => (await import("./fetchLidlObsidian")).obsidianFa
 import { summarizeRun } from "../src/fetchStatus";
 import { parseCatalog } from "../src/priceCatalog";
 import { header } from "./chains/lidlFixtures";
+import { flyerJson, overview, WEEK1 } from "./chains/lidlFlyerFixtures";
 import { MARK, makeTimers, setup, FLYER_SLUG, STORES, TODAY, WITH_ALDI } from "./fetchLidlHarness";
 
 describe("Lidl's flyer in a run", () => {
@@ -246,4 +247,55 @@ describe("Lidl's flyer in a run", () => {
     ]);
     expect(r.fetcher.chainsInUse(WITH_ALDI)[1].hosts).toContain("assets.leaflets.schwarz");
   });
+
+  // Aldi Nord's page is held open, so the Lidl download waits for it (#688); `release` lets it go.
+  const waiting = () => {
+    let release = (): void => undefined;
+    const open = new Promise<void>((r) => (release = r));
+    const r = setup({
+      stores: WITH_ALDI,
+      host: {
+        transport: async (url) => {
+          if (url.includes("aldi")) await open;
+          const path = url.replace("https://endpoints.leaflets.schwarz", "");
+          const text = path.startsWith("/v4/overview")
+            ? overview(WEEK1)
+            : path.startsWith("/v4/flyer")
+              ? flyerJson(FLYER_SLUG)
+              : "";
+          return { status: text ? 200 : 404, text, headers: {}, bytes: text.length };
+        },
+      },
+    });
+    return { r, release: () => release() };
+  };
+  const lidlStep = (r: ReturnType<typeof setup>) => r.fetcher.state().stores.find((s) => s.id === "lidl")?.step;
+
+  it("says that the flyer waits for the other chains, not that it is loading, until they are done (#697)", async () => {
+    const { r, release } = waiting();
+    const run = r.fetcher.run();
+    await vi.waitFor(() => expect(lidlStep(r)).toBe("held"));
+    expect(r.downloads).toEqual([]);
+    release();
+    await run;
+    const steps = r.states.map((s) => s.step).filter((s, i, a) => s !== a[i - 1]);
+    expect(steps).toEqual(["waiting", "offers", "held", "flyer", "reading", "done"]);
+  });
+
+  it.each(["cancel", "stop"] as const)(
+    "%s while the flyer waits ends the run, starts no download and leaves no mark of a try (#697)",
+    async (how) => {
+      const { r, release } = waiting();
+      const run = r.fetcher.run();
+      await vi.waitFor(() => expect(lidlStep(r)).toBe("held"));
+      r.fetcher[how]();
+      release();
+      await run;
+      expect(r.fetcher.state().running).toBe(false);
+      expect(r.downloads).toEqual([]);
+      expect(r.tries()).toBeUndefined();
+      expect(r.held()).toBeUndefined();
+      expect(r.texts.get("Prices/Lidl.md")).toBeUndefined();
+    },
+  );
 });

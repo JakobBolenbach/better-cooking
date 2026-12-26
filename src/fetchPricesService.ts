@@ -322,8 +322,8 @@ export class PriceFetcher implements PricesApi {
       const isOther = (t: ChainTarget): boolean => !t.reference && t.chain?.large === undefined;
       let waiting = targets.filter(isOther).length;
       const others = deferred();
-      if (waiting === 0) others.resolve();
-      ctx.afterOthers = others.promise;
+      // Without another chain there is nothing to wait for.
+      if (waiting > 0) ctx.afterOthers = others.promise;
       const one = async (t: ChainTarget) => {
         try {
           return await this.runTarget(t, texts, ctx, day);

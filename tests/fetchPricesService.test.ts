@@ -95,7 +95,8 @@ describe("a run", () => {
       attempt: { day: "2026-12-08", result: "ok" },
     });
     expect(summarizeRun(state.entries!, "en")).toContain("Netto: not available (prices by hand)");
-    expect(summarizeRun(state.entries!, "en")).toMatch(/^Aldi Nord: \d+ offers/);
+    // The chain that could not be fetched comes first, the fine one after it (#704).
+    expect(summarizeRun(state.entries!, "en")).toMatch(/\nAldi Nord: \d+ offers/);
   });
   it("a second run in the same week fetches nothing: the offers are fresh", async () => {
     const r = setup();
@@ -103,7 +104,7 @@ describe("a run", () => {
     const first = r.asked.length;
     await r.fetcher.run();
     expect(r.asked.length).toBe(first);
-    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("Aldi Nord: nothing new ✓");
+    expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("Aldi Nord: nothing due");
   });
   it("'fetch again' ignores freshness", async () => {
     const r = setup();

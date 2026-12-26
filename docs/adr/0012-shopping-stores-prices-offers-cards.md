@@ -1131,3 +1131,23 @@ After the test of 1.4.1-beta.4 the owner said (26.12.2026): "Die doppelte Einste
 ### Engineer choices (not part of the owner's decision; for the owner to confirm)
 
 - **No stepper in "Only these stores" (26.12.2026).** The maximum never had an effect in that mode (the user picks the stores), so a control for it there would set nothing that shows. It is reached in "Best plan", one tap away. Discarded alternative: the stepper in both modes with a line "Applies to “Best plan” only."
+
+## Amended 26.12.2026 (#704, #697): what the box after a fetch says
+
+Owner test of 1.4.1-beta.4 (26.12.2026): the box on "Stores & prices" said the offers were out of date, named no chain, and stayed red for a chain that was paused. The owner's decision is that messages say what is really the matter. Everything below is the Engineer's choice of how, for the owner to confirm.
+
+### Engineer choices
+
+- **Offers that start later are not due (D "When").** A note whose offers were fetched ahead of their week (next week's flyer was online already) is not asked again until the first day of that week, neither by a tap on "Fetch prices" nor by the automatic fetch: nothing newer can come before. "Fetch again" still asks. This holds only up to 7 days ahead. It does not make the offers "fresh": rule "Offers are fresh" is unchanged.
+- **The box names the chain and the state.** One line per state that applies: no prices yet, damaged note, offers of last week, offers that ended earlier (with the last day), no offers yet, offers from a coming day, and a week that was read only as a preview. The box is red, and the button the main one, only for the states a tap mends now; offers from a coming day and a preview that holds are no reason.
+- **A pause never makes the box red.** A paused chain (page changed, or request refused) is in no other list of the box, whatever its note holds: ended offers or no prices make neither the box red nor the button the main one, as no tap is expected to mend it. It has one line, also while the automatic fetch is off: what happened, what stays (the earlier prices, or that the offers have ended and the plan uses the usual prices), the day from which the automatic fetch asks again (only while it is on) and that "Fetch again" tries by hand. A changed page is worded as "the page looked different than expected", without claiming that an update is needed: the 30 % test says `changed` too. It replaces the list "not fetched automatically (until the day in brackets)" and, after a run, the chain's line about the same refusal or changed page.
+- **Said once.** Where the box names a chain whose offers ended, the summary of a run says only that the plan uses the usual prices for it, and it names the chains whose earlier prices stay instead of "the others". A summary with nothing left to say is not drawn.
+- **A day further than 6 days ahead is written as a date**, not as a weekday.
+- **The count test compares this week with this week.** At Aldi Nord, Aldi Süd and Penny the rows of next week's preview count neither for the 30 % test nor for the baseline: a run without a preview after one with a large preview was a "changed" page.
+- **A Penny page that names neither its week nor its region** is read with a note and no longer makes the run partial: no data is missing.
+- **A partial run names why** with a short code (limit, cancelled, connection, pages unreadable, details missing, new flyer not out). A note that is only about next week's offers (Penny, Aldi Nord, Aldi Süd) no longer makes a run partial.
+- **Order of the summary: problems first.** This replaces point 3 of "Amended 04.12.2026: chains side by side" as far as it says that the lines of the summary keep the order of the Stores note (the progress list keeps it). First what did not work, then once what to do and what happens to the earlier prices, then the chains that are fine (several summed up in one line) and the ones with nothing due. Inside each group the order of the Stores note stays.
+
+### Superseded sentences
+
+"Amended 04.12.2026: chains side by side", point 3, "The lines of the summary and the progress list keep the order of the Stores note" (the summary only). "Errors", third point, "and asks for an update" (the message of a changed page).

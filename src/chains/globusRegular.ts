@@ -203,6 +203,7 @@ function finish(run: Run): ChainOutcome {
   ].filter(Boolean);
   return {
     status: run.unreadable ? "partial" : "ok",
+    ...(run.unreadable ? { gap: "unreadable" as const } : {}),
     products: [...run.products.values()],
     urls: run.urls,
     misses: run.misses,
@@ -257,7 +258,14 @@ export async function fetchGlobusRegular(
     const soft =
       searching && e instanceof FetchFailure && SOFT.has(e.kind) && (run.products.size > 0 || run.misses.length > 0);
     return soft || failed.status === "partial"
-      ? { ...failed, status: "partial", products: [...run.products.values()], misses: run.misses, asked: run.asked }
+      ? {
+          ...failed,
+          status: "partial",
+          gap: failed.gap ?? (failed.status === "changed" ? "unreadable" : "connection"),
+          products: [...run.products.values()],
+          misses: run.misses,
+          asked: run.asked,
+        }
       : failed;
   }
   if (!run.parsed && run.unreadable) return changed(run.urls, gone);

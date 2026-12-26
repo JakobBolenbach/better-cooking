@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { chainOf } from "../src/chains";
-import { dueItems, freshWindow, newWeekSince, offersFresh, pausedUntil, planStore, wantedOf } from "../src/fetchPlan";
+import {
+  dueItems,
+  freshWindow,
+  newWeekSince,
+  offersDue,
+  offersFresh,
+  pausedUntil,
+  pendingFrom,
+  planStore,
+  wantedOf,
+} from "../src/fetchPlan";
 import type { CatalogHeader, RegularRow } from "../src/priceCatalog";
 
 const header = (over: Partial<CatalogHeader> = {}): CatalogHeader => ({
@@ -47,6 +57,26 @@ describe("offers are fresh per offer week", () => {
     expect(newWeekSince(header({ week }), "2026-12-07")).toBe("2026-12-07");
     expect(newWeekSince(header({ week }), "2026-12-02")).toBeUndefined();
     expect(newWeekSince(header(), "2026-12-07")).toBeUndefined();
+  });
+});
+
+describe("a note that holds only the coming week (#704)", () => {
+  // Fetched on Sunday 2026-12-06: the flyer online was already the one of the week from Monday.
+  const ahead = header({ fetched: "2026-12-06T10:00", week: { from: "2026-12-07", until: "2026-12-12" } });
+  it("is not due until the week starts, and the chain is not asked for offers again", () => {
+    expect(planStore(chainOf("aldi-sued")!, { header: ahead, regular: [] }, [], "2026-12-06").offers).toBe(false);
+    expect(pendingFrom(ahead, "2026-12-06")).toBe("2026-12-07");
+  });
+  it("is due from the first day of that week, and on a tap of 'Fetch again'", () => {
+    const chain = chainOf("aldi-sued")!;
+    expect(planStore(chain, { header: ahead, regular: [] }, [], "2026-12-07").offers).toBe(true);
+    expect(planStore(chain, { header: ahead, regular: [] }, [], "2026-12-06", { force: true }).offers).toBe(true);
+  });
+  it("needs a successful fetch and a start that is at most a week away", () => {
+    const attempt = header({ week: { from: "2026-12-07", until: "2026-12-12" } });
+    expect(offersDue(attempt, "2026-12-06")).toBe(true);
+    const far = header({ fetched: "2026-12-06", week: { from: "2027-01-04", until: "2027-01-09" } });
+    expect(offersDue(far, "2026-12-06")).toBe(true);
   });
 });
 

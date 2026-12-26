@@ -1,14 +1,14 @@
-// What the "Fetch prices" bar says before and between runs (issue #238, ADR 0012 "When"): which chains can be fetched, for which of them
-// there is no usable note yet, whether the offers are from a past week ("Offers of 30.11.-06.12. · new week since Monday"), and which
-// stores a refusal has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
+// What the "Fetch prices" bar says before and between runs (issue #238, ADR 0012 "When", #704): which chains can be fetched and, by name, what is
+// the matter with each: no prices yet, a damaged note, offers of last week or an older one, offers that start on a coming day, and which
+// chains a refusal or a changed page has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
 import { chainTargets, isUsed, placeOfText } from "./chainUse";
 import { chainOf } from "./chains";
 import { planStops } from "./stopsPlan";
 import { currentCatalog, headersOf } from "./fetchMerge";
-import { newWeekSince, offersFresh, pausedUntil } from "./fetchPlan";
+import { daysBetween, fetchedDay, newWeekSince, offersFresh, pausedUntil, pendingFrom } from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
-import { isCatalogText, parseCatalog, type DayRange } from "./priceCatalog";
+import { isCatalogText, parseCatalog, type CatalogHeader, type PriceCatalog } from "./priceCatalog";
 import type { RegionsByChain, SearchState } from "./searchState";
 import { ownValue } from "./ownKeys";
 
@@ -21,18 +21,66 @@ export interface BarModel {
   missing: string[];
   /** Fetchable chains whose prices note is ours but damaged (a fetch rewrites it). The plan says the same for them. */
   damaged: string[];
-  /** The offers of a fetchable chain are from a past week: that week, and the first day after it. */
-  stale?: { week: DayRange; since: string };
-  /** Offers are not fresh but there is no week to name (a note with only an attempt). */
-  staleNoWeek: boolean;
-  /** Chains a refusal or a changed page has paused, with the day until which nothing is tried automatically; the bar says so while the automatic fetch is on. */
-  paused: { name: string; until: string }[];
+  /** Chains whose offers ended within the last week. */
+  lastWeek: string[];
+  /** Chains whose offers ended longer ago, with the last day they held. */
+  old: { name: string; until: string }[];
+  /** Chains whose note holds only offers that start on a coming day: nothing newer can come before, so nothing is missing. `far`: more than 6 days away. */
+  pending: { name: string; from: string; far?: true }[];
+  /** Chains whose week has begun while the note still holds what was read ahead of it (a preview); the offers hold. */
+  early: string[];
+  /** Chains whose note holds prices or an attempt, and no offers of any week. */
+  noOffers: string[];
+  /** Chains a refusal or a changed page has paused, with the day until which nothing is tried automatically. They are in no other list: a tap does not mend them. */
+  paused: Paused[];
   /** Chains in use whose markets are all out of the chain's list (the `unlisted` entries of the note, for 7 days): "Find stores" fixes it, a fetch cannot. */
   unlisted: string[];
   /** Built chains with a row on `auto` that is not in use because the Stores note has no place with coordinates to measure from, and no used stop: nothing is fetched or planned for them until the place is given (D4, D8). */
   idle: string[];
   /** The same, but the place is known and the chain's `auto` rows have no coordinates of their own, so no distance can be measured: the rows have to be added again with "Find stores". */
   idleRows: string[];
+}
+
+export interface Paused {
+  name: string;
+  until: string;
+  result: "blocked" | "changed";
+  /** What happens to the chain's prices: they stay, the offers' week is over (the plan uses the usual prices), or there are none. */
+  prices: "kept" | "expired" | "none";
+}
+
+/** Sorts a fetchable chain with a readable note into the model. `here` is the state of the market a run asks, `held` that of the note's market. */
+function sortChain(
+  model: BarModel,
+  chain: { name: string; noOffers: boolean },
+  state: { here: CatalogHeader | undefined; held: CatalogHeader | undefined; catalog: PriceCatalog },
+  today: string,
+): void {
+  const { here, held, catalog } = state;
+  const { name } = chain;
+  const rows = catalog.offers.length + catalog.regular.length;
+  const since = chain.noOffers ? undefined : newWeekSince(held, today);
+  const until = pausedUntil(here, today);
+  if (until) {
+    // A paused chain says its own line and nothing else: no tap mends it, so it is no reason for the red box, whatever its note holds (#704).
+    const result = here?.attempt?.result === "blocked" ? "blocked" : "changed";
+    model.paused.push({ name, until, result, prices: since ? "expired" : rows ? "kept" : "none" });
+    return;
+  }
+  // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
+  // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
+  if (chain.noOffers || offersFresh(here, today)) return;
+  const from = pendingFrom(here, today);
+  if (from) model.pending.push({ name, from, ...(daysBetween(today, from) > 6 ? { far: true as const } : {}) });
+  else if (held?.week && since) {
+    if (daysBetween(since, today) < 7) model.lastWeek.push(name);
+    else model.old.push({ name, until: held.week.until });
+  } else if (held?.week && held.week.from <= today && fetchedDay(held)) {
+    // The offers hold today.
+    if ((fetchedDay(held) ?? "") < held.week.from) model.early.push(name);
+    else model.noOffers.push(name);
+  } else if (rows === 0 && !fetchedDay(held)) model.missing.push(name);
+  else model.noOffers.push(name);
 }
 
 /**
@@ -69,7 +117,11 @@ export function barModel(
     withChain: targets.length,
     missing: [],
     damaged: [],
-    staleNoWeek: false,
+    lastWeek: [],
+    old: [],
+    pending: [],
+    early: [],
+    noOffers: [],
     paused: [],
     unlisted: [],
     idle: idle.place,
@@ -91,27 +143,25 @@ export function barModel(
     }
     // The state of the current market only (a note of another market is not this chain's state), as `planStore` reads it.
     const here = currentCatalog(text ?? "", t.chain, t.market)?.header;
-    const until = pausedUntil(here, today);
-    if (until) model.paused.push({ name: t.name, until });
-    // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
-    // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
-    if (t.chain.noOffers === true || offersFresh(here, today)) continue;
-    // The banner names the week of the offers the note holds: those of the market in its header, also when the run asks another one (the visited stop) at this refresh.
+    // The offers the note holds are those of the market in its header, also when the run asks another one (the visited stop) at this refresh.
     const held = currentCatalog(
       text ?? "",
       t.chain,
       t.candidates.find((c) => c.id === read.catalog.header.market) ?? t.market,
     )?.header;
-    const since = newWeekSince(held, today);
-    if (held?.week && since) model.stale ??= { week: held.week, since };
-    else if (!model.stale) model.staleNoWeek = true;
+    sortChain(
+      model,
+      { name: t.name, noOffers: t.chain.noOffers === true },
+      { here, held, catalog: read.catalog },
+      today,
+    );
   }
   return model;
 }
 
 /** Is something missing or stale (the button is the main action)? */
 export const needsFetch = (m: BarModel): boolean =>
-  m.missing.length > 0 || m.damaged.length > 0 || !!m.stale || m.staleNoWeek;
+  [m.missing, m.damaged, m.lastWeek, m.old, m.noOffers].some((chains) => chains.length > 0);
 
 /** A day as the bar writes it: "30.11." / "30 Nov". */
 export function shortDay(iso: string, lang: Lang): string {

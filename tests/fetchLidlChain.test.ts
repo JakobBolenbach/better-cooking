@@ -66,12 +66,11 @@ describe("Lidl in the bar's model (#676)", () => {
   it("is a fetchable chain like the others: no note yet is 'missing', a fresh note is nothing to fetch", () => {
     expect(barModel(TWO, {}, "2026-12-02")).toMatchObject({ fetchable: 1, withChain: 1, missing: ["Lidl"] });
     const m = barModel(TWO, { lidl: CURRENT }, "2026-12-02");
-    expect(m).toMatchObject({ fetchable: 1, missing: [], staleNoWeek: false });
-    expect(m.stale).toBeUndefined();
+    expect(m).toMatchObject({ fetchable: 1, missing: [], noOffers: [], lastWeek: [], old: [] });
     expect("large" in m).toBe(false);
   });
-  it("a note of last week shows the new week as stale", () => {
-    expect(barModel(TWO, { lidl: CURRENT }, "2026-12-08").stale).toMatchObject({ week });
+  it("a note of last week is named as such", () => {
+    expect(barModel(TWO, { lidl: CURRENT }, "2026-12-08").lastWeek).toEqual(["Lidl"]);
   });
 });
 

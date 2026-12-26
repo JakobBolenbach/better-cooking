@@ -5572,6 +5572,11 @@ span.rz-sp-reihe {
 .rz-holen-hinweis {
   margin: 0 0 18px;
 }
+.rz-holen-ergebnis {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .rz-holen-kopf {
   font-weight: 600;
   color: var(--k-tinte);
