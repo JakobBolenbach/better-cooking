@@ -3,9 +3,10 @@
 // src/ui/shopPlanPage.tsx (Preact).
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { tr } from "../i18n";
+import { tr, type Key } from "../i18n";
 import { maxNotice, pinnedCount } from "../shopMaxNotice";
 import type { PlanView } from "../shopPlanView";
+import type { CoverWhy, StoreCover } from "../shopStoreCover";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 import { Stepper } from "./stepper";
 
@@ -61,20 +62,36 @@ export function useMaxWrite(
 
 const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany", { n });
 
-/** Why the arrow ends where it does: how many stores the plan could visit. */
-const topText = (top: number): string =>
-  tr(top < 1 ? "shopMaxTopNone" : top === 1 ? "shopMaxTopOne" : "shopMaxTopMany", { n: top });
+const WHY: Record<CoverWhy, Key> = {
+  ended: "shopCoverEnded",
+  notFetched: "shopCoverNotFetched",
+  noPrices: "shopCoverNoPrices",
+  drinks: "shopCoverDrinks",
+  offersOnly: "shopCoverOffersOnly",
+  damaged: "shopCoverDamaged",
+  noMatch: "shopCoverNoMatch",
+};
+
+/** "3 of 5 stores have prices for your list right now. Without: Penny (offers ended)." */
+function coverText({ total, priced, without }: StoreCover): string {
+  if (total === 0) return tr("shopCoverNone");
+  if (priced === total) return tr(total === 1 ? "shopCoverAllOne" : "shopCoverAll", { n: total });
+  const head = tr(priced === 0 ? "shopCoverZero" : priced === 1 ? "shopCoverFirst" : "shopCoverSome", {
+    n: total,
+    k: priced,
+  });
+  const list = without.map((w) => `${w.names.join(", ")} (${tr(WHY[w.why])})`).join("; ");
+  return `${head} ${tr("shopCoverWithout", { list })}`;
+}
 
 /**
- * "At most 3 stores" with arrows; at 1 and at `top`, the number of stores the plan could visit, the arrow is dimmed (more would mean the same) and a quiet line names that number; the arrow keeps
- * its label and points to the line. A stored maximum above `top` is kept as it is and shown as `top`: it is no limit then, and the arrows go from there. With no store to visit (`top` below 1)
- * the stored value is shown, both arrows are off and the line says no store has prices yet.
+ * "At most 3 stores" with arrows: the stored value, from 1 up to `top`, the number of stores the user uses (the plan visits no more of them than have prices for the list). At `top` the arrow up is
+ * off and points to the line below, which says how many of the stores have prices (`cover`, unset until the plan is worked out). A stored value above `top` is kept and shown; the arrow down leads
+ * into the range.
  */
-export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onSet: SetMax }) {
-  const limit = top !== undefined && top >= 1 ? top : undefined;
-  const at = (n: number): number => (limit === undefined ? n : Math.max(1, Math.min(n, limit)));
-  const shown = at(max);
-  const atTop = top !== undefined && shown >= top;
+export function MaxStepper(p: { max: number; top?: number; cover?: StoreCover; onSet: SetMax }) {
+  const { max, top, cover, onSet } = p;
+  const atTop = top !== undefined && max >= top;
   return (
     <>
       <div class="rz-sp-max-wahl" role="group" aria-labelledby="rz-sp-max-name">
@@ -82,19 +99,19 @@ export function MaxStepper({ max, top, onSet }: { max: number; top?: number; onS
           {tr("shopMaxLabel")}
         </span>
         <Stepper
-          value={stores(shown)}
+          value={stores(max)}
           prevLabel={tr("shopMaxLess")}
           nextLabel={tr("shopMaxMore")}
-          onPrev={() => onSet((n) => at(n) - 1)}
-          onNext={() => onSet((n) => at(n) + 1)}
-          prevOff={shown <= 1 || (top !== undefined && top < 1)}
+          onPrev={() => onSet((n) => Math.max(1, Math.min(n - 1, top || n)))}
+          onNext={() => onSet((n) => n + 1)}
+          prevOff={max <= 1 || top === 0}
           nextOff={atTop}
-          nextDescribedBy={atTop ? "rz-sp-max-grenze" : undefined}
+          nextDescribedBy={atTop && cover ? "rz-sp-max-grenze" : undefined}
         />
       </div>
-      {atTop && (
-        <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-grenze" data-max-top>
-          {topText(top)}
+      {cover && (
+        <p class="rz-leise rz-sp-max-grenze" id="rz-sp-max-grenze" data-max-cover>
+          {coverText(cover)}
         </p>
       )}
     </>

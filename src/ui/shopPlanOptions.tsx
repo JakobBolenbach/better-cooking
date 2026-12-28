@@ -2,6 +2,7 @@
 // One level deeper than the recommendation (a disclosure); a choice updates the shared plan state (src/ui/shopPlanUi.ts), so the page and the shopping list follow.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
+import type { StoreCover } from "../shopStoreCover";
 import type { VariantView } from "../shopVariants";
 import { Disclosure } from "./disclosure";
 import { PlanVariants } from "./shopPlanVariants";
@@ -12,8 +13,10 @@ function Controls(p: {
   mode: PlanMode;
   onMode: (m: PlanMode) => void;
   max: number;
-  /** The number of stores the plan could visit: the stepper goes no higher (unset until the plan is worked out). */
+  /** The number of stores the user uses: the stepper goes no higher. */
   top?: number;
+  /** How many of them have prices for the list, said under the stepper (unset until the plan is worked out). */
+  cover?: StoreCover;
   /** Sets the maximum of stores (the setting); unset: the plan page shows no stepper. */
   onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
@@ -48,7 +51,7 @@ function Controls(p: {
           </button>
         ))}
       </div>
-      {p.mode === "atMost" && p.onMax && <MaxStepper max={p.max} top={p.top} onSet={p.onMax} />}
+      {p.mode === "atMost" && p.onMax && <MaxStepper max={p.max} top={p.top} cover={p.cover} onSet={p.onMax} />}
       {p.mode === "chosen" && (
         <fieldset class="rz-sp-laeden">
           <legend class="rz-leise">{tr("shopPlanPick")}</legend>
@@ -69,6 +72,7 @@ export function PlanOptions(p: {
   onMode: (m: PlanMode) => void;
   max: number;
   top?: number;
+  cover?: StoreCover;
   onMax?: (next: (current: number) => number) => void;
   stores: { id: string; name: string }[];
   chosen: string[];

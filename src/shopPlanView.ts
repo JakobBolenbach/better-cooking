@@ -89,7 +89,14 @@ export interface PlanView {
   sources?: SourcesView;
   hints: HintView[];
   /** What the search tried (#647): the number of store counts it made a plan for (fewer than `maxStores` means there are no more stores to add), the user's limit and the minimum saving per extra store, so the page can say why there is nothing to compare. */
-  search: { counts: number; maxStores: number; minSaving: number; candidates: number; cut: boolean };
+  search: {
+    counts: number;
+    maxStores: number;
+    minSaving: number;
+    cut: boolean;
+    priced: string[];
+    offerOnly: string[];
+  };
   /** The plans for 1, 2, ... stores side by side (mode atMost, at least two that are worth showing, else empty); the shown one is marked. */
   variants: VariantView[];
   invalidToday: boolean;
@@ -281,7 +288,8 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
       counts: result.byStoreCount.length,
       maxStores: s.maxStores,
       minSaving: s.minSaving,
-      candidates: result.candidates,
+      priced: result.priced,
+      offerOnly: result.offerOnly,
       cut: result.cut,
     },
     invalidToday: result.warnings.some((w) => w.kind === "invalidToday"),

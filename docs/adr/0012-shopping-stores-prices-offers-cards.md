@@ -1151,3 +1151,12 @@ Owner test of 1.4.1-beta.4 (26.12.2026): the box on "Stores & prices" said the o
 ### Superseded sentences
 
 "Amended 04.12.2026: chains side by side", point 3, "The lines of the summary and the progress list keep the order of the Stores note" (the summary only). "Errors", third point, "and asks for an update" (the message of a changed page).
+
+## Amended 27.12.2026 (owner decision, #719): the stepper shows the stored maximum and counts the stores in use
+
+After a test of 1.4.1-beta.5 the owner asked why the maximum could not be set above 3 while 4 was stored.
+
+- **The stepper shows the stored value** and goes from 1 up to the number of stores the user uses: the planner's stores (a chain once, and each hand store). The plan still visits at most those with prices for the list. A stored value above the number in use is kept and shown; the arrow down leads into the range.
+- **One line under the stepper** says how many of these stores have prices for the list right now and, if fewer, why the others do not: offers ended, no prices fetched or entered yet, a drinks market with nothing for the list, only offers without a comparison price, an unreadable prices note, else no price for the list.
+
+Superseded: in the amendment of 21.12.2026 (#691) the stepper's upper end at the number of stores the plan could visit, the value shown as that number, and the lines "kommen für deine Liste in Frage".

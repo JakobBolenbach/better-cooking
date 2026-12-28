@@ -120,28 +120,32 @@ describe("the maximum on the plan page", () => {
     // at the end the arrow is off, keeps its label and points to a quiet line that names the number
     const end = g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]');
     expect(end?.getAttribute("aria-disabled")).toBe("true");
-    const line = g.root.querySelector("[data-max-top]");
-    expect(line?.textContent).toBe("5 stores come into question for your list.");
+    const line = g.root.querySelector("[data-max-cover]");
+    expect(line?.textContent).toBe("All 5 stores have prices for your list right now.");
     expect(end?.getAttribute("aria-describedby")).toBe(line?.id);
     await click(end);
     expect(written).toEqual([5]);
   });
 
-  it("says nothing about an upper end below it", async () => {
+  it("says how many stores have prices below the upper end too, the arrow not pointing to it", async () => {
     setLanguage("en");
     mount(NOTE, 2);
     await open();
-    expect(g.root.querySelector("[data-max-top]")).toBeNull();
+    expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
+      "All 5 stores have prices for your list right now.",
+    );
+    expect(g.root.querySelector('[aria-label="More stores"]')?.getAttribute("aria-describedby")).toBeNull();
   });
 
-  it("keeps a stored 7 and shows it as 5, the number of stores there are: it means no limit; the arrow down goes to 4", async () => {
+  it("keeps a stored 7 and shows it, though only 5 stores are used: the arrow up is off, down goes to 5", async () => {
     setLanguage("en");
     const { written } = mount(NOTE, 7);
     await open();
-    expect(value()).toBe("5 stores");
+    expect(value()).toBe("7 stores");
     expect(written).toEqual([]);
+    expect(g.root.querySelector('[aria-label="More stores"]')?.getAttribute("aria-disabled")).toBe("true");
     await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="Fewer stores"]'));
-    expect(written).toEqual([4]);
+    expect(written).toEqual([5]);
   });
 
   it("does not go below 1", async () => {
@@ -313,34 +317,63 @@ describe("the note 'The maximum is now 4.' goes with the next plan, not with a w
   });
 });
 
-describe("the stepper with few stores to visit", () => {
+describe("stores used but without prices for the list (#719)", () => {
+  // Globus and Edeka only had offers of 2020, "Markt" has no price at all.
+  const ENDED = NOTE.split("\n")
+    .map((l) =>
+      /^\| (Globus|Edeka) \|/.test(l) ? l.replace("|  |  | 2026-11-20", "| 2020-01-01 | 2020-01-07 | 2020-01-01") : l,
+    )
+    .join("\n")
+    .replace("## Prices", "## Markt\n\n## Prices");
+
+  it("goes up to the number of stores used and shows the stored value", async () => {
+    setLanguage("en");
+    const { written } = mount(ENDED, 4);
+    await open();
+    expect(value()).toBe("4 stores");
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
+    await click(g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]'));
+    expect(written).toEqual([5, 6]);
+    expect(value()).toBe("6 stores");
+    expect(g.root.querySelector('[aria-label="More stores"]')?.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("says how many have prices and why the others do not, in English and German", async () => {
+    setLanguage("en");
+    mount(ENDED, 4);
+    await open();
+    expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
+      "3 of 6 stores have prices for your list right now. Without: EDEKA, Globus (offers ended); Markt (no prices entered yet).",
+    );
+    void act(() => render(null, g.root));
+    setLanguage("de");
+    mount(ENDED, 4);
+    await click(g.root.querySelector(".rz-sp-optionen > summary"));
+    expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
+      "3 von 6 Läden haben gerade Preise für deine Liste. Ohne Preise: EDEKA, Globus (Angebote abgelaufen); Markt (noch keine Preise eingetragen).",
+    );
+  });
+});
+
+describe("the stepper with few stores used", () => {
   const draw = (max: number, top: number) => {
     const set = vi.fn();
     void act(() => render(h(MaxStepper, { max, top, onSet: set }), g.root));
     return set;
   };
-  it("with no store to visit shows the stored value, never another, both arrows off, and says no store has prices yet", () => {
+  const off = (label: string) => g.root.querySelector(`[aria-label="${label}"]`)?.getAttribute("aria-disabled");
+  it("with no store used shows the stored value, both arrows off", () => {
     setLanguage("en");
     draw(3, 0);
     expect(value()).toBe("3 stores");
-    expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("No store comes into question for your list yet.");
-    for (const label of ["More stores", "Fewer stores"])
-      expect(g.root.querySelector(`[aria-label="${label}"]`)?.getAttribute("aria-disabled")).toBe("true");
+    expect([off("More stores"), off("Fewer stores")]).toEqual(["true", "true"]);
   });
-  it("with one store to visit shows 1 whatever is stored, both arrows off", () => {
+  it("with one store used shows the stored value; down leads to 1", () => {
     setLanguage("en");
-    for (const stored of [1, 3, 9]) {
-      draw(stored, 1);
-      expect(value()).toBe("1 store");
-      expect(g.root.querySelector('[aria-label="Fewer stores"]')?.getAttribute("aria-disabled")).toBe("true");
-      expect(g.root.querySelector("[data-max-top]")?.textContent).toBe("1 store comes into question for your list.");
-    }
-  });
-  it("without a plan yet (no number of stores known) shows the stored value with both arrows free", () => {
-    setLanguage("en");
-    const set = vi.fn();
-    void act(() => render(h(MaxStepper, { max: 7, onSet: set }), g.root));
-    expect(value()).toBe("7 stores");
-    expect(g.root.querySelector("[data-max-top]")).toBeNull();
+    const set = draw(3, 1);
+    expect(value()).toBe("3 stores");
+    expect(off("More stores")).toBe("true");
+    void act(() => (g.root.querySelector('[aria-label="Fewer stores"]') as HTMLElement).click());
+    expect((set.mock.calls[0][0] as (n: number) => number)(3)).toBe(1);
   });
 });

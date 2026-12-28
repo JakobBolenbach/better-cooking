@@ -22,6 +22,7 @@ import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
 import { MaxOver, useMaxWrite } from "./shopPlanMax";
+import { storeCover } from "../shopStoreCover";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -125,10 +126,11 @@ export function ShopPlanPage(p: {
   const today = todayIso();
   const settings = shopSettingsOf(p.settings);
   const reference = referenceFlags({ ...p, today });
+  const catalogs = p.catalogs ?? NO_CATALOGS;
   const { input, chosen, empty, view, visited } = usePlanData({
     shopping: p.shopping,
     stores: p.stores,
-    catalogs: p.catalogs ?? NO_CATALOGS,
+    catalogs,
     searchRecord: p.searchRecord,
     today,
     settings,
@@ -211,7 +213,8 @@ export function ShopPlanPage(p: {
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
-            top={view?.search.candidates}
+            top={input.stores.length}
+            cover={view ? storeCover({ ...input, ...view.search, catalogs, today }) : undefined}
             onMax={setMax}
             stores={input.stores}
             chosen={chosen}
