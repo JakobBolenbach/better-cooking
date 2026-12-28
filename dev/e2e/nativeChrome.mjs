@@ -87,6 +87,20 @@ async function cardScreen(ctx) {
   await shot("cards-qr-full");
   await checkClear(ctx, ".rz-kk-voll-zu");
   await checkClear(ctx, ".rz-kk-voll-knopf");
+  // Turned to landscape (#715): the header stands beside the code, the cross and the switch stay clear.
+  const portrait = page.viewportSize() ?? { width: 390, height: 844 };
+  try {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => app.workspace.trigger("resize"));
+    await page.waitForTimeout(600);
+    await shot("cards-qr-full-landscape");
+    await checkClear(ctx, ".rz-kk-voll-zu");
+    await checkClear(ctx, ".rz-kk-voll-knopf");
+  } finally {
+    await page.setViewportSize(portrait);
+    await page.evaluate(() => app.workspace.trigger("resize"));
+    await page.waitForTimeout(600);
+  }
   await page.keyboard.press("Escape");
 }
 

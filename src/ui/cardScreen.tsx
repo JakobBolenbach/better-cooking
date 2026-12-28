@@ -5,6 +5,7 @@
 // src/ui/cardsPage.tsx, without Obsidian.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { barcodeGeometry, type BarcodeModel } from "../barcode";
+import { BAR_MODULES, barSize, qrSize } from "../cardSize";
 import { qrGeometry, type QrModel } from "../qrModel";
 import { hasBoth, showCard, type CardProblem } from "../cardShow";
 import type { Card } from "../cardsNote";
@@ -12,6 +13,7 @@ import { tr, type Key } from "../i18n";
 import type { CardsApi } from "./cardsUi";
 import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
 import { Icon } from "./icons";
+import { useCardSize } from "./useCardSize";
 
 const REASON: Record<CardProblem, Key> = {
   "qr-long": "cardBadQrLong",
@@ -23,22 +25,25 @@ const REASON: Record<CardProblem, Key> = {
 };
 export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
-/** Height of the bars in modules: tall bars scan better than the usual proportion. */
-const BAR_MODULES = 60;
-
 /** The barcode as an SVG element (no markup string), black bars on white with the quiet zone the symbology needs. */
 function Bars(p: { model: BarcodeModel; label: string }) {
-  const { width, path } = barcodeGeometry(p.model, 0, BAR_MODULES);
+  const { ref, space } = useCardSize();
+  const modules = barcodeGeometry(p.model).width;
+  const size = space && barSize({ ...space, modules });
+  const height = size ? size.bar / size.module : BAR_MODULES;
+  const { path } = barcodeGeometry(p.model, 0, height);
   return (
     <svg
+      ref={ref}
       class="rz-kk-voll-code"
-      viewBox={`0 0 ${width} ${BAR_MODULES}`}
+      viewBox={`0 0 ${modules} ${height}`}
+      style={size ? { width: `${modules * size.module}px`, height: `${size.bar}px`, maxHeight: "none" } : undefined}
       role="img"
       aria-label={p.label}
       shape-rendering="crispEdges"
     >
       <title>{p.label}</title>
-      <rect width={width} height={BAR_MODULES} fill="#fff" />
+      <rect width={modules} height={height} fill="#fff" />
       <path d={path} fill="#000" />
     </svg>
   );
@@ -46,11 +51,15 @@ function Bars(p: { model: BarcodeModel; label: string }) {
 
 /** The QR code as an SVG element: black modules on white with the quiet zone of four modules, square, as large as the screen allows. */
 function QrCode(p: { model: QrModel; label: string }) {
+  const { ref, space } = useCardSize();
   const { width, path } = qrGeometry(p.model);
+  const side = space && width * qrSize({ ...space, modules: width });
   return (
     <svg
+      ref={ref}
       class="rz-kk-voll-qr"
       viewBox={`0 0 ${width} ${width}`}
+      style={side ? { width: `${side}px` } : undefined}
       role="img"
       aria-label={p.label}
       shape-rendering="crispEdges"
