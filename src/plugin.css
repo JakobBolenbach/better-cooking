@@ -5313,44 +5313,46 @@ span.rz-sp-reihe {
 }
 
 /* A phone in landscape (#715): the height is scarce, so the name, the close cross and the switch stand in a column beside
-   the code, which gets the width. src/ui/useCardSize.ts takes the grid as the sign for this layout. */
-@media (orientation: landscape) and (max-height: 500px) {
-  .rz-kk-voll {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 112px;
-    grid-template-rows: minmax(0, 1fr) auto;
-    column-gap: 12px;
-  }
-  .rz-kk-voll-mitte {
-    grid-area: 1 / 1 / 3 / 2;
-    gap: 8px;
-  }
-  .rz-kk-voll-kopf {
-    grid-area: 1 / 2;
-    flex-direction: column-reverse; /* the cross on top, in the corner */
-    justify-content: flex-end;
-    align-items: flex-end;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .rz-root .rz-kk-voll-name {
-    font-size: 16px;
-    text-align: right;
-  }
-  .rz-root .rz-kk-voll-nummer:not(.gross) {
-    font-size: 24px;
-  }
-  .rz-kk-voll-fuss {
-    grid-area: 2 / 2;
-  }
-  .rz-root .rz-kk-voll-knopf {
-    width: 100%;
-    height: auto;
-    --rz-pad: 6px 8px;
-    border-radius: 16px;
-    white-space: normal;
-    font-size: 14px;
-  }
+   the code, which gets the width. src/ui/useCardSize.ts sets "quer" (not where the column would make a code smaller). */
+.rz-kk-voll.quer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.quer .rz-kk-voll-mitte {
+  grid-area: 1 / 1 / 3 / 2;
+  gap: 8px;
+}
+.quer .rz-kk-voll-kopf {
+  grid-area: 1 / 2;
+  flex-direction: column-reverse; /* the cross on top, in the corner */
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-height: 0;
+  overflow: hidden;
+}
+.rz-root .quer .rz-kk-voll-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4; /* a longer name ends with an ellipsis, not cut through */
+  overflow: hidden;
+  font-size: 16px;
+  text-align: right;
+}
+.rz-root .quer .rz-kk-voll-nummer:not(.gross) {
+  font-size: 24px;
+}
+.quer .rz-kk-voll-fuss {
+  grid-area: 2 / 2;
+}
+.rz-root .quer .rz-kk-voll-knopf {
+  width: 100%;
+  height: auto;
+  --rz-pad: 6px 8px;
+  border-radius: 16px;
+  white-space: normal;
+  font-size: 14px;
 }
 
 /* ---------- Stores near me (#330): "Where do you shop?", result, stops on the Stores page ---------- */

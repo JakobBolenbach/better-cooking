@@ -13,7 +13,7 @@ import { tr, type Key } from "../i18n";
 import type { CardsApi } from "./cardsUi";
 import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
 import { Icon } from "./icons";
-import { useCardSize } from "./useCardSize";
+import { useCardSize, useHeaderBeside } from "./useCardSize";
 
 const REASON: Record<CardProblem, Key> = {
   "qr-long": "cardBadQrLong",
@@ -25,10 +25,13 @@ const REASON: Record<CardProblem, Key> = {
 };
 export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
+/** Modules across, quiet zones included. */
+const barModules = (m: BarcodeModel) => m.width + m.quiet.left + m.quiet.right;
+
 /** The barcode as an SVG element (no markup string), black bars on white with the quiet zone the symbology needs. */
 function Bars(p: { model: BarcodeModel; label: string }) {
   const { ref, space } = useCardSize();
-  const modules = barcodeGeometry(p.model).width;
+  const modules = barModules(p.model);
   const size = space && barSize({ ...space, modules });
   const height = size ? size.bar / size.module : BAR_MODULES;
   const { path } = barcodeGeometry(p.model, 0, height);
@@ -83,8 +86,16 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
   }, []);
   const view = showCard(p.card, { photo });
   const url = view.kind === "photo" ? p.api.photoUrl(view.photo) : null;
+  const beside = useHeaderBeside(root, view.kind === "barcode" ? barModules(view.model) : null);
   return (
-    <div class="rz-kk-voll" role="dialog" aria-modal="true" aria-label={p.card.name} ref={root} tabIndex={-1}>
+    <div
+      class={beside ? "rz-kk-voll quer" : "rz-kk-voll"}
+      role="dialog"
+      aria-modal="true"
+      aria-label={p.card.name}
+      ref={root}
+      tabIndex={-1}
+    >
       <header class="rz-kk-voll-kopf">
         <h2 class="rz-kk-voll-name">{p.card.name}</h2>
         <button type="button" class="rz-kk-voll-zu" ref={close} aria-label={tr("cardClose")} onClick={p.onClose}>
