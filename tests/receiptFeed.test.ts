@@ -48,6 +48,12 @@ describe("feedRowOf: only a line the user confirmed as regular price with a pack
     expect(feedRowOf(line({ totalCents: undefined }))).toBeUndefined();
     expect(feedRowOf(line({ qty: 3, totalCents: 387 }))).toBeUndefined();
   });
+  it("gives no row for a return or a free line, weighed or not: only an amount above zero is a regular price", () => {
+    for (const totalCents of [-197, 0]) {
+      expect(feedRowOf(line({ unit: "kg", qty: 0.792, unitCents: 249, totalCents }))).toBeUndefined();
+      expect(feedRowOf(line({ unitCents: 129, totalCents }))).toBeUndefined();
+    }
+  });
   it("feedRowsOf keeps the order of the lines", () => {
     const rows = feedRowsOf({
       chain: "REWE",
