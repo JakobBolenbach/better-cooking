@@ -306,11 +306,11 @@ describe("the full screen of a card", () => {
 
   it("limits the QR code by the height the layer leaves for it, not by the height of the window", () => {
     expect(body(".rz-kk-voll-mitte")).toMatch(/container-type:\s*size/);
-    expect(body(".rz-kk-voll-qr")).toMatch(/width:\s*min\(100%, 560px, 100cqh\)/);
+    expect(body(".rz-kk-voll-qr")).toMatch(/width:\s*min\(100%, var\(--rz-kk-qr-max\), 100cqh\)/);
     expect(body(".rz-kk-voll-qr")).not.toMatch(/\dv[hw]\b/);
   });
 
   it("keeps the barcode and its number inside the layer in landscape, so it never lies over the close button", () => {
-    expect(body(".rz-kk-voll-code")).toMatch(/max-height:\s*calc\(100cqh - 80px\)/);
+    expect(body(".rz-kk-voll-code")).toMatch(/max-height:\s*calc\(100cqh - var\(--rz-kk-unter\)\)/);
   });
 });

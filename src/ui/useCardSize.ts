@@ -2,7 +2,7 @@
 // src/cardSize.ts. Without a measurement (no layout, as in tests) the style sheet alone sizes the code.
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { headerBeside, PHONE_LANDSCAPE, type Code, type Screen } from "../cardSize";
+import { headerBeside, PHONE_LANDSCAPE, type Code, type Content, type Screen } from "../cardSize";
 
 export type Measured = Omit<Code, "modules">;
 
@@ -30,7 +30,13 @@ function measure(code: Element): Measured | null {
   const below = code.nextElementSibling;
   const gap = below ? parseFloat(windowOf(code).getComputedStyle(box).rowGap) || 0 : 0;
   const height = box.clientHeight - gap - (below?.getBoundingClientRect().height ?? 0);
-  return { room: { width: box.clientWidth, height }, screen, phone: isPhone(code) };
+  return {
+    room: { width: box.clientWidth, height },
+    middle: box.clientHeight,
+    screen,
+    phone: isPhone(code),
+    dpr: windowOf(code).devicePixelRatio || 1,
+  };
 }
 
 /** Calls `read` now and whenever one of the elements changes its size. */
@@ -53,16 +59,17 @@ export function useCardSize(): { ref: RefObject<SVGSVGElement>; space: Measured 
   return { ref, space };
 }
 
-/** Whether the header stands beside the code; `modules`: of a barcode, null for everything else. */
-export function useHeaderBeside(root: RefObject<HTMLElement>, modules: number | null): boolean {
+/** Whether the header stands beside `content`; null: not known yet (a photo that is still loading), so it does not. */
+export function useHeaderBeside(root: RefObject<HTMLElement>, content: Content | null): boolean {
   const [beside, setBeside] = useState(false);
+  const key = JSON.stringify(content);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     return follow([el], () => {
       const screen = screenOf(el);
-      setBeside(!!screen && isPhone(el) && headerBeside(screen, modules));
+      setBeside(!!content && !!screen && isPhone(el) && headerBeside(screen, content));
     });
-  }, [root, modules]);
+  }, [root, key]);
   return beside;
 }

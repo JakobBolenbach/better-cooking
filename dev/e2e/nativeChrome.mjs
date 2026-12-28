@@ -93,10 +93,10 @@ async function checkClear({ page, problems, tag }, sel) {
 }
 
 /** Turns the emulated phone, with the native interface of that orientation, runs `check` and turns it back. */
-async function inLandscape({ page }, check) {
+async function inLandscape({ page }, check, size = { width: 844, height: 390 }) {
   const portrait = page.viewportSize() ?? { width: 390, height: 844 };
   try {
-    await page.setViewportSize({ width: 844, height: 390 });
+    await page.setViewportSize(size);
     await simulate(page, true, LANDSCAPE);
     await check();
   } finally {
@@ -126,16 +126,22 @@ async function checkBarcode({ page, problems, tag }) {
     const box = code.viewBox.baseVal;
     const corners = [r.left + 2, r.right - 2].flatMap((x) => [r.top + 2, r.bottom - 2].map((y) => [x, y]));
     const n = number.getBoundingClientRect();
+    const head = [".rz-kk-voll-name", ".rz-kk-voll-zu"].map((s) => document.querySelector(s).getBoundingClientRect());
+    const meets = (b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
     return {
+      overHead: head.filter(meets).length,
       module: Math.min(r.width / box.width, r.height / box.height),
       covered: corners.filter(([x, y]) => !code.contains(document.elementFromPoint(x, y))).length,
+      dpr: devicePixelRatio,
       numberShown: n.height > 0 && n.top >= 0 && n.bottom <= innerHeight,
     };
   });
   console.log(`${tag}: barcode in landscape: ${JSON.stringify(found)}`);
   if (!found) return problems.push(`${tag}: barcode or number is missing`);
-  if (found.module < 2 || Math.abs(found.module - Math.round(found.module)) > 0.01)
-    problems.push(`${tag}: barcode module is ${found.module} px, expected a whole number of at least 2`);
+  const device = found.module * found.dpr;
+  if (found.module < 2 || Math.abs(device - Math.round(device)) > 0.02)
+    problems.push(`${tag}: barcode module is ${found.module} px, expected whole device pixels and at least 2 px`);
+  if (found.overHead) problems.push(`${tag}: the barcode lies over the name or the cross`);
   if (found.covered) problems.push(`${tag}: ${found.covered} corners of the barcode are covered or off screen`);
   if (!found.numberShown) problems.push(`${tag}: the number under the barcode is not visible`);
 }
@@ -167,6 +173,16 @@ async function cardScreen(ctx) {
     await checkClear(ctx, ".rz-kk-voll-zu");
     await checkBarcode(ctx);
   });
+  // A very short landscape (a small phone): the code still keeps off the header.
+  await inLandscape(
+    ctx,
+    async () => {
+      await shot("cards-barcode-full-landscape-small");
+      await checkClear(ctx, ".rz-kk-voll-zu");
+      await checkBarcode(ctx);
+    },
+    { width: 568, height: 320 },
+  );
   await page.keyboard.press("Escape");
 }
 

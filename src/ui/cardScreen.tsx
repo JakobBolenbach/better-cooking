@@ -5,7 +5,7 @@
 // src/ui/cardsPage.tsx, without Obsidian.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { barcodeGeometry, type BarcodeModel } from "../barcode";
-import { BAR_MODULES, barSize, qrSize } from "../cardSize";
+import { BAR_MODULES, barSize, LAYOUT_VARS, qrSize, type Content } from "../cardSize";
 import { qrGeometry, type QrModel } from "../qrModel";
 import { hasBoth, showCard, type CardProblem } from "../cardShow";
 import type { Card } from "../cardsNote";
@@ -26,7 +26,16 @@ const REASON: Record<CardProblem, Key> = {
 export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
 /** Modules across, quiet zones included. */
-const barModules = (m: BarcodeModel) => m.width + m.quiet.left + m.quiet.right;
+const barModules = (m: BarcodeModel) => barcodeGeometry(m).width;
+
+/** What stands in the middle, for the place of the header; null while the size of a photo is not known. */
+function contentOf(view: ReturnType<typeof showCard>, picture: Picture | null): Content | null {
+  if (view.kind === "barcode") return { kind: "barcode", modules: barModules(view.model) };
+  if (view.kind === "qr") return { kind: "qr", modules: qrGeometry(view.model).width };
+  if (view.kind === "photo" && picture) return { kind: "photo", ...picture };
+  return { kind: "text" };
+}
+type Picture = { width: number; height: number };
 
 /** The barcode as an SVG element (no markup string), black bars on white with the quiet zone the symbology needs. */
 function Bars(p: { model: BarcodeModel; label: string }) {
@@ -86,7 +95,8 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
   }, []);
   const view = showCard(p.card, { photo });
   const url = view.kind === "photo" ? p.api.photoUrl(view.photo) : null;
-  const beside = useHeaderBeside(root, view.kind === "barcode" ? barModules(view.model) : null);
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const beside = useHeaderBeside(root, contentOf(view, picture));
   return (
     <div
       class={beside ? "rz-kk-voll quer" : "rz-kk-voll"}
@@ -95,6 +105,7 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
       aria-label={p.card.name}
       ref={root}
       tabIndex={-1}
+      style={LAYOUT_VARS}
     >
       <header class="rz-kk-voll-kopf">
         <h2 class="rz-kk-voll-name">{p.card.name}</h2>
@@ -113,7 +124,15 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
         {view.kind === "number" && <p class="rz-kk-voll-nummer gross">{view.number}</p>}
         {view.kind === "photo" &&
           (url ? (
-            <img class="rz-kk-voll-foto" src={url} alt={p.card.name} />
+            <img
+              class="rz-kk-voll-foto"
+              src={url}
+              alt={p.card.name}
+              onLoad={(e) => {
+                const img = e.target as HTMLImageElement;
+                setPicture({ width: img.naturalWidth, height: img.naturalHeight });
+              }}
+            />
           ) : (
             <p class="rz-kk-voll-text">{tr("cardPhotoMissing")}</p>
           ))}
