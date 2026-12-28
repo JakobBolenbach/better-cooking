@@ -5244,8 +5244,8 @@ span.rz-sp-reihe {
   flex: none;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--rz-kk-kopf);
+  height: var(--rz-kk-kopf);
   border-radius: 999px;
   --rz-bg: #f0f0f0;
   background: var(--rz-bg);
@@ -5258,20 +5258,23 @@ span.rz-sp-reihe {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  justify-content: safe center;
+  overflow: auto; /* on a very short screen nothing of the middle reaches over the header or the switch */
   gap: 20px;
   text-align: center;
   container-type: size; /* the QR code takes its limit from the height that header and footer leave */
 }
 .rz-kk-voll-code {
   display: block;
-  width: min(100%, 640px);
+  width: min(100%, var(--rz-kk-strich-max));
   height: auto;
-  max-height: calc(100cqh - 80px); /* room for the gap and the number below, so the bars never reach the close button */
+  /* room for the gap and the number below, so the bars never reach the close button */
+  max-height: calc(100cqh - var(--rz-kk-unter));
   background: #fff;
 }
 .rz-kk-voll-qr {
   display: block;
-  width: min(100%, 560px, 100cqh);
+  width: min(100%, var(--rz-kk-qr-max), 100cqh);
   height: auto;
   aspect-ratio: 1;
   background: #fff;
@@ -5311,7 +5314,7 @@ span.rz-sp-reihe {
   justify-content: center;
 }
 .rz-root .rz-kk-voll-knopf {
-  min-height: 48px;
+  min-height: var(--rz-kk-fuss);
   --rz-pad: 0 22px;
   border-radius: 999px;
   border: 2px solid #000;
@@ -5320,6 +5323,45 @@ span.rz-sp-reihe {
   color: #000;
   font-weight: 600;
   font-size: 16px;
+}
+
+/* A phone in landscape (#715): the height is scarce, so the name, the close cross and the switch stand in a column beside
+   the code, which gets the width. src/ui/useCardSize.ts sets "quer" (not where the column would make something smaller);
+   the sizes named --rz-kk-* come from src/cardSize.ts. */
+.rz-kk-voll.quer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--rz-kk-spalte);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: var(--rz-kk-luecke);
+}
+.quer .rz-kk-voll-mitte {
+  grid-area: 1 / 1 / 3 / 2;
+  gap: 8px;
+}
+.quer .rz-kk-voll-kopf {
+  grid-area: 1 / 2;
+  flex-direction: column-reverse; /* the cross on top, in the corner */
+  justify-content: flex-end;
+  align-items: flex-end;
+  min-height: 0; /* no clipping here: it would cut the focus ring of the cross; the name clips itself */
+}
+.rz-root .quer .rz-kk-voll-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4; /* a longer name ends with an ellipsis, not cut through */
+  min-height: 0;
+  overflow: hidden;
+  text-align: right;
+}
+.quer .rz-kk-voll-fuss {
+  grid-area: 2 / 2;
+}
+.rz-root .quer .rz-kk-voll-knopf {
+  width: 100%;
+  height: auto;
+  --rz-pad: 6px 8px;
+  border-radius: 16px;
+  white-space: normal;
 }
 
 /* ---------- Stores near me (#330): "Where do you shop?", result, stops on the Stores page ---------- */
