@@ -50,6 +50,6 @@ export function coverWhileShown(layer: HTMLElement): () => void {
 }
 
 /** Ends every cover (plugin unload). */
-export function removeCovers(): void {
+export function removeNativeChromeCovers(): void {
   for (const stop of [...open]) stop();
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { installDomPolyfill } from "../dev/domPolyfill";
-import { coverWhileShown, onScreen, removeCovers } from "../src/nativeCover";
+import { coverWhileShown, onScreen, removeNativeChromeCovers } from "../src/nativeCover";
 import { CardScreen } from "../src/ui/cardScreen";
 import { CookingMode } from "../src/ui/cookingMode";
 import type { Card } from "../src/cardsNote";
@@ -42,7 +42,7 @@ beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", Fake);
 });
 afterEach(() => {
-  removeCovers();
+  removeNativeChromeCovers();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
@@ -83,11 +83,11 @@ describe("coverWhileShown", () => {
     expect(covers()).toHaveLength(1);
   });
 
-  it("removeCovers takes every marker away (plugin unload)", () => {
+  it("removeNativeChromeCovers takes every marker away (plugin unload)", () => {
     coverWhileShown(layer());
     coverWhileShown(layer());
     observers.forEach((o) => o.show(1));
-    removeCovers();
+    removeNativeChromeCovers();
     observers.forEach((o) => o.show(1));
     expect(covers()).toHaveLength(0);
   });
