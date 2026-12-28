@@ -2,14 +2,16 @@
 // The box of "Fetch prices" for a paused chain and after a run (#704): a pause is never a reason for the red box, the chain never leaves the box,
 // its line says what happened and how to try by
 // hand, that nothing is to do and which prices the plan uses (#717), an empty summary is not drawn and ended offers are named once.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
 import { addDays } from "../src/dates";
-import { barModel, needsFetch } from "../src/fetchBar";
+import { largeLeftOut } from "../src/fetchAuto";
+import { barModel, needsFetch, shortDay } from "../src/fetchBar";
 import type { PricesApi } from "../src/fetchProgress";
 import type { RunEntry } from "../src/fetchStatus";
-import { setLanguage } from "../src/i18n";
+import { setLanguage, tr } from "../src/i18n";
+import { holdOver } from "../src/largeBudget";
 import { todayIso } from "../src/parse";
 import type { CatalogHeader, OfferRow, RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
@@ -134,7 +136,8 @@ describe("a paused chain", () => {
     setLanguage("de");
     mount(true, expired("changed"));
     const text = g.root.textContent ?? "";
-    expect(text).toContain("Aldi Nord: Die Seite sah anders aus als erwartet. Du musst nichts tun.");
+    expect(text).toContain("Aldi Nord: Die Seite sah anders aus als erwartet.");
+    expect(text).toContain("Du musst nichts tun.");
     expect(text).toContain("Von dort hat der Plan gerade keine geholten Preise.");
     expect(text).toMatch(
       /Automatisch wird frühestens am \d\d\.\d\d\. wieder geholt, wenn du den Einkaufsplan öffnest\./,
@@ -146,8 +149,66 @@ describe("a paused chain", () => {
     mount(false, running({}));
     const text = g.root.textContent ?? "";
     expect(text).toContain("The automatic fetch is off. To try again: “Fetch again” (menu ⋯).");
-    expect(text).not.toContain("next try comes");
-    expect(text).not.toContain("tap “Fetch prices”");
+    expect(text).not.toContain(tr("fetchPausedUntil", { day: shortDay(addDays(today, 7), "en") }));
+  });
+
+  it("says once what holds for all paused chains: nothing to do, and how to try", () => {
+    const stores = STORES + "| Aldi Süd | Aldi | | | | yes |\n";
+    const catalogs = {
+      "aldi-nord": running({}),
+      "aldi-sued": running({}).replace("chain: aldi-nord", "chain: aldi-sued"),
+    };
+    const draw = (auto: boolean) =>
+      void act(() => render(h(FetchPricesBar, { api: api(auto), stores, catalogs, hint: true }), g.root));
+    const times = (part: string) => (g.root.textContent ?? "").split(part).length - 1;
+    for (const auto of [true, false]) {
+      draw(auto);
+      expect(times("the page looked different")).toBe(2);
+      expect(times("You do not need to do anything.")).toBe(1);
+      expect(times("“Fetch again” (menu ⋯)")).toBe(1);
+    }
+  });
+
+  it("does not say that nothing is to do when no price comes without a tap", () => {
+    mount(false, running({ offers: [] }));
+    expect(g.root.textContent).toContain("For now the plan has no fetched prices from there.");
+    expect(g.root.textContent).not.toContain("You do not need to do anything.");
+  });
+
+  it("promises no automatic try for Lidl on a phone, where only a tap fetches it", () => {
+    const stores =
+      "# Stores\n\n## Lidl A\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+    const text = formatCatalog(
+      {
+        header: {
+          chain: "lidl",
+          format: "chain",
+          market: "DE90001",
+          region: "901",
+          sources: [],
+          misses: [],
+          attempt: { day: today, result: "changed" },
+        },
+        offers: [],
+        regular: [],
+      },
+      "Lidl",
+      "en",
+    );
+    const autoLeavesOut = (day: string) =>
+      largeLeftOut({ mobile: true, largeConfirmed: true, hold: holdOver(undefined) }, day);
+    void act(() =>
+      render(
+        h(FetchPricesBar, { api: { ...api(true), autoLeavesOut }, stores, catalogs: { lidl: text }, hint: true }),
+        g.root,
+      ),
+    );
+    const shown = g.root.textContent ?? "";
+    expect(shown).toContain("Lidl: the page looked different than expected.");
+    expect(shown).toContain("This device does not fetch it automatically.");
+    expect(shown).not.toContain("next automatic try");
+    expect(shown).not.toContain("You do not need to do anything.");
+    expect(shown).toContain("To try again: “Fetch again” (menu ⋯).");
   });
 
   it("says that the plan goes on with the offers that still hold", () => {
@@ -207,6 +268,37 @@ describe("the summary in the box", () => {
   });
 });
 
+describe("a week that is over before its Sunday (#717)", () => {
+  const week = { from: "2026-12-21", until: "2026-12-26" };
+  const ended = formatCatalog(
+    {
+      header: { chain: "aldi-nord", format: "chain", sources: [], misses: [], fetched: "2026-12-21T09:00", week },
+      offers: [{ ...offerRow(), ...week }],
+      regular: [],
+    },
+    "Aldi Nord",
+    "en",
+  );
+  it("is named quietly on the Sunday: the plan has no offer, and new ones come on Monday", () => {
+    const m = barModel(STORES, { "aldi-nord": ended }, "2026-12-27");
+    expect(m.ended).toEqual([{ name: "Aldi Nord", until: "2026-12-26", next: "2026-12-28" }]);
+    expect(needsFetch(m)).toBe(false);
+  });
+  it("is not said while the offers hold", () => {
+    expect(barModel(STORES, { "aldi-nord": ended }, "2026-12-26").ended).toEqual([]);
+  });
+  it("is drawn with the weekdays, without a red box", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-27T10:00:00"), toFake: ["Date"] });
+    try {
+      mount(true, ended);
+      expect(g.root.textContent).toContain("Aldi Nord: the offers ran until Saturday, new ones come from Monday.");
+      expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("offers that start a week from now", () => {
   it("are named with the date, nearer ones with the weekday", () => {
     for (const [ahead, shown] of [
@@ -231,5 +323,15 @@ describe("a damaged prices note", () => {
       ),
     );
     expect(g.root.textContent).toContain("The prices for Aldi Nord are damaged");
+  });
+});
+
+describe("the notice the user confirms (#717)", () => {
+  it.each([
+    ["de", /7 Tage.*Update/],
+    ["en", /7 days.*update/],
+  ] as const)("says that the pause after a changed page can end with an update (%s)", (lang, says) => {
+    setLanguage(lang);
+    expect(tr("fetchAutoWhat")).toMatch(says);
   });
 });

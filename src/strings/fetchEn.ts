@@ -112,7 +112,10 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchPausedRegular: "For now the plan uses only regular prices there.",
   fetchPausedNone: "For now the plan has no fetched prices from there.",
   fetchPausedUntil: "The next automatic try is on {day} at the earliest, when you open the shopping plan.",
-  fetchPausedByHand: "The automatic fetch is off. To try again: “{button}” (menu ⋯).",
+  fetchPausedOff: "The automatic fetch is off.",
+  fetchPausedTry: "To try again: “{button}” (menu ⋯).",
+  fetchPausedNotAuto: "This device does not fetch it automatically.",
+  fetchOverFor: "{stores}: the offers ran until {day}, new ones come from {next}.",
   fetchPausedRetry: "If you do not want to wait: “{button}” (menu ⋯).",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
@@ -144,7 +147,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "On a phone or tablet Lidl is never fetched automatically, only when you tap “Fetch prices” or “Fetch again”; Wi-Fi is best. Needs a lot of memory (about 0.5 GB), more reliable on a computer.",
   fetchAutoBox: "Fetch prices automatically when I open the shopping plan and they are older than 1 day",
   fetchAutoWhat:
-    'Fetched then: this week\'s offers when the offer week changed since the last fetch (per chain), and regular prices for list items whose regular price is older than 30 days or missing. "Older than 1 day" is the limit of tries, not of freshness: a chain is asked at most once a day, and only when something is due. Never at start-up, never on a timer, never in the background, and not while the device is offline. After a refusal or a changed page, a chain is not asked automatically for 7 days.',
+    'Fetched then: this week\'s offers when the offer week changed since the last fetch (per chain), and regular prices for list items whose regular price is older than 30 days or missing. "Older than 1 day" is the limit of tries, not of freshness: a chain is asked at most once a day, and only when something is due. Never at start-up, never on a timer, never in the background, and not while the device is offline. After a refusal or a changed page, a chain is not asked automatically for 7 days (after a changed page only until an update of Better Cooking reads that chain anew, if that comes sooner).',
   fetchAutoSize:
     "Data: offers about 1-4 MB per chain and week; regular prices about 0.2-2 MB per chain and day in the usual case (Aldi Süd: 3-4 MB, its pages are large), at most about 4 MB per chain and day; in the worst case about 120 MB a month for a chain such as Aldi Nord or Globus. For Penny, add the store list (about 4 MB) when offers are due and the region of the chain's market is not known for this week (at most once a day). On mobile data this counts. You can turn the box off here at any time, it is kept on this device only.",
   fetchAutoSwitch: "Fetch prices automatically when I open the shopping plan (this device)",

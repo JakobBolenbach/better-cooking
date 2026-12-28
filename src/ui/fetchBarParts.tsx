@@ -72,23 +72,38 @@ function reasonLines(model: BarModel, lang: ReturnType<typeof language>): string
 
 const PAUSED_PRICES = { offers: "fetchPausedOffers", regular: "fetchPausedRegular", none: "fetchPausedNone" } as const;
 
-/** A paused chain in one line: what happened, that nothing is to do, which prices the plan uses, when it is asked again (automatic fetch on) and how to try by hand. */
+/** A paused chain in one line: what happened, which prices the plan uses, and (automatic fetch on) when it is asked again. */
 function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>): string {
   const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
-  // Without the automatic fetch no try is promised: a plain tap asks a chain only when something of it is due.
-  const button = tr("fetchAgain");
-  const next = auto
-    ? [tr("fetchPausedUntil", { day: shortDay(p.until, lang) }), tr("fetchPausedRetry", { button })]
-    : [tr("fetchPausedByHand", { button })];
-  return [what, tr("fetchPausedNothing"), tr(PAUSED_PRICES[p.prices]), ...next].join(" ");
+  const when = p.byHand ? tr("fetchPausedNotAuto") : tr("fetchPausedUntil", { day: shortDay(p.until, lang) });
+  return [what, tr(PAUSED_PRICES[p.prices]), ...(auto ? [when] : [])].join(" ");
 }
+
+/**
+ * What holds for all paused chains, said once: nothing to do (not said when a chain has no prices and only a tap brings some), and how to try
+ * by hand. Without the automatic fetch no try is promised: a plain tap asks a chain only when something of it is due.
+ */
+function pausedFoot(paused: readonly Paused[], auto: boolean): string {
+  const nothing = !paused.some((p) => p.prices === "none" && (!auto || p.byHand));
+  const button = tr("fetchAgain");
+  const how = !auto
+    ? [tr("fetchPausedOff"), tr("fetchPausedTry", { button })]
+    : [tr(paused.some((p) => p.byHand) ? "fetchPausedTry" : "fetchPausedRetry", { button })];
+  return [...(nothing ? [tr("fetchPausedNothing")] : []), ...how].join(" ");
+}
+
+/** The quiet lines of the chains whose offers are over while their week is still current. */
+const overLines = (model: BarModel, lang: ReturnType<typeof language>): string[] =>
+  model.ended.map((e) =>
+    tr("fetchOverFor", { stores: e.name, day: weekdayOf(e.until, lang), next: weekdayOf(e.next, lang) }),
+  );
 
 /** The last run, one paragraph per line; what the box says already (a paused chain, ended offers) is not said again. */
 function Summary(p: { entries: RunEntry[]; lang: ReturnType<typeof language>; model: BarModel }) {
   const { model } = p;
   const lines = summarizeRun(p.entries, p.lang, {
     paused: new Set(model.paused.map((s) => s.name)),
-    ended: new Set([...model.lastWeek, ...model.old.map((o) => o.name)]),
+    ended: new Set([...model.lastWeek, ...[...model.old, ...model.ended].map((o) => o.name)]),
   });
   if (!lines) return null;
   return (
@@ -121,6 +136,12 @@ export function StatusLines(p: {
       {model.paused.map((s) => (
         <p key={s.name} class="rz-leise">
           {pausedLine(s, p.auto, lang)}
+        </p>
+      ))}
+      {model.paused.length > 0 && <p class="rz-leise">{pausedFoot(model.paused, p.auto)}</p>}
+      {overLines(model, lang).map((line) => (
+        <p key={line} class="rz-leise">
+          {line}
         </p>
       ))}
       {model.unlisted.length > 0 && (

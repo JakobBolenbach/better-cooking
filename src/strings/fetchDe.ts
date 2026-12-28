@@ -111,7 +111,10 @@ export const fetchDe = {
   fetchPausedRegular: "Der Plan rechnet dort gerade nur mit Normalpreisen.",
   fetchPausedNone: "Von dort hat der Plan gerade keine geholten Preise.",
   fetchPausedUntil: "Automatisch wird frühestens am {day} wieder geholt, wenn du den Einkaufsplan öffnest.",
-  fetchPausedByHand: "Das automatische Holen ist aus. Neu versuchen kannst du es mit „{button}“ (Menü ⋯).",
+  fetchPausedOff: "Das automatische Holen ist aus.",
+  fetchPausedTry: "Neu versuchen kannst du es mit „{button}“ (Menü ⋯).",
+  fetchPausedNotAuto: "Dieses Gerät holt dort nicht automatisch.",
+  fetchOverFor: "{stores}: die Angebote galten bis {day}, neue gibt es ab {next}.",
   fetchPausedRetry: "Wenn du nicht warten willst: „{button}“ (Menü ⋯).",
   fetchMissingFor: "Noch keine Preise für {stores}",
   fetchDamagedFor: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
@@ -143,7 +146,7 @@ export const fetchDe = {
     "Auf dem Handy oder Tablet kommt Lidl nie automatisch, nur wenn du auf „Preise holen“ oder „Erneut holen“ tippst; im WLAN ist das am besten. Braucht viel Arbeitsspeicher (etwa 0,5 GB), am Computer zuverlässiger.",
   fetchAutoBox: "Preise automatisch holen, wenn ich den Einkaufsplan öffne und sie älter als 1 Tag sind",
   fetchAutoWhat:
-    "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: eine Kette wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird eine Kette 7 Tage lang nicht automatisch gefragt.",
+    "Dann geholt: die Angebote dieser Woche, wenn die Angebotswoche seit dem letzten Holen gewechselt hat (je Kette), und Normalpreise für Artikel der Liste, deren Normalpreis älter als 30 Tage ist oder fehlt. „Älter als 1 Tag“ ist die Grenze der Versuche, nicht der Frische: eine Kette wird höchstens einmal am Tag gefragt, und nur wenn etwas fällig ist. Nie beim Start, nie nach einem Zeitplan, nie im Hintergrund und nicht, solange das Gerät offline ist. Nach einer Ablehnung oder einer geänderten Seite wird eine Kette 7 Tage lang nicht automatisch gefragt (nach einer geänderten Seite nur bis zu einem Update von Better Cooking, das die Kette neu liest, falls das früher kommt).",
   fetchAutoSize:
     "Datenmenge: Angebote etwa 1–4 MB je Kette und Woche; Normalpreise im Normalfall etwa 0,2–2 MB je Kette und Tag (Aldi Süd: 3–4 MB, seine Seiten sind groß), höchstens etwa 4 MB je Kette und Tag; im ungünstigsten Fall etwa 120 MB im Monat für eine Kette wie Aldi Nord oder Globus. Bei Penny kommt die Marktliste (etwa 4 MB) dazu, wenn Angebote fällig sind und die Region des Marktes der Kette für diese Woche nicht feststeht (höchstens einmal am Tag). Im Mobilnetz zählt das mit. Du kannst das Häkchen jederzeit wieder entfernen, es gilt nur für dieses Gerät.",
   fetchAutoSwitch: "Preise automatisch holen, wenn ich den Einkaufsplan öffne (dieses Gerät)",

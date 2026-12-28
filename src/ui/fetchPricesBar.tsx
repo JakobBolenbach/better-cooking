@@ -40,16 +40,12 @@ export function FetchPricesBar(p: {
   const appPrices = api.appPrices?.() !== false;
   const model = useMemo(
     () =>
-      barModel(
-        p.stores,
-        p.catalogs ?? {},
-        day,
-        api.searches?.(p.stores),
-        api.foundRegions?.(p.stores),
-        p.visited,
+      barModel(p.stores, p.catalogs ?? {}, day, api.searches?.(p.stores), api.foundRegions?.(p.stores), p.visited, {
         appPrices,
-      ),
-    [p.stores, p.catalogs, api, searched, day, p.visited, appPrices],
+        leftOut: api.autoLeavesOut?.(day),
+      }),
+    // `state.entries`: a run can leave a flyer held, which changes what the automatic fetch leaves out.
+    [p.stores, p.catalogs, api, searched, day, p.visited, appPrices, state.entries],
   );
   const notice = useNotice(api, p.stores, p.catalogs, visited);
   useEffect(() => {

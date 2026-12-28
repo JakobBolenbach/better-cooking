@@ -98,13 +98,18 @@ describe("pause after a refusal", () => {
 describe("a parser fix ends a pause after a changed page (#717)", () => {
   const paused = (result: "changed" | "blocked", parser?: string, chain = "aldi-sued") =>
     pausedUntil(header({ chain, attempt: { day: "2026-12-26", result }, ...(parser ? { parser } : {}) }), "2026-12-28");
-  it("a changed page read by another parser version pauses nothing", () => {
+  it("a changed page read by an older parser version pauses nothing", () => {
     // What a note of 1.4.1-beta.4 and beta.5 holds.
     expect(paused("changed", "aldi-sued@1")).toBeUndefined();
   });
   it("a note written by a newer parser stays paused: an older plugin on a second device does not lift it", () => {
     expect(paused("changed", "aldi-sued@3")).toBe("2027-01-02");
     expect(paused("changed", "aldi-sued@10")).toBe("2027-01-02");
+  });
+  it("takes the parser of the chain it is given", () => {
+    const h = header({ chain: "aldi-sued", parser: "x@1", attempt: { day: "2026-12-26", result: "changed" } });
+    expect(pausedUntil(h, "2026-12-28", { parser: "x@2" })).toBeUndefined();
+    expect(pausedUntil(h, "2026-12-28", { parser: "x@1" })).toBe("2027-01-02");
   });
   it("the same parser version stays paused", () => {
     expect(paused("changed", chainOf("aldi-sued")!.parser)).toBe("2027-01-02");

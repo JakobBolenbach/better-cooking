@@ -1,7 +1,7 @@
 // Which chains an automatic try may ask (#238, ADR 0012 "When", D14): once a day per chain, only when something is due, not after a refusal.
 import { describe, expect, it } from "vitest";
-import { chainTargets } from "../src/chainUse";
-import { autoChains, autoSkip, readAutoSwitch, readTries } from "../src/fetchAuto";
+import { chainTargets, type ChainTarget } from "../src/chainUse";
+import { autoChains, autoSkip, largeLeftOut, readAutoSwitch, readTries } from "../src/fetchAuto";
 import type { CatalogHeader } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
@@ -125,5 +125,24 @@ describe("autoChains", () => {
     });
     expect(autoSkip(targets[0], beta, [], TUE, {})).toBe("migrate");
     expect(autoSkip(targets[0], freshNote(), [], TUE, {})).toBe("nothing-due");
+  });
+});
+
+describe("the big flyer this device leaves out (#717: the run and the bar ask the same)", () => {
+  const target = (large?: true) => ({ chain: large ? { large } : {} }) as unknown as ChainTarget;
+  const hold = { has: () => false, add: () => undefined, clear: () => undefined, active: () => false };
+  const out = (device: { mobile?: boolean; largeConfirmed?: boolean; held?: boolean }, t = target(true)) =>
+    largeLeftOut(
+      {
+        mobile: device.mobile === true,
+        largeConfirmed: device.largeConfirmed !== false,
+        hold: { ...hold, active: () => device.held === true },
+      },
+      "2026-12-28",
+    )(t);
+  it("is left out on a phone, without the confirmed paragraph and while held; other chains never", () => {
+    expect(out({})).toBe(false);
+    expect([out({ mobile: true }), out({ largeConfirmed: false }), out({ held: true })]).toEqual([true, true, true]);
+    expect(out({ mobile: true }, target())).toBe(false);
   });
 });

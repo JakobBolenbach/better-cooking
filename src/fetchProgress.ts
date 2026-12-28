@@ -1,6 +1,7 @@
 // What the price fetch shows while it runs and after it (issue #238, ADR 0012 "When"): the state of a run per store, the lines of the last
 // run, and the interface the pages get (`PricesApi`, implemented by src/fetchPricesService.ts). Types only, no Obsidian.
 
+import type { ChainTarget } from "./chainUse";
 import type { GateView } from "./requestGate";
 import type { RequestCount } from "./fetchCounts";
 import type { RunEntry } from "./fetchStatus";
@@ -87,6 +88,8 @@ export interface PricesApi {
   appPrices?(): boolean;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */
   autoOn(): boolean;
+  /** The chains an automatic try on this device leaves out on `day` (`largeLeftOut`). Unset: none. */
+  autoLeavesOut?(day: string): (target: ChainTarget) => boolean;
   /** The switch as this device stored it: true or false when the user chose, undefined when nothing was chosen yet. */
   autoStored(): boolean | undefined;
   /** The switch of this device; turning it on needs the confirmation. */

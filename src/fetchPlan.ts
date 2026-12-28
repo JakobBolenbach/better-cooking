@@ -24,7 +24,7 @@ export const MISS_DAYS = 30;
 export const LATER_DAYS = 7;
 /** A regular row that was not refreshed for this many days is dropped. */
 export const ROW_KEEP_DAYS = 180;
-/** After a refusal or a changed page nothing is fetched automatically for this many days. */
+/** After a refusal or a changed page nothing is fetched automatically for this many days; a changed page also until a newer parser (`pausedUntil`). */
 export const PAUSE_DAYS = 7;
 
 const days = (iso: string): number => isoDay(iso) ?? Number.NaN;
@@ -102,20 +102,25 @@ const versionOf = (parser: string | undefined): number => Number(/@(\d+)$/.exec(
  * Has the chain a newer parser than the one that wrote the note? Unknown on either side: no. Only newer: a note synced from a device with a newer
  * plugin must not lift the pause on one that still has the old parser, or two devices would take turns in lifting it.
  */
-const parserRaised = (header: CatalogHeader): boolean =>
-  versionOf(chainOf(header.chain)?.parser) > versionOf(header.parser);
+const parserRaised = (header: CatalogHeader, chain: Pick<ChainSource, "parser"> | undefined): boolean =>
+  versionOf(chain?.parser) > versionOf(header.parser);
 
 /**
  * Until when nothing is fetched automatically after a refusal or a changed page (the day of the attempt plus 7 days); undefined when not paused.
  * A pause after a changed page also ends when the chain's parser has a higher version than the one in the note (`parser`, written with every
  * attempt): the update that brings the fix is not held back by the failure it mends. A refusal stays, no parser mends it.
+ * `chain` is the chain of the note; a caller that does not hold it leaves it to the chain list.
  * A market that is not in the chain's list is no pause of the chain: the next stop is tried, and only when none is left the chain is skipped
  * (the `unlisted` entries of the note, src/chainUse.ts; ADR 0012 D14).
  */
-export function pausedUntil(header: CatalogHeader | undefined, today: string): string | undefined {
+export function pausedUntil(
+  header: CatalogHeader | undefined,
+  today: string,
+  chain?: Pick<ChainSource, "parser">,
+): string | undefined {
   const a = header?.attempt;
   if (!a || (a.result !== "blocked" && a.result !== "changed")) return undefined;
-  if (a.result === "changed" && parserRaised(header)) return undefined;
+  if (a.result === "changed" && parserRaised(header, chain ?? chainOf(header.chain))) return undefined;
   const until = addDays(a.day, PAUSE_DAYS);
   return until > today ? until : undefined;
 }

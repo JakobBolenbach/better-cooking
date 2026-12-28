@@ -125,9 +125,12 @@ export function priceUsable(p: Pick<PriceRow, "from" | "until">, today: string):
 /** A fetched offer as far as its validity goes; one without `price` is for the app only. */
 type FetchedOffer = Pick<PriceRow, "from" | "until"> & { price?: number };
 
+/** Has the offer a price for everybody? Without one its only row is for the app. */
+export const hasOpenPrice = <T extends { price?: number }>(o: T): o is T & { price: number } => o.price !== undefined;
+
 /** Does the plan use one of these fetched offers today? By `priceUsable`, and app offers only while app prices count. */
 export const offersUsed = (offers: readonly FetchedOffer[], today: string, includeAppOnly = true): boolean =>
-  offers.some((o) => priceUsable(o, today) && (includeAppOnly || o.price !== undefined));
+  offers.some((o) => priceUsable(o, today) && (includeAppOnly || hasOpenPrice(o)));
 
 /** Have offers ended with none in use today? A preview that starts on a coming day does not count yet; only coming offers are none that ended. */
 export function offersOver(offers: readonly FetchedOffer[], today: string, includeAppOnly = true): boolean {
