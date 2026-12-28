@@ -6089,6 +6089,7 @@ span.rz-sp-reihe {
   flex: none;
   display: grid;
   place-items: center;
+  align-self: stretch;
   width: 52px;
   min-height: 56px;
 }
@@ -6112,7 +6113,6 @@ span.rz-sp-reihe {
   width: var(--checkbox-size);
   height: var(--checkbox-size);
   margin: 0;
-  accent-color: var(--k-akzent);
 }
 .rz-root .rz-bon-haken-feld + .rz-bon-lesen {
   --rz-pad: 8px 12px 8px 0;

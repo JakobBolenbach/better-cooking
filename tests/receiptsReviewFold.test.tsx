@@ -194,6 +194,8 @@ describe("the column of the mark (#716)", () => {
   it("is a 52 by 56 column with a 22px box and no margin of its own", () => {
     expect(rule(".rz-root .rz-bon-haken-feld")).toContain("width: 52px");
     expect(rule(".rz-root .rz-bon-haken-feld")).toContain("min-height: 56px");
+    expect(rule(".rz-root .rz-bon-haken-feld")).toContain("align-self: stretch");
+    expect(rule(".rz-root .rz-bon-haken")).not.toContain("accent-color");
     expect(rule(".rz-root .rz-bon-haken")).toContain("--checkbox-size: 22px");
     expect(rule(".rz-root .rz-bon-haken")).toContain("margin: 0;");
     expect(css().match(/\.rz-bon-haken \{/g)).toHaveLength(1);

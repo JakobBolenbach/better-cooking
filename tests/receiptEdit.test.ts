@@ -69,6 +69,11 @@ describe("the corrections of the review", () => {
     expect(unmarkRegular(ticked, 0)).toEqual(r);
   });
 
+  it("unticking a line that was regular without a tick (set in its kind cell) leaves the kind unknown", () => {
+    const set = patchLine(patchLine(bon(), 0, { kind: "offer" }), 0, { kind: "regular" });
+    expect(unmarkRegular(set, 0).lines[0].kind).toBe("");
+  });
+
   it("confirms no line that cannot be a regular price, and no line of unknown position", () => {
     const r = bon();
     const names = r.lines.map((l) => l.name);

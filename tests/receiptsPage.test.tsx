@@ -282,7 +282,7 @@ describe("review", () => {
     await toReview(api(priceBookOn));
     p = parts();
     expect(p.cells).toEqual([true, true, true]);
-    expect(p.marks).toBeGreaterThan(2);
+    expect(p.marks).toBe(3);
     expect(p.cols).toBe(g.root.querySelectorAll("li.rz-bon-zeile").length);
     expect(p.text).toContain("price book");
   });
