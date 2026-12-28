@@ -1,7 +1,7 @@
 // The text edits of the assumption part (ADR 0011): bring a note's import state and reason line in line with its
 // markers, and the confirmation write. Only the plugin's own sentence and `teilweise`/`fertig` are touched, "offen"
 // never, other reasons stay. Pure, tested in tests/assumptionWrite.test.ts. The rules are in src/assumptionState.ts;
-// the writers (merge, close, editor save, arrival of a processor note, the recipe page) call these.
+// the writers (merge, close, editor save, confirmation) call these, the view shows the same rule without writing.
 import {
   CONFIRM_FIELDS,
   assumptionInfo,
@@ -48,13 +48,29 @@ export function withAssumptionPart(text: string, format: NoteFormat): string {
 }
 
 /**
- * A note from a processor arrives: a confirmation or fingerprint it carries is dropped (the plugin trusts them only
- * if it wrote them itself), then the assumption part is applied. A note that has just arrived cannot hold a
- * confirmation the plugin wrote; the rare note that was confirmed before its arrival was announced loses it and is
- * confirmed again (ADR 0011).
+ * The import state and reason line as every page shows them: what the note says, with its assumption markers applied by
+ * the rule of `withAssumptionPart`. Empty where that changes nothing. Nothing is written; the note gets the same with
+ * the next write the user starts (ADR 0011).
  */
-export const arrivedNote = (text: string, format: NoteFormat): string =>
-  keepForm(text, withAssumptionPart(dropForeignConfirmation(text, format.fields.importHash), format));
+export function shownImportState(
+  text: string,
+  format: NoteFormat,
+): { importState?: ImportState; importError?: string } {
+  const { state, error, result } = settled(text, format);
+  if (result.state === state && result.error === error) return {};
+  return { importState: result.state, importError: result.error || undefined };
+}
+
+/**
+ * A note from a processor arrives. Only one that carries a confirmation or fingerprint is changed: the fields are
+ * dropped (the plugin trusts them only if it wrote them itself) and, as it is written anyway, the assumption part is
+ * applied. Any other note stays as it is. A note that has just arrived cannot hold a confirmation the plugin wrote; the
+ * rare note that was confirmed before its arrival was announced loses it and is confirmed again (ADR 0011).
+ */
+export function arrivedNote(text: string, format: NoteFormat): string {
+  const cleaned = dropForeignConfirmation(text, format.fields.importHash);
+  return cleaned === text ? text : keepForm(text, withAssumptionPart(cleaned, format));
+}
 
 /**
  * Does the note offer the confirmation? `imported`: the note has an import state (the line and the button are only for
