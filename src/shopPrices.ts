@@ -122,9 +122,17 @@ export function priceUsable(p: Pick<PriceRow, "from" | "until">, today: string):
   return true;
 }
 
-/** Have all these offers ended? Offers of a coming day have not; no offers are none that ended. The last day is the one `priceUsable` counts. */
-export function offersOver(offers: readonly Pick<PriceRow, "until">[], today: string): boolean {
-  return offers.length > 0 && offers.every((o) => !!o.until && !priceUsable({ until: o.until }, today));
+/** A fetched offer as far as its validity goes; one without `price` is for the app only. */
+type FetchedOffer = Pick<PriceRow, "from" | "until"> & { price?: number };
+
+/** Does the plan use one of these fetched offers today? By `priceUsable`, and app offers only while app prices count. */
+export const offersUsed = (offers: readonly FetchedOffer[], today: string, includeAppOnly = true): boolean =>
+  offers.some((o) => priceUsable(o, today) && (includeAppOnly || o.price !== undefined));
+
+/** Have offers ended with none in use today? A preview that starts on a coming day does not count yet; only coming offers are none that ended. */
+export function offersOver(offers: readonly FetchedOffer[], today: string, includeAppOnly = true): boolean {
+  const ended = offers.some((o) => !!o.until && !priceUsable({ until: o.until }, today));
+  return ended && !offersUsed(offers, today, includeAppOnly);
 }
 
 /**

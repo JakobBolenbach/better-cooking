@@ -102,6 +102,10 @@ describe("a parser fix ends a pause after a changed page (#717)", () => {
     // What a note of 1.4.1-beta.4 and beta.5 holds.
     expect(paused("changed", "aldi-sued@1")).toBeUndefined();
   });
+  it("a note written by a newer parser stays paused: an older plugin on a second device does not lift it", () => {
+    expect(paused("changed", "aldi-sued@3")).toBe("2027-01-02");
+    expect(paused("changed", "aldi-sued@10")).toBe("2027-01-02");
+  });
   it("the same parser version stays paused", () => {
     expect(paused("changed", chainOf("aldi-sued")!.parser)).toBe("2027-01-02");
   });

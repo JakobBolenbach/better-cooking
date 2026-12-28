@@ -83,6 +83,8 @@ export interface PricesApi {
   referenceAsk?(storesText: string, catalogs?: Record<string, string | undefined>): boolean;
   /** Remembers the box for reference prices on this device (the notice that came after the first one). */
   confirmReference?(on: boolean): void;
+  /** The setting "app prices count", for the line of a paused chain. Unset: they do. */
+  appPrices?(): boolean;
   /** The automatic fetch is on for this device (confirmed, and the switch is on). */
   autoOn(): boolean;
   /** The switch as this device stored it: true or false when the user chose, undefined when nothing was chosen yet. */

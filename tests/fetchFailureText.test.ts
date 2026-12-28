@@ -121,7 +121,7 @@ describe("the line of a failed chain", () => {
   it("keeps the refusal and the changed page as they were, with the earlier prices only while valid", () => {
     const blocked = entry("Penny", { keptDay: "2026-12-01", expired: true }, "blocked");
     expect(entryText(blocked, "de")).not.toContain("bleiben");
-    expect(entryText(blocked, "de")).toContain("üblichen Preise");
+    expect(entryText(blocked, "de")).toContain("Normalpreisen");
     expect(entryText(entry("Penny", { keptDay: "2026-12-01" }, "blocked"), "de")).toContain("Preise vom");
     expect(entryText(entry("Penny", { nothingKept: true }, "blocked"), "de")).toBe(
       "Penny hat die Anfrage abgelehnt (die Seite sperrt automatische Abfragen).",

@@ -11,7 +11,7 @@ import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type CatalogHeader, type PriceCatalog } from "./priceCatalog";
 import type { RegionsByChain, SearchState } from "./searchState";
 import { ownValue } from "./ownKeys";
-import { priceUsable } from "./shopPrices";
+import { offersUsed } from "./shopPrices";
 
 export interface BarModel {
   /** Chains in use that a run can fetch (a market where one is needed). */
@@ -50,9 +50,9 @@ export interface Paused {
   prices: "offers" | "regular" | "none";
 }
 
-/** Which of a note's prices count today: offers by `priceUsable`, as the plan reads them. */
-function pricesInUse(catalog: PriceCatalog, today: string): Paused["prices"] {
-  if (catalog.offers.some((o) => priceUsable(o, today))) return "offers";
+/** Which of a note's prices count today, offers as the plan reads them (`offersUsed`). */
+function pricesInUse(catalog: PriceCatalog, today: string, appPrices: boolean): Paused["prices"] {
+  if (offersUsed(catalog.offers, today, appPrices)) return "offers";
   return catalog.regular.length ? "regular" : "none";
 }
 
@@ -61,9 +61,10 @@ function sortChain(
   model: BarModel,
   chain: { name: string; noOffers: boolean },
   state: { here: CatalogHeader | undefined; held: CatalogHeader | undefined; catalog: PriceCatalog },
-  today: string,
+  at: { today: string; appPrices: boolean },
 ): void {
   const { here, held, catalog } = state;
+  const { today, appPrices } = at;
   const { name } = chain;
   const rows = catalog.offers.length + catalog.regular.length;
   const since = chain.noOffers ? undefined : newWeekSince(held, today);
@@ -71,7 +72,7 @@ function sortChain(
   if (until) {
     // A paused chain says its own line and nothing else: no tap mends it, so it is no reason for the red box, whatever its note holds (#704).
     const result = here?.attempt?.result === "blocked" ? "blocked" : "changed";
-    model.paused.push({ name, until, result, prices: pricesInUse(catalog, today) });
+    model.paused.push({ name, until, result, prices: pricesInUse(catalog, today, appPrices) });
     return;
   }
   // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
@@ -116,6 +117,7 @@ export function barModel(
   searches: Readonly<Record<string, SearchState | undefined>> = {},
   found: RegionsByChain = {},
   visited: Readonly<Record<string, string>> = {},
+  appPrices = true,
 ): BarModel {
   const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches, found, visited);
   const idle = idleChains(storesText, new Set(targets.map((t) => t.id)));
@@ -160,7 +162,7 @@ export function barModel(
       model,
       { name: t.name, noOffers: t.chain.noOffers === true },
       { here, held, catalog: read.catalog },
-      today,
+      { today, appPrices },
     );
   }
   return model;

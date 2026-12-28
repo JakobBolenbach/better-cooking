@@ -11,7 +11,7 @@ import type { PricesApi } from "../src/fetchProgress";
 import type { RunEntry } from "../src/fetchStatus";
 import { setLanguage } from "../src/i18n";
 import { todayIso } from "../src/parse";
-import type { CatalogHeader } from "../src/priceCatalog";
+import type { CatalogHeader, OfferRow, RegularRow } from "../src/priceCatalog";
 import { formatCatalog } from "../src/priceCatalogWrite";
 import { FetchPricesBar } from "../src/ui/fetchPricesBar";
 import { useGuide } from "./setupHarness";
@@ -33,6 +33,47 @@ const old = { from: addDays(today, -12), until: addDays(today, -7) };
 const expired = (result: "blocked" | "changed"): string =>
   note({ fetched: `${old.from}T09:00`, week: old, attempt: { day: today, result } });
 
+const offerRow = (): OfferRow => ({
+  product: "Butter",
+  brand: "",
+  price: 1.49,
+  amount: "250 g",
+  unitPrice: "",
+  from: addDays(today, -1),
+  until: addDays(today, 3),
+  id: "o-1",
+});
+const BUTTER: RegularRow = {
+  product: "Butter",
+  brand: "",
+  price: 1.99,
+  amount: "250 g",
+  seen: today,
+  id: "r-1",
+  kind: "regular",
+  unitPrice: "",
+  page: "",
+};
+/** Paused today after a changed page, fetched today: the offers of the note are fresh. */
+const running = (rows: { offers?: OfferRow[]; regular?: RegularRow[] }): string =>
+  formatCatalog(
+    {
+      header: {
+        chain: "aldi-nord",
+        format: "chain",
+        sources: [],
+        misses: [],
+        fetched: `${today}T09:00`,
+        week: { from: addDays(today, -1), until: addDays(today, 3) },
+        attempt: { day: today, result: "changed" },
+      },
+      offers: rows.offers ?? [offerRow()],
+      regular: rows.regular ?? [],
+    },
+    "Aldi Nord",
+    "en",
+  );
+
 const api = (auto: boolean, entries: RunEntry[] | null = null): PricesApi => ({
   mobile: false,
   state: () => ({ running: false, stores: [], entries }),
@@ -50,10 +91,15 @@ const api = (auto: boolean, entries: RunEntry[] | null = null): PricesApi => ({
   auto: async () => undefined,
   chainsInUse: () => [],
 });
-const mount = (auto: boolean, text: string, entries: RunEntry[] | null = null): void =>
+const mount = (auto: boolean, text: string, entries: RunEntry[] | null = null, extra: Partial<PricesApi> = {}): void =>
   void act(() =>
     render(
-      h(FetchPricesBar, { api: api(auto, entries), stores: STORES, catalogs: { "aldi-nord": text }, hint: true }),
+      h(FetchPricesBar, {
+        api: { ...api(auto, entries), ...extra },
+        stores: STORES,
+        catalogs: { "aldi-nord": text },
+        hint: true,
+      }),
       g.root,
     ),
   );
@@ -96,9 +142,54 @@ describe("a paused chain", () => {
     expect(text).not.toContain("Die bisherigen Preise bleiben");
   });
 
-  it("without the automatic fetch the next try is the user's tap", () => {
-    mount(false, expired("changed"));
-    expect(g.root.textContent).toContain("the next try comes when you tap “Fetch prices” again.");
+  it("without the automatic fetch promises no try, also with offers that are still fresh, and names “Fetch again”", () => {
+    mount(false, running({}));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("The automatic fetch is off. To try again: “Fetch again” (menu ⋯).");
+    expect(text).not.toContain("next try comes");
+    expect(text).not.toContain("tap “Fetch prices”");
+  });
+
+  it("says that the plan goes on with the offers that still hold", () => {
+    mount(true, running({}));
+    expect(g.root.textContent).toContain("The plan goes on with the offers that are still valid there.");
+  });
+
+  it("says that the plan uses only regular prices when no offer holds", () => {
+    mount(true, running({ offers: [], regular: [BUTTER] }));
+    expect(g.root.textContent).toContain("For now the plan uses only regular prices there.");
+  });
+
+  it("does not count an app offer while app prices are off", () => {
+    const text = running({ offers: [{ ...offerRow(), price: undefined, appPrice: 0.99 }], regular: [BUTTER] });
+    mount(true, text, null, { appPrices: () => false });
+    expect(g.root.textContent).toContain("For now the plan uses only regular prices there.");
+  });
+
+  it("is gone once the parser of the chain is newer than the one in the note", () => {
+    const text = formatCatalog(
+      {
+        header: {
+          chain: "aldi-sued",
+          format: "chain",
+          sources: [],
+          misses: [],
+          parser: "aldi-sued@1",
+          attempt: { day: today, result: "changed" },
+        },
+        offers: [],
+        regular: [],
+      },
+      "Aldi Süd",
+      "en",
+    );
+    const stores = STORES.replace("Aldi Nord | Aldi |", "Aldi Süd | Aldi |");
+    expect(barModel(stores, { "aldi-sued": text }, today)).toMatchObject({ paused: [], missing: ["Aldi Süd"] });
+    void act(() =>
+      render(h(FetchPricesBar, { api: api(true), stores, catalogs: { "aldi-sued": text }, hint: true }), g.root),
+    );
+    expect(g.root.textContent).not.toContain("the page looked different");
+    expect(g.root.textContent).toContain("Aldi Süd");
   });
 });
 
@@ -112,7 +203,7 @@ describe("the summary in the box", () => {
     const text = note({ fetched: `${old.from}T09:00`, week: old, attempt: { day: today, result: "offline" } });
     mount(true, text, [failed("offline", { why: "offline", expired: true })]);
     expect(g.root.textContent).not.toContain("The offers have ended");
-    expect(g.root.textContent).toContain("For Aldi Nord the plan works with the usual prices");
+    expect(g.root.textContent).toContain("For Aldi Nord the plan works with regular prices");
   });
 });
 

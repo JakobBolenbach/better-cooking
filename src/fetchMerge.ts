@@ -22,7 +22,7 @@ import {
   ROW_KEEP_DAYS,
 } from "./fetchPlan";
 import { addDays } from "./dates";
-import { offersOver } from "./shopPrices";
+import { offersOver, offersUsed } from "./shopPrices";
 import { countCheck, gaveRows, usableBaseline, type RunEntry } from "./fetchStatus";
 import {
   isCatalogText,
@@ -57,6 +57,8 @@ export interface ChainRun {
   regular?: ChainOutcome;
   /** The run is the reference fetch (ADR 0012 D9): it marks a note it creates (`reference` in the header), and keeps the mark of a note that has it. */
   reference?: true;
+  /** The setting "app prices count"; unset: they do. Only the line of a failed run reads it. */
+  appPrices?: boolean;
   /** The items regular prices were asked for. */
   wanted: WantedItem[];
   /** The regions a store search found for the chain's stores: a note that does not hold an entry for the market id gets it (the market of the run is set over them). */
@@ -338,7 +340,7 @@ export function mergeRun(before: string, input: ChainRun): Merged {
       fetched: regularCount(r),
       notes,
       keptDay: had && prev?.header.fetched ? fetchedDay(prev.header) : undefined,
-      ...keptState(failed, had, prev, run.today),
+      ...keptState(failed, had, prev, run.today, run.appPrices),
     }),
   };
 }
@@ -355,10 +357,14 @@ export function keptState(
   had: boolean,
   prev: PriceCatalog | undefined,
   today: string,
+  appPrices = true,
 ): { expired?: true; nothingKept?: true } {
   if (!failed) return {};
   if (!had) return { nothingKept: true };
-  const over = offersOver(prev?.offers ?? [], today) || newWeekSince(prev?.header, today) !== undefined;
+  const offers = prev?.offers ?? [];
+  const over =
+    offersOver(offers, today, appPrices) ||
+    (newWeekSince(prev?.header, today) !== undefined && !offersUsed(offers, today, appPrices));
   return over ? { expired: true } : {};
 }
 

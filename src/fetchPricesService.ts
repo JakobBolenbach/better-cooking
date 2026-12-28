@@ -130,6 +130,7 @@ export class PriceFetcher implements PricesApi {
     !this.device.referenceOk() &&
     this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   confirmReference = (on: boolean): void => this.device.setReference(on);
+  appPrices = (): boolean => this.host.shopSettings?.().includeAppOnly !== false;
   autoOn = (): boolean => this.device.autoOn();
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
   autoChosen = (): boolean => this.device.autoChosen();

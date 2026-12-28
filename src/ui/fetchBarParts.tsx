@@ -72,14 +72,15 @@ function reasonLines(model: BarModel, lang: ReturnType<typeof language>): string
 
 const PAUSED_PRICES = { offers: "fetchPausedOffers", regular: "fetchPausedRegular", none: "fetchPausedNone" } as const;
 
-/** A paused chain in one line: what happened, that nothing is to do, which prices the plan uses, when it is asked again and how to try sooner. */
+/** A paused chain in one line: what happened, that nothing is to do, which prices the plan uses, when it is asked again (automatic fetch on) and how to try by hand. */
 function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>): string {
   const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
+  // Without the automatic fetch no try is promised: a plain tap asks a chain only when something of it is due.
+  const button = tr("fetchAgain");
   const next = auto
-    ? tr("fetchPausedUntil", { day: shortDay(p.until, lang) })
-    : tr("fetchPausedByHand", { button: tr("fetchButton") });
-  const retry = tr("fetchPausedRetry", { button: tr("fetchAgain") });
-  return [what, tr("fetchPausedNothing"), tr(PAUSED_PRICES[p.prices]), next, retry].join(" ");
+    ? [tr("fetchPausedUntil", { day: shortDay(p.until, lang) }), tr("fetchPausedRetry", { button })]
+    : [tr("fetchPausedByHand", { button })];
+  return [what, tr("fetchPausedNothing"), tr(PAUSED_PRICES[p.prices]), ...next].join(" ");
 }
 
 /** The last run, one paragraph per line; what the box says already (a paused chain, ended offers) is not said again. */
