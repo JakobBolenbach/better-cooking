@@ -41,6 +41,18 @@ const complete = (t: string) => {
   expect(stored).toEqual(fingerprints(t, F));
 };
 
+describe("the state change a merge lists (#720)", () => {
+  it("is none for a state the pages showed already: fertig with assumed steps is shown as partial", () => {
+    const assumed = { ...first, steps: [{ text: "Alles kochen. (Annahme: geraten)" }] };
+    const text = recipeNote(assumed, { today: "2026-11-27", format: DEFAULT_FORMAT })
+      .replace(/import: \w+/, "import: fertig")
+      .replace(/import_fehler:.*/, 'import_fehler: ""');
+    const p = planRefetch(text, { ...assumed, description: "Neu." }, { ...o, replace: [...PARTS] });
+    expect(read(p.text).importState).toBe("teilweise");
+    expect(p.changes.map((c) => c.part)).toEqual(["description"]);
+  });
+});
+
 describe("the fingerprint after merging a proposal", () => {
   it("a note without a fingerprint gets the fingerprint of every part when the user takes all parts", () => {
     const text = processorNote();
