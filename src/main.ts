@@ -26,6 +26,7 @@ import { createMover } from "./moveWiring";
 import { openMoveDialog } from "./moveNotesView";
 import { offerMove } from "./moveOfferService";
 import { CardsService } from "./cardsService";
+import { removeCovers } from "./nativeCover";
 import { Refetcher } from "./refetchService";
 import { rememberCoverUrl } from "./coverMemory";
 import { RecipeDeleter } from "./deleteService";
@@ -239,6 +240,7 @@ export default class BetterCookingPlugin extends Plugin {
     this.improve.stop();
     this.priceFetch.stop();
     this.radius.cancel();
+    removeCovers();
   }
 
   /** The command "Move my notes into Better Cooking": the preview, then the moves after the user's confirmation (ADR 0015). */

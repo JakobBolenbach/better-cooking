@@ -2,6 +2,9 @@
 // which neither the emulation of `pnpm e2e` nor elementFromPoint knows. This round sets what Obsidian sets on a phone
 // (body class and variables), puts boxes where the native views take the taps and checks that no control of the plugin
 // meets one. The sizes of the boxes are assumptions (bottom bar 28 px above the edge, 56 px high); not a device test.
+// It also checks the marker that hides the native views over cooking mode and the full-screen card (#714), by the rule
+// read in Obsidian 1.16.2: a direct child of body with data-covers-native-chrome hides what its rectangle meets.
+// The clearances are still checked with the boxes there, for an Obsidian that no longer reads the attribute.
 import { BON, recipesFor } from "./pages.mjs";
 
 const BODY_CLASS = "has-native-chrome";
@@ -78,16 +81,61 @@ async function checkClear({ page, problems, tag }, sel) {
   for (const b of found.bad) problems.push(`${tag}: ${sel} ${b}`);
 }
 
+/** `open`: exactly one marker, and its rectangle meets every native box; otherwise no marker is left. */
+async function checkCover({ page, problems, tag }, what, open) {
+  await page.waitForTimeout(400);
+  const found = await page.evaluate((box) => {
+    const markers = [...document.body.children].filter((el) => el.dataset.coversNativeChrome);
+    const boxes = [...document.querySelectorAll(`.${box}`)];
+    const meets = (b) =>
+      markers.some((m) => {
+        const r = b.getBoundingClientRect();
+        const [x, y, w, h] = [m.offsetLeft, m.offsetTop, m.offsetWidth, m.offsetHeight];
+        return r.left < x + w && r.right > x && r.top < y + h && r.bottom > y;
+      });
+    return { markers: markers.length, boxes: boxes.length, met: boxes.filter(meets).length };
+  }, BOX_CLASS);
+  console.log(`${tag}: ${what}: ${found.markers} marker(s), ${found.met} of ${found.boxes} native boxes met`);
+  if (found.markers !== (open ? 1 : 0)) problems.push(`${tag}: ${what}: ${found.markers} markers on the body`);
+  if (open && found.met !== found.boxes) problems.push(`${tag}: ${what}: the marker misses a native box`);
+}
+
+/** Another tab in front of an open layer, or a sidebar beside it: the native views are back, and hidden again after. */
+async function checkOtherTab(ctx, what) {
+  const { page } = ctx;
+  await page.evaluate(async () => {
+    window.bcBefore = app.workspace.activeLeaf;
+    window.bcOther = app.workspace.getLeaf("tab");
+    await window.bcOther.setViewState({ type: "empty", active: true });
+  });
+  await checkCover(ctx, `${what}, another tab in front`, false);
+  await page.evaluate(() => {
+    window.bcOther.detach();
+    app.workspace.setActiveLeaf(window.bcBefore, { focus: true });
+  });
+  await checkCover(ctx, `${what}, back`, true);
+  await page.evaluate(() => app.workspace.leftSplit.expand());
+  await page.waitForTimeout(800); // the drawer slides in and pushes the view aside
+  await checkCover(ctx, `${what}, sidebar open`, false);
+  await page.evaluate(() => app.workspace.leftSplit.collapse());
+  await page.waitForTimeout(800);
+  await checkCover(ctx, `${what}, sidebar closed`, true);
+}
+
 async function cardScreen(ctx) {
   const { page, view, shot, open } = ctx;
   await open({ page: "cards" });
-  await page.locator(`${view} .rz-kk-knopf`).first().click();
+  // Opened without moving the pointer there: over the code (an svg with aria-label) Obsidian's tooltip throws.
+  await page.mouse.move(0, 0);
+  await page.locator(`${view} .rz-kk-knopf`).first().dispatchEvent("click");
   await page.locator(".rz-kk-voll").waitFor({ state: "visible", timeout: 5000 });
   await page.waitForTimeout(600);
   await shot("cards-qr-full");
+  await checkCover(ctx, "full card", true);
   await checkClear(ctx, ".rz-kk-voll-zu");
   await checkClear(ctx, ".rz-kk-voll-knopf");
   await page.keyboard.press("Escape");
+  await checkCover(ctx, "full card closed", false);
 }
 
 async function cookingFooter(ctx, recipe) {
@@ -101,8 +149,11 @@ async function cookingFooter(ctx, recipe) {
   await page.locator(".rz-koch-fuss").waitFor({ state: "visible", timeout: 5000 });
   await page.waitForTimeout(600); // cooking mode slides up
   await shot("cooking");
+  await checkCover(ctx, "cooking mode", true);
   await checkClear(ctx, ".rz-koch-fuss button");
-  await page.keyboard.press("Escape");
+  await checkOtherTab(ctx, "cooking mode");
+  await page.locator(`${view} .rz-koch-kopf .rz-symbol`).click();
+  await checkCover(ctx, "cooking mode closed", false);
 }
 
 /** A pasted bon up to the review; it is discarded, so nothing is saved and the next round starts clean. */
