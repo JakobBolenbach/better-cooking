@@ -38,6 +38,8 @@ export interface ChainPlanData {
   rowMap: Map<PriceRow, PriceRow>;
   /** Chains whose search failed and that are no candidate (no prices of theirs known, or the region rule of D5 excludes them): the plan says "search failed" (D8). */
   searchFailed: string[];
+  /** Ids of the candidates the user does not use: chains that are candidates only by rule (3) (#719). */
+  outOfUse: string[];
   /** The place of the Stores note (coordinates at 2 decimals) and its text: the start and end of the tour; undefined without them (the plan then has no route). */
   home?: LatLng;
   homeText?: string;
@@ -180,6 +182,7 @@ export function chainPlanData(
   const chains = new Map<string, ChainRef>();
   const seen = new Set<string>();
   const km = new Map<string, number>();
+  const outOfUseIds: string[] = [];
   // A chain takes the place of the first store that names it, so the order of the stores stays the note's.
   const add = (ref: ChainRef): void => {
     if (chains.has(candidateId(ref))) return;
@@ -200,6 +203,7 @@ export function chainPlanData(
     if (outOfUse(keyer, ref) && !kept) continue;
     if (!keyer.chains.has(ref.id) && (state === "none" || regionExcludes(ref.id, place))) continue;
     if (s.km !== undefined) km.set(ref.id, Math.min(km.get(ref.id) ?? Infinity, s.km));
+    if (outOfUse(keyer, ref) && !chains.has(candidateId(ref))) outOfUseIds.push(candidateId(ref));
     add(ref);
   }
   // Rule (3) for a chain with no used stop (`candidateByRuleThree`).
@@ -210,6 +214,7 @@ export function chainPlanData(
   for (const [, c] of keyer.chains) if (c.used > 0) add(c);
   for (const built of CHAINS) {
     if (chains.has(candidateId(built)) || !byRuleThree(built.id)) continue;
+    outOfUseIds.push(candidateId(built));
     add({ id: built.id, name: built.name, chain: built });
   }
   const stores = order.map((x) => ("hand" in x ? x.hand : chainStore(x.chain, { used, place, km, names, ctx })));
@@ -227,6 +232,7 @@ export function chainPlanData(
     prices,
     rowMap,
     searchFailed: failed,
+    outOfUse: outOfUseIds,
     ...(place.coords ? { home: place.coords } : {}),
     ...(place.text ? { homeText: place.text } : {}),
   };

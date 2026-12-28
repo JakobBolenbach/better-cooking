@@ -1,5 +1,5 @@
-// The corrections of the review screen on a receipt in memory (ADR 0014 "Review screen"): one cell of a line, removing a misread line, and the one action that
-// confirms a selection of lines as regular price. Typed cells are read to cents or a quantity; a cell that does not read leaves the line as it is. No line can be
+// The corrections of the review screen on a receipt in memory (ADR 0014 "Review screen"): one cell of a line, removing a misread line, and confirming one line as
+// regular price or taking that back. Typed cells are read to cents or a quantity; a cell that does not read leaves the line as it is. No line can be
 // added (first version) and no whole receipt is typed. Pure, tested in tests/receiptEdit.test.ts.
 import { dateProblem } from "./receipts/dateForms";
 import { todayIso } from "./parse";
@@ -34,18 +34,24 @@ const clean = (l: ReceiptLine): ReceiptLine => {
 /** The receipt without line `i` (a misread line that is none). */
 export const removeLine = (r: Receipt, i: number): Receipt => ({ ...r, lines: r.lines.filter((_, j) => j !== i) });
 
-/** Can a line be a regular price? It has a price, is no deposit and has no discount of its own (that one is an offer). */
+/** Can a line be a regular price? It has a price above zero (a discount line of the bon is negative), is no deposit and has no discount of its own (that one is an offer). */
 export const canBeRegular = (l: ReceiptLine): boolean =>
-  l.totalCents !== undefined && l.depositCents === undefined && l.discountCents === undefined && !!l.name;
+  (l.totalCents ?? 0) > 0 && l.depositCents === undefined && l.discountCents === undefined && !!l.name;
 
 const REGULAR: LineKind = "regular";
 
-/** Confirms the selected lines as regular price: only a line that can be one and whose kind is not known yet changes; nothing is confirmed that the user did not select. */
-export function markRegular(r: Receipt, selected: ReadonlySet<number>): Receipt {
-  const lines = r.lines.map((l, i) =>
-    selected.has(i) && canBeRegular(l) && l.kind === "" ? { ...l, kind: REGULAR } : l,
-  );
-  return { ...r, lines };
+/** Does the review show the box "regular price" at a line? Only where the line can be one and is not an offer (a proposed or chosen offer is changed in its kind cell). */
+export const hasRegularMark = (l: ReceiptLine): boolean => canBeRegular(l) && l.kind !== "offer";
+
+/** Confirms line `i` as regular price: only a line that can be one and whose kind is not known yet changes. */
+export function markRegular(r: Receipt, i: number): Receipt {
+  const l = r.lines[i];
+  return l && canBeRegular(l) && l.kind === "" ? patchLine(r, i, { kind: REGULAR }) : r;
+}
+
+/** Takes the confirmation of line `i` back: the kind is unknown again, as it was before `markRegular`. */
+export function unmarkRegular(r: Receipt, i: number): Receipt {
+  return r.lines[i]?.kind === REGULAR ? patchLine(r, i, { kind: "" }) : r;
 }
 
 /** The kind cell: only the three known values. */

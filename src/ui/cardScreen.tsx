@@ -12,6 +12,7 @@ import type { Card } from "../cardsNote";
 import { tr, type Key } from "../i18n";
 import type { CardsApi } from "./cardsUi";
 import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
+import { useCoverNativeChrome } from "./useCoverNativeChrome";
 import { Icon } from "./icons";
 import { useCardSize, useHeaderBeside } from "./useCardSize";
 
@@ -90,6 +91,7 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
   // The trap first: its listener must be gone before the focus goes back to the opener (cleanups run in this order).
   useFocusTrap(root);
   useFocusReturn(root);
+  useCoverNativeChrome(root);
   useEffect(() => {
     close.current?.focus({ preventScroll: true });
   }, []);

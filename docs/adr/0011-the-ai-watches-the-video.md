@@ -122,3 +122,14 @@ Amendment (review of #260, part B), Engineer decisions, confirmed by the owner 0
 01.12.2026, Jakob Bolenbach (issue #222): build as proposed, processor first, then the own AI in the plugin. Marker format and "one assumed step makes the recipe `teilweise`" accepted. The user can confirm assumptions (design above). The setup must be explained inside the plugin. The default eye and the order of stage 2 were left to the engineering side and are decided above.
 
 Engineer decision 01.12.2026 (review of #255), confirmed by the owner 06.12.2026: the amendments to the read rule above (a processor-written confirmation and `import_hash` are discarded on arrival, the limitation without `import_hash`, the contract for `teilweise`, the plural sentence, `readersAgree`).
+
+## Addendum 28.12.2026: an arriving note is not written (#720)
+
+Decided by: Jakob Bolenbach (issue #720). This replaces "the arrival of an announced processor note" in the list of writers above.
+
+- **Normal case: no write.** A note that arrives from a processor is left as it is. Writing it right after the sync changed a file that the user had not touched.
+- **Safety case unchanged.** A note that arrives with `annahmen_bestaetigt` / `assumptions_confirmed` or `import_hash` is cleaned at once, because the plugin trusts these fields only if it wrote them (`dropForeignConfirmation`). As it is written then anyway, the assumption part is applied in the same write.
+- **State as shown.** Cards and the recipe page show the stored state and reason with the assumption markers applied by the same rule (`shownImportState`); nothing is stored. This holds for every imported note, so a note with open markers that says `fertig` (an older `(Annahme)` too) shows as partial before any write, and one whose markers are gone shows as done.
+- **The note follows later.** Exactly these writes of an existing note store the matching state (`withAssumptionPart`): the merge of a proposal or of "Fetch again", closing an improvement without one (`closeUnimproved`), every save of the recipe editor that writes (not only one that changes steps), the confirmation, and the safety case above. A note the plugin builds itself (`recipeNote`) has it from the start. The other actions of the recipe page (status, stars, "made it today", attempts, written with `processFrontMatter` for the fields) do **not** apply it.
+- **Consequence.** Until then, other readers of the frontmatter (Obsidian's properties, Bases, Dataview) see the processor's state, possibly `fertig` for a recipe with open assumptions.
+- **To do in ADR 0025** (open, pull request #584): take this rule up there.

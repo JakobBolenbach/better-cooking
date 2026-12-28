@@ -6,7 +6,7 @@ import { EPS } from "./money";
 import { maxNotice, pinnedCount } from "./shopMaxNotice";
 import { formatEuro } from "./storesView";
 import { locale, tr } from "./i18n";
-import type { LineTotals } from "./shoppingByStore";
+import type { LineTotals, SumCount } from "./shoppingByStore";
 import type { PlanView } from "./shopPlanView";
 import { pickVariant, type VariantView } from "./shopVariants";
 
@@ -232,9 +232,16 @@ export function adviceText(a: PlanAdvice): string {
   }
 }
 
-/** A sum of a plan, "ca. 32,14 €" when an estimate is part of it: the one rule of the top number, the buttons of the variants and the list's plan line. */
-export const sumText = (sum: number, estimated: boolean): string =>
-  tr(estimated ? "shopHeadlineApprox" : "shopHeadline", { sum: money(sum) });
+/**
+ * A sum of prices, the one wording of the top number, the buttons of the variants, the list's plan line and the sum beside a store. "ca." means the sum
+ * is a guess in one of two ways: a price in it is an estimate (`estimated`), or it is a part sum, so not every item of `count` has a known price
+ * (`count.priced < count.of`); a part sum says how many it counts (#718).
+ */
+export const sumText = (sum: number, estimated: boolean, count?: SumCount): string => {
+  const part = count && count.priced < count.of ? count : undefined;
+  const text = tr(estimated || part ? "shopHeadlineApprox" : "shopHeadline", { sum: money(sum) });
+  return part ? tr("shopSumPart", { sum: text, priced: part.priced, of: part.of }) : text;
+};
 
 /** "ca. 11,36 €": the plan total (the number that ranks the variants), "ca." only when an estimate is in it; the same as the list's plan line. */
 export const headlineText = (t: LineTotals): string => sumText(t.total, t.estimated);

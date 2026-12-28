@@ -37,7 +37,7 @@ import { renderMapPreview } from "./previewMap";
 import type { ImproveHost } from "../src/ui/improveBanner";
 import { fingerprints, formatHash, type Part } from "../src/fingerprint";
 import { DEFAULT_FORMAT } from "../src/noteFormat";
-import { confirmAssumptions, withAssumptionPart } from "../src/assumptionWrite";
+import { confirmAssumptions } from "../src/assumptionWrite";
 import { assumptionsOf } from "../src/recipeReader";
 import type { SchemaRecipe } from "../src/schemaorg";
 import { previewCards } from "./previewCards";
@@ -190,16 +190,16 @@ if (q.has("bearbeitet"))
         .replace(/^- (.+)$/m, "- $1, nach eigenem Geschmack"),
     );
   }
-// ?annahmen=1: the first recipe has two assumed steps from a video (state "teilweise" with the plugin's sentence, the line and the
-// button on its page); add ?bestaetigt=1 to see it confirmed.
+// ?annahmen=1: the first recipe has assumed steps from a video, as it arrives from a processor (the note says "fertig"
+// and is not written; badge, line and button come from the markers, #720); add ?bestaetigt=1 to see it confirmed.
 if (q.has("annahmen")) {
   const [path, text] = [...texts.entries()][0] ?? [];
   if (path && text) {
     const word = noteLang === "en" ? "Assumption: oven temperature not shown" : "Annahme: Ofentemperatur nicht gezeigt";
     let n = 0;
     const marked = text.replace(/^(\d+\. .+)$/gm, (l) => (n++ < 2 ? `${l} (${n === 1 ? "Video 0:12" : word})` : l));
-    const withState = marked.replace(/^---\n/, `---\n${noteLang === "en" ? "import: partial" : "import: teilweise"}\n`);
-    texts.set(path, withAssumptionPart(withState, DEFAULT_FORMAT));
+    const withState = marked.replace(/^---\n/, `---\n${noteLang === "en" ? "import: done" : "import: fertig"}\n`);
+    texts.set(path, withState);
     if (q.has("bestaetigt")) {
       const r = confirmAssumptions(
         texts.get(path)!,

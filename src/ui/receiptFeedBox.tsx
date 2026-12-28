@@ -23,18 +23,9 @@ export function usePriceBook(api: ReceiptsApi, chain: string) {
   return { stop, feed: api.priceBook === true && typeof stop === "string" && on, setOn };
 }
 
-/** The sentence about offer and regular price and the action to confirm the marked lines (only with the price comparison on). */
-export function PriceBookBar(p: { disabled: boolean; onMark: () => void }) {
-  return (
-    <>
-      <p class="rz-leise">{tr("receiptsKindNote")}</p>
-      <div>
-        <button type="button" class="rz-knopf rz-knopf-klein" disabled={p.disabled} onClick={p.onMark}>
-          {tr("receiptsMarkRegular")}
-        </button>
-      </div>
-    </>
-  );
+/** The sentence about offer and regular price above the lines (only with the price comparison on). */
+export function PriceBookNote() {
+  return <p class="rz-leise">{tr("receiptsKindNote")}</p>;
 }
 
 export function PriceBookBox(p: { receipt: Receipt; book: ReturnType<typeof usePriceBook>; chain: string }) {

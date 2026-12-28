@@ -12,6 +12,7 @@ import { readCatalog } from "./fetchedRows";
 import type { CatalogHeader } from "./priceCatalogHeader";
 import type { PriceCatalog } from "./priceCatalog";
 import { FETCHED_REFERENCE_ID, REFERENCE_CHAINS } from "./shopReference";
+import { priceUsable } from "./shopPrices";
 import { ownValue } from "./ownKeys";
 
 /**
@@ -43,6 +44,11 @@ export interface ChainSources {
   regular: "none" | "byName" | "notYet" | "held" | "wide" | "unknown";
   /** The note holds earlier ("statt") prices of offers. */
   earlier: boolean;
+  /**
+   * What the readable note of a fetch holds today (#719): a price that counts (`current`), only offers that start later (`coming`, from the first
+   * day of them), only offers that are over (`ended`), or nothing (`empty`). Unset: no note, one that cannot be read or was never fetched, or no day.
+   */
+  stock?: { state: "current" | "ended" | "empty" } | { state: "coming"; from: string };
 }
 
 export interface PlanSources {
@@ -85,6 +91,17 @@ function fetchOf(target: ChainTarget | undefined, text: string | undefined): Cha
   return "ready";
 }
 
+function stockOf(catalog: PriceCatalog, today: string): ChainSources["stock"] {
+  if (catalog.regular.length || catalog.offers.some((o) => priceUsable(o, today))) return { state: "current" };
+  const from = catalog.offers
+    .map((o) => o.from)
+    .filter((day) => day > today)
+    .sort()[0];
+  if (from) return { state: "coming", from };
+  if (catalog.offers.length) return { state: "ended" };
+  return catalog.header.fetched ? { state: "empty" } : undefined;
+}
+
 function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
   const text = ownValue(input.catalogs, ref.id);
   const { catalog, state } = readCatalog(text);
@@ -94,6 +111,7 @@ function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
   const paused = input.today === undefined || damaged ? undefined : pausedUntil(header, input.today);
   const held = !!ref.chain && input.today !== undefined && regularHeld(ref.chain, header, input.today);
   const asked = askedOf(catalog);
+  const stock = catalog && input.today !== undefined ? stockOf(catalog, input.today) : undefined;
   const regular: ChainSources["regular"] = !ref.chain?.fetchRegular
     ? "none"
     : !target
@@ -126,6 +144,7 @@ function sourcesOf(ref: ChainRef, input: SourcesInput): ChainSources {
     ...(paused ? { paused } : {}),
     regular,
     earlier: !!catalog?.regular.some((r) => r.kind === "earlier"),
+    ...(stock ? { stock } : {}),
   };
 }
 

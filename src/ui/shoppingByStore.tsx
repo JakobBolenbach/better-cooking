@@ -2,7 +2,14 @@
 // the price at the right of a row (only "Offer" under it). An item without a price is a row of the store where the plan buys most, without a price. Display only; the grouping is src/shoppingByStore.ts and the plan is the one of the page
 // "Shopping plan". Part of the UI from src/ui/shoppingPage.tsx (Preact).
 import type { ComponentChildren, JSX } from "preact";
-import { isEstimate, oldestSeen, type ByStore, type PlanSummary, type StoreItem } from "../shoppingByStore";
+import {
+  isEstimate,
+  oldestSeen,
+  type ByStore,
+  type PlanSummary,
+  type StoreItem,
+  type SumCount,
+} from "../shoppingByStore";
 import type { ShoppingRow } from "../shoppingEdit";
 import type { LineView } from "../shopPlanView";
 import { tr } from "../i18n";
@@ -63,14 +70,21 @@ function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   );
 }
 
-function Heading(p: { children: ComponentChildren; sum?: number; seen?: string; store?: string }) {
+function Heading(p: {
+  children: ComponentChildren;
+  sum?: number;
+  estimated?: boolean;
+  count?: SumCount;
+  seen?: string;
+  store?: string;
+}) {
   return (
     <>
       <div class="rz-ek-laden-kopf">
         <h2 class="rz-ek-laden-titel" data-store={p.store} tabIndex={p.store ? -1 : undefined}>
           {p.children}
         </h2>
-        {p.sum !== undefined && <span class="rz-ek-laden-summe">{money(p.sum)}</span>}
+        {p.sum !== undefined && <span class="rz-ek-laden-summe">{sumText(p.sum, !!p.estimated, p.count)}</span>}
       </div>
       {p.seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(p.seen) })}</p>}
     </>
@@ -87,7 +101,7 @@ export function StoreRows(p: {
     <>
       {p.by.sections.map((s) => (
         <section key={s.store} class="rz-ek-gruppe">
-          <Heading sum={s.sum} seen={oldestSeen(s.items)} store={s.store}>
+          <Heading sum={s.sum} estimated={s.estimated} count={s.count} seen={oldestSeen(s.items)} store={s.store}>
             {s.store}
           </Heading>
           <ul class="rz-ek-liste">

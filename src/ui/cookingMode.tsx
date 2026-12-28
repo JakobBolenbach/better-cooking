@@ -8,6 +8,7 @@ import { WithTimers, StepTitle, IngredientList } from "./ingredients";
 import { servingsText } from "../quantities";
 import { nextStep } from "../tapZones";
 import { useTapZones } from "./useTapZones";
+import { useCoverNativeChrome } from "./useCoverNativeChrome";
 import { TapZoneOverlay } from "./tapZoneOverlay";
 import { tr } from "../i18n";
 
@@ -36,6 +37,7 @@ export function CookingMode(p: {
   const s = r.steps[Math.min(p.step, n - 1)];
   const [awake, setAwake] = useState(false);
   const dialog = useRef<HTMLDivElement>(null);
+  useCoverNativeChrome(dialog);
   const showResumed = !!p.resumed && !done && p.step > 0;
   // Once the hint was there its place stays (hidden), so the layout does not jump when it ends.
   const [hintSpace, setHintSpace] = useState(false);

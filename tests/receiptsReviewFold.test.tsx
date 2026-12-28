@@ -183,6 +183,31 @@ describe("rows with more to show", () => {
   });
 });
 
+describe("the column of the mark (#716)", () => {
+  const css = () => readFileSync("src/plugin.css", "utf8");
+  const rule = (selector: string) => {
+    const text = css();
+    const at = text.indexOf(`\n${selector} {`);
+    return at < 0 ? "" : text.slice(at, text.indexOf("}", at));
+  };
+
+  it("is a 52 by 56 column with a 22px box and no margin of its own", () => {
+    expect(rule(".rz-root .rz-bon-haken-feld")).toContain("width: 52px");
+    expect(rule(".rz-root .rz-bon-haken-feld")).toContain("min-height: 56px");
+    expect(rule(".rz-root .rz-bon-haken-feld")).toContain("align-self: stretch");
+    expect(rule(".rz-root .rz-bon-haken")).not.toContain("accent-color");
+    expect(rule(".rz-root .rz-bon-haken")).toContain("--checkbox-size: 22px");
+    expect(rule(".rz-root .rz-bon-haken")).toContain("margin: 0;");
+    expect(css().match(/\.rz-bon-haken \{/g)).toHaveLength(1);
+  });
+
+  it("keeps an empty column on a row without a box, so the names stay in one line", async () => {
+    await mount(receipt({ lines: [line("MILCH"), line("BROT", { discountCents: -20 })] }), { priceBook: true });
+    expect(g.root.querySelectorAll(".rz-bon-haken-feld")).toHaveLength(2);
+    expect(g.root.querySelectorAll("input.rz-bon-haken")).toHaveLength(1);
+  });
+});
+
 describe("the style of the fold", () => {
   it("places the reduced-motion rules of the fold after its main rules", () => {
     const css = readFileSync("src/plugin.css", "utf8");

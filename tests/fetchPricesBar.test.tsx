@@ -316,10 +316,10 @@ describe("the Fetch prices bar", () => {
     );
     mount(api({ auto: true }), stores, { "aldi-nord": aldi });
     expect(g.root.textContent).toContain("Aldi Nord: the site refused the request.");
-    expect(g.root.textContent).toContain("Not fetched automatically before");
+    expect(g.root.textContent).toContain("The next automatic try is on");
     mount(api({ auto: false }), stores, { "aldi-nord": aldi });
     expect(g.root.textContent).toContain("Aldi Nord: the site refused the request.");
-    expect(g.root.textContent).not.toContain("Not fetched automatically before");
+    expect(g.root.textContent).not.toContain("The next automatic try is on");
   });
   it("a pause after a changed page keeps the box calm while the old offers hold, and says it in one line (#704)", () => {
     const day = todayIso();
