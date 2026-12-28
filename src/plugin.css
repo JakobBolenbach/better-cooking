@@ -3056,6 +3056,14 @@ settings:
   padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
+/* Marker on the body (src/nativeCover.ts, #714): Obsidian hides the native buttons that meet its rectangle. */
+.rz-native-cover {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* ---------- Share (#9) ---------- */
 .rz-root .rz-teilen-optionen {
   display: grid;
