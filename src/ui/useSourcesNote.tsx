@@ -68,7 +68,6 @@ export function useSourcesNote(
             prices?.searches?.(k.stores),
             prices?.foundRegions?.(k.stores),
             k.visited,
-            { appPrices: prices?.appPrices?.() !== false },
           )
         : undefined,
     [needsBar, prices, k.stores, k.catalogs, k.today, searched, k.visited],
