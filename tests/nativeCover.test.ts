@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { installDomPolyfill } from "../dev/domPolyfill";
-import { coverWhileShown, onScreen, removeNativeChromeCovers } from "../src/nativeCover";
+import { coverWhileShown, mayCover, onScreen, removeNativeChromeCovers } from "../src/nativeCover";
 import { CardScreen } from "../src/ui/cardScreen";
 import { CookingMode } from "../src/ui/cookingMode";
 import type { Card } from "../src/cardsNote";
@@ -39,11 +39,13 @@ beforeAll(() => {
 });
 beforeEach(() => {
   observers = [];
+  document.body.classList.add("is-phone"); // Obsidian's own class; the native interface is a phone thing
   vi.stubGlobal("IntersectionObserver", Fake);
 });
 afterEach(() => {
   removeNativeChromeCovers();
   document.body.replaceChildren();
+  document.body.className = "";
   vi.unstubAllGlobals();
 });
 
@@ -55,6 +57,15 @@ describe("onScreen", () => {
     expect(onScreen({ isIntersecting: true, intersectionRatio: 0.5 })).toBe(true);
     expect(onScreen({ isIntersecting: true, intersectionRatio: 0.2 })).toBe(false);
     expect(onScreen({ isIntersecting: false, intersectionRatio: 0 })).toBe(false);
+  });
+});
+
+describe("mayCover", () => {
+  it("needs a layer on screen of a phone with no drawer open", () => {
+    expect(mayCover({ shown: true, phone: true, drawerOpen: false })).toBe(true);
+    expect(mayCover({ shown: false, phone: true, drawerOpen: false })).toBe(false);
+    expect(mayCover({ shown: true, phone: false, drawerOpen: false })).toBe(false);
+    expect(mayCover({ shown: true, phone: true, drawerOpen: true })).toBe(false);
   });
 });
 
@@ -72,6 +83,52 @@ describe("coverWhileShown", () => {
     expect(covers()).toHaveLength(0);
     observers[0].show(1);
     expect(covers()).toHaveLength(0);
+  });
+
+  /** Obsidian's workspace element, which carries the classes of an open drawer. */
+  const workspace = () => {
+    const el = document.body.appendChild(document.createElement("div"));
+    el.className = "workspace";
+    return el;
+  };
+  const observed = () => new Promise((done) => setTimeout(done, 0));
+
+  it.each(["is-primary-sidedock-open", "is-secondary-sidedock-open"])(
+    "%s: the marker is gone before Obsidian's next look, although the layer has not moved",
+    async (open) => {
+      const ws = workspace();
+      coverWhileShown(ws.appendChild(document.createElement("div")));
+      observers[0].show(1);
+      ws.classList.add(open);
+      await Promise.resolve(); // a microtask: no timer and no intersection report in between
+      expect(covers()).toHaveLength(0);
+      observers[0].show(1);
+      expect(covers()).toHaveLength(0);
+      ws.classList.remove(open);
+      await observed();
+      expect(covers()).toHaveLength(1);
+    },
+  );
+
+  it("covers only on a phone, and follows the body class", async () => {
+    document.body.classList.remove("is-phone");
+    coverWhileShown(layer());
+    observers[0].show(1);
+    expect(covers()).toHaveLength(0);
+    document.body.classList.add("is-phone");
+    await observed();
+    expect(covers()).toHaveLength(1);
+  });
+
+  it("sets the attribute before the marker reaches the body (Obsidian does not watch attributes)", () => {
+    coverWhileShown(layer());
+    const changes = new MutationObserver(() => {});
+    changes.observe(document.body, { childList: true, subtree: true, attributes: true });
+    observers[0].show(1);
+    const records = changes.takeRecords();
+    changes.disconnect();
+    expect(records.map((r) => r.type)).toEqual(["childList"]);
+    expect((records[0].addedNodes[0] as HTMLElement).dataset.coversNativeChrome).toBe("true");
   });
 
   it("gives each layer its own marker", () => {

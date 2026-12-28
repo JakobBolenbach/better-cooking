@@ -120,12 +120,20 @@ async function checkOtherTab(ctx, what) {
   await page.evaluate(() => app.workspace.leftSplit.collapse());
   await page.waitForTimeout(800);
   await checkCover(ctx, `${what}, sidebar closed`, true);
+  // A drawer shown as its own web view moves nothing in the page: only Obsidian's class tells.
+  const drawerClass = (on) =>
+    page.evaluate((v) => app.workspace.containerEl.classList.toggle("is-primary-sidedock-open", v), on);
+  await drawerClass(true);
+  await checkCover(ctx, `${what}, drawer class alone`, false);
+  await drawerClass(false);
+  await checkCover(ctx, `${what}, drawer class gone`, true);
 }
 
 async function cardScreen(ctx) {
   const { page, view, shot, open } = ctx;
   await open({ page: "cards" });
-  // Opened without moving the pointer there: over the code (an svg with aria-label) Obsidian's tooltip throws.
+  // Workaround for a bug that was there before #714: over the code (an svg with aria-label) Obsidian's tooltip code
+  // throws `o.isShown is not a function`. So the card is opened without the pointer; undo this with its fix.
   await page.mouse.move(0, 0);
   await page.locator(`${view} .rz-kk-knopf`).first().dispatchEvent("click");
   await page.locator(".rz-kk-voll").waitFor({ state: "visible", timeout: 5000 });

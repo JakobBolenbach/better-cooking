@@ -6,8 +6,13 @@
 /** Obsidian reads it as `dataset.coversNativeChrome`; the value must not be empty. */
 const COVER_ATTR = "data-covers-native-chrome";
 const COVER_CLASS = "rz-native-cover";
-/** Share of a layer that has to be visible, so that a hidden tab or an open sidebar keeps Obsidian's buttons. */
+/** Share of a layer that has to be visible, so that a hidden tab keeps Obsidian's buttons. */
 const SHOWN = 0.5;
+/**
+ * A drawer open over the note, by the classes Obsidian reads itself. While a cover exists, Obsidian closes a drawer
+ * it shows as its own web view, and such a drawer moves nothing in this page that an IntersectionObserver would see.
+ */
+const DRAWER_OPEN = ".workspace.is-primary-sidedock-open, .workspace.is-secondary-sidedock-open";
 
 const open = new Set<() => void>();
 
@@ -15,41 +20,59 @@ export function onScreen(e: Pick<IntersectionObserverEntry, "isIntersecting" | "
   return e.isIntersecting && e.intersectionRatio >= SHOWN;
 }
 
+/** Only a phone has both the native views and drawers over the note; an iPad has no native interface (1.16.2). */
+export function mayCover(at: { shown: boolean; phone: boolean; drawerOpen: boolean }): boolean {
+  return at.shown && at.phone && !at.drawerOpen;
+}
+
 /**
- * Covers the native chrome while `layer` is on screen; returns what ends it. Obsidian does not look at visibility and
- * the layers lie inside the view, so each gets an empty marker as large as the window (src/plugin.css): Obsidian hides
- * only what the marker's rectangle meets, and only sees it arriving at or leaving the body.
+ * Covers the native chrome while `layer` is on screen of a phone with no drawer open; returns what ends it. Obsidian
+ * does not look at visibility and the layers lie inside the view, so each gets an empty marker as large as the window
+ * (src/plugin.css): Obsidian hides only what the marker's rectangle meets, and only sees it arriving at or leaving
+ * the body.
  */
 export function coverWhileShown(layer: HTMLElement): () => void {
   const doc = layer.ownerDocument;
-  const Observer = (doc.defaultView ?? window).IntersectionObserver;
-  if (!Observer) return () => undefined; // never cover what may be out of sight
+  const win = doc.defaultView ?? window;
+  if (!win.IntersectionObserver) return () => undefined; // never cover what may be out of sight
+  let shown = false;
   let marker: HTMLElement | undefined;
-  const set = (on: boolean) => {
-    if (on) marker ??= doc.body.createDiv({ cls: COVER_CLASS, attr: { [COVER_ATTR]: "true" } });
-    else {
+  const update = () => {
+    const phone = doc.body.classList.contains("is-phone");
+    if (mayCover({ shown, phone, drawerOpen: !!doc.querySelector(DRAWER_OPEN) })) {
+      marker ??= doc.body.createDiv({ cls: COVER_CLASS, attr: { [COVER_ATTR]: "true" } });
+    } else {
       marker?.remove();
       marker = undefined;
     }
   };
-  const observer = new Observer(
+  const seen = new win.IntersectionObserver(
     (entries) => {
       const last = entries[entries.length - 1];
-      if (last) set(onScreen(last));
+      if (!last) return;
+      shown = onScreen(last);
+      update();
     },
     { threshold: [0, SHOWN] },
   );
+  // A MutationObserver answers before Obsidian's debounced look at its native views.
+  const classes = new win.MutationObserver(update);
+  for (const el of [doc.body, doc.querySelector(".workspace")]) {
+    if (el) classes.observe(el, { attributes: true, attributeFilter: ["class"] });
+  }
   const stop = () => {
-    observer.disconnect();
-    set(false);
+    seen.disconnect();
+    classes.disconnect();
+    shown = false;
+    update();
     open.delete(stop);
   };
   open.add(stop);
-  observer.observe(layer);
+  seen.observe(layer);
   return stop;
 }
 
-/** Ends every cover (plugin unload). */
+/** Ends every cover of the native chrome (plugin unload). */
 export function removeNativeChromeCovers(): void {
   for (const stop of [...open]) stop();
 }
