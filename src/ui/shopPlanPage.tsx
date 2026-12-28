@@ -22,6 +22,7 @@ import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
 import { MaxOver, useMaxWrite } from "./shopPlanMax";
+import { stepperTop, storeCover } from "../shopStoreCover";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -156,6 +157,12 @@ export function ShopPlanPage(p: {
     () => (view ? lineTotals(view, new Set(input.items.map((_, i) => i))) : null),
     [view, input.items.length],
   );
+  // The line under the maximum of stores, worked out only where the stepper is shown.
+  const stepper = mode === "atMost" && !!p.onMaxStores;
+  const cover = useMemo(
+    () => (view && stepper ? storeCover({ ...input, view, today }) : undefined),
+    [view, input, stepper, today],
+  );
   const root = useRef<HTMLDivElement>(null);
   const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root, view);
   const loud = !useOtherPrimary(root);
@@ -211,7 +218,8 @@ export function ShopPlanPage(p: {
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
-            top={view?.search.candidates}
+            top={stepperTop(input.stores, input.outOfUse, view?.search.candidates)}
+            cover={cover}
             onMax={setMax}
             stores={input.stores}
             chosen={chosen}
@@ -231,7 +239,7 @@ export function ShopPlanPage(p: {
           {view && !why && (
             <>
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
-              <StoreSections stores={view.stores} onOpen={open} onFix={p.onFixStore} />
+              <StoreSections view={view} onOpen={open} onFix={p.onFixStore} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               {sources.note}
               <Missing items={view.missing} fullRange={view.fullRange} onOpen={openMissing} />

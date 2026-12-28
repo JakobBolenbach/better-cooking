@@ -1,7 +1,7 @@
-// The state of the review screen (ADR 0014): the receipt being corrected, the selection, which line is which when one is removed, and the duplicate question.
+// The state of the review screen (ADR 0014): the receipt being corrected, which line is which when one is removed, and the duplicate question.
 // Pure state, no Obsidian; the corrections themselves are src/receiptEdit.ts.
 import { useEffect, useState } from "preact/hooks";
-import { markRegular, patchLine, removeLine } from "../receiptEdit";
+import { markRegular, patchLine, removeLine, unmarkRegular } from "../receiptEdit";
 import type { ReceiptSession } from "../receiptSession";
 import type { ReceiptDraft } from "../receiptsService";
 import type { Receipt, ReceiptLine } from "../receipts/types";
@@ -15,8 +15,7 @@ export function useReview(draft: ReceiptDraft, api: ReceiptsApi, session: Receip
   const [ids, setIds] = useState(() => saved?.ids ?? draft.receipt.lines.map((_, i) => i));
   const [hints, setHints] = useState(saved?.hints ?? draft.packHints);
   const [revs, setRevs] = useState(() => saved?.revs ?? draft.receipt.lines.map(() => 0));
-  const [selected, setSelected] = useState<ReadonlySet<number>>(saved?.selected ?? new Set());
-  session.remember(key, { receipt, ids, hints, revs, selected });
+  session.remember(key, { receipt, ids, hints, revs });
   const [duplicate, setDuplicate] = useState<string | undefined>();
   // The duplicate question is asked again when what the hash is made of changes (chain, date, time, total, number of lines).
   const hashKey = [receipt.chain, receipt.date, receipt.time, receipt.totalCents, receipt.lines.length].join("|");
@@ -31,7 +30,6 @@ export function useReview(draft: ReceiptDraft, api: ReceiptsApi, session: Receip
     ids,
     hints,
     revs,
-    selected,
     duplicate,
     patch(i: number, p: Partial<ReceiptLine>) {
       setReceipt(patchLine(receipt, i, p));
@@ -43,11 +41,9 @@ export function useReview(draft: ReceiptDraft, api: ReceiptsApi, session: Receip
       setIds(ids.filter((_, j) => j !== i));
       setHints(hints.filter((_, j) => j !== i));
       setRevs(revs.filter((_, j) => j !== i));
-      setSelected(new Set([...selected].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))));
     },
-    select(i: number, on: boolean) {
-      setSelected(new Set(on ? [...selected, i] : [...selected].filter((j) => j !== i)));
+    setRegular(i: number, on: boolean) {
+      setReceipt(on ? markRegular(receipt, i) : unmarkRegular(receipt, i));
     },
-    markRegular: () => setReceipt(markRegular(receipt, selected)),
   };
 }

@@ -470,11 +470,14 @@ async function feedPriceBook({ page, shot, view }, before) {
   if (!(await box.isChecked())) throw new Error("the price book box is not on although a stop of REWE is in use");
   await line.locator('input[type="text"]').nth(4).fill("Kiwi");
   await line.locator('input[type="text"]').nth(5).fill("1");
-  await line.locator(".rz-bon-haken").check();
-  await page
-    .locator(`${view} .rz-bon-seite .rz-knopf`)
-    .filter({ hasText: /^(Confirm marked lines as regular price|Markierte als Normalpreis bestätigen)$/ })
-    .click();
+  // #716: one tick confirms the line, the next takes it back, the third confirms it again.
+  const mark = line.locator(".rz-bon-haken");
+  const kind = line.locator("select");
+  await mark.check();
+  if ((await kind.inputValue()) !== "regular") throw new Error("the tick did not confirm the line as regular price");
+  await mark.uncheck();
+  if ((await kind.inputValue()) !== "") throw new Error("taking the tick back did not restore the unknown kind");
+  await mark.check();
   await page.locator(`${view} .rz-bon-preisbuch`).waitFor({ timeout: 5000 });
   await shot("receipts-price-book");
   await page.locator(`${view} .rz-bon-fuss .rz-knopf-haupt`).click();

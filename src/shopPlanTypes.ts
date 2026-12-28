@@ -257,6 +257,9 @@ export interface ShopResult {
   withDistance: number;
   /** Mode "atMost": the number of stores that could be visited (they sell something of the list, or an item was chosen there): the highest useful maximum. */
   candidates: number;
+  /** Ids of the stores with a price for the list that takes part in choosing stores, and of those with only offers without a comparison price (#719). */
+  priced: string[];
+  offerOnly: string[];
   /** Not every combination of stores was checked: the search ended on its budget, or a plan the page shows is the heuristic's (src/shopSetSearch.ts): the best found, not proven the best. The page says so. */
   cut: boolean;
   /** The stop choice of some set ended at its cap (src/shopStopChoice.ts): the tour of that set is the best found, not proven the shortest. Kept, the page does not say it. */

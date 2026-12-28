@@ -4,18 +4,24 @@ import type { App, TFile } from "obsidian";
 import type BetterCookingPlugin from "./main";
 import { isRecipeFile } from "./folder";
 import { parseRecipe } from "./parse";
-import { assumptionInfo } from "./assumptionState";
-import { confirmOffer } from "./assumptionWrite";
+import { assumptionRead } from "./assumptionWrite";
 import type { NoteFormat } from "./noteFormat";
 import type { Recipe, RecipeView } from "./types";
 
-/** What the recipe page needs for the assumption line (ADR 0011), derived from the markers each time; nothing stored. */
-export function assumptionsOf(text: string, format: NoteFormat): Pick<RecipeView, "assumptions"> {
-  const info = assumptionInfo(text, format);
-  const offer = confirmOffer(text, format);
+/**
+ * What the view takes from the assumption markers (ADR 0011): the import state and reason as shown (cards, recipe page)
+ * and what the recipe page needs for the assumption line. Derived each time; nothing stored. `recipe`: the parsed text.
+ */
+export function assumptionsOf(
+  text: string,
+  format: NoteFormat,
+  recipe?: Recipe,
+): Pick<RecipeView, "assumptions" | "importState" | "importError"> {
+  const { info, offer, shown } = assumptionRead(text, format, recipe);
   // Only notes with an import state show the line and the button; a note without one is no import (ADR 0011).
-  if (!info.present || !offer.imported) return {};
+  if (!info.present || !offer.imported) return shown;
   return {
+    ...shown,
     assumptions: {
       assumed: info.assumed,
       total: info.total,
@@ -50,7 +56,7 @@ export class RecipeReader {
         const text = await this.app.vault.cachedRead(f);
         const format = this.plugin.noteFormat();
         const r = parseRecipe(f.path, text, f.stat.mtime, format.fields);
-        const view = { ...(await this.resolve(r, f)), ...assumptionsOf(text, format) };
+        const view = { ...(await this.resolve(r, f)), ...assumptionsOf(text, format, r) };
         this.cache.set(f.path, { mtime: f.stat.mtime, r: view });
         fresh.push(view);
       } catch (e) {

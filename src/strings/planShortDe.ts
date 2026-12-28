@@ -32,6 +32,7 @@ export const planShortDe = {
   shopHeadline: "{sum}",
   shopHeadlineCount: "{priced} von {of} Artikeln mit Preis",
   shopHeadlineApprox: "ca. {sum}",
+  shopSumPart: "{sum} für {priced} von {of}",
   shopGoList: "Zur Liste nach Laden",
   shopOptions: "Andere Varianten",
   shopBreakdown: "So setzt sich der Preis zusammen",

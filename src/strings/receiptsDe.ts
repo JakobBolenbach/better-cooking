@@ -77,9 +77,8 @@ export const receiptsDe = {
   receiptsKindRegular: "Normalpreis",
   receiptsKindOffer: "Angebot",
   receiptsKindNote:
-    "Better Cooking kann an einem Bon nicht erkennen, ob ein Preis ein Normalpreis oder ein Angebot ist. Normalpreis ist nur, was du bestätigst.",
-  receiptsMarkRegular: "Markierte als Normalpreis bestätigen",
-  receiptsSelect: "{name} markieren",
+    "Better Cooking kann an einem Bon nicht erkennen, ob ein Preis ein Normalpreis oder ein Angebot ist. Normalpreis ist nur, was du bestätigst. Ein Haken an einer Zeile bestätigt sie.",
+  receiptsConfirmRegular: "{name} als Normalpreis bestätigen",
   receiptsRemoveLine: "Zeile {name} entfernen",
   receiptsDuplicate: "Dieser Bon ist schon gespeichert: {path}",
   receiptsDuplicateWeak:
