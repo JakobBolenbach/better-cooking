@@ -219,7 +219,7 @@ describe("the list by store", () => {
     await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
     const sections = [...g.root.querySelectorAll(".rz-ek-gruppe:not(.rz-ek-erledigt)")];
     expect(sections.map((s) => s.querySelector("h2")?.textContent)).toEqual(["Lidl", "Aldi"]);
-    expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
+    expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("approx. €1.19 for 1 of 2");
     expect(sections[1].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€0.99");
     expect(sections[1].querySelector(".rz-ek-preis")?.textContent).toBe("€0.99");
     expect(text()).not.toContain("No price");
@@ -229,8 +229,8 @@ describe("the list by store", () => {
     // no price: only the small store sign that opens the sheet
     expect(caviar.querySelector(".rz-ek-preis")?.textContent).toBe("");
     expect(caviar.querySelector(".rz-ek-preis")?.getAttribute("aria-label")).toBe("Choose the store for Kaviar");
-    // the subtotal counts priced items only
-    expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
+    // the subtotal counts priced items only and says so (#718)
+    expect(sections[0].querySelector(".rz-ek-laden-summe")?.textContent).toBe("approx. €1.19 for 1 of 2");
     expect(text()).toContain("Done (1)");
   });
 
@@ -379,7 +379,7 @@ describe("the plan stays while rows are checked off", () => {
     expect([...g.root.querySelectorAll(".rz-ek-laden-titel")].map((e) => e.textContent)).toEqual(["Lidl"]);
     // the line describes the plan the list keeps (the snapshot), not the open rows: it does not shrink while rows are ticked off
     expect(planLine()!.textContent).toBe("Plan: Lidl + Aldi · €2.18 · 2 of 3 with a price");
-    expect(g.root.querySelector(".rz-ek-laden-summe")?.textContent).toBe("€1.19");
+    expect(g.root.querySelector(".rz-ek-laden-summe")?.textContent).toBe("approx. €1.19 for 1 of 2");
   });
   it("works out a new plan when a row is added", async () => {
     mount({ live: true });

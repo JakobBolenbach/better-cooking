@@ -24,7 +24,29 @@ export interface StoreGroup {
   /** The sum of the lines the rows shown are priced by (each line once): what these rows cost, not the plan's own subtotal (a row checked off no longer counts). */
   /** Unset where no row is priced: the heading then shows no sum, not "0,00 €". */
   sum?: number;
+  /** Set where an item of the store has no known price (none, or a substitute's guess): what the heading says it counts (#718). */
+  count?: SumCount;
+  /** A price in the sum is an estimate: the heading says "ca.". */
+  estimated?: boolean;
   items: StoreItem[];
+}
+
+/** Items in a sum and items of the store; one item counts once however many rows it is. */
+export interface SumCount {
+  priced: number;
+  of: number;
+}
+
+/** What the heading of a store says about its sum, on the list and on the plan page. */
+export interface SumParts {
+  estimated: boolean;
+  count?: SumCount;
+}
+
+/** `of` is the number of items of the store; a substitute product's price is no known price (`isKnownPrice`, ADR 0016 A2). */
+function sumParts(lines: readonly LineView[], of: number): SumParts {
+  const priced = lines.filter(isKnownPrice).length;
+  return { estimated: lines.some(isEstimate), ...(priced < of ? { count: { priced, of } } : {}) };
 }
 
 export interface ByStore {
@@ -110,7 +132,7 @@ interface Slot {
 }
 
 /** The lines of the plan by item. */
-function slotsByItem(view: PlanView): Map<number, Slot> {
+function slotsByItem(view: Pick<PlanView, "stores">): Map<number, Slot> {
   const by = new Map<number, Slot>();
   for (const st of view.stores)
     if (!st.nothingToBuy)
@@ -123,7 +145,7 @@ function slotsByItem(view: PlanView): Map<number, Slot> {
  * where the plan buys the most items, the first stop on the route when several tie; unset when the plan has no stop.
  * A store the user chose by hand for the item (`PlanView.pins`, #659) comes first, see `groupByStore`.
  */
-export function mainStore(view: PlanView): string | undefined {
+export function mainStore(view: Pick<PlanView, "stores">): string | undefined {
   const stops = view.stores.filter((st) => !st.nothingToBuy);
   const wide = stops.filter((st) => st.fullRange);
   let best: { name: string; n: number } | undefined;
@@ -135,14 +157,26 @@ export function mainStore(view: PlanView): string | undefined {
 }
 
 /**
+ * The store an item without a price stands in, the one rule of the list and of the plan page (#718): the store the user chose for it (#659) if it is
+ * a stop of the plan, else the main store (`mainStore`); unset when the plan has no stop. `item` unset: a row the plan does not know.
+ */
+function unpricedStore(view: Pick<PlanView, "stores" | "pins">): (item?: number) => string | undefined {
+  const home = mainStore(view);
+  const stops = new Set(view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name));
+  return (item) => {
+    const chosen = item === undefined ? undefined : view.pins[item];
+    return chosen && stops.has(chosen) ? chosen : home;
+  };
+}
+
+/**
  * The open rows by store of the plan. `items` says which planner item each row is part of (`rowItems` of the list the plan was made from, which may be an earlier
  * state of the list: rows checked off since are simply not given). Rows of one item share its line, the first in the order given carries the price; a row whose
  * item the plan does not price goes to the store the user chose for it (#659) or else to the main store of the plan (`mainStore`) and shows no price; a row the plan leaves out on purpose (water of a recipe) is neither listed nor counted.
  */
 export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items: RowItems): ByStore {
   const slots = slotsByItem(view);
-  const home = mainStore(view);
-  const stops = new Set(view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name));
+  const storeOf = unpricedStore(view);
   const taken = new Map<string, number>();
   const seen = new Set<number>();
   const placed = new Map<string, StoreItem[]>();
@@ -158,9 +192,7 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
     else openItems.add(item);
     const slot = item === undefined ? undefined : slots.get(item);
     if (item === undefined || !slot) {
-      // The store the user chose for the item (a pinned item whose store has no price for it), else the main store.
-      const chosen = item === undefined ? undefined : view.pins[item];
-      const store = chosen && stops.has(chosen) ? chosen : home;
+      const store = storeOf(item);
       if (store === undefined) unpriced.push(row);
       else
         placed.set(store, [
@@ -178,10 +210,29 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
     if (!list) return [];
     const lines = new Set(list.flatMap((i) => (i.line ? [i.line] : [])));
     const sum = [...lines].reduce((t, l) => t + l.price, 0);
-    return [{ store: st.name, ...(lines.size ? { sum: cents(sum) } : {}), items: inAisleOrder(list) }];
+    // Every line is one item; a row the plan does not know is an item of its own.
+    const of = new Set(list.map((i) => i.item ?? i.row)).size;
+    const money = lines.size ? { sum: cents(sum), ...sumParts([...lines], of) } : {};
+    return [{ store: st.name, ...money, items: inAisleOrder(list) }];
   });
   const totals = lineTotals(view, openItems, loose);
   return { sections, unpriced, priced: totals.priced, open: totals.open, totals };
+}
+
+/**
+ * The same for the store sections of the plan page, by store name: the items of a store are its lines and the items of the plan without a price that
+ * stand there (`unpricedStore`), so both pages count alike.
+ */
+export function storeSums(view: Pick<PlanView, "stores" | "pins" | "itemNames">): Map<string, SumParts> {
+  const priced = slotsByItem(view);
+  const storeOf = unpricedStore(view);
+  const bare = view.itemNames.flatMap((_, item) => (priced.has(item) ? [] : [storeOf(item)]));
+  return new Map(
+    view.stores.map((st) => [
+      st.name,
+      sumParts(st.lines, st.lines.length + bare.filter((name) => name === st.name).length),
+    ]),
+  );
 }
 
 /** The rows of one store in the order of the walk through it; the rows keep their object, so the order of the rest of the list is not touched. */
