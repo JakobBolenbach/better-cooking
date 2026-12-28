@@ -22,7 +22,7 @@ import { StoreSections } from "./shopPlanStores";
 import { Recommendation } from "./shopPlanTotal";
 import { PlanOptions } from "./shopPlanOptions";
 import { MaxOver, useMaxWrite } from "./shopPlanMax";
-import { storeCover } from "../shopStoreCover";
+import { stepperTop, storeCover } from "../shopStoreCover";
 import { PriceSheet } from "./priceSheet";
 import { buyAtOf, noPriceNote, useMovedFocus } from "./buyAt";
 import type { PriceSheetRef } from "./shoppingUi";
@@ -126,11 +126,10 @@ export function ShopPlanPage(p: {
   const today = todayIso();
   const settings = shopSettingsOf(p.settings);
   const reference = referenceFlags({ ...p, today });
-  const catalogs = p.catalogs ?? NO_CATALOGS;
   const { input, chosen, empty, view, visited } = usePlanData({
     shopping: p.shopping,
     stores: p.stores,
-    catalogs,
+    catalogs: p.catalogs ?? NO_CATALOGS,
     searchRecord: p.searchRecord,
     today,
     settings,
@@ -157,6 +156,12 @@ export function ShopPlanPage(p: {
   const totals = useMemo(
     () => (view ? lineTotals(view, new Set(input.items.map((_, i) => i))) : null),
     [view, input.items.length],
+  );
+  // The line under the maximum of stores, worked out only where the stepper is shown.
+  const stepper = mode === "atMost" && !!p.onMaxStores;
+  const cover = useMemo(
+    () => (view && stepper ? storeCover({ ...input, view, today }) : undefined),
+    [view, input, stepper, today],
   );
   const root = useRef<HTMLDivElement>(null);
   const { setMax, said } = useMaxWrite(p.ui, p.onMaxStores, settings.maxStores, root, view);
@@ -213,8 +218,8 @@ export function ShopPlanPage(p: {
             mode={mode}
             onMode={p.ui.setMode}
             max={settings.maxStores}
-            top={input.stores.length}
-            cover={view ? storeCover({ ...input, ...view.search, catalogs, today }) : undefined}
+            top={stepperTop(input.stores, input.outOfUse, view?.search.candidates)}
+            cover={cover}
             onMax={setMax}
             stores={input.stores}
             chosen={chosen}

@@ -94,6 +94,7 @@ export interface PlanView {
     maxStores: number;
     minSaving: number;
     cut: boolean;
+    candidates: number;
     priced: string[];
     offerOnly: string[];
   };
@@ -288,6 +289,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
       counts: result.byStoreCount.length,
       maxStores: s.maxStores,
       minSaving: s.minSaving,
+      candidates: result.candidates,
       priced: result.priced,
       offerOnly: result.offerOnly,
       cut: result.cut,

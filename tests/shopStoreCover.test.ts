@@ -1,13 +1,16 @@
 // How many of the stores the user uses have prices for the list right now, and why the others do not (#719). Self-written data.
 import { describe, expect, it } from "vitest";
-import { storeCover, type CoverInput } from "../src/shopStoreCover";
+import { storeCover, stepperTop, type CoverInput } from "../src/shopStoreCover";
 import { planShopping } from "../src/shopPlan";
+import { planInput } from "../src/shopPlanItems";
+import type { ChainSources } from "../src/shopPlanSources";
 import type { ShopStore } from "../src/shopPlanTypes";
 import type { PriceRow } from "../src/shopPrices";
 import { formatCatalog } from "../src/priceCatalogWrite";
 
 const TODAY = "2026-12-14";
 const store = (name: string, extra: Partial<ShopStore> = {}): ShopStore => ({ id: name.toLowerCase(), name, ...extra });
+const chain = (name: string) => store(name, { chain: name.toLowerCase() });
 const row = (s: string, extra: Partial<PriceRow> = {}): PriceRow => ({
   item: "milch",
   store: s,
@@ -15,8 +18,34 @@ const row = (s: string, extra: Partial<PriceRow> = {}): PriceRow => ({
   amount: "1",
   ...extra,
 });
-const cover = (stores: ShopStore[], extra: Partial<CoverInput> = {}) =>
-  storeCover({ stores, prices: [], catalogs: {}, fetched: {}, priced: [], offerOnly: [], today: TODAY, ...extra });
+const source = (id: string, extra: Partial<ChainSources> = {}): ChainSources => ({
+  id,
+  name: id,
+  fetch: "ready",
+  regular: "none",
+  earlier: false,
+  ...extra,
+});
+type Extra = Partial<Omit<CoverInput, "view" | "sources">> & {
+  priced?: string[];
+  offerOnly?: string[];
+  sources?: ChainSources[];
+  visited?: CoverInput["view"]["stores"];
+  pins?: Record<number, string>;
+};
+const cover = (
+  stores: ShopStore[],
+  { priced = [], offerOnly = [], sources = [], visited, pins, ...extra }: Extra = {},
+) =>
+  storeCover({
+    stores,
+    prices: [],
+    today: TODAY,
+    sources: { chains: sources },
+    view: { stores: visited ?? [], pins: pins ?? {}, search: { priced, offerOnly } },
+    ...extra,
+  });
+const why = (stores: ShopStore[], extra: Extra = {}) => cover(stores, extra).without.map((w) => w.why);
 
 describe("storeCover", () => {
   it("counts the stores that price the list, with no reason when all do", () => {
@@ -24,87 +53,136 @@ describe("storeCover", () => {
     expect(c).toEqual({ total: 2, priced: 2, without: [] });
   });
 
-  it("says offers ended when a store only has prices of the past", () => {
-    const ended = row("a", { from: "2026-12-01", until: "2026-12-06" });
-    expect(cover([store("A")], { prices: [ended] }).without).toEqual([{ why: "ended", names: ["A"] }]);
+  it("says offers ended for a hand store with prices of the past, and from when a later offer starts", () => {
+    expect(why([store("A")], { prices: [row("a", { from: "2026-12-01", until: "2026-12-06" })] })).toEqual(["ended"]);
+    const later = [row("a", { from: "2026-12-28" }), row("a", { from: "2026-12-21" })];
+    expect(cover([store("A")], { prices: later }).without).toEqual([
+      { why: "coming", from: "2026-12-21", names: ["A"] },
+    ]);
+  });
+
+  it("takes the state of a chain from what the plan read", () => {
+    const says = (extra: Partial<ChainSources>) => why([chain("Penny")], { sources: [source("penny", extra)] });
+    expect(says({ noNote: true })).toEqual(["notFetched"]);
+    expect(says({ damaged: true })).toEqual(["damaged"]);
+    expect(says({ foreign: true })).toEqual(["damaged"]);
+    expect(says({ fetch: "blocked", noNote: true })).toEqual(["blocked"]);
+    expect(says({ paused: "2026-12-20", stock: { state: "empty" } })).toEqual(["paused"]);
+    expect(says({ paused: "2026-12-20", stock: { state: "ended" } })).toEqual(["ended"]);
+    expect(says({ stock: { state: "ended" } })).toEqual(["ended"]);
+    expect(says({ stock: { state: "coming", from: "2026-12-21" } })).toEqual(["coming"]);
+    expect(says({ stock: { state: "current" } })).toEqual(["noMatch"]);
+    expect(says({ stock: { state: "empty" } })).toEqual(["noMatch"]);
   });
 
   it("says nothing fetched for a chain without a note, nothing entered for a hand store", () => {
-    const c = cover([store("Penny", { chain: "penny" }), store("Markt")]);
+    const c = cover([chain("Penny"), store("Markt")], { sources: [source("penny", { noNote: true })] });
     expect(c.without).toEqual([
       { why: "notFetched", names: ["Penny"] },
       { why: "noPrices", names: ["Markt"] },
     ]);
   });
 
-  it("names a drinks store that has current prices but nothing for the list", () => {
+  it("calls a chain with nothing for the list the same, a drinks store or not", () => {
     const current = [row("fristo", { item: "cola" }), row("penny", { item: "cola" })];
-    const c = cover([store("Fristo", { chain: "fristo" }), store("Penny", { chain: "penny", fullRange: true })], {
-      prices: current,
-    });
-    expect(c.without).toEqual([
-      { why: "drinks", names: ["Fristo"] },
-      { why: "noMatch", names: ["Penny"] },
+    expect(cover([chain("Fristo"), chain("Penny")], { prices: current }).without).toEqual([
+      { why: "noMatch", names: ["Fristo", "Penny"] },
     ]);
   });
 
-  it("knows offers without a comparison price and a damaged note", () => {
-    const c = cover([store("A"), store("Penny", { chain: "penny" })], {
-      offerOnly: ["a"],
-      fetched: { penny: { state: "damaged" } },
+  it("knows offers without a comparison price", () => {
+    expect(why([store("A")], { offerOnly: ["a"] })).toEqual(["offersOnly"]);
+  });
+
+  it("never says a store chosen by hand that the plan visits has no prices", () => {
+    const visit = (name: string, lines: number) =>
+      ({
+        name,
+        nothingToBuy: false,
+        sum: lines,
+        lines: Array.from({ length: lines }, () => ({})),
+      }) as CoverInput["view"]["stores"][number];
+    const stores = [store("A"), store("B"), store("C")];
+    // B is bought at by hand with a price the plan's choice of stores does not count; C has no price for the chosen item.
+    const c = cover(stores, {
+      priced: ["a"],
+      offerOnly: ["b"],
+      visited: [visit("A", 1), visit("B", 1), visit("C", 0)],
+      pins: { 1: "B", 2: "C" },
     });
-    expect(c.without).toEqual([
-      { why: "offersOnly", names: ["A"] },
-      { why: "damaged", names: ["Penny"] },
-    ]);
+    expect(c).toEqual({ total: 2, priced: 2, without: [] });
   });
 
-  it("groups stores of the same reason", () => {
-    expect(cover([store("A"), store("B")]).without).toEqual([{ why: "noPrices", names: ["A", "B"] }]);
+  it("leaves out a chain that is a candidate only without being used, unless it has prices", () => {
+    const stores = [store("A"), chain("Aldi")];
+    expect(cover(stores, { priced: ["a"], outOfUse: ["aldi"] })).toEqual({ total: 1, priced: 1, without: [] });
+    expect(cover(stores, { priced: ["a", "aldi"], outOfUse: ["aldi"] }).total).toBe(2);
+  });
+});
+
+describe("the upper end of the maximum of stores", () => {
+  it("is the number of stores in use, or of those the plan can visit where that is more", () => {
+    const stores = [store("A"), store("B"), chain("Aldi")];
+    expect(stepperTop(stores, ["aldi"], 1)).toBe(2);
+    expect(stepperTop(stores, ["aldi"], 3)).toBe(3);
+    expect(stepperTop(stores, undefined, undefined)).toBe(3);
   });
 
-  it("reads the offers of a chain's note", () => {
-    const note = (until: string) =>
-      formatCatalog(
-        {
-          header: {
-            chain: "penny",
-            fetched: "2026-12-01T10:00",
-            week: { from: "2026-12-01", until },
-            sources: [],
-            misses: [],
-          },
-          offers: [
-            {
-              product: "Cola",
-              id: "1",
-              brand: "",
-              price: 1,
-              amount: "1 l",
-              unitPrice: "",
-              from: "2026-12-01",
-              until,
-            },
-          ],
-          regular: [],
-        },
-        "Penny",
-        "en",
-      );
-    const penny = [store("Penny", { chain: "penny", fullRange: true })];
-    expect(cover(penny, { catalogs: { penny: note("2026-12-06") } }).without[0].why).toBe("ended");
-    expect(cover(penny, { catalogs: { penny: note("2026-12-20") } }).without[0].why).toBe("noMatch");
+  it("is told by the plan's input which chains are candidates without being used", () => {
+    const input = planInput("- [ ] Milch\n", "# Stores\n\n## Markt\n", {
+      catalogs: {},
+      today: TODAY,
+      searches: { "aldi-nord": "failed" },
+    });
+    expect(input.stores.map((s) => s.name)).toEqual(["Markt", "Aldi Nord"]);
+    expect(input.outOfUse).toEqual([input.stores[1].id]);
+  });
+});
+
+describe("what the plan read says about a chain's note", () => {
+  const note = (from: string, until: string) =>
+    formatCatalog(
+      {
+        header: { chain: "penny", fetched: "2026-12-01T10:00", week: { from, until }, sources: [], misses: [] },
+        offers: [{ product: "Cola", id: "1", brand: "", price: 1, amount: "1 l", unitPrice: "", from, until }],
+        regular: [],
+      },
+      "Penny",
+      "en",
+    );
+  const stores =
+    "# Stores\n\n## Branches\n\n| Chain | Store | Address | Coordinates | Id | Use |\n| --- | --- | --- | --- | --- | --- |\n| Penny | Penny | | | | yes |\n";
+  const stock = (text: string) =>
+    planInput("- [ ] Milch\n", stores, { catalogs: { penny: text }, today: TODAY }).sources?.chains[0].stock;
+
+  it("names offers that ended, that run and that start later", () => {
+    expect(stock(note("2026-12-01", "2026-12-06"))).toEqual({ state: "ended" });
+    expect(stock(note("2026-12-14", "2026-12-19"))).toEqual({ state: "current" });
+    expect(stock(note("2026-12-21", "2026-12-26"))).toEqual({ state: "coming", from: "2026-12-21" });
   });
 });
 
 describe("the planner says which stores price the list", () => {
+  const plan = (rows: PriceRow[], pin?: string) =>
+    planShopping(
+      [
+        { key: "milch", name: "Milch" },
+        { key: "brot", name: "Brot", ...(pin ? { pin } : {}) },
+      ],
+      [store("A"), store("B")],
+      rows,
+      { today: TODAY, mode: "atMost" },
+    );
+
   it("lists the priced stores apart from a store chosen by hand without a price", () => {
-    const stores = [store("A"), store("B")];
-    const r = planShopping([{ key: "milch", name: "Milch", pin: "B" }], stores, [row("a")], {
-      today: TODAY,
-      mode: "atMost",
-    });
+    const r = plan([row("a")], "B");
     expect(r.priced).toEqual(["a"]);
     expect(r.offerOnly).toEqual([]);
+  });
+
+  it("names a store whose only price is an offer that cannot be compared", () => {
+    const r = plan([row("a", { item: "brot" }), row("b", { from: "2026-12-14", until: "2026-12-19" })]);
+    expect(r.priced).toEqual(["a"]);
+    expect(r.offerOnly).toEqual(["b"]);
   });
 });

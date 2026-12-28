@@ -164,6 +164,8 @@ export interface PlanInput {
   homeText?: string;
   /** Chains whose search failed and that the region rule excludes: named in the plan ("search failed"), priced only as reference. */
   searchFailed?: string[];
+  /** Ids of the stores that are candidates although the user does not use them (src/chainPlanInput.ts, rule 3). */
+  outOfUse?: string[];
   /** The regular prices of the fetched chains for the items, in the order of preference (src/shopReference.ts). */
   reference?: ReferenceSource[];
   /** Why a choice by hand may name a store the planner cannot use, per store name of the choices (src/pinCauses.ts); only for the stores some item is chosen at. */
@@ -230,7 +232,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
   const place = placeOfText(storesText);
   const searches = notes?.searches ?? searchesFor(notes?.searchRecord, place.coords, place.radius);
   const regionsFound: RegionsByChain = foundRegionsFor(notes?.searchRecord, place.coords, place.radius);
-  const { stores, chains, prices, rowMap, home, homeText, searchFailed } = chainPlanData(
+  const { stores, chains, prices, rowMap, home, homeText, searchFailed, outOfUse } = chainPlanData(
     note,
     keyer,
     storesText,
@@ -270,6 +272,7 @@ export function planInput(listText: string, storesText: string, notes?: FetchedN
     ...(home ? { home } : {}),
     ...(homeText ? { homeText } : {}),
     searchFailed,
+    outOfUse,
     ...(pinned.length
       ? {
           pinWhy: pinCauses(new Set(pinned), keyer, {

@@ -121,7 +121,7 @@ describe("the maximum on the plan page", () => {
     const end = g.root.querySelector('.rz-sp-max-wahl [aria-label="More stores"]');
     expect(end?.getAttribute("aria-disabled")).toBe("true");
     const line = g.root.querySelector("[data-max-cover]");
-    expect(line?.textContent).toBe("All 5 stores have prices for your list right now.");
+    expect(line?.textContent).toBe("All 5 stores have prices for your list.");
     expect(end?.getAttribute("aria-describedby")).toBe(line?.id);
     await click(end);
     expect(written).toEqual([5]);
@@ -131,9 +131,7 @@ describe("the maximum on the plan page", () => {
     setLanguage("en");
     mount(NOTE, 2);
     await open();
-    expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
-      "All 5 stores have prices for your list right now.",
-    );
+    expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe("All 5 stores have prices for your list.");
     expect(g.root.querySelector('[aria-label="More stores"]')?.getAttribute("aria-describedby")).toBeNull();
   });
 
@@ -343,14 +341,14 @@ describe("stores used but without prices for the list (#719)", () => {
     mount(ENDED, 4);
     await open();
     expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
-      "3 of 6 stores have prices for your list right now. Without: EDEKA, Globus (offers ended); Markt (no prices entered yet).",
+      "3 of 6 stores have prices for your list. EDEKA, Globus: offers ended. Markt: no prices entered.",
     );
     void act(() => render(null, g.root));
     setLanguage("de");
     mount(ENDED, 4);
     await click(g.root.querySelector(".rz-sp-optionen > summary"));
     expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
-      "3 von 6 Läden haben gerade Preise für deine Liste. Ohne Preise: EDEKA, Globus (Angebote abgelaufen); Markt (noch keine Preise eingetragen).",
+      "3 von 6 Läden haben Preise für deine Liste. EDEKA, Globus: Angebote vorbei. Markt: keine Preise eingetragen.",
     );
   });
 });

@@ -3,7 +3,8 @@
 // src/ui/shopPlanPage.tsx (Preact).
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { tr, type Key } from "../i18n";
+import { shortDay } from "../fetchBar";
+import { language, tr, type Key } from "../i18n";
 import { maxNotice, pinnedCount } from "../shopMaxNotice";
 import type { PlanView } from "../shopPlanView";
 import type { CoverWhy, StoreCover } from "../shopStoreCover";
@@ -64,24 +65,31 @@ const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany",
 
 const WHY: Record<CoverWhy, Key> = {
   ended: "shopCoverEnded",
+  coming: "shopCoverComing",
   notFetched: "shopCoverNotFetched",
   noPrices: "shopCoverNoPrices",
-  drinks: "shopCoverDrinks",
   offersOnly: "shopCoverOffersOnly",
   damaged: "shopCoverDamaged",
+  blocked: "shopCoverBlocked",
+  paused: "shopCoverPaused",
   noMatch: "shopCoverNoMatch",
 };
 
-/** "3 of 5 stores have prices for your list right now. Without: Penny (offers ended)." */
-function coverText({ total, priced, without }: StoreCover): string {
+function headText({ total, priced }: StoreCover): string {
   if (total === 0) return tr("shopCoverNone");
-  if (priced === total) return tr(total === 1 ? "shopCoverAllOne" : "shopCoverAll", { n: total });
-  const head = tr(priced === 0 ? "shopCoverZero" : priced === 1 ? "shopCoverFirst" : "shopCoverSome", {
-    n: total,
-    k: priced,
+  if (total === 1) return tr(priced ? "shopCoverOnlyOne" : "shopCoverOnlyNone");
+  if (priced === total) return tr("shopCoverAll", { n: total });
+  const key = priced === 0 ? "shopCoverZero" : priced === 1 ? "shopCoverFirst" : "shopCoverSome";
+  return tr(key, { n: total, k: priced });
+}
+
+/** "2 of 4 stores have prices for your list. Penny, Lidl: offers ended." One short paragraph: two lines on a phone in the usual case. */
+function coverText(cover: StoreCover): string {
+  const reasons = cover.without.map((w) => {
+    const date = w.from ? shortDay(w.from, language()) : "";
+    return `${w.names.join(", ")}: ${tr(WHY[w.why], { date })}.`;
   });
-  const list = without.map((w) => `${w.names.join(", ")} (${tr(WHY[w.why])})`).join("; ");
-  return `${head} ${tr("shopCoverWithout", { list })}`;
+  return [headText(cover), ...reasons].join(" ");
 }
 
 /**
