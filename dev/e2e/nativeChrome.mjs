@@ -2,10 +2,13 @@
 // which neither the emulation of `pnpm e2e` nor elementFromPoint knows. This round sets what Obsidian sets on a phone
 // (body class and variables), puts boxes where the native views take the taps and checks that no control of the plugin
 // meets one. The sizes of the boxes are assumptions (bottom bar 28 px above the edge, 56 px high); not a device test.
+// Landscape has its own variables and boxes (a notched phone: nothing at the top, 47 px at the sides, 21 px at the bottom).
+// env(safe-area-inset-*) cannot be set here, so the plugin measures no insets at the sides in this round.
 import { BON, recipesFor } from "./pages.mjs";
 
 const BODY_CLASS = "has-native-chrome";
 const BOX_CLASS = "bc-e2e-native";
+const BARCODE_CARD = "Strichcode Muster";
 const VARS = {
   "--safe-area-inset-top": "47px",
   "--safe-area-inset-bottom": "34px",
@@ -19,11 +22,28 @@ const BOXES = [
   [null, 16, 47, null, 88, 44], // more
   [28, 28, null, 28, null, 56], // bottom bar
 ];
+const LANDSCAPE = {
+  vars: {
+    "--safe-area-inset-top": "0px",
+    "--safe-area-inset-bottom": "21px",
+    "--native-header-top": "0px",
+    "--native-button-size": "44px",
+    "--native-toolbar-clearance": "71px",
+  },
+  boxes: [
+    [63, null, 0, null, 44, 44], // back
+    [null, 63, 0, null, 88, 44], // more
+    [75, 75, null, 21, null, 50], // bottom bar
+  ],
+};
 /** The class without the variable: the plugin takes 76 px, so the box of the bar reaches that far and no further. */
 const FALLBACK_BOXES = [...BOXES.slice(0, 2), [28, 28, null, 20, null, 56]];
 const FALLBACK_UNTEN = "84px"; // 76 px and the gap of 8 px, for a view that ends at the bottom of the screen
 
-async function simulate(page, on, fallback = false) {
+const PORTRAIT = { vars: VARS, boxes: BOXES };
+const FALLBACK = { vars: { ...VARS, "--native-toolbar-clearance": null }, boxes: FALLBACK_BOXES };
+
+async function simulate(page, on, { vars, boxes } = PORTRAIT) {
   await page.evaluate(
     ({ on, cls, box, vars, boxes }) => {
       const body = document.body;
@@ -43,13 +63,7 @@ async function simulate(page, on, fallback = false) {
       }
       app.workspace.trigger("resize"); // the view measures its insets again
     },
-    {
-      on,
-      cls: BODY_CLASS,
-      box: BOX_CLASS,
-      vars: fallback ? { ...VARS, "--native-toolbar-clearance": null } : VARS,
-      boxes: fallback ? FALLBACK_BOXES : BOXES,
-    },
+    { on, cls: BODY_CLASS, box: BOX_CLASS, vars, boxes },
   );
   await page.waitForTimeout(600);
 }
@@ -78,29 +92,81 @@ async function checkClear({ page, problems, tag }, sel) {
   for (const b of found.bad) problems.push(`${tag}: ${sel} ${b}`);
 }
 
-async function cardScreen(ctx) {
-  const { page, view, shot, open } = ctx;
-  await open({ page: "cards" });
-  await page.locator(`${view} .rz-kk-knopf`).first().click();
+/** Turns the emulated phone, with the native interface of that orientation, runs `check` and turns it back. */
+async function inLandscape({ page }, check) {
+  const portrait = page.viewportSize() ?? { width: 390, height: 844 };
+  try {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await simulate(page, true, LANDSCAPE);
+    await check();
+  } finally {
+    await page.setViewportSize(portrait);
+    await simulate(page, true);
+  }
+}
+
+/** An invented barcode card in the cards note that the rounds before have created. */
+async function addBarcodeCard({ page }) {
+  await page.evaluate(async (name) => {
+    const note = app.vault.getMarkdownFiles().find((f) => ["Loyalty cards", "Kundenkarten"].includes(f.basename));
+    if (!note) throw new Error("no cards note");
+    await app.vault.process(note, (text) =>
+      text.includes(`## ${name}`) ? text : `${text.trimEnd()}\n\n## ${name}\n- Number: 4006381333931\n- Type: EAN-13\n`,
+    );
+  }, BARCODE_CARD);
+}
+
+/** The barcode in landscape (#715): whole px per module, at least 2, all of it and its number on the screen. */
+async function checkBarcode({ page, problems, tag }) {
+  const found = await page.evaluate(() => {
+    const code = document.querySelector(".rz-kk-voll-code");
+    const number = document.querySelector(".rz-kk-voll-nummer");
+    if (!code || !number) return null;
+    const r = code.getBoundingClientRect();
+    const box = code.viewBox.baseVal;
+    const corners = [r.left + 2, r.right - 2].flatMap((x) => [r.top + 2, r.bottom - 2].map((y) => [x, y]));
+    const n = number.getBoundingClientRect();
+    return {
+      module: Math.min(r.width / box.width, r.height / box.height),
+      covered: corners.filter(([x, y]) => !code.contains(document.elementFromPoint(x, y))).length,
+      numberShown: n.height > 0 && n.top >= 0 && n.bottom <= innerHeight,
+    };
+  });
+  console.log(`${tag}: barcode in landscape: ${JSON.stringify(found)}`);
+  if (!found) return problems.push(`${tag}: barcode or number is missing`);
+  if (found.module < 2 || Math.abs(found.module - Math.round(found.module)) > 0.01)
+    problems.push(`${tag}: barcode module is ${found.module} px, expected a whole number of at least 2`);
+  if (found.covered) problems.push(`${tag}: ${found.covered} corners of the barcode are covered or off screen`);
+  if (!found.numberShown) problems.push(`${tag}: the number under the barcode is not visible`);
+}
+
+async function openCard({ page, view }, button) {
+  await button(page.locator(`${view} .rz-kk-knopf`)).click();
   await page.locator(".rz-kk-voll").waitFor({ state: "visible", timeout: 5000 });
   await page.waitForTimeout(600);
+}
+
+async function cardScreen(ctx) {
+  const { page, shot, open } = ctx;
+  await open({ page: "cards" });
+  await openCard(ctx, (cards) => cards.first());
   await shot("cards-qr-full");
   await checkClear(ctx, ".rz-kk-voll-zu");
   await checkClear(ctx, ".rz-kk-voll-knopf");
   // Turned to landscape (#715): the header stands beside the code, the cross and the switch stay clear.
-  const portrait = page.viewportSize() ?? { width: 390, height: 844 };
-  try {
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.evaluate(() => app.workspace.trigger("resize"));
-    await page.waitForTimeout(600);
+  await inLandscape(ctx, async () => {
     await shot("cards-qr-full-landscape");
     await checkClear(ctx, ".rz-kk-voll-zu");
     await checkClear(ctx, ".rz-kk-voll-knopf");
-  } finally {
-    await page.setViewportSize(portrait);
-    await page.evaluate(() => app.workspace.trigger("resize"));
-    await page.waitForTimeout(600);
-  }
+  });
+  await page.keyboard.press("Escape");
+  await addBarcodeCard(ctx);
+  await openCard(ctx, (cards) => cards.filter({ hasText: BARCODE_CARD }));
+  await inLandscape(ctx, async () => {
+    await shot("cards-barcode-full-landscape");
+    await checkClear(ctx, ".rz-kk-voll-zu");
+    await checkBarcode(ctx);
+  });
   await page.keyboard.press("Escape");
 }
 
@@ -142,7 +208,7 @@ async function receiptFooter(ctx) {
 /** The class without the variable: the measured bottom clearance is the one of the fallback, and the footer stays clear. */
 async function fallbackRound(ctx, recipe) {
   const { page, view, problems, tag } = ctx;
-  await simulate(page, true, true);
+  await simulate(page, true, FALLBACK);
   const found = await page.evaluate((v) => {
     const root = document.querySelector(`${v} .rz-root`);
     return {
