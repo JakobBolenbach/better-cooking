@@ -3,6 +3,7 @@
 // product pages the chain reads first for them (derived from the stored regular rows that pass the product match, never stored as a link).
 // Also the pause after a refusal, and "Fetch again" at most once a day per item for a chain with one request per item (REWE). Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchPlan.test.ts.
 
+import { chainOf } from "./chains";
 import { kindOf } from "./chains/brandKinds";
 import { PAGES_PER_ITEM } from "./chains/aldiNordRegular";
 import type { ChainSource, WantedItem } from "./chains/types";
@@ -12,7 +13,7 @@ import { buyNames, containerOf } from "./buyName";
 import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
 import { isVariant, lightReadings } from "./productSubstitute";
-import { foldName, isoDay } from "./shopPrices";
+import { foldName, isoDay, priceUsable } from "./shopPrices";
 import type { ShopItem } from "./shopPlanTypes";
 
 /** A regular price is fresh for a list item for this many days (ADR "When"; an initial value). */
@@ -23,7 +24,7 @@ export const MISS_DAYS = 30;
 export const LATER_DAYS = 7;
 /** A regular row that was not refreshed for this many days is dropped. */
 export const ROW_KEEP_DAYS = 180;
-/** After a refusal or a changed page nothing is fetched automatically for this many days. */
+/** After a refusal or a changed page nothing is fetched automatically for this many days; a changed page also until a newer parser (`pausedUntil`). */
 export const PAUSE_DAYS = 7;
 
 const days = (iso: string): number => isoDay(iso) ?? Number.NaN;
@@ -46,17 +47,11 @@ export function defaultWeek(day: string): DayRange {
 }
 
 /**
- * The days within which offers fetched count as fresh: the note's offer week, and a week that ends on a Saturday runs to the Sunday
- * (ADR: a Sunday is not stale before the week changes). Without a week in the note, Monday to Sunday around `today`.
+ * The days within which offers fetched count as fresh: the note's offer week, to its last day, as the offers themselves are usable (#717,
+ * `priceUsable`): a week that ends on a Saturday is over on the Sunday. Without a week in the note, Monday to Sunday around `today`.
  */
-export function freshWindow(header: CatalogHeader | undefined, today: string): DayRange {
-  const week = header?.week;
-  if (!week) return defaultWeek(today);
-  const sunday = sundayOf(week.from);
-  return { from: week.from, until: week.until < sunday ? sunday : week.until };
-}
-
-const within = (r: DayRange, day: string): boolean => r.from <= day && day <= r.until;
+export const freshWindow = (header: CatalogHeader | undefined, today: string): DayRange =>
+  header?.week ?? defaultWeek(today);
 
 /** The day a note was last fetched successfully ("2026-12-01T18:04" gives "2026-12-01"). */
 export const fetchedDay = (h: CatalogHeader | undefined): string | undefined => h?.fetched?.slice(0, 10);
@@ -69,7 +64,7 @@ export function offersFresh(header: CatalogHeader | undefined, today: string): b
   const day = fetchedDay(header);
   if (!header || !day) return false;
   const window = freshWindow(header, today);
-  return within(window, today) && within(window, day);
+  return priceUsable(window, today) && priceUsable(window, day);
 }
 
 /**
@@ -87,21 +82,39 @@ export function pendingFrom(header: CatalogHeader | undefined, today: string): s
 export const offersDue = (header: CatalogHeader | undefined, today: string): boolean =>
   !offersFresh(header, today) && !pendingFrom(header, today);
 
-/** The first day of the week that follows the one the note holds, when today is past it; undefined while the note is current. */
+/** The day after the week the note holds, when today is past it; undefined while the note is current. */
 export function newWeekSince(header: CatalogHeader | undefined, today: string): string | undefined {
   if (!header?.week) return undefined;
   const window = freshWindow(header, today);
   return today > window.until ? addDays(window.until, 1) : undefined;
 }
 
+/** The number of a parser version ("aldi-sued@2" gives 2); NaN when there is none. */
+const versionOf = (parser: string | undefined): number => Number(/@(\d+)$/.exec(parser ?? "")?.[1] ?? Number.NaN);
+
+/**
+ * Has the chain a newer parser than the one that wrote the note? Unknown on either side: no. Only newer: a note synced from a device with a newer
+ * plugin must not lift the pause on one that still has the old parser, or two devices would take turns in lifting it.
+ */
+const parserRaised = (header: CatalogHeader, chain: Pick<ChainSource, "parser"> | undefined): boolean =>
+  versionOf(chain?.parser) > versionOf(header.parser);
+
 /**
  * Until when nothing is fetched automatically after a refusal or a changed page (the day of the attempt plus 7 days); undefined when not paused.
+ * A pause after a changed page also ends when the chain's parser has a higher version than the one in the note (`parser`, written with every
+ * attempt): the update that brings the fix is not held back by the failure it mends. A refusal stays, no parser mends it.
+ * `chain` is the chain of the note; a caller that does not hold it leaves it to the chain list.
  * A market that is not in the chain's list is no pause of the chain: the next stop is tried, and only when none is left the chain is skipped
  * (the `unlisted` entries of the note, src/chainUse.ts; ADR 0012 D14).
  */
-export function pausedUntil(header: CatalogHeader | undefined, today: string): string | undefined {
+export function pausedUntil(
+  header: CatalogHeader | undefined,
+  today: string,
+  chain?: Pick<ChainSource, "parser">,
+): string | undefined {
   const a = header?.attempt;
   if (!a || (a.result !== "blocked" && a.result !== "changed")) return undefined;
+  if (a.result === "changed" && parserRaised(header, chain ?? chainOf(header.chain))) return undefined;
   const until = addDays(a.day, PAUSE_DAYS);
   return until > today ? until : undefined;
 }

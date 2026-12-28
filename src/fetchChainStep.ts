@@ -65,7 +65,12 @@ function notWritten(written: CatalogWrite, name: string): RunEntry | undefined {
 
 /** Writes the note of a chain for a run (through the catalog service) and gives the line for the summary. */
 export async function commitChain(d: StepDeps, target: ChainTarget, note: string, own: ChainRun): Promise<RunEntry> {
-  const run: ChainRun = target.found?.length ? { ...own, found: target.found } : own;
+  const appPrices = d.host.shopSettings?.().includeAppOnly;
+  const run: ChainRun = {
+    ...own,
+    ...(target.found?.length ? { found: target.found } : {}),
+    ...(appPrices === false ? { appPrices } : {}),
+  };
   let merged: Merged = mergeRun(note, run);
   if (!d.closed() && worthWriting(run)) {
     const written: CatalogWrite = await d.host.catalogs.update(run.chain, (before) => {
@@ -81,7 +86,7 @@ export async function commitChain(d: StepDeps, target: ChainTarget, note: string
       const { why: _why, ...rest } = merged.entry;
       return {
         ...rest,
-        ...keptState(true, had, prev, run.today),
+        ...keptState(true, had, prev, run.today, run.appPrices),
         name: target.name,
         outcome: { status: "error", products: [], urls: [] },
       };

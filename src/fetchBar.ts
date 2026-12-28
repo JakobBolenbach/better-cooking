@@ -2,15 +2,28 @@
 // the matter with each: no prices yet, a damaged note, offers of last week or an older one, offers that start on a coming day, and which
 // chains a refusal or a changed page has paused. Pure, no Obsidian. Tested in tests/fetchBar.test.ts.
 
-import { chainTargets, isUsed, placeOfText } from "./chainUse";
+import { chainTargets, isUsed, placeOfText, type ChainTarget } from "./chainUse";
 import { chainOf } from "./chains";
 import { planStops } from "./stopsPlan";
 import { currentCatalog, headersOf } from "./fetchMerge";
-import { daysBetween, fetchedDay, newWeekSince, offersFresh, pausedUntil, pendingFrom } from "./fetchPlan";
+import { addDays } from "./dates";
+import {
+  daysBetween,
+  defaultWeek,
+  fetchedDay,
+  freshWindow,
+  newWeekSince,
+  offersDue,
+  offersFresh,
+  pausedUntil,
+  pendingFrom,
+} from "./fetchPlan";
 import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type CatalogHeader, type PriceCatalog } from "./priceCatalog";
 import type { RegionsByChain, SearchState } from "./searchState";
 import { ownValue } from "./ownKeys";
+import { offersOver, offersUsed, priceUsable } from "./shopPrices";
+import type { ChainSource } from "./chains/types";
 
 export interface BarModel {
   /** Chains in use that a run can fetch (a market where one is needed). */
@@ -33,6 +46,8 @@ export interface BarModel {
   noOffers: string[];
   /** Chains a refusal or a changed page has paused, with the day until which nothing is tried automatically. They are in no other list: a tap does not mend them. */
   paused: Paused[];
+  /** Chains with no offer left that a fetch cannot be expected to mend today (the week's offers ran out early, or the Sunday after it): the last day and the day new ones come. */
+  ended: { name: string; until: string; next: string }[];
   /** Chains in use whose markets are all out of the chain's list (the `unlisted` entries of the note, for 7 days): "Find stores" fixes it, a fetch cannot. */
   unlisted: string[];
   /** Built chains with a row on `auto` that is not in use because the Stores note has no place with coordinates to measure from, and no used stop: nothing is fetched or planned for them until the place is given (D4, D8). */
@@ -45,31 +60,86 @@ export interface Paused {
   name: string;
   until: string;
   result: "blocked" | "changed";
-  /** What happens to the chain's prices: they stay, the offers' week is over (the plan uses the usual prices), or there are none. */
-  prices: "kept" | "expired" | "none";
+  /** The fetched prices the plan uses today for the chain: offers that still hold, only regular prices, or none. */
+  prices: "offers" | "regular" | "none";
+  /** The automatic fetch of this device leaves the chain out, so no automatic try is promised. */
+  byHand?: true;
+  /** The button whose tap reads something for the chain: "Fetch prices" (its offers are due) or "Fetch again"; unset when neither does. */
+  tap?: "fetch" | "again";
+}
+
+/** Which of a note's prices count today, offers as the plan reads them (`offersUsed`). */
+function pricesInUse(catalog: PriceCatalog, today: string, appPrices: boolean): Paused["prices"] {
+  if (offersUsed(catalog.offers, today, appPrices)) return "offers";
+  return catalog.regular.length ? "regular" : "none";
+}
+
+/**
+ * Would no tap read the chain's document: this parser read it and did not take it, or took it and its week still runs. Neither button
+ * downloads such a flyer again (ADR 0012, "Erneut holen does not read a flyer again").
+ */
+function readAlready(header: CatalogHeader, parser: string, today: string): boolean {
+  if (!header.tried?.endsWith(`@${parser}`)) return false;
+  if (header.tried !== `${header.flyer}@${parser}`) return true;
+  return !!header.week && priceUsable(header.week, today);
+}
+
+function pausedTap(chain: ChainSource, header: CatalogHeader | undefined, today: string): Paused["tap"] {
+  if (header && readAlready(header, chain.parser, today)) return undefined;
+  return !chain.noOffers && offersDue(header, today) ? "fetch" : "again";
+}
+
+/** The Sunday right after a week that ended before it: new offers come on Monday, so there is nothing to call out of date yet. */
+const sundayAfter = (week: CatalogHeader["week"], today: string): boolean =>
+  !!week && today > week.until && today === defaultWeek(week.until).until;
+
+/** The offers of the week in the note are over: when the last one held, and when the next can come (a coming offer, else the Monday after). */
+function overInWeek(
+  header: CatalogHeader | undefined,
+  catalog: PriceCatalog,
+  at: { today: string; appPrices: boolean },
+) {
+  const { today, appPrices } = at;
+  if (!offersOver(catalog.offers, today, appPrices)) return undefined;
+  const until = catalog.offers.reduce((a, o) => (o.until && o.until < today && o.until > a ? o.until : a), "");
+  const next = catalog.offers.reduce(
+    (a, o) => (o.from && o.from > today && o.from < a ? o.from : a),
+    addDays(defaultWeek(freshWindow(header, today).until).until, 1),
+  );
+  return { until, next };
 }
 
 /** Sorts a fetchable chain with a readable note into the model. `here` is the state of the market a run asks, `held` that of the note's market. */
 function sortChain(
   model: BarModel,
-  chain: { name: string; noOffers: boolean },
+  chain: { name: string; noOffers: boolean; source: ChainSource; byHand: boolean },
   state: { here: CatalogHeader | undefined; held: CatalogHeader | undefined; catalog: PriceCatalog },
-  today: string,
+  at: { today: string; appPrices: boolean },
 ): void {
   const { here, held, catalog } = state;
+  const { today, appPrices } = at;
   const { name } = chain;
   const rows = catalog.offers.length + catalog.regular.length;
   const since = chain.noOffers ? undefined : newWeekSince(held, today);
-  const until = pausedUntil(here, today);
+  const until = pausedUntil(here, today, chain.source);
   if (until) {
     // A paused chain says its own line and nothing else: no tap mends it, so it is no reason for the red box, whatever its note holds (#704).
     const result = here?.attempt?.result === "blocked" ? "blocked" : "changed";
-    model.paused.push({ name, until, result, prices: since ? "expired" : rows ? "kept" : "none" });
+    const prices = pricesInUse(catalog, today, appPrices);
+    const tap = pausedTap(chain.source, here, today);
+    const byHand = chain.byHand ? { byHand: true as const } : {};
+    model.paused.push({ name, until, result, prices, ...byHand, ...(tap ? { tap } : {}) });
     return;
   }
   // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"
   // (its day offers come from regular prices). Any other ready chain whose offers are not fresh has them due, also one that holds only a reference note.
-  if (chain.noOffers || offersFresh(here, today)) return;
+  if (chain.noOffers) return;
+  if (offersFresh(here, today) || sundayAfter(here?.week, today)) {
+    // The plan has no offer of the chain any more, and none is expected before the week changes: said quietly.
+    const over = overInWeek(here, catalog, at);
+    if (over) model.ended.push({ name, ...over });
+    return;
+  }
   const from = pendingFrom(here, today);
   if (from) model.pending.push({ name, from, ...(daysBetween(today, from) > 6 ? { far: true as const } : {}) });
   else if (held?.week && since) {
@@ -109,7 +179,9 @@ export function barModel(
   searches: Readonly<Record<string, SearchState | undefined>> = {},
   found: RegionsByChain = {},
   visited: Readonly<Record<string, string>> = {},
+  device: { appPrices?: boolean; leftOut?: (t: ChainTarget) => boolean } = {},
 ): BarModel {
+  const { appPrices = true, leftOut } = device;
   const targets = chainTargets(storesText, headersOf(catalogs), today, false, searches, found, visited);
   const idle = idleChains(storesText, new Set(targets.map((t) => t.id)));
   const model: BarModel = {
@@ -123,6 +195,7 @@ export function barModel(
     early: [],
     noOffers: [],
     paused: [],
+    ended: [],
     unlisted: [],
     idle: idle.place,
     idleRows: idle.rows,
@@ -151,9 +224,9 @@ export function barModel(
     )?.header;
     sortChain(
       model,
-      { name: t.name, noOffers: t.chain.noOffers === true },
+      { name: t.name, noOffers: t.chain.noOffers === true, source: t.chain, byHand: leftOut?.(t) === true },
       { here, held, catalog: read.catalog },
-      today,
+      { today, appPrices },
     );
   }
   return model;

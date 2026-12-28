@@ -163,7 +163,9 @@ describe("the bar's model", () => {
       { "aldi-nord": changed({ from: "2026-12-07", until: "2026-12-12" }, "2026-12-06") },
       "2026-12-08",
     );
-    expect(holds.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-14", result: "changed", prices: "none" }]);
+    expect(holds.paused).toEqual([
+      { name: "Aldi Nord", until: "2026-12-14", result: "changed", prices: "none", tap: "fetch" },
+    ]);
     expect(holds).toMatchObject({ early: [], noOffers: [] });
     expect(needsFetch(holds)).toBe(false);
     const over = barModel(
@@ -171,9 +173,62 @@ describe("the bar's model", () => {
       { "aldi-nord": changed({ from: "2026-11-30", until: "2026-12-05" }, "2026-12-01") },
       "2026-12-08",
     );
-    expect(over.paused[0]).toMatchObject({ prices: "expired" });
+    expect(over.paused[0]).toMatchObject({ prices: "none" });
     expect(over.lastWeek).toEqual([]);
     expect(needsFetch(over)).toBe(false);
+  });
+  describe("which prices the plan uses for a paused chain (#717)", () => {
+    const offer = {
+      product: "Butter",
+      brand: "",
+      price: 1.49,
+      amount: "250 g",
+      unitPrice: "",
+      from: "2026-12-21",
+      until: "2026-12-26",
+      id: "o-1",
+    };
+    const regular = {
+      product: "Mehl",
+      brand: "",
+      price: 0.79,
+      amount: "1 kg",
+      unitPrice: "",
+      seen: "2026-12-21",
+      kind: "regular" as const,
+      id: "r-1",
+      page: "/p/1",
+    };
+    const prices = (rows: Partial<Pick<PriceCatalog, "offers" | "regular">>, today: string) => {
+      const text = formatCatalog(
+        {
+          header: {
+            chain: "aldi-nord",
+            format: "chain",
+            fetched: "2026-12-21T09:00",
+            week: { from: "2026-12-21", until: "2026-12-26" },
+            attempt: { day: "2026-12-26", result: "blocked" },
+            sources: [],
+            misses: [],
+          },
+          offers: [],
+          regular: [],
+          ...rows,
+        },
+        "Aldi Nord",
+        "en",
+      );
+      return barModel(STORES, { "aldi-nord": text }, today).paused[0].prices;
+    };
+    it("offers on their last day still count", () => {
+      expect(prices({ offers: [offer], regular: [regular] }, "2026-12-26")).toBe("offers");
+    });
+    it("the day after they ended, also a Sunday, only the regular prices count", () => {
+      expect(prices({ offers: [offer], regular: [regular] }, "2026-12-27")).toBe("regular");
+    });
+    it("ended offers alone are no prices", () => {
+      expect(prices({ offers: [offer] }, "2026-12-27")).toBe("none");
+    });
   });
   it("a damaged note is damaged, not missing (the plan says the same, so the bar names it apart)", () => {
     const damaged = note({ fetched: "2026-12-01" }).replace("offers: 0", "offers: 3");
@@ -187,7 +242,9 @@ describe("the bar's model", () => {
       { "aldi-nord": note({ attempt: { day: "2026-12-01", result: "blocked" } }) },
       "2026-12-02",
     );
-    expect(m.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-08", result: "blocked", prices: "none" }]);
+    expect(m.paused).toEqual([
+      { name: "Aldi Nord", until: "2026-12-08", result: "blocked", prices: "none", tap: "fetch" },
+    ]);
     expect(m.missing).toEqual([]);
   });
   it("the pause is the chain's: a refusal answers for the host, so another market of the chain stays paused too", () => {
@@ -195,10 +252,10 @@ describe("the bar's model", () => {
     const stores = (id: string) =>
       `# Stores\n\n## Penny\n- Chain: penny\n- Market: ${id} · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n`;
     expect(barModel(stores("555555"), { penny: text }, "2026-12-02").paused).toEqual([
-      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none" },
+      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none", tap: "fetch" },
     ]);
     expect(barModel(stores("100001"), { penny: text }, "2026-12-02").paused).toEqual([
-      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none" },
+      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none", tap: "fetch" },
     ]);
   });
   it("every market of the chain unlisted is named on its own (7 days): not stale, not missing, no reason for the red bar", () => {

@@ -2,6 +2,7 @@
 // of the plugin's open() and, if the screen needs a click or a scroll first, an `after` hook that takes more shots.
 // `ctx` is { page, shot, view } (see shoot.mjs); `shot(name)` saves a screenshot of the window.
 import { QR_TEXT, qrPng } from "./qrPicture.mjs";
+import { shootPausedBox } from "./pausedBox.mjs";
 import { checkAiRemoveInView } from "./aiRemoveAsk.mjs";
 import { readReceiptPdf } from "./receiptPdf.mjs";
 import { checkReceiptBatch } from "./receiptBatch.mjs";
@@ -648,7 +649,7 @@ export function pagesFor(lang) {
     { name: "receipt-history", start: { page: "receiptHistory" }, after: checkReceiptHistory },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" }, after: checkCookText },
-    { name: "stores", start: { page: "stores" }, after: scrollToEdeka },
+    { name: "stores", start: { page: "stores" }, after: (ctx) => scrollToEdeka(ctx).then(() => shootPausedBox(ctx)) },
     { name: "shopping-plan", start: { page: "shopPlan" }, after: shootPriceSheet },
     { name: "shopping-plan-off-route", start: { page: "shopPlan" }, after: shootOffRoute },
     { name: "whats-new", start: { whatsNew: true } },

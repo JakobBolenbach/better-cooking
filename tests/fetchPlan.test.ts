@@ -11,6 +11,7 @@ import {
   planStore,
   wantedOf,
 } from "../src/fetchPlan";
+import { priceUsable } from "../src/shopPrices";
 import type { CatalogHeader, RegularRow } from "../src/priceCatalog";
 
 const header = (over: Partial<CatalogHeader> = {}): CatalogHeader => ({
@@ -38,9 +39,13 @@ describe("offers are fresh per offer week", () => {
   it("fresh when fetched inside the current week", () => {
     expect(offersFresh(header({ fetched: "2026-12-01T08:00", week }), "2026-12-02")).toBe(true);
   });
-  it("a Sunday is not stale before the week changes (a week that ends Saturday runs to Sunday)", () => {
-    expect(offersFresh(header({ fetched: "2026-12-01", week }), "2026-12-06")).toBe(true);
-    expect(offersFresh(header({ fetched: "2026-12-01", week }), "2026-12-07")).toBe(false);
+  it.each([
+    ["Saturday, the last day", "2026-12-05", true],
+    ["Sunday", "2026-12-06", false],
+    ["Monday", "2026-12-07", false],
+  ])("a week that ends on Saturday is as fresh as its offers are usable: %s (#717)", (_, day, valid) => {
+    expect(offersFresh(header({ fetched: "2026-12-01", week }), day)).toBe(valid);
+    expect(priceUsable(week, day)).toBe(valid);
   });
   it("stale when fetched in the week before", () => {
     expect(offersFresh(header({ fetched: "2026-11-27", week }), "2026-12-02")).toBe(false);
@@ -54,7 +59,8 @@ describe("offers are fresh per offer week", () => {
     expect(offersFresh(header({ fetched: "2026-11-30" }), "2026-12-02")).toBe(true);
   });
   it("names the day the new week started", () => {
-    expect(newWeekSince(header({ week }), "2026-12-07")).toBe("2026-12-07");
+    expect(newWeekSince(header({ week }), "2026-12-06")).toBe("2026-12-06");
+    expect(newWeekSince(header({ week }), "2026-12-07")).toBe("2026-12-06");
     expect(newWeekSince(header({ week }), "2026-12-02")).toBeUndefined();
     expect(newWeekSince(header(), "2026-12-07")).toBeUndefined();
   });
@@ -92,6 +98,34 @@ describe("pause after a refusal", () => {
     // a market that is not in the chain's list pauses nothing: the next stop is tried (D14), the `unlisted` entries decide
     expect(pausedUntil(h("unlisted"), "2026-12-02")).toBeUndefined();
     expect(pausedUntil(undefined, "2026-12-02")).toBeUndefined();
+  });
+});
+
+describe("a parser fix ends a pause after a changed page (#717)", () => {
+  const paused = (result: "changed" | "blocked", parser?: string, chain = "aldi-sued") =>
+    pausedUntil(header({ chain, attempt: { day: "2026-12-26", result }, ...(parser ? { parser } : {}) }), "2026-12-28");
+  it("a changed page read by an older parser version pauses nothing", () => {
+    // What a note of 1.4.1-beta.4 and beta.5 holds.
+    expect(paused("changed", "aldi-sued@1")).toBeUndefined();
+  });
+  it("a note written by a newer parser stays paused: an older plugin on a second device does not lift it", () => {
+    expect(paused("changed", "aldi-sued@3")).toBe("2027-01-02");
+    expect(paused("changed", "aldi-sued@10")).toBe("2027-01-02");
+  });
+  it("takes the parser of the chain it is given", () => {
+    const h = header({ chain: "aldi-sued", parser: "x@1", attempt: { day: "2026-12-26", result: "changed" } });
+    expect(pausedUntil(h, "2026-12-28", { parser: "x@2" })).toBeUndefined();
+    expect(pausedUntil(h, "2026-12-28", { parser: "x@1" })).toBe("2027-01-02");
+  });
+  it("the same parser version stays paused", () => {
+    expect(paused("changed", chainOf("aldi-sued")!.parser)).toBe("2027-01-02");
+  });
+  it("a refusal stays: no parser mends it", () => {
+    expect(paused("blocked", "aldi-sued@1")).toBe("2027-01-02");
+  });
+  it("without a stored version, or for a chain the plugin does not know, the 7 days hold", () => {
+    expect(paused("changed")).toBe("2027-01-02");
+    expect(paused("changed", "x@1", "x")).toBe("2027-01-02");
   });
 });
 

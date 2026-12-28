@@ -363,7 +363,7 @@ export interface ChainSource {
   id: ChainId;
   /** Display name ("Aldi Nord"). */
   name: string;
-  /** The parser's version ("aldi-nord@1"), written to the prices note; raise it when the parser's output changes, it resets the 30 % baseline. */
+  /** The parser's version ("aldi-nord@1"), written to the prices note; raise it with every parser fix and when the parser's output changes: it ends a pause after a changed page and resets the 30 % baseline. */
   parser: string;
   /** The hosts the chain may reach; exact names, https only. The README's "Network use" lists them. */
   hosts: string[];
