@@ -1176,6 +1176,7 @@ Owner test of 1.4.1-beta.5 (27.12.2026): the box for a paused chain did not say 
 ### Superseded sentences
 
 "Amended 26.12.2026 (#704, #697)", the line of a paused chain: "what stays (the earlier prices, or that the offers have ended and the plan uses the usual prices)".
+
 ## Amended 28.12.2026 (#719): the stepper shows the stored maximum and counts the stores in use
 
 After a test of 1.4.1-beta.5 the owner asked why the maximum could not be set above 3 while 4 was stored. The rules below are the Engineer's choice, for the owner to confirm.
