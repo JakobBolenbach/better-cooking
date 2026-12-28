@@ -2,10 +2,11 @@
 // the small mark "Offer", as on the shopping list by store). A tap on a row opens the price sheet (src/ui/priceSheet.tsx) with the
 // details and "Buy at". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
-import { oldestSeenOf } from "../shoppingByStore";
-import type { LineView, StoreView } from "../shopPlanView";
+import { sumText } from "../shopPlanAdvice";
+import { oldestSeenOf, unpricedPinCount } from "../shoppingByStore";
+import type { LineView, PlanView, StoreView } from "../shopPlanView";
 import { mark, priceText } from "./shoppingByStore";
-import { money, shortDate } from "./shopPlanParts";
+import { shortDate } from "./shopPlanParts";
 import { legText } from "./shopPlanRoute";
 
 /** "Fix it" of a store that is not on the route: the Stores page at the row of its chain. */
@@ -47,7 +48,9 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
   );
 }
 
-function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: OpenLine; onFix?: FixStore }) {
+type SectionProps = { pins: PlanView["pins"]; onOpen?: OpenLine; onFix?: FixStore };
+
+function StoreSection({ store, pins, onOpen, onFix }: SectionProps & { store: StoreView }) {
   const seen = oldestSeenOf(store.lines);
   const chain = store.offRoute ? store.chain : undefined;
   return (
@@ -63,7 +66,9 @@ function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: Ope
             ? tr("shopPlanBuyAtN", { n: store.n, store: store.name })
             : tr("shopPlanBuyAt", { store: store.name })}
         </h2>
-        {!store.nothingToBuy && <span class="rz-ek-laden-summe">{money(store.sum)}</span>}
+        {store.lines.length > 0 && !store.nothingToBuy && (
+          <span class="rz-ek-laden-summe">{sumText(store.sum, false, unpricedPinCount(store, pins))}</span>
+        )}
       </div>
       {seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(seen) })}</p>}
       {store.stop && (
@@ -106,11 +111,11 @@ function StoreSection({ store, onOpen, onFix }: { store: StoreView; onOpen?: Ope
   );
 }
 
-export function StoreSections({ stores, onOpen, onFix }: { stores: StoreView[]; onOpen?: OpenLine; onFix?: FixStore }) {
+export function StoreSections({ stores, ...p }: SectionProps & { stores: StoreView[] }) {
   return (
     <>
       {stores.map((s) => (
-        <StoreSection key={s.name} store={s} onOpen={onOpen} onFix={onFix} />
+        <StoreSection key={s.name} store={s} {...p} />
       ))}
     </>
   );

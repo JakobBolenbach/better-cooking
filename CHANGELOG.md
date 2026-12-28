@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+
+- **The sum beside a store says how many items it counts (#718).** In the shopping list by store, a store with items without a price showed the sum of the priced ones only, without a word. It now reads "ca. 12,34 € für 6 von 8"; a store where every item has a price keeps the plain sum. The shopping plan page says the same for a store where you chose to buy an item that has no price there, and no longer shows "0,00 €" for a store with such items only.
+
 ### Added
 
 - **You set the maximum of stores, and the plan keeps to it (#675, ADR 0012, part of #516).** The stores you chose by hand (**Buy at**) count in the maximum, so the plan adds only as many stores of its own as are left. If you chose more stores than the maximum, the plan does not go over it silently: the sentence on top says so ("Du hast Artikel bei A, B, C und D gewählt, mehr als dein Maximum von 3.") with a button **Maximum auf 4 erhöhen**, which raises the maximum to the number of stores you chose. The sheet **Buy at** says quietly beside a store that choosing it would go over the maximum. The maximum is set on the plan page (**Höchstens** with two arrows).

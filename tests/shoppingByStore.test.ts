@@ -254,9 +254,20 @@ describe("an item without a price (#658)", () => {
     const main = of(g, mainStore(v)!);
     const bare = main.items.filter((i) => !i.line).map((i) => i.row.name);
     expect(bare.sort()).toEqual(["Kaviar", "Safran"]);
-    // the subtotal counts priced rows only
-    expect(main.sum).toBe(v.stores.find((s) => s.name === main.store)!.sum);
+    // the subtotal counts priced rows only and says how many of the store's items that are (#718)
+    const lines = v.stores.find((s) => s.name === main.store)!;
+    expect(main.sum).toBe(lines.sum);
+    expect(main.count).toEqual({ priced: lines.lines.length, of: lines.lines.length + 2 });
     expect([g.priced, g.open]).toEqual([3, 5]);
+    // a store where every item has a price has no count
+    expect(g.sections.filter((s) => s !== main).map((s) => s.count)).toEqual([undefined]);
+  });
+
+  it("counts an item once however many rows it is, an unpriced one too (#718)", () => {
+    const rows = "- [ ] 1 l Milch\n- [ ] 1 l Milch\n- [ ] Kaviar\n- [ ] Kaviar\n";
+    const view = plan(rows);
+    const g = groupByStore(rowsOf(rows), view, rows);
+    expect(g.sections.map((s) => [s.items.length, s.count])).toEqual([[4, { priced: 1, of: 2 }]]);
   });
 
   it("puts an item without a price into the store chosen for it by hand, and a priced item at the store chosen for it (#659)", () => {

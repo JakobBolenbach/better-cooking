@@ -5,7 +5,7 @@
 import { groupByAisle } from "./aisles";
 import { EPS, cents } from "./money";
 import type { ListItems } from "./shopPlanItems";
-import type { LineView, PlanView } from "./shopPlanView";
+import type { LineView, PlanView, StoreView } from "./shopPlanView";
 import type { ShoppingRow } from "./shoppingEdit";
 
 /** A row of a store section with the plan line it is priced by. */
@@ -24,7 +24,15 @@ export interface StoreGroup {
   /** The sum of the lines the rows shown are priced by (each line once): what these rows cost, not the plan's own subtotal (a row checked off no longer counts). */
   /** Unset where no row is priced: the heading then shows no sum, not "0,00 €". */
   sum?: number;
+  /** Set where the sum leaves items of the store without a price out: what the heading says it counts (#718). */
+  count?: SumCount;
   items: StoreItem[];
+}
+
+/** Items in a sum and items of the store; one item counts once however many rows it is. */
+export interface SumCount {
+  priced: number;
+  of: number;
 }
 
 export interface ByStore {
@@ -178,10 +186,24 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
     if (!list) return [];
     const lines = new Set(list.flatMap((i) => (i.line ? [i.line] : [])));
     const sum = [...lines].reduce((t, l) => t + l.price, 0);
-    return [{ store: st.name, ...(lines.size ? { sum: cents(sum) } : {}), items: inAisleOrder(list) }];
+    // Every line is one item; a row the plan does not know is an item of its own.
+    const of = new Set(list.map((i) => i.item ?? i.row)).size;
+    const priced = lines.size;
+    const money = priced ? { sum: cents(sum), ...(priced < of ? { count: { priced, of } } : {}) } : {};
+    return [{ store: st.name, ...money, items: inAisleOrder(list) }];
   });
   const totals = lineTotals(view, openItems, loose);
   return { sections, unpriced, priced: totals.priced, open: totals.open, totals };
+}
+
+/**
+ * What the subtotal of a store on the plan page leaves out: the items chosen for it by hand that have no price there (the plan goes there for them, #659, but has
+ * no line). Unset where its lines are all the plan buys there.
+ */
+export function unpricedPinCount(store: StoreView, pins: PlanView["pins"]): SumCount | undefined {
+  const priced = new Set(store.lines.map((l) => l.item));
+  const bare = Object.entries(pins).filter(([item, name]) => name === store.name && !priced.has(Number(item))).length;
+  return bare ? { priced: store.lines.length, of: store.lines.length + bare } : undefined;
 }
 
 /** The rows of one store in the order of the walk through it; the rows keep their object, so the order of the rest of the list is not touched. */
