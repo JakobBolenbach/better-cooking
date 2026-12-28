@@ -660,18 +660,22 @@ With the "Native interface" of Obsidian mobile 1.16 the header buttons and the b
 
 - It looks at the **direct children of `body`**. One with a non-empty `data-covers-native-chrome` (its image viewer and slides set `"true"`; one with the class `is-closing` or `mod-native-alert` does not count) is an overlay.
 - A native button or bar is hidden when its frame **meets the rectangle** of an overlay (`offsetLeft`, `offsetTop`, `offsetWidth`, `offsetHeight`). Visibility and opacity are not looked at; an element without a size hides nothing.
-- The observer of `body` watches its child list (and its class), so the attribute has to be there when the element arrives, and removing the element brings the buttons back.
+- The observer of `body` watches its child list (and its class), not the attributes of the children. It looks later (in a microtask, then debounced), so setting the attribute in the same task as the insertion is enough; an attribute set on an element that is already there goes unnoticed. Removing the element brings the buttons back.
 
 An overlay does **more than hide what its rectangle meets** (same code, 1.16.2):
 
 - iOS: while any overlay exists, every header button and bar that stays visible is **not interactive** (and takes the dim of the overlays; ours has none). On a phone, a drawer that Obsidian shows **as its own web view** is **closed** again at once (`getHostedSides`, `collapse`).
 - Android: the same for interactivity and drawers, and when the first overlay arrives, Obsidian ends a text selection (`endSelection`).
 
+The rule is narrow on purpose: the buttons are hidden only with the native interface of a phone, only for a layer that is at least half visible, and only while no sidebar is open over the note. The clearances of #701 stay as they are.
+
 The layers of cooking mode and of the full-screen card lie inside the view, so each gets its own empty marker on the body, as large as the window, not visible and taking no taps (`.rz-native-cover`). Two layers never remove each other's marker. It exists only while all of this holds (`mayCover` in `src/nativeCover.ts`):
 
 - The layer is **mounted and on screen** (`IntersectionObserver`, at least half of it visible): an open layer in a tab behind another one must not take away the buttons that lead back.
-- The device is a **phone** (class `is-phone` on the body). A computer has no native views, an iPad has no native interface (`isOffered`), and on a tablet a window-wide marker would take the buttons of the panes beside the recipe.
-- **No drawer is open** over the note (`is-primary-sidedock-open` or `is-secondary-sidedock-open` on the workspace element, what `getOpenSidebar` reads). Without this the drawer of the first point could not be opened at all, and nothing in the page would move that the `IntersectionObserver` sees. A `MutationObserver` removes the marker as soon as the class is there, before Obsidian's debounced look. This also keeps the buttons for a layer that lies inside a drawer.
+- The **native interface shows** (class `has-native-chrome` on the body, which Obsidian sets exactly then: an iPhone or an Android phone with the setting on). A computer and an iPad have no native views (`isOffered`), and on an Android tablet a window-wide marker would take the buttons of the panes beside the recipe.
+- **No drawer is open over the note** (`drawerOverNote`: `is-primary-sidedock-open` or `is-secondary-sidedock-open` on the workspace element, unless that drawer sits beside the note, class `is-docking` or `is-pinned`; what `getOpenSidebar` reads). Without this a drawer shown as its own web view could not be opened at all, and nothing in the page would move that the `IntersectionObserver` sees. This also keeps the buttons for a layer that lies inside a drawer.
+
+**Why the drawer can open.** Obsidian has its own observer of the classes of the two drawers (`drawerWatcher`), which posts to the native views at once (`requestPost().run()`), and a browser runs it before ours, because observers answer in the order of their creation. The drawer's `open()` calls `onExpand()`, which sets `is-{side}-sidedock-open` on the workspace element, and changes no class of the drawer itself (read in 1.16.2). So our `MutationObserver` removes the marker at the end of that task, before Obsidian looks. A later Obsidian that changes a class of the drawer in the same task would close the drawer at once; then the drawer cannot be opened from these two layers until they are closed.
 
 Closing, unmounting and unloading the plugin remove it.
 

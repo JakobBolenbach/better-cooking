@@ -133,7 +133,7 @@ async function cardScreen(ctx) {
   const { page, view, shot, open } = ctx;
   await open({ page: "cards" });
   // Workaround for a bug that was there before #714: over the code (an svg with aria-label) Obsidian's tooltip code
-  // throws `o.isShown is not a function`. So the card is opened without the pointer; undo this with its fix.
+  // throws `o.isShown is not a function` (#721). So the card is opened without the pointer; undo this with its fix.
   await page.mouse.move(0, 0);
   await page.locator(`${view} .rz-kk-knopf`).first().dispatchEvent("click");
   await page.locator(".rz-kk-voll").waitFor({ state: "visible", timeout: 5000 });
