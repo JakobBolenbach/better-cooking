@@ -231,7 +231,7 @@ export function ShopPlanPage(p: {
           {view && !why && (
             <>
               {view.route && <RouteBlock route={view.route} kit={p.routeKit} />}
-              <StoreSections stores={view.stores} pins={view.pins} onOpen={open} onFix={p.onFixStore} />
+              <StoreSections view={view} onOpen={open} onFix={p.onFixStore} />
               {view.reference && <ReferenceSection reference={view.reference} />}
               {sources.note}
               <Missing items={view.missing} fullRange={view.fullRange} onOpen={openMissing} />

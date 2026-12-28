@@ -3,7 +3,7 @@
 // details and "Buy at". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
 import { sumText } from "../shopPlanAdvice";
-import { oldestSeenOf, unpricedPinCount } from "../shoppingByStore";
+import { oldestSeenOf, storeSums, type SumParts } from "../shoppingByStore";
 import type { LineView, PlanView, StoreView } from "../shopPlanView";
 import { mark, priceText } from "./shoppingByStore";
 import { shortDate } from "./shopPlanParts";
@@ -48,9 +48,9 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
   );
 }
 
-type SectionProps = { pins: PlanView["pins"]; onOpen?: OpenLine; onFix?: FixStore };
+type SectionProps = { onOpen?: OpenLine; onFix?: FixStore };
 
-function StoreSection({ store, pins, onOpen, onFix }: SectionProps & { store: StoreView }) {
+function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: StoreView; sum?: SumParts }) {
   const seen = oldestSeenOf(store.lines);
   const chain = store.offRoute ? store.chain : undefined;
   return (
@@ -67,7 +67,7 @@ function StoreSection({ store, pins, onOpen, onFix }: SectionProps & { store: St
             : tr("shopPlanBuyAt", { store: store.name })}
         </h2>
         {store.lines.length > 0 && !store.nothingToBuy && (
-          <span class="rz-ek-laden-summe">{sumText(store.sum, false, unpricedPinCount(store, pins))}</span>
+          <span class="rz-ek-laden-summe">{sumText(store.sum, !!sum?.estimated, sum?.count)}</span>
         )}
       </div>
       {seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(seen) })}</p>}
@@ -111,11 +111,15 @@ function StoreSection({ store, pins, onOpen, onFix }: SectionProps & { store: St
   );
 }
 
-export function StoreSections({ stores, ...p }: SectionProps & { stores: StoreView[] }) {
+export function StoreSections({
+  view,
+  ...p
+}: SectionProps & { view: Pick<PlanView, "stores" | "pins" | "itemNames"> }) {
+  const sums = storeSums(view);
   return (
     <>
-      {stores.map((s) => (
-        <StoreSection key={s.name} store={s} {...p} />
+      {view.stores.map((s) => (
+        <StoreSection key={s.name} store={s} sum={sums.get(s.name)} {...p} />
       ))}
     </>
   );

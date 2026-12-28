@@ -70,14 +70,21 @@ function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
   );
 }
 
-function Heading(p: { children: ComponentChildren; sum?: number; count?: SumCount; seen?: string; store?: string }) {
+function Heading(p: {
+  children: ComponentChildren;
+  sum?: number;
+  estimated?: boolean;
+  count?: SumCount;
+  seen?: string;
+  store?: string;
+}) {
   return (
     <>
       <div class="rz-ek-laden-kopf">
         <h2 class="rz-ek-laden-titel" data-store={p.store} tabIndex={p.store ? -1 : undefined}>
           {p.children}
         </h2>
-        {p.sum !== undefined && <span class="rz-ek-laden-summe">{sumText(p.sum, false, p.count)}</span>}
+        {p.sum !== undefined && <span class="rz-ek-laden-summe">{sumText(p.sum, !!p.estimated, p.count)}</span>}
       </div>
       {p.seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(p.seen) })}</p>}
     </>
@@ -94,7 +101,7 @@ export function StoreRows(p: {
     <>
       {p.by.sections.map((s) => (
         <section key={s.store} class="rz-ek-gruppe">
-          <Heading sum={s.sum} count={s.count} seen={oldestSeen(s.items)} store={s.store}>
+          <Heading sum={s.sum} estimated={s.estimated} count={s.count} seen={oldestSeen(s.items)} store={s.store}>
             {s.store}
           </Heading>
           <ul class="rz-ek-liste">
