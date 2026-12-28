@@ -13,7 +13,7 @@ import { buyNames, containerOf } from "./buyName";
 import { effectiveChoices, type ProductChoice } from "./productChoices";
 import { prepareItem, prepareProduct, scoreProduct } from "./productMatch";
 import { isVariant, lightReadings } from "./productSubstitute";
-import { foldName, isoDay } from "./shopPrices";
+import { foldName, isoDay, priceUsable } from "./shopPrices";
 import type { ShopItem } from "./shopPlanTypes";
 
 /** A regular price is fresh for a list item for this many days (ADR "When"; an initial value). */
@@ -47,17 +47,11 @@ export function defaultWeek(day: string): DayRange {
 }
 
 /**
- * The days within which offers fetched count as fresh: the note's offer week, and a week that ends on a Saturday runs to the Sunday
- * (ADR: a Sunday is not stale before the week changes). Without a week in the note, Monday to Sunday around `today`.
+ * The days within which offers fetched count as fresh: the note's offer week, to its last day, as the offers themselves are usable (#717,
+ * `priceUsable`): a week that ends on a Saturday is over on the Sunday. Without a week in the note, Monday to Sunday around `today`.
  */
-export function freshWindow(header: CatalogHeader | undefined, today: string): DayRange {
-  const week = header?.week;
-  if (!week) return defaultWeek(today);
-  const sunday = sundayOf(week.from);
-  return { from: week.from, until: week.until < sunday ? sunday : week.until };
-}
-
-const within = (r: DayRange, day: string): boolean => r.from <= day && day <= r.until;
+export const freshWindow = (header: CatalogHeader | undefined, today: string): DayRange =>
+  header?.week ?? defaultWeek(today);
 
 /** The day a note was last fetched successfully ("2026-12-01T18:04" gives "2026-12-01"). */
 export const fetchedDay = (h: CatalogHeader | undefined): string | undefined => h?.fetched?.slice(0, 10);
@@ -70,7 +64,7 @@ export function offersFresh(header: CatalogHeader | undefined, today: string): b
   const day = fetchedDay(header);
   if (!header || !day) return false;
   const window = freshWindow(header, today);
-  return within(window, today) && within(window, day);
+  return priceUsable(window, today) && priceUsable(window, day);
 }
 
 /**
@@ -88,7 +82,7 @@ export function pendingFrom(header: CatalogHeader | undefined, today: string): s
 export const offersDue = (header: CatalogHeader | undefined, today: string): boolean =>
   !offersFresh(header, today) && !pendingFrom(header, today);
 
-/** The first day of the week that follows the one the note holds, when today is past it; undefined while the note is current. */
+/** The day after the week the note holds, when today is past it; undefined while the note is current. */
 export function newWeekSince(header: CatalogHeader | undefined, today: string): string | undefined {
   if (!header?.week) return undefined;
   const window = freshWindow(header, today);

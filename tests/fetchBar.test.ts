@@ -163,7 +163,9 @@ describe("the bar's model", () => {
       { "aldi-nord": changed({ from: "2026-12-07", until: "2026-12-12" }, "2026-12-06") },
       "2026-12-08",
     );
-    expect(holds.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-14", result: "changed", prices: "none" }]);
+    expect(holds.paused).toEqual([
+      { name: "Aldi Nord", until: "2026-12-14", result: "changed", prices: "none", tap: "fetch" },
+    ]);
     expect(holds).toMatchObject({ early: [], noOffers: [] });
     expect(needsFetch(holds)).toBe(false);
     const over = barModel(
@@ -240,7 +242,9 @@ describe("the bar's model", () => {
       { "aldi-nord": note({ attempt: { day: "2026-12-01", result: "blocked" } }) },
       "2026-12-02",
     );
-    expect(m.paused).toEqual([{ name: "Aldi Nord", until: "2026-12-08", result: "blocked", prices: "none" }]);
+    expect(m.paused).toEqual([
+      { name: "Aldi Nord", until: "2026-12-08", result: "blocked", prices: "none", tap: "fetch" },
+    ]);
     expect(m.missing).toEqual([]);
   });
   it("the pause is the chain's: a refusal answers for the host, so another market of the chain stays paused too", () => {
@@ -248,10 +252,10 @@ describe("the bar's model", () => {
     const stores = (id: string) =>
       `# Stores\n\n## Penny\n- Chain: penny\n- Market: ${id} · Penny, Weg 9, 50667 Köln\n- Region: 12A-03-45\n`;
     expect(barModel(stores("555555"), { penny: text }, "2026-12-02").paused).toEqual([
-      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none" },
+      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none", tap: "fetch" },
     ]);
     expect(barModel(stores("100001"), { penny: text }, "2026-12-02").paused).toEqual([
-      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none" },
+      { name: "Penny", until: "2026-12-08", result: "blocked", prices: "none", tap: "fetch" },
     ]);
   });
   it("every market of the chain unlisted is named on its own (7 days): not stale, not missing, no reason for the red bar", () => {

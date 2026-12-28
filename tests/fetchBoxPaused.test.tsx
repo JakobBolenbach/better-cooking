@@ -122,7 +122,7 @@ describe("a paused chain", () => {
       mount(true, text);
       expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
       expect(g.root.querySelector(".rz-knopf-haupt")).toBeNull();
-      expect(g.root.textContent).toContain("If you do not want to wait: “Fetch again” (menu ⋯).");
+      expect(g.root.textContent).toContain("If you do not want to wait: tap “Fetch prices”.");
     }
   });
 
@@ -145,11 +145,24 @@ describe("a paused chain", () => {
     expect(text).not.toContain("Die bisherigen Preise bleiben");
   });
 
-  it("without the automatic fetch promises no try, also with offers that are still fresh, and names “Fetch again”", () => {
+  it("without the automatic fetch promises no try and no “nothing to do”; with fresh offers it names “Fetch again” (#717)", () => {
     mount(false, running({}));
     const text = g.root.textContent ?? "";
-    expect(text).toContain("The automatic fetch is off. To try again: “Fetch again” (menu ⋯).");
+    expect(text).toContain("The automatic fetch is off. If you want fresh prices, tap “Fetch again” (menu ⋯).");
+    expect(text).not.toContain("You do not need to do anything.");
     expect(text).not.toContain(tr("fetchPausedUntil", { day: shortDay(addDays(today, 7), "en") }));
+  });
+
+  it("without the automatic fetch and with ended offers names the plain button (#717)", () => {
+    mount(false, expired("blocked"));
+    expect(g.root.textContent).toContain("If you want fresh prices, tap “Fetch prices”.");
+    expect(g.root.textContent).not.toContain("You do not need to do anything.");
+  });
+
+  it("says “nothing to do” with the automatic fetch on (#717)", () => {
+    mount(true, running({}));
+    expect(g.root.textContent).toContain("You do not need to do anything.");
+    expect(g.root.textContent).toContain("If you do not want to wait: tap “Fetch again” (menu ⋯).");
   });
 
   it("says once what holds for all paused chains: nothing to do, and how to try", () => {
@@ -164,7 +177,7 @@ describe("a paused chain", () => {
     for (const auto of [true, false]) {
       draw(auto);
       expect(times("the page looked different")).toBe(2);
-      expect(times("You do not need to do anything.")).toBe(1);
+      expect(times("You do not need to do anything.")).toBe(auto ? 1 : 0);
       expect(times("“Fetch again” (menu ⋯)")).toBe(1);
     }
   });
@@ -208,7 +221,72 @@ describe("a paused chain", () => {
     expect(shown).toContain("This device does not fetch it automatically.");
     expect(shown).not.toContain("next automatic try");
     expect(shown).not.toContain("You do not need to do anything.");
-    expect(shown).toContain("To try again: “Fetch again” (menu ⋯).");
+    expect(shown).toContain("If you want fresh prices, tap “Fetch prices”.");
+  });
+
+  it.each([
+    ["read and not taken", { tried: "rejected@lidl@1", flyer: "older" }, false],
+    ["read, its week still runs", { tried: "now@lidl@1", flyer: "now", week: { from: today, until: today } }, false],
+    ["read, its week is over", { tried: "older@lidl@1", flyer: "older", week: old }, true],
+    ["read by an older parser", { tried: "rejected@lidl@0" }, true],
+  ])("offers a button for a paused Lidl only where a tap reads something: %s (#717)", (_, header, helps) => {
+    const stores =
+      "# Stores\n\n## Lidl A\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+    const text = formatCatalog(
+      {
+        header: {
+          chain: "lidl",
+          format: "chain",
+          market: "DE90001",
+          region: "901",
+          sources: [],
+          misses: [],
+          fetched: `${old.from}T09:00`,
+          attempt: { day: today, result: "changed" },
+          ...header,
+        },
+        offers: [],
+        regular: [],
+      },
+      "Lidl",
+      "en",
+    );
+    void act(() => render(h(FetchPricesBar, { api: api(true), stores, catalogs: { lidl: text }, hint: true }), g.root));
+    const shown = g.root.textContent ?? "";
+    expect(shown).toContain("Lidl: the page looked different than expected.");
+    expect(shown).toContain("You do not need to do anything.");
+    expect(shown.includes("If you do not want to wait")).toBe(helps);
+  });
+
+  it("names the chains a button helps when it does not help all of them (#717)", () => {
+    const stores =
+      STORES +
+      "\n## Lidl A\n- Chain: lidl\n- Market: DE90001 · Lidl, Beispielstr. 20, 12345 Musterstadt\n- Region: 901\n";
+    const lidl = formatCatalog(
+      {
+        header: {
+          chain: "lidl",
+          format: "chain",
+          market: "DE90001",
+          region: "901",
+          sources: [],
+          misses: [],
+          tried: "rejected@lidl@1",
+          attempt: { day: today, result: "changed" },
+        },
+        offers: [],
+        regular: [],
+      },
+      "Lidl",
+      "en",
+    );
+    void act(() =>
+      render(
+        h(FetchPricesBar, { api: api(true), stores, catalogs: { "aldi-nord": running({}), lidl }, hint: true }),
+        g.root,
+      ),
+    );
+    expect(g.root.textContent).toContain("Aldi Nord: If you do not want to wait: tap “Fetch again” (menu ⋯).");
   });
 
   it("says that the plan goes on with the offers that still hold", () => {
@@ -283,6 +361,11 @@ describe("a week that is over before its Sunday (#717)", () => {
     const m = barModel(STORES, { "aldi-nord": ended }, "2026-12-27");
     expect(m.ended).toEqual([{ name: "Aldi Nord", until: "2026-12-26", next: "2026-12-28" }]);
     expect(needsFetch(m)).toBe(false);
+  });
+  it("is over on Monday: the offers are of last week and the box asks for a fetch", () => {
+    const m = barModel(STORES, { "aldi-nord": ended }, "2026-12-28");
+    expect(m).toMatchObject({ ended: [], lastWeek: ["Aldi Nord"] });
+    expect(needsFetch(m)).toBe(true);
   });
   it("is not said while the offers hold", () => {
     expect(barModel(STORES, { "aldi-nord": ended }, "2026-12-26").ended).toEqual([]);

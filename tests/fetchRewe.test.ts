@@ -100,7 +100,7 @@ describe("a REWE run", () => {
       "REWE: the market does not answer any more. Search for the market again under “Where do you shop?”.",
     );
     const de = summarizeRun(entries, "de");
-    expect(de).toBe("REWE: der Markt antwortet nicht mehr. Suche den Markt unter „Wo kaufst du ein?“ neu.");
+    expect(de).toBe("REWE: Der Markt antwortet nicht mehr. Suche den Markt unter „Wo kaufst du ein?“ neu.");
     expect(de).not.toMatch(/[—–]/);
   });
   it("names the host in the notice's list of chains in use", () => {

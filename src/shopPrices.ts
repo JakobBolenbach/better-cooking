@@ -106,7 +106,10 @@ export function isoDay(s: string | undefined): number | null {
 /** Offer = a price with a start or an end. */
 export const isOffer = (p: Pick<PriceRow, "from" | "until">): boolean => !!(p.from || p.until);
 
-/** Regular prices never expire; an offer counts only from..until. A date that cannot be read makes the offer unusable. */
+/**
+ * Is an offer (or the offer week of a note) valid on the day: from..until, both ends included (ADR 0012). The one rule for prices and for the
+ * freshness of fetched offers (src/fetchPlan.ts). Regular prices never expire. A date that cannot be read makes the offer unusable.
+ */
 export function priceUsable(p: Pick<PriceRow, "from" | "until">, today: string): boolean {
   if (!isOffer(p)) return true;
   const now = isoDay(today);

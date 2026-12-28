@@ -79,17 +79,27 @@ function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>)
   return [what, tr(PAUSED_PRICES[p.prices]), ...(auto ? [when] : [])].join(" ");
 }
 
+/** The sentence that names the button to tap, with the chains in front when it does not help all the paused ones. */
+function tapSentence(paused: readonly Paused[], auto: boolean): string[] {
+  const helped = paused.filter((p) => p.tap);
+  if (!helped.length) return [];
+  const again = helped.some((p) => p.tap === "again");
+  const tap = again
+    ? tr("fetchPausedTapAgain", { button: tr("fetchAgain") })
+    : tr("fetchPausedTapFetch", { button: tr("fetchButton") });
+  const waits = auto && !helped.some((p) => p.byHand);
+  const sentence = tr(waits ? "fetchPausedRetry" : "fetchPausedTry", { tap });
+  return [helped.length < paused.length ? `${helped.map((p) => p.name).join(", ")}: ${sentence}` : sentence];
+}
+
 /**
- * What holds for all paused chains, said once: nothing to do (not said when a chain has no prices and only a tap brings some), and how to try
- * by hand. Without the automatic fetch no try is promised: a plain tap asks a chain only when something of it is due.
+ * What holds for all paused chains, said once: nothing to do (only while the automatic fetch of this device asks every one of them), and which
+ * button tries by hand, where one helps.
  */
 function pausedFoot(paused: readonly Paused[], auto: boolean): string {
-  const nothing = !paused.some((p) => p.prices === "none" && (!auto || p.byHand));
-  const button = tr("fetchAgain");
-  const how = !auto
-    ? [tr("fetchPausedOff"), tr("fetchPausedTry", { button })]
-    : [tr(paused.some((p) => p.byHand) ? "fetchPausedTry" : "fetchPausedRetry", { button })];
-  return [...(nothing ? [tr("fetchPausedNothing")] : []), ...how].join(" ");
+  const nothing = auto && !paused.some((p) => p.byHand);
+  const first = nothing ? [tr("fetchPausedNothing")] : auto ? [] : [tr("fetchPausedOff")];
+  return [...first, ...tapSentence(paused, auto)].join(" ");
 }
 
 /** The quiet lines of the chains whose offers are over while their week is still current. */
@@ -126,6 +136,7 @@ export function StatusLines(p: {
   const { model } = p;
   const lang = language();
   const entries = p.api.state().entries;
+  const foot = model.paused.length ? pausedFoot(model.paused, p.auto) : "";
   return (
     <>
       {reasonLines(model, lang).map((line) => (
@@ -138,7 +149,7 @@ export function StatusLines(p: {
           {pausedLine(s, p.auto, lang)}
         </p>
       ))}
-      {model.paused.length > 0 && <p class="rz-leise">{pausedFoot(model.paused, p.auto)}</p>}
+      {foot && <p class="rz-leise">{foot}</p>}
       {overLines(model, lang).map((line) => (
         <p key={line} class="rz-leise">
           {line}

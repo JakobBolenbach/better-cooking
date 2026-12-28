@@ -364,7 +364,10 @@ export function keptState(
   const offers = prev?.offers ?? [];
   const over =
     offersOver(offers, today, appPrices) ||
-    (newWeekSince(prev?.header, today) !== undefined && !offersUsed(offers, today, appPrices));
+    // A week that is past without an offer in use: said so, unless the note holds offers of a coming day, which have not ended.
+    (newWeekSince(prev?.header, today) !== undefined &&
+      !offersUsed(offers, today, appPrices) &&
+      !offers.some((o) => !!o.from && o.from > today));
   return over ? { expired: true } : {};
 }
 
