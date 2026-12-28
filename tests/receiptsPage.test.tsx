@@ -223,17 +223,34 @@ describe("review", () => {
     expect(byLabel("Save with difference")).toBeTruthy();
   });
 
-  it("confirms selected lines as regular price with one action, and says the plugin cannot tell", async () => {
+  it("confirms a line as regular price with one tick, takes it back with the next, and says the plugin cannot tell", async () => {
     const a = api(priceBookOn);
     await toReview(a);
     expect(g.root.textContent).toContain("cannot tell an offer price from a regular price");
-    expect(byLabel("Confirm marked lines as regular price")!.disabled).toBe(true);
-    await tap(g.root.querySelector('input[aria-label="Mark KIWI GOLD"]'));
-    await tap(byLabel("Confirm marked lines as regular price"));
-    expect(g.root.querySelectorAll("select")[0].value).toBe("regular");
+    const box = () => g.root.querySelector<HTMLInputElement>('input[aria-label="Confirm KIWI GOLD as regular price"]')!;
+    const kind = () => g.root.querySelectorAll("select")[0].value;
+    await tap(box());
+    expect([box().checked, kind()]).toEqual([true, "regular"]);
+    await tap(box());
+    expect([box().checked, kind()]).toEqual([false, ""]);
+    await tap(box());
     await tap(byLabel("Save"));
     const receipt = a.save.mock.calls[0][1];
     expect(receipt.lines.filter((l) => l.kind === "regular")).toHaveLength(1);
+  });
+
+  it("gives no box to a line with a discount or to a deposit, and none after the kind is set to offer", async () => {
+    await toReview(api(priceBookOn));
+    const names = () => [...g.root.querySelectorAll(".rz-bon-haken")].map((b) => b.getAttribute("aria-label"));
+    expect(names()).toContain("Confirm KIWI GOLD as regular price");
+    expect(names().join()).not.toContain("HAFERDRINK");
+    expect(names().join()).not.toContain("PFAND EINWEG");
+    const select = g.root.querySelectorAll("select")[0];
+    await act(() => {
+      select.value = "offer";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(names()).not.toContain("Confirm KIWI GOLD as regular price");
   });
 
   it("shows an earlier pack size as a suggestion and fills it only on a tap", async () => {
@@ -249,13 +266,13 @@ describe("review", () => {
     const parts = () => ({
       cells: ["Item", "Pack", "Price kind"].map((l) => !!cell(l, 0)),
       marks: g.root.querySelectorAll(".rz-bon-haken").length,
-      confirm: !!byLabel("Confirm marked lines as regular price"),
+      cols: g.root.querySelectorAll(".rz-bon-haken-feld").length,
       text: g.root.textContent ?? "",
     });
     await toReview(api());
     let p = parts();
     expect(p.cells).toEqual([true, false, false]);
-    expect([p.marks, p.confirm]).toEqual([0, false]);
+    expect([p.marks, p.cols]).toEqual([0, 0]);
     expect(p.text).not.toContain("regular price");
     expect(p.text).not.toContain("price book");
     expect(g.root.querySelector("li.rz-bon-zeile button[aria-label^='Remove line']")).toBeTruthy();
@@ -265,8 +282,8 @@ describe("review", () => {
     await toReview(api(priceBookOn));
     p = parts();
     expect(p.cells).toEqual([true, true, true]);
-    expect(p.marks).toBeGreaterThan(5);
-    expect(p.confirm).toBe(true);
+    expect(p.marks).toBe(3);
+    expect(p.cols).toBe(g.root.querySelectorAll("li.rz-bon-zeile").length);
     expect(p.text).toContain("price book");
   });
 

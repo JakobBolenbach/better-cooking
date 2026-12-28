@@ -5,12 +5,14 @@ import {
   lineProblems,
   lineStartsOpen,
   kindOf,
+  hasRegularMark,
   markRegular,
   moneyCell,
   patchLine,
   qtyCell,
   receiptChanged,
   removeLine,
+  unmarkRegular,
 } from "../src/receiptEdit";
 import { readReceiptText } from "../src/receipts/readReceipt";
 import type { Receipt } from "../src/receipts/types";
@@ -59,19 +61,46 @@ describe("the corrections of the review", () => {
     expect(out.lines.map((l) => l.name)).not.toContain("HAFERDRINK");
   });
 
-  it("confirms only the selected lines that can be a regular price", () => {
+  it("confirms one line as regular price, and taking it back gives the receipt exactly as before", () => {
     const r = bon();
-    const names = r.lines.map((l) => l.name);
-    // 0 kiwi (plain), 1 oat drink (has a discount: an offer), 3 deposit
-    const out = markRegular(r, new Set([0, 1, names.indexOf("PFAND EINWEG")]));
-    expect(out.lines[0].kind).toBe("regular");
-    expect(out.lines[1].kind).toBe("offer");
-    expect(out.lines[names.indexOf("PFAND EINWEG")].kind).toBe("");
-    expect(out.lines.filter((l) => l.kind === "regular")).toHaveLength(1);
+    const ticked = markRegular(r, 0);
+    expect(ticked.lines[0].kind).toBe("regular");
+    expect(ticked.lines.slice(1)).toEqual(r.lines.slice(1));
+    expect(unmarkRegular(ticked, 0)).toEqual(r);
   });
 
-  it("never confirms a line the user did not select", () => {
-    expect(markRegular(bon(), new Set()).lines.every((l) => l.kind !== "regular")).toBe(true);
+  it("unticking a line that was regular without a tick (set in its kind cell) leaves the kind unknown", () => {
+    const set = patchLine(patchLine(bon(), 0, { kind: "offer" }), 0, { kind: "regular" });
+    expect(unmarkRegular(set, 0).lines[0].kind).toBe("");
+  });
+
+  it("confirms no line that cannot be a regular price, and no line of unknown position", () => {
+    const r = bon();
+    const names = r.lines.map((l) => l.name);
+    // 1 oat drink has a discount (an offer), then the deposit line
+    for (const i of [1, names.indexOf("PFAND EINWEG"), 99, -1]) expect(markRegular(r, i)).toBe(r);
+  });
+
+  it("leaves a line marked as offer alone, both ways", () => {
+    const r = patchLine(bon(), 0, { kind: "offer" });
+    expect(markRegular(r, 0)).toBe(r);
+    expect(unmarkRegular(r, 0)).toBe(r);
+  });
+
+  it("takes no discount line of the bon and no free line for a regular price", () => {
+    for (const totalCents of [-45, 0]) {
+      const r = patchLine(bon(), 0, { totalCents });
+      expect(hasRegularMark(r.lines[0])).toBe(false);
+      expect(markRegular(r, 0)).toBe(r);
+    }
+  });
+
+  it("offers the mark only for a line that can be a regular price and is no offer", () => {
+    const [kiwi, oat] = bon().lines;
+    expect(hasRegularMark(kiwi)).toBe(true);
+    expect(hasRegularMark({ ...kiwi, kind: "regular" })).toBe(true);
+    expect(hasRegularMark({ ...kiwi, kind: "offer" })).toBe(false);
+    expect(hasRegularMark(oat)).toBe(false);
   });
 
   it("knows which lines can be regular and reads a kind", () => {

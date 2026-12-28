@@ -3,7 +3,7 @@
 // assumptions (field `annahmen_bestaetigt` / `assumptions_confirmed`) and what the import state and the reason line
 // `import_fehler` become. Only the plugin's own fixed sentence is ever added or removed (a template match on text it
 // generated, in both languages); reasons of a processor stay. "offen" is never touched. No vault access here: the
-// writers (merge, close, undo, editor save, recipe page) call these functions. Pure, tested in
+// writers (merge, close, undo, editor save, note builder, confirmation) and the view call these functions. Pure, tested in
 // tests/assumptionState.test.ts.
 import { fingerprints, formatHash, readStored } from "./fingerprint";
 import { readMarkers } from "./evidenceMarkers";
@@ -87,9 +87,12 @@ function isConfirmed(
   );
 }
 
-/** The assumption part of a note. */
-export function assumptionInfo(text: string, format: NoteFormat): AssumptionInfo {
-  const recipe = parseRecipe("", text, 0, format.fields);
+/** The assumption part of a note. `recipe`: the text already parsed, where the caller has it. */
+export function assumptionInfo(
+  text: string,
+  format: NoteFormat,
+  recipe = parseRecipe("", text, 0, format.fields),
+): AssumptionInfo {
   const steps = filledSteps(recipe.steps);
   const assumed = steps.filter((s) => readMarkers(s.text).assumed).length;
   const present = assumed > 0;

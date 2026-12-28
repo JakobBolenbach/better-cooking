@@ -10,7 +10,7 @@ import type { ReceiptDraft, SaveOutcome } from "../receiptsService";
 import { difference } from "../receipts/sumCheck";
 import { Icon } from "./icons";
 import { feedRowOf } from "../receiptFeed";
-import { PriceBookBar, PriceBookBox, usePriceBook } from "./receiptFeedBox";
+import { PriceBookNote, PriceBookBox, usePriceBook } from "./receiptFeedBox";
 import { ReviewAiOffer } from "./receiptAiBox";
 import { Header } from "./receiptHead";
 import { StatusBand } from "./receiptBand";
@@ -95,7 +95,7 @@ export function ReceiptReview(p: {
         onRead={(source, aiId) => void p.session.readAgain(p.api, p.draft, source, aiId, p.onReplace)}
         disabled={busy}
       />
-      {on && <PriceBookBar disabled={v.selected.size === 0} onMark={v.markRegular} />}
+      {on && <PriceBookNote />}
       <ul class="rz-bon-liste" ref={list} tabIndex={-1}>
         {r.lines.map((l, i) => (
           <ReviewRow
@@ -103,10 +103,9 @@ export function ReceiptReview(p: {
             line={l}
             packHint={v.hints[i] ?? ""}
             rev={v.revs[i] ?? 0}
-            selected={v.selected.has(i)}
             priceBook={on}
             fed={book.feed && !!feedRowOf(l)}
-            onSelect={(ticked) => v.select(i, ticked)}
+            onRegular={(ticked) => v.setRegular(i, ticked)}
             onPatch={(patch) => v.patch(i, patch)}
             onRemove={() => {
               removed.current = i;
