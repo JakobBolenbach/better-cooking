@@ -12,7 +12,8 @@ import {
 import { withImportState } from "./importStateText";
 import { importStateFrom, readField, type ImportState, type NoteFormat } from "./noteFormat";
 import { joinNote, readersAgree, setValue, splitNote } from "./noteText";
-import { readFrontmatter } from "./parse";
+import { parseRecipe, readFrontmatter } from "./parse";
+import type { Recipe } from "./types";
 import { fingerprints, readStored } from "./fingerprint";
 import { withEndings } from "./lineEndings";
 
@@ -23,14 +24,14 @@ export const noteImportState = (text: string, format: NoteFormat): ImportState |
   settled(text, format).state;
 
 /** The state and reason line a note has now, and what its assumption part makes of them. */
-function settled(text: string, format: NoteFormat) {
+function settled(text: string, format: NoteFormat, recipe?: Recipe) {
   const fm = readFrontmatter(text).fm;
   const given = importStateFrom(readField(fm, format.fields, "importState"));
   // An unknown state is left alone like a missing one.
   const state = STATES.find((x) => x === given);
   const raw = readField(fm, format.fields, "importError");
   const error = typeof raw === "string" ? raw : "";
-  const info = assumptionInfo(text, format);
+  const info = assumptionInfo(text, format, recipe);
   return { state, error, info, result: assumptionResult(state, error, info) };
 }
 
@@ -52,11 +53,12 @@ export function withAssumptionPart(text: string, format: NoteFormat): string {
  * the rule of `withAssumptionPart`. Empty where that changes nothing. Nothing is written; the note gets the same with
  * the next write the user starts (ADR 0011).
  */
-export function shownImportState(
-  text: string,
-  format: NoteFormat,
-): { importState?: ImportState; importError?: string } {
-  const { state, error, result } = settled(text, format);
+export const shownImportState = (text: string, format: NoteFormat) => shownOf(settled(text, format));
+
+function shownOf({ state, error, result }: ReturnType<typeof settled>): {
+  importState?: ImportState;
+  importError?: string;
+} {
   if (result.state === state && result.error === error) return {};
   return { importState: result.state, importError: result.error || undefined };
 }
@@ -73,17 +75,25 @@ export function arrivedNote(text: string, format: NoteFormat): string {
 }
 
 /**
- * Does the note offer the confirmation? `imported`: the note has an import state (the line and the button are only for
- * those; ADR 0011), `othersRemain`: reasons are left that keep it partial, `stepsHash`: the hash of the steps as shown.
+ * What a page reads from a note's assumption part, from one look at it: `info`, `shown` (see `shownImportState`) and
+ * `offer`, the confirmation. `imported`: the note has an import state (the line and the button are only for those;
+ * ADR 0011), `othersRemain`: reasons are left that keep it partial, `stepsHash`: the hash of the steps as shown.
+ * `recipe`: the text already parsed, so that reading a note parses it only once.
  */
-export function confirmOffer(text: string, format: NoteFormat) {
-  const { state, error, info } = settled(text, format);
-  const after = assumptionResult(state, error, { ...info, pending: false });
+export function assumptionRead(text: string, format: NoteFormat, recipe?: Recipe) {
+  const parsed = recipe ?? parseRecipe("", text, 0, format.fields);
+  const s = settled(text, format, parsed);
+  const after = assumptionResult(s.state, s.error, { ...s.info, pending: false });
   return {
-    imported: state !== undefined,
-    pending: info.pending,
-    othersRemain: after.state !== undefined && after.state !== "fertig",
-    stepsHash: fingerprints(text, format.fields).steps,
+    info: s.info,
+    shown: shownOf(s),
+    offer: {
+      imported: s.state !== undefined,
+      pending: s.info.pending,
+      othersRemain: after.state !== undefined && after.state !== "fertig",
+      // Only notes with assumed steps show the confirmation.
+      stepsHash: s.info.present ? fingerprints(text, format.fields, parsed).steps : "",
+    },
   };
 }
 

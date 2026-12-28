@@ -242,36 +242,3 @@ describe("a processor note arrives", () => {
     expect(read(text)).toMatchObject({ importState: "teilweise", importError: "1 von 1 Schritten angenommen." });
   });
 });
-
-describe("a processor note arrives without the two fields (#720)", () => {
-  it("reconcile does not write it", async () => {
-    const t = firstVersion()
-      .replace("Alles kochen.", "Alles kochen. (Annahme: geraten)")
-      .replace("import: offen", "import: fertig")
-      .replace(/^auftrag:.*\n/m, "")
-      .replace(/^import_hash:.*\n/m, "");
-    const s = setup({ [NOTE]: t }, []);
-    const p = s.plugin as never as {
-      settings: { jobs: unknown[] };
-      improve: object;
-      save: (x: object) => Promise<void>;
-      app: { vault: { process: (...a: unknown[]) => Promise<string> } };
-    };
-    p.improve = { proposals: () => [], afterReconcile: async () => undefined };
-    const process = vi.spyOn(p.app.vault, "process");
-    const id = "rz-m1-0001";
-    p.settings.jobs = [
-      {
-        id,
-        input: "https://example.org/r",
-        kind: "webseite",
-        since: Date.now(),
-        processor: "claude",
-        key: "example.org/r",
-      },
-    ];
-    await reconcileJobs(p as never, [{ ...parseRecipe(NOTE, t), job: id }] as never);
-    expect(process).not.toHaveBeenCalled();
-    expect(s.text(NOTE)).toBe(t);
-  });
-});

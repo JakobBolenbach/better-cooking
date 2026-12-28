@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   arrivedNote,
   confirmAssumptions,
-  confirmOffer,
+  assumptionRead,
   shownImportState,
   withAssumptionPart,
 } from "../src/assumptionWrite";
@@ -166,7 +166,7 @@ describe("confirmAssumptions", () => {
 
   it("stays teilweise when another reason remains, and says so", () => {
     const pending = withAssumptionPart(note("import: teilweise\nimport_fehler: Mengen fehlen"), DE);
-    expect(confirmOffer(pending, DE)).toMatchObject({ pending: true, othersRemain: true });
+    expect(assumptionRead(pending, DE).offer).toMatchObject({ pending: true, othersRemain: true });
     const next = confirmText(pending, DE)!;
     expect(read(next)).toMatchObject({ importState: "teilweise", importError: "Mengen fehlen" });
   });
@@ -279,7 +279,7 @@ describe("what the page showed", () => {
 
   it("a note without an import state is no import: no button, no write", () => {
     expect(confirmText(note("status: ausprobieren"), DE)).toBeNull();
-    expect(confirmOffer(note("status: ausprobieren"), DE).imported).toBe(false);
+    expect(assumptionRead(note("status: ausprobieren"), DE).offer.imported).toBe(false);
   });
 
   it("a field of another version is never overwritten", () => {
