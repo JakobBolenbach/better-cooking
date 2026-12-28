@@ -70,21 +70,50 @@ function reasonLines(model: BarModel, lang: ReturnType<typeof language>): string
   return lines;
 }
 
-/** A paused chain in one line: what happened, what stays, from when the automatic fetch asks again (while it is on) and how to try by hand. */
+const PAUSED_PRICES = { offers: "fetchPausedOffers", regular: "fetchPausedRegular", none: "fetchPausedNone" } as const;
+
+/** A paused chain in one line: what happened, which prices the plan uses, and (automatic fetch on) when it is asked again. */
 function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>): string {
   const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
-  const prices = p.prices === "kept" ? tr("fetchTailKept") : p.prices === "expired" ? tr("fetchPausedExpired") : "";
-  const until = auto ? tr("fetchPausedUntil", { day: shortDay(p.until, lang) }) : "";
-  const retry = tr("fetchPausedRetry", { button: tr("fetchAgain") });
-  return [what, prices, until, retry].filter(Boolean).join(" ");
+  const when = p.byHand ? tr("fetchPausedNotAuto") : tr("fetchPausedUntil", { day: shortDay(p.until, lang) });
+  return [what, tr(PAUSED_PRICES[p.prices]), ...(auto ? [when] : [])].join(" ");
 }
+
+/** The sentence that names the button to tap, with the chains in front when it does not help all the paused ones. */
+function tapSentence(paused: readonly Paused[], auto: boolean): string[] {
+  const helped = paused.filter((p) => p.tap);
+  if (!helped.length) return [];
+  const again = helped.some((p) => p.tap === "again");
+  const tap = again
+    ? tr("fetchPausedTapAgain", { button: tr("fetchAgain") })
+    : tr("fetchPausedTapFetch", { button: tr("fetchButton") });
+  const waits = auto && !helped.some((p) => p.byHand);
+  const sentence = tr(waits ? "fetchPausedRetry" : "fetchPausedTry", { tap });
+  return [helped.length < paused.length ? `${helped.map((p) => p.name).join(", ")}: ${sentence}` : sentence];
+}
+
+/**
+ * What holds for all paused chains, said once: nothing to do (only while the automatic fetch of this device asks every one of them), and which
+ * button tries by hand, where one helps.
+ */
+function pausedFoot(paused: readonly Paused[], auto: boolean): string {
+  const nothing = auto && !paused.some((p) => p.byHand);
+  const first = nothing ? [tr("fetchPausedNothing")] : auto ? [] : [tr("fetchPausedOff")];
+  return [...first, ...tapSentence(paused, auto)].join(" ");
+}
+
+/** The quiet lines of the chains whose offers are over while their week is still current. */
+const overLines = (model: BarModel, lang: ReturnType<typeof language>): string[] =>
+  model.ended.map((e) =>
+    tr("fetchOverFor", { stores: e.name, day: weekdayOf(e.until, lang), next: weekdayOf(e.next, lang) }),
+  );
 
 /** The last run, one paragraph per line; what the box says already (a paused chain, ended offers) is not said again. */
 function Summary(p: { entries: RunEntry[]; lang: ReturnType<typeof language>; model: BarModel }) {
   const { model } = p;
   const lines = summarizeRun(p.entries, p.lang, {
     paused: new Set(model.paused.map((s) => s.name)),
-    ended: new Set([...model.lastWeek, ...model.old.map((o) => o.name)]),
+    ended: new Set([...model.lastWeek, ...[...model.old, ...model.ended].map((o) => o.name)]),
   });
   if (!lines) return null;
   return (
@@ -107,6 +136,7 @@ export function StatusLines(p: {
   const { model } = p;
   const lang = language();
   const entries = p.api.state().entries;
+  const foot = model.paused.length ? pausedFoot(model.paused, p.auto) : "";
   return (
     <>
       {reasonLines(model, lang).map((line) => (
@@ -117,6 +147,12 @@ export function StatusLines(p: {
       {model.paused.map((s) => (
         <p key={s.name} class="rz-leise">
           {pausedLine(s, p.auto, lang)}
+        </p>
+      ))}
+      {foot && <p class="rz-leise">{foot}</p>}
+      {overLines(model, lang).map((line) => (
+        <p key={line} class="rz-leise">
+          {line}
         </p>
       ))}
       {model.unlisted.length > 0 && (

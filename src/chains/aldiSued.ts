@@ -265,7 +265,7 @@ export async function fetchAldiSuedOffers(get: Get, today: string): Promise<Chai
 export const aldiSued: ChainSource = {
   id: "aldi-sued",
   name: "Aldi Süd",
-  parser: "aldi-sued@1",
+  parser: "aldi-sued@2",
   hosts: [HOST, WWW_HOST],
   regularApart: true,
   needsMarket: false,

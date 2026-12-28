@@ -9,6 +9,7 @@ import { keyerOf } from "./chainKeys";
 import { cleanStoreName } from "./shopping";
 import { parseAmount } from "./shopAmount";
 import { baseUnit } from "./units";
+import { canBeRegular } from "./receiptEdit";
 import { ingredientKey } from "./ingredientKey";
 import { oneLine } from "./lineEscape";
 import { planStops } from "./stopsPlan";
@@ -43,13 +44,12 @@ function pieceCents(l: ReceiptLine): number | undefined {
 }
 
 /**
- * The row of one line, or undefined when the line is not fed: no item key, a kind that is not `regular` (an offer, or not confirmed), a discount of
- * its own, a deposit, no price, and no pack size to price it against (a weighed line needs none: its price is per kg).
+ * The row of one line, or undefined when the line is not fed: no item key, a kind that is not `regular` (an offer, or not confirmed), a line that
+ * cannot be a regular price (`canBeRegular`: no amount above zero, a discount of its own, a deposit), and no pack size to price it against (a weighed line needs none: its price is per kg).
  */
 export function feedRowOf(l: ReceiptLine): FeedRow | undefined {
   const item = oneLine(l.item);
-  if (!item || !ingredientKey(item) || l.kind !== "regular" || !l.name) return undefined;
-  if (l.discountCents !== undefined || l.depositCents !== undefined || l.totalCents === undefined) return undefined;
+  if (!item || !ingredientKey(item) || l.kind !== "regular" || !canBeRegular(l)) return undefined;
   if (l.unit && WEIGHED.test(l.unit) && l.unitCents !== undefined && l.unitCents > 0)
     return { item, cents: l.unitCents, pack: "", loose: true };
   const pack = packOf(l.pack);

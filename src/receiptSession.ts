@@ -28,13 +28,12 @@ export interface ImportState {
   pasted: boolean;
 }
 
-/** What the user did in the review of a draft: the corrected receipt, which line is which, the selection and the box "Keep the original". */
+/** What the user did in the review of a draft: the corrected receipt (the confirmed regular prices included), which line is which and the box "Keep the original". */
 export interface ReviewState {
   receipt: Receipt;
   ids: number[];
   hints: string[];
   revs: number[];
-  selected: ReadonlySet<number>;
   keep: boolean;
 }
 

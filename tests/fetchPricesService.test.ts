@@ -537,7 +537,7 @@ describe("the region of a Penny store comes from the market list", () => {
     expect(r.fetcher.state().entries?.[0]).toMatchObject({ name: "Penny", skipped: "marketGone" });
     expect(summarizeRun(r.fetcher.state().entries!, "en")).toContain("its markets are no longer listed, skipped");
     expect(summarizeRun(r.fetcher.state().entries!, "de")).toContain(
-      "die Märkte sind nicht mehr gelistet, übersprungen",
+      "Die Märkte sind nicht mehr gelistet, übersprungen",
     );
     expect(summarizeRun(r.fetcher.state().entries!, "en")).not.toContain("Find stores");
     const note = parseCatalog([...r.texts].find(([k]) => k.startsWith("Prices/"))?.[1] ?? "");

@@ -253,8 +253,9 @@ export function applyDraft(rawText: string, base: RecipeDraft, draft: RecipeDraf
     }
   }
   const joined = joinNote(fm, head, sections, "\n");
-  // Edited steps change the assumed ones (ADR 0011): the plugin's sentence and the state follow the markers.
-  const next = withEndings(text, fields.includes("steps") ? withAssumptionPart(joined, o.format) : joined);
+  // Every save that writes brings state and reason line in line with the markers (ADR 0011): edited steps change them,
+  // and an arrived note was not written for them.
+  const next = withEndings(text, withAssumptionPart(joined, o.format));
   return { ok: true, text: bom + next, parts: partsOf(fields) };
 }
 

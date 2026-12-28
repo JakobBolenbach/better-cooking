@@ -41,7 +41,17 @@ import {
 import { matchSubstituting } from "./productSubstitute";
 import { parseAmount } from "./shopAmount";
 import type { ShopItem } from "./shopPlanTypes";
-import { isOffer, isoDay, needTag, priceNeed, priceNeedAny, priceUsable, sameBrand, type PriceRow } from "./shopPrices";
+import {
+  isOffer,
+  isoDay,
+  needTag,
+  priceNeed,
+  priceNeedAny,
+  priceUsable,
+  sameBrand,
+  type PriceRow,
+  hasOpenPrice,
+} from "./shopPrices";
 import { baseUnit } from "./units";
 import { ownValue, dict } from "./ownKeys";
 
@@ -110,8 +120,8 @@ function offerEntry(o: OfferRow, store: string, day: string | undefined): Entry 
     ...(appOnly ? { appOnly: true } : {}),
   });
   const rows: PriceRow[] = [];
-  if (o.price !== undefined) rows.push(row(o.price, false));
-  if (o.appPrice !== undefined && (o.price === undefined || o.appPrice < o.price)) rows.push(row(o.appPrice, true));
+  if (hasOpenPrice(o)) rows.push(row(o.price, false));
+  if (o.appPrice !== undefined && (!hasOpenPrice(o) || o.appPrice < o.price)) rows.push(row(o.appPrice, true));
   return {
     title: o.product,
     brand: o.brand,

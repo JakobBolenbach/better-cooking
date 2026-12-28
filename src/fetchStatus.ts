@@ -161,7 +161,7 @@ export interface RunEntry {
   regular: number;
   /** The day of the prices that stay (ISO), for a refusal: "Prices of 30.11. are kept." */
   keptDay?: string;
-  /** The chain failed and the offers kept are of a week that has ended: the line says the plan works with the usual prices, not that the earlier prices are kept. */
+  /** The chain failed and the offers kept are of a week that has ended: the line says the plan works with regular prices, not that the earlier prices are kept. */
   expired?: true;
   /** A partial run: why, for the line. */
   gap?: Gap;
@@ -297,7 +297,7 @@ function actionOf(failed: readonly RunEntry[], lang: Lang): string {
 
 /**
  * What happens to the earlier prices of the failed chains: nothing when they had none or their paused line says it; else "kept", "the offers ended,
- * the plan works with the usual prices", or both with the chains of each named. A chain the box calls ended already is not called so again (#704).
+ * the plan works with regular prices", or both with the chains of each named. A chain the box calls ended already is not called so again (#704).
  */
 function pricesOf(failed: readonly RunEntry[], lang: Lang, said: SaidInBox): string {
   const known = failed.filter((e) => !e.nothingKept && !said.paused?.has(e.name));

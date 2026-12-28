@@ -37,9 +37,15 @@ export function FetchPricesBar(p: {
   // The answers of the store searches are read from the device, not from the props: a search that changes one (the note stays) and the day (a page left open over midnight) draw the model again.
   const searched = useSearchVersion(api);
   const day = todayIso();
+  const appPrices = api.appPrices?.() !== false;
   const model = useMemo(
-    () => barModel(p.stores, p.catalogs ?? {}, day, api.searches?.(p.stores), api.foundRegions?.(p.stores), p.visited),
-    [p.stores, p.catalogs, api, searched, day, p.visited],
+    () =>
+      barModel(p.stores, p.catalogs ?? {}, day, api.searches?.(p.stores), api.foundRegions?.(p.stores), p.visited, {
+        appPrices,
+        leftOut: api.autoLeavesOut?.(day),
+      }),
+    // `state.entries`: a run can leave a flyer held, which changes what the automatic fetch leaves out.
+    [p.stores, p.catalogs, api, searched, day, p.visited, appPrices, state.entries],
   );
   const notice = useNotice(api, p.stores, p.catalogs, visited);
   useEffect(() => {

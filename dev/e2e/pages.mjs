@@ -2,6 +2,7 @@
 // of the plugin's open() and, if the screen needs a click or a scroll first, an `after` hook that takes more shots.
 // `ctx` is { page, shot, view } (see shoot.mjs); `shot(name)` saves a screenshot of the window.
 import { QR_TEXT, qrPng } from "./qrPicture.mjs";
+import { shootPausedBox } from "./pausedBox.mjs";
 import { checkAiRemoveInView } from "./aiRemoveAsk.mjs";
 import { readReceiptPdf } from "./receiptPdf.mjs";
 import { checkReceiptBatch } from "./receiptBatch.mjs";
@@ -469,11 +470,14 @@ async function feedPriceBook({ page, shot, view }, before) {
   if (!(await box.isChecked())) throw new Error("the price book box is not on although a stop of REWE is in use");
   await line.locator('input[type="text"]').nth(4).fill("Kiwi");
   await line.locator('input[type="text"]').nth(5).fill("1");
-  await line.locator(".rz-bon-haken").check();
-  await page
-    .locator(`${view} .rz-bon-seite .rz-knopf`)
-    .filter({ hasText: /^(Confirm marked lines as regular price|Markierte als Normalpreis bestätigen)$/ })
-    .click();
+  // #716: one tick confirms the line, the next takes it back, the third confirms it again.
+  const mark = line.locator(".rz-bon-haken");
+  const kind = line.locator("select");
+  await mark.check();
+  if ((await kind.inputValue()) !== "regular") throw new Error("the tick did not confirm the line as regular price");
+  await mark.uncheck();
+  if ((await kind.inputValue()) !== "") throw new Error("taking the tick back did not restore the unknown kind");
+  await mark.check();
   await page.locator(`${view} .rz-bon-preisbuch`).waitFor({ timeout: 5000 });
   await shot("receipts-price-book");
   await page.locator(`${view} .rz-bon-fuss .rz-knopf-haupt`).click();
@@ -645,7 +649,7 @@ export function pagesFor(lang) {
     { name: "receipt-history", start: { page: "receiptHistory" }, after: checkReceiptHistory },
     { name: "plan", start: { page: "plan" } },
     { name: "what-to-cook", start: { page: "cook" }, after: checkCookText },
-    { name: "stores", start: { page: "stores" }, after: scrollToEdeka },
+    { name: "stores", start: { page: "stores" }, after: (ctx) => scrollToEdeka(ctx).then(() => shootPausedBox(ctx)) },
     { name: "shopping-plan", start: { page: "shopPlan" }, after: shootPriceSheet },
     { name: "shopping-plan-off-route", start: { page: "shopPlan" }, after: shootOffRoute },
     { name: "whats-new", start: { whatsNew: true } },

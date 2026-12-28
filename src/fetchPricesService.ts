@@ -5,9 +5,10 @@
 // background. The first-run notice is confirmed per device (`localStore`). Tested in tests/fetchPricesService.test.ts; the pure parts in
 // tests/fetchPlan.test.ts and tests/fetchMerge.test.ts.
 
+import { holdOver } from "./largeBudget";
 import { visitedOf } from "./fetchVisited";
 import { chainTargets, foundRegionsOfText, notFoundOfText, searchesOfText, type ChainTarget } from "./chainUse";
-import { markTriedIn } from "./fetchAuto";
+import { largeLeftOut, markTriedIn } from "./fetchAuto";
 import { DeviceChoices } from "./fetchDevice";
 import { RequestGate, type GateView } from "./requestGate";
 import type { RegionDeps } from "./fetchRegionStep";
@@ -130,7 +131,14 @@ export class PriceFetcher implements PricesApi {
     !this.device.referenceOk() &&
     this.chainsInUse(storesText, catalogs).some((c) => c.reference === true);
   confirmReference = (on: boolean): void => this.device.setReference(on);
+  appPrices = (): boolean => this.host.shopSettings?.().includeAppOnly !== false;
   autoOn = (): boolean => this.device.autoOn();
+  /** The chains an automatic try on this device leaves out today, so the bar promises them no try. */
+  autoLeavesOut = (day: string) =>
+    largeLeftOut(
+      { mobile: this.mobile, largeConfirmed: this.device.largeConfirmed(), hold: holdOver(this.host.largeHold) },
+      day,
+    );
   /** The switch as the device stores it (shown in the settings); an automatic try also needs the confirmation (`autoOn`). */
   autoChosen = (): boolean => this.device.autoChosen();
   autoStored = (): boolean | undefined => this.device.autoStored();

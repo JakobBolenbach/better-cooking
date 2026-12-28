@@ -1,6 +1,7 @@
 // The automatic fetch (issue #238, ADR 0012 "When", D14): which chains an automatic try may ask when the user opens the shopping plan. At most one
 // try per chain and day (the last attempt in the chain's note counts, and the day of the last automatic try is kept per device as well, so an
-// unreadable note does not cause a try on every opening), only while something is due, never within 7 days after a refusal or a changed page,
+// unreadable note does not cause a try on every opening), only while something is due, never within 7 days after a refusal or a changed page
+// (after a changed page only until a newer parser of the chain),
 // and not for a chain that still has a note per store of the beta (until the migration ran).
 // Whether the device is online, the first-run confirmation and the switch are the service's (src/fetchPricesService.ts). Pure, no Obsidian, no
 // clock (today is passed in). Tested in tests/fetchAuto.test.ts.
@@ -9,6 +10,7 @@ import type { WantedItem } from "./chains/types";
 import { noteKind } from "./chainNotes";
 import type { ChainTarget } from "./chainUse";
 import { currentCatalog } from "./fetchMerge";
+import type { Hold } from "./largeBudget";
 import { pausedUntil, planStore, type PlanOptions } from "./fetchPlan";
 import type { LocalStore } from "./localStore";
 import { ownValue } from "./ownKeys";
@@ -48,6 +50,16 @@ export function markTriedIn(store: LocalStore | undefined, id: string, today: st
   }
 }
 
+/**
+ * The chains with one big download that this device leaves out of the automatic fetch today (ADR 0012, #676): a phone or tablet, a confirmed
+ * notice without the paragraph about it, or a flyer held after an unfinished transfer. The run and the bar ask the same.
+ */
+export const largeLeftOut =
+  (device: { mobile: boolean; largeConfirmed: boolean; hold: Hold }, today: string) =>
+  (t: ChainTarget): boolean =>
+    t.chain?.large === true &&
+    (device.mobile || !device.largeConfirmed || device.hold.active(today, t.market?.region ?? ""));
+
 /** Why a chain is not asked by an automatic try; undefined when it may be. */
 export type AutoSkip =
   "not-ours" | "unavailable" | "migrate" | "tried" | "attempted" | "paused" | "nothing-due" | "large-off";
@@ -76,7 +88,7 @@ export function autoSkip(
   const catalog = currentCatalog(note, target.chain, target.market);
   const header = catalog?.header;
   if (header?.attempt?.day === today) return "attempted";
-  if (pausedUntil(header, today)) return "paused";
+  if (pausedUntil(header, today, target.chain)) return "paused";
   const plan = planStore(target.chain, catalog, items, today, {
     ...options,
     force: false,
