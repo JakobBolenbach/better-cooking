@@ -26,8 +26,9 @@ function reportedIds(p: BetterCookingPlugin): string[] {
 }
 
 /**
- * A note a processor wrote has arrived (ADR 0011): its confirmation and fingerprint are dropped and the assumption part
- * follows its markers. Compare-and-set inside one `vault.process`; a note that needs nothing is not written.
+ * A note a processor wrote has arrived (ADR 0011): normally it is not written (the pages show the assumption part
+ * themselves). One that carries a confirmation or fingerprint is cleaned at once (`arrivedNote`), compare-and-set
+ * inside one `vault.process`.
  */
 async function settleArrived(p: BetterCookingPlugin, path: string) {
   const file = p.app.vault.getAbstractFileByPath(path);
