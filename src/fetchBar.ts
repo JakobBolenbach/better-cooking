@@ -11,6 +11,7 @@ import { locale, type Lang } from "./i18n";
 import { isCatalogText, parseCatalog, type CatalogHeader, type PriceCatalog } from "./priceCatalog";
 import type { RegionsByChain, SearchState } from "./searchState";
 import { ownValue } from "./ownKeys";
+import { priceUsable } from "./shopPrices";
 
 export interface BarModel {
   /** Chains in use that a run can fetch (a market where one is needed). */
@@ -45,8 +46,14 @@ export interface Paused {
   name: string;
   until: string;
   result: "blocked" | "changed";
-  /** What happens to the chain's prices: they stay, the offers' week is over (the plan uses the usual prices), or there are none. */
-  prices: "kept" | "expired" | "none";
+  /** The fetched prices the plan uses today for the chain: offers that still hold, only regular prices, or none. */
+  prices: "offers" | "regular" | "none";
+}
+
+/** Which of a note's prices count today: offers by `priceUsable`, as the plan reads them. */
+function pricesInUse(catalog: PriceCatalog, today: string): Paused["prices"] {
+  if (catalog.offers.some((o) => priceUsable(o, today))) return "offers";
+  return catalog.regular.length ? "regular" : "none";
 }
 
 /** Sorts a fetchable chain with a readable note into the model. `here` is the state of the market a run asks, `held` that of the note's market. */
@@ -64,7 +71,7 @@ function sortChain(
   if (until) {
     // A paused chain says its own line and nothing else: no tap mends it, so it is no reason for the red box, whatever its note holds (#704).
     const result = here?.attempt?.result === "blocked" ? "blocked" : "changed";
-    model.paused.push({ name, until, result, prices: since ? "expired" : rows ? "kept" : "none" });
+    model.paused.push({ name, until, result, prices: pricesInUse(catalog, today) });
     return;
   }
   // The bar mirrors what a tap would fetch (`planStore`): a chain without an offers page (`noOffers`, REWE) never plans offers, so no day of its note is "old offers"

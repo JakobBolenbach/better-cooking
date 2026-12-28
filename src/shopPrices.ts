@@ -107,7 +107,7 @@ export function isoDay(s: string | undefined): number | null {
 export const isOffer = (p: Pick<PriceRow, "from" | "until">): boolean => !!(p.from || p.until);
 
 /** Regular prices never expire; an offer counts only from..until. A date that cannot be read makes the offer unusable. */
-export function priceUsable(p: PriceRow, today: string): boolean {
+export function priceUsable(p: Pick<PriceRow, "from" | "until">, today: string): boolean {
   if (!isOffer(p)) return true;
   const now = isoDay(today);
   if (now === null) return false;
@@ -120,6 +120,11 @@ export function priceUsable(p: PriceRow, today: string): boolean {
     if (u === null || now > u) return false;
   }
   return true;
+}
+
+/** Have all these offers ended? Offers of a coming day have not; no offers are none that ended. The last day is the one `priceUsable` counts. */
+export function offersOver(offers: readonly Pick<PriceRow, "until">[], today: string): boolean {
+  return offers.length > 0 && offers.every((o) => !!o.until && !priceUsable({ until: o.until }, today));
 }
 
 /**

@@ -95,6 +95,25 @@ describe("pause after a refusal", () => {
   });
 });
 
+describe("a parser fix ends a pause after a changed page (#717)", () => {
+  const paused = (result: "changed" | "blocked", parser?: string, chain = "aldi-sued") =>
+    pausedUntil(header({ chain, attempt: { day: "2026-12-26", result }, ...(parser ? { parser } : {}) }), "2026-12-28");
+  it("a changed page read by another parser version pauses nothing", () => {
+    // What a note of 1.4.1-beta.4 and beta.5 holds.
+    expect(paused("changed", "aldi-sued@1")).toBeUndefined();
+  });
+  it("the same parser version stays paused", () => {
+    expect(paused("changed", chainOf("aldi-sued")!.parser)).toBe("2027-01-02");
+  });
+  it("a refusal stays: no parser mends it", () => {
+    expect(paused("blocked", "aldi-sued@1")).toBe("2027-01-02");
+  });
+  it("without a stored version, or for a chain the plugin does not know, the 7 days hold", () => {
+    expect(paused("changed")).toBe("2027-01-02");
+    expect(paused("changed", "x@1", "x")).toBe("2027-01-02");
+  });
+});
+
 describe("regular prices that are due", () => {
   const items = wantedOf([
     { key: "zwiebeln", name: "Zwiebeln" },

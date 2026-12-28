@@ -164,7 +164,7 @@ describe("the summary of a run", () => {
 
   it("names the chains whose offers ended when only some did, and says nothing about prices where there were none", () => {
     const mixed = de([entry("A", { expired: true }), entry("B")]).join(" ");
-    expect(mixed).toContain("A: Die Angebote sind von einer vergangenen Woche");
+    expect(mixed).toContain("A: Die Angebote sind abgelaufen");
     expect(mixed).toContain("Die bisherigen Preise von B bleiben.");
     const all = de([entry("A", { expired: true }), entry("B", { expired: true })]).join(" ");
     expect(all).not.toContain("A: Die Angebote");

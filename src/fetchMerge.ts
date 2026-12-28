@@ -22,6 +22,7 @@ import {
   ROW_KEEP_DAYS,
 } from "./fetchPlan";
 import { addDays } from "./dates";
+import { offersOver } from "./shopPrices";
 import { countCheck, gaveRows, usableBaseline, type RunEntry } from "./fetchStatus";
 import {
   isCatalogText,
@@ -348,7 +349,7 @@ function causeOfRun(run: ChainRun, status: ChainStatus): string | undefined {
   return [run.offers, run.regular].find((o) => o?.status === status)?.cause;
 }
 
-/** What a failed run says about the prices of the note: none were there, or the offers kept are of a week that has ended (the head's "new week since"). */
+/** What a failed run says about the prices of the note: none were there, or the offers kept have ended (their last day, or the head's "new week since"). */
 export function keptState(
   failed: boolean,
   had: boolean,
@@ -357,7 +358,8 @@ export function keptState(
 ): { expired?: true; nothingKept?: true } {
   if (!failed) return {};
   if (!had) return { nothingKept: true };
-  return newWeekSince(prev?.header, today) !== undefined ? { expired: true } : {};
+  const over = offersOver(prev?.offers ?? [], today) || newWeekSince(prev?.header, today) !== undefined;
+  return over ? { expired: true } : {};
 }
 
 /** How many rows of a catalog the note really holds after the writer dropped what does not read back. */

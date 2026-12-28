@@ -3,6 +3,7 @@
 // product pages the chain reads first for them (derived from the stored regular rows that pass the product match, never stored as a link).
 // Also the pause after a refusal, and "Fetch again" at most once a day per item for a chain with one request per item (REWE). Pure, no Obsidian, no network, no clock (today is passed in). Tested in tests/fetchPlan.test.ts.
 
+import { chainOf } from "./chains";
 import { kindOf } from "./chains/brandKinds";
 import { PAGES_PER_ITEM } from "./chains/aldiNordRegular";
 import type { ChainSource, WantedItem } from "./chains/types";
@@ -94,14 +95,23 @@ export function newWeekSince(header: CatalogHeader | undefined, today: string): 
   return today > window.until ? addDays(window.until, 1) : undefined;
 }
 
+/** Has the chain another parser version than the one that wrote the note? Unknown on either side: no. */
+function parserChanged(header: CatalogHeader): boolean {
+  const now = chainOf(header.chain)?.parser;
+  return !!now && !!header.parser && header.parser !== now;
+}
+
 /**
  * Until when nothing is fetched automatically after a refusal or a changed page (the day of the attempt plus 7 days); undefined when not paused.
+ * A pause after a changed page also ends when the chain's parser has another version than the one in the note (`parser`, written with every
+ * attempt): the update that brings the fix is not held back by the failure it mends. A refusal stays, no parser mends it.
  * A market that is not in the chain's list is no pause of the chain: the next stop is tried, and only when none is left the chain is skipped
  * (the `unlisted` entries of the note, src/chainUse.ts; ADR 0012 D14).
  */
 export function pausedUntil(header: CatalogHeader | undefined, today: string): string | undefined {
   const a = header?.attempt;
   if (!a || (a.result !== "blocked" && a.result !== "changed")) return undefined;
+  if (a.result === "changed" && parserChanged(header)) return undefined;
   const until = addDays(a.day, PAUSE_DAYS);
   return until > today ? until : undefined;
 }

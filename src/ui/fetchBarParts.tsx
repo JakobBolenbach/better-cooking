@@ -70,13 +70,16 @@ function reasonLines(model: BarModel, lang: ReturnType<typeof language>): string
   return lines;
 }
 
-/** A paused chain in one line: what happened, what stays, from when the automatic fetch asks again (while it is on) and how to try by hand. */
+const PAUSED_PRICES = { offers: "fetchPausedOffers", regular: "fetchPausedRegular", none: "fetchPausedNone" } as const;
+
+/** A paused chain in one line: what happened, that nothing is to do, which prices the plan uses, when it is asked again and how to try sooner. */
 function pausedLine(p: Paused, auto: boolean, lang: ReturnType<typeof language>): string {
   const what = tr(p.result === "blocked" ? "fetchPausedBlocked" : "fetchPausedChanged", { name: p.name });
-  const prices = p.prices === "kept" ? tr("fetchTailKept") : p.prices === "expired" ? tr("fetchPausedExpired") : "";
-  const until = auto ? tr("fetchPausedUntil", { day: shortDay(p.until, lang) }) : "";
+  const next = auto
+    ? tr("fetchPausedUntil", { day: shortDay(p.until, lang) })
+    : tr("fetchPausedByHand", { button: tr("fetchButton") });
   const retry = tr("fetchPausedRetry", { button: tr("fetchAgain") });
-  return [what, prices, until, retry].filter(Boolean).join(" ");
+  return [what, tr("fetchPausedNothing"), tr(PAUSED_PRICES[p.prices]), next, retry].join(" ");
 }
 
 /** The last run, one paragraph per line; what the box says already (a paused chain, ended offers) is not said again. */

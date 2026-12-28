@@ -33,8 +33,7 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
   fetchNothingDue: "{name}: nothing due",
   fetchError: "{name}: something went wrong",
   fetchTailKept: "The earlier prices are kept.",
-  fetchTailExpired:
-    "The offers are of a week that has ended; the plan works with the usual prices until new ones are in.",
+  fetchTailExpired: "The offers have ended; the plan works with the usual prices until new ones are in.",
   fetchMarketSearch:
     "{name}: the market does not answer any more. {tail} Search for the market again under “Where do you shop?”.",
   fetchUnavailable: "{name}: not available (prices by hand)",
@@ -108,9 +107,13 @@ export const fetchEn: Record<keyof typeof fetchDe, string> = {
     "{stores}: the row is on “auto” but has no coordinates, so the distance cannot be measured and nothing is fetched or planned for it. Search for it again under “Where do you shop?” and take it.",
   fetchPausedChanged: "{name}: the page looked different than expected.",
   fetchPausedBlocked: "{name}: the site refused the request.",
-  fetchPausedExpired: "The offers have ended; until new ones are in, the plan works with the usual prices.",
-  fetchPausedUntil: "Not fetched automatically before {day}.",
-  fetchPausedRetry: "You can try again by hand with “{button}” (menu ⋯).",
+  fetchPausedNothing: "You do not need to do anything.",
+  fetchPausedOffers: "The plan goes on with the offers that are still valid there.",
+  fetchPausedRegular: "For now the plan uses only regular prices there.",
+  fetchPausedNone: "For now the plan has no fetched prices from there.",
+  fetchPausedUntil: "The next automatic try is on {day} at the earliest, when you open the shopping plan.",
+  fetchPausedByHand: "The automatic fetch is off; the next try comes when you tap “{button}” again.",
+  fetchPausedRetry: "If you do not want to wait: “{button}” (menu ⋯).",
   fetchMissingFor: "No prices yet for {stores}",
   fetchDamagedFor: "The prices for {stores} are damaged, “Fetch prices” rewrites them.",
   fetchNoChain:

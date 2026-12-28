@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The box of "Fetch prices" for a paused chain and after a run (#704): a pause is never a reason for the red box, the chain never leaves the box,
 // its line says what happened and how to try by
-// hand, an empty summary is not drawn and ended offers are named once.
+// hand, that nothing is to do and which prices the plan uses (#717), an empty summary is not drawn and ended offers are named once.
 import { afterEach, describe, expect, it } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
@@ -74,21 +74,31 @@ describe("a paused chain", () => {
       mount(true, text);
       expect(g.root.querySelector(".rz-holen-alt")).toBeNull();
       expect(g.root.querySelector(".rz-knopf-haupt")).toBeNull();
-      expect(g.root.textContent).toContain("You can try again by hand with “Fetch again” (menu ⋯).");
+      expect(g.root.textContent).toContain("If you do not want to wait: “Fetch again” (menu ⋯).");
     }
   });
 
   it("stays in the box without the automatic fetch, without a day for it", () => {
     mount(false, expired("blocked"));
     expect(g.root.textContent).toContain("Aldi Nord: the site refused the request.");
-    expect(g.root.textContent).not.toContain("Not fetched automatically");
+    expect(g.root.textContent).not.toContain("next automatic try");
   });
 
-  it("says after a changed page only that the page looked different, what stays and the day", () => {
+  it("says in German what happened, that nothing is to do, which prices count and when it is asked again (#717)", () => {
     setLanguage("de");
-    mount(true, note({ attempt: { day: today, result: "changed" } }));
-    expect(g.root.textContent).toContain("Aldi Nord: Die Seite sah anders aus als erwartet.");
-    expect(g.root.textContent).not.toContain("Update");
+    mount(true, expired("changed"));
+    const text = g.root.textContent ?? "";
+    expect(text).toContain("Aldi Nord: Die Seite sah anders aus als erwartet. Du musst nichts tun.");
+    expect(text).toContain("Von dort hat der Plan gerade keine geholten Preise.");
+    expect(text).toMatch(
+      /Automatisch wird frühestens am \d\d\.\d\d\. wieder geholt, wenn du den Einkaufsplan öffnest\./,
+    );
+    expect(text).not.toContain("Die bisherigen Preise bleiben");
+  });
+
+  it("without the automatic fetch the next try is the user's tap", () => {
+    mount(false, expired("changed"));
+    expect(g.root.textContent).toContain("the next try comes when you tap “Fetch prices” again.");
   });
 });
 
@@ -101,7 +111,7 @@ describe("the summary in the box", () => {
   it("does not call the offers of a chain ended a second time", () => {
     const text = note({ fetched: `${old.from}T09:00`, week: old, attempt: { day: today, result: "offline" } });
     mount(true, text, [failed("offline", { why: "offline", expired: true })]);
-    expect(g.root.textContent).not.toContain("The offers are of a past week");
+    expect(g.root.textContent).not.toContain("The offers have ended");
     expect(g.root.textContent).toContain("For Aldi Nord the plan works with the usual prices");
   });
 });
