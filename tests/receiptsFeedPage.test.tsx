@@ -104,10 +104,9 @@ describe("the price book box in the review", () => {
   });
   it("counts the lines once they are confirmed with a pack size, and marks them", async () => {
     await review(api("REWE Süd"));
-    await tap(g.root.querySelector('input[aria-label="Mark BANANEN"]'));
-    await tap(byLabel("Confirm marked lines as regular price"));
+    await tap(g.root.querySelector('input[aria-label="Confirm BANANEN as regular price"]'));
     expect(g.root.textContent).toContain("No line is confirmed as regular price with a pack size yet");
-    const item = g.root.querySelector('input[aria-label="Mark BANANEN"]')!.closest("li")!;
+    const item = g.root.querySelector('input[aria-label="Confirm BANANEN as regular price"]')!.closest("li")!;
     await type(item.querySelectorAll<HTMLInputElement>('input[type="text"]')[4], "Banane");
     expect(g.root.textContent).toContain("Lines for the price book: 1, at the store REWE Süd.");
     expect(item.textContent).toContain("Goes into the price book.");

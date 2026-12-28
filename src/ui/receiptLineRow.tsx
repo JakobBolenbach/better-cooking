@@ -1,8 +1,8 @@
 // One line of the review as a reading row (issue #514), like a row of the shopping list: the printed name left (the item below it, quiet), "4 × 0,79" quiet below,
-// the line total right. The whole row is a button (the mark of the price book sits next to it, so marking does not need every row opened) that opens the fields of the line below it (src/ui/receiptLine.tsx). A line with a problem starts open and
+// the line total right. The whole row is a button (the box "regular price" sits next to it, so confirming does not need the row opened) that opens the fields of the line below it (src/ui/receiptLine.tsx). A line with a problem starts open and
 // is marked with an icon and a hidden word, not by colour alone. Part of the UI from src/ui/receiptReview.tsx, without Obsidian.
 import { decimalSeparator, tr } from "../i18n";
-import { lineProblems, lineStartsOpen } from "../receiptEdit";
+import { hasRegularMark, lineProblems, lineStartsOpen } from "../receiptEdit";
 import { formatCents, formatQty } from "../receipts/amounts";
 import type { ReceiptLine } from "../receipts/types";
 import { Icon } from "./icons";
@@ -21,6 +21,23 @@ export function lineQuiet(l: ReceiptLine, sep: "," | "."): string {
   return [times, deposit].filter(Boolean).join(" ");
 }
 
+/** The column of the box "regular price": one tap confirms, the next takes it back. A line that cannot be one keeps the column empty, so the names stay in line. */
+function RegularMark(p: Pick<LineProps, "line" | "onRegular">) {
+  const { line: l } = p;
+  if (!hasRegularMark(l)) return <span class="rz-bon-haken-feld" aria-hidden="true" />;
+  return (
+    <label class="rz-bon-haken-feld">
+      <input
+        type="checkbox"
+        class="rz-bon-haken"
+        checked={l.kind === "regular"}
+        aria-label={tr("receiptsConfirmRegular", { name: l.name })}
+        onChange={(e) => p.onRegular((e.target as HTMLInputElement).checked)}
+      />
+    </label>
+  );
+}
+
 export function ReviewRow(p: LineProps) {
   const { line: l } = p;
   const sep = decimalSeparator() as "," | ".";
@@ -31,15 +48,7 @@ export function ReviewRow(p: LineProps) {
   return (
     <li class={`rz-bon-zeile${fold.open ? " offen" : ""}${wrong ? " falsch" : ""}`}>
       <div class="rz-bon-lesezeile">
-        {p.priceBook && (
-          <input
-            type="checkbox"
-            class="rz-bon-haken"
-            checked={p.selected}
-            aria-label={tr("receiptsSelect", { name: l.name || "?" })}
-            onChange={(e) => p.onSelect((e.target as HTMLInputElement).checked)}
-          />
-        )}
+        {p.priceBook && <RegularMark line={l} onRegular={p.onRegular} />}
         <button
           type="button"
           class="rz-bon-lesen"

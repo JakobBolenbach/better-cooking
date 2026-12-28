@@ -1,5 +1,4 @@
-// The open form of one line of the review (ADR 0014; the reading row around it is src/ui/receiptLineRow.tsx): the printed name, quantity, unit price, total, item, pack and kind as cells the user can correct, and a box to select the
-// line. A cell that does not read as an amount is marked and changes nothing. Rows without a price of their own (a deposit) show only what they have.
+// The open form of one line of the review (ADR 0014; the reading row around it is src/ui/receiptLineRow.tsx): the printed name, quantity, unit price, total, item, pack and kind as cells the user can correct. A cell that does not read as an amount is marked and changes nothing. Rows without a price of their own (a deposit) show only what they have.
 // Part of the UI from src/ui/receiptReview.tsx, without Obsidian.
 import { useState } from "preact/hooks";
 import { decimalSeparator, tr } from "../i18n";
@@ -38,14 +37,14 @@ export interface LineProps {
   line: ReceiptLine;
   /** The pack size an earlier receipt had; shown as a suggestion, never filled in. */
   packHint: string;
-  selected: boolean;
-  /** The price book is in use (ADR 0020): only then the box to mark the line and the cells pack and kind are shown (item always). */
+  /** The price book is in use (ADR 0020): only then the box "regular price" of the row and the cells pack and kind are shown (item always). */
   priceBook: boolean;
   /** The line goes into the price book on Save (the box is on and the line qualifies). */
   fed?: boolean;
   /** Changes when the host sets a cell itself (the suggested pack), so the cell shows it. */
   rev: number;
-  onSelect: (on: boolean) => void;
+  /** The box of the row: confirm as regular price, or take that back. */
+  onRegular: (on: boolean) => void;
   onPatch: (patch: Partial<ReceiptLine>) => void;
   onRemove: () => void;
 }
