@@ -15,7 +15,7 @@ export const pinnedCount = (pins: Readonly<Record<number, string>>): number => n
 
 /**
  * Null while the chosen stores fit the maximum. In "Only these stores" the user picks the stores and the maximum does not apply. The maximum has no upper bound (ADR 0012 D7, 21.12.2026), so
- * raising it to the number of chosen stores is always a way out: stores chosen by hand are candidates of the plan, and the stepper goes up to the number of candidates.
+ * raising it to the number of chosen stores is always a way out: stores chosen by hand are among the stores the user uses, and the stepper goes up to their number.
  */
 export function maxNotice(pinned: number, max: number, mode: "atMost" | "chosen"): MaxNotice | null {
   if (mode !== "atMost" || pinned <= max) return null;

@@ -181,6 +181,12 @@ function pricedStores(all: ShopStore[], perItem: Map<string, NeedPrice>[], noCom
   return all.map((_, i) => i).filter((i) => taking.some((m) => m.has(all[i].id)));
 }
 
+/** Which stores have a price for the list (#719): those that take part (`priced`) and those whose only prices are offers that cannot be compared. */
+function pricing(all: ShopStore[], priced: number[], perItem: Map<string, NeedPrice>[]) {
+  const rest = all.filter((st, i) => !priced.includes(i) && perItem.some((m) => m.has(st.id)));
+  return { priced: priced.map((i) => all[i].id), offerOnly: rest.map((st) => st.id) };
+}
+
 /** The stores a plan is about, as indices into `all`: the chosen ones in "Only these stores", else every candidate. A store an item is pinned to is always in (#659, no bound of candidates, ADR 0012 D7 as amended 21.12.2026). */
 function pickStores(all: ShopStore[], priced: number[], forced: number[], req: PlanRequest) {
   const warnings: ShopResult["warnings"] = [];
@@ -268,6 +274,7 @@ export function planSearch(items: ShopItem[], storesIn: ShopStore[], prices: Pri
     noDistance,
     withDistance: tour ? stores.filter((st) => st.at).length : stores.length - noDistance.length,
     candidates: new Set([...priced, ...forced]).size,
+    ...pricing(all, priced, perItem),
     cut: false,
     capped: false,
     warnings,
