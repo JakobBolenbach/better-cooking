@@ -78,9 +78,8 @@ export const receiptsEn: Record<keyof typeof receiptsDe, string> = {
   receiptsKindRegular: "Regular price",
   receiptsKindOffer: "Offer",
   receiptsKindNote:
-    "Better Cooking cannot tell an offer price from a regular price on a receipt. Only what you confirm is a regular price.",
-  receiptsMarkRegular: "Confirm marked lines as regular price",
-  receiptsSelect: "Mark {name}",
+    "Better Cooking cannot tell an offer price from a regular price on a receipt. Only what you confirm is a regular price. A tick at a line confirms it.",
+  receiptsConfirmRegular: "Confirm {name} as regular price",
   receiptsRemoveLine: "Remove line {name}",
   receiptsDuplicate: "This receipt is already saved: {path}",
   receiptsDuplicateWeak:

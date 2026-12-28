@@ -10,7 +10,7 @@ import { parseRecipe, readFrontmatter } from "./parse";
 import { joinNote, noteLangOf, readHead, rawValue, setValue, splitNote, type Section } from "./noteText";
 import { FIELD_PRESETS, importValue, keyFor, type FieldId, type ImportState, type NoteFormat } from "./noteFormat";
 import { timelineSection } from "./improve";
-import { withAssumptionPart } from "./assumptionWrite";
+import { shownImportState, withAssumptionPart } from "./assumptionWrite";
 import { assumptionInfo } from "./assumptionState";
 import { changesBetween, improveChanges } from "./refetchChanges";
 import { detectSource } from "./source";
@@ -340,7 +340,9 @@ export function planRefetch(
   if (text === oldText) return { ...plan, text, changes: plan.changes.filter((c) => isEditablePart(c.part)) };
   // A proposal lists its state change; so does any merge that leaves assumed steps in the note.
   if (!o.improve && !assumptionInfo(text, o.format).present) return text === plan.text ? plan : { ...plan, text };
-  const [was, now] = [parseRecipe("", oldText, 0, o.format.fields), parseRecipe("", text, 0, o.format.fields)];
+  // Compared as the pages show it (#720): a state the user saw already is no change.
+  const asShown = (t: string) => ({ ...parseRecipe("", t, 0, o.format.fields), ...shownImportState(t, o.format) });
+  const [was, now] = [asShown(oldText), asShown(text)];
   const state = was.importState !== now.importState || (was.importError ?? "") !== (now.importError ?? "");
   const changes = plan.changes.filter((c) => c.part !== "state");
   return { ...plan, text, changes: state ? [...changes, { part: "state" }] : changes };

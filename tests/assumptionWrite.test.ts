@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { arrivedNote, confirmAssumptions, confirmOffer, withAssumptionPart } from "../src/assumptionWrite";
+import {
+  arrivedNote,
+  confirmAssumptions,
+  assumptionRead,
+  shownImportState,
+  withAssumptionPart,
+} from "../src/assumptionWrite";
+import { assumptionsOf } from "../src/recipeReader";
 import { assumptionInfo, CONFIRM_FIELDS, confirmationFieldValue } from "../src/assumptionState";
 import { closeUnimproved } from "../src/improve";
 import { applyDraft, undoEdit } from "../src/recipeEdit";
@@ -90,6 +97,60 @@ describe("a processor note arrives", () => {
     const t = note("import: fertig", "1. Kneten.\n2. Backen.");
     expect(arrivedNote(t, DE)).toBe(t);
   });
+
+  it("leaves a note with assumed steps but without the two fields as it is", () => {
+    const t = note('import: fertig\nimport_fehler: ""');
+    expect(arrivedNote(t, DE)).toBe(t);
+  });
+});
+
+describe("the import state as shown", () => {
+  it("is partial for a note that says fertig and has open assumption markers", () => {
+    expect(shownImportState(note("import: fertig"), DE)).toEqual({
+      importState: "teilweise",
+      importError: "1 von 3 Schritten angenommen.",
+    });
+  });
+
+  it("keeps the reasons of others and puts the sentence last", () => {
+    expect(shownImportState(note("import: teilweise\nimport_fehler: Mengen fehlen"), DE).importError).toBe(
+      "Mengen fehlen 1 von 3 Schritten angenommen.",
+    );
+  });
+
+  it("is fertig again where the markers are gone and only the plugin's sentence was there", () => {
+    const t = note("import: teilweise\nimport_fehler: 1 von 3 Schritten angenommen.", "1. Kneten.\n2. Backen.");
+    const shown = shownImportState(t, DE);
+    expect(shown).toEqual({ importState: "fertig", importError: undefined });
+    expect("importError" in shown).toBe(true);
+  });
+
+  it("changes nothing for offen, a note without an import state, an unknown state and a confirmed note", () => {
+    for (const t of [note("import: offen"), note("status: ausprobieren"), note("import: wartet")])
+      expect(shownImportState(t, DE)).toEqual({});
+    const pending = note("import: fertig");
+    expect(shownImportState(confirmText(pending)!, DE)).toEqual({});
+  });
+
+  it("is what the view of a recipe gets, together with the assumption line", () => {
+    const view = assumptionsOf(note("import: fertig"), DE);
+    expect(view).toMatchObject({ importState: "teilweise", assumptions: { assumed: 1, total: 3, others: false } });
+  });
+
+  it("confirming a note whose state was never written keeps it fertig", () => {
+    const next = confirmText(note('import: fertig\nimport_fehler: ""'))!;
+    expect(read(next)).toMatchObject({ importState: "fertig", importError: undefined });
+  });
+
+  it("a save of the editor that leaves the steps alone writes the state too", () => {
+    const t = note('import: fertig\nimport_fehler: ""');
+    const d = draftOfText(t, DE.fields);
+    const r = applyDraft(t, d, { ...d, title: "Pizza Margherita" }, { format: DE, today: "2026-12-01" });
+    expect(r.ok && read(r.text)).toMatchObject({
+      importState: "teilweise",
+      importError: "1 von 3 Schritten angenommen.",
+    });
+  });
 });
 
 describe("confirmAssumptions", () => {
@@ -105,7 +166,7 @@ describe("confirmAssumptions", () => {
 
   it("stays teilweise when another reason remains, and says so", () => {
     const pending = withAssumptionPart(note("import: teilweise\nimport_fehler: Mengen fehlen"), DE);
-    expect(confirmOffer(pending, DE)).toMatchObject({ pending: true, othersRemain: true });
+    expect(assumptionRead(pending, DE).offer).toMatchObject({ pending: true, othersRemain: true });
     const next = confirmText(pending, DE)!;
     expect(read(next)).toMatchObject({ importState: "teilweise", importError: "Mengen fehlen" });
   });
@@ -218,7 +279,7 @@ describe("what the page showed", () => {
 
   it("a note without an import state is no import: no button, no write", () => {
     expect(confirmText(note("status: ausprobieren"), DE)).toBeNull();
-    expect(confirmOffer(note("status: ausprobieren"), DE).imported).toBe(false);
+    expect(assumptionRead(note("status: ausprobieren"), DE).offer.imported).toBe(false);
   });
 
   it("a field of another version is never overwritten", () => {

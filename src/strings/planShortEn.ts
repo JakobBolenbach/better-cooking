@@ -33,6 +33,7 @@ export const planShortEn: Record<keyof typeof planShortDe, string> = {
   shopHeadline: "{sum}",
   shopHeadlineCount: "{priced} of {of} items with a price",
   shopHeadlineApprox: "approx. {sum}",
+  shopSumPart: "{sum} for {priced} of {of}",
   shopGoList: "Go to the list by store",
   shopOptions: "Other options",
   shopBreakdown: "How the price adds up",

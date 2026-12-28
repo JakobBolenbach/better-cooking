@@ -1,7 +1,7 @@
 // The text edits of the assumption part (ADR 0011): bring a note's import state and reason line in line with its
 // markers, and the confirmation write. Only the plugin's own sentence and `teilweise`/`fertig` are touched, "offen"
 // never, other reasons stay. Pure, tested in tests/assumptionWrite.test.ts. The rules are in src/assumptionState.ts;
-// the writers (merge, close, editor save, arrival of a processor note, the recipe page) call these.
+// the writers (merge, close, editor save, confirmation) call these, the view shows the same rule without writing.
 import {
   CONFIRM_FIELDS,
   assumptionInfo,
@@ -12,7 +12,8 @@ import {
 import { withImportState } from "./importStateText";
 import { importStateFrom, readField, type ImportState, type NoteFormat } from "./noteFormat";
 import { joinNote, readersAgree, setValue, splitNote } from "./noteText";
-import { readFrontmatter } from "./parse";
+import { parseRecipe, readFrontmatter } from "./parse";
+import type { Recipe } from "./types";
 import { fingerprints, readStored } from "./fingerprint";
 import { withEndings } from "./lineEndings";
 
@@ -23,14 +24,14 @@ export const noteImportState = (text: string, format: NoteFormat): ImportState |
   settled(text, format).state;
 
 /** The state and reason line a note has now, and what its assumption part makes of them. */
-function settled(text: string, format: NoteFormat) {
+function settled(text: string, format: NoteFormat, recipe?: Recipe) {
   const fm = readFrontmatter(text).fm;
   const given = importStateFrom(readField(fm, format.fields, "importState"));
   // An unknown state is left alone like a missing one.
   const state = STATES.find((x) => x === given);
   const raw = readField(fm, format.fields, "importError");
   const error = typeof raw === "string" ? raw : "";
-  const info = assumptionInfo(text, format);
+  const info = assumptionInfo(text, format, recipe);
   return { state, error, info, result: assumptionResult(state, error, info) };
 }
 
@@ -48,26 +49,51 @@ export function withAssumptionPart(text: string, format: NoteFormat): string {
 }
 
 /**
- * A note from a processor arrives: a confirmation or fingerprint it carries is dropped (the plugin trusts them only
- * if it wrote them itself), then the assumption part is applied. A note that has just arrived cannot hold a
- * confirmation the plugin wrote; the rare note that was confirmed before its arrival was announced loses it and is
- * confirmed again (ADR 0011).
+ * The import state and reason line as every page shows them: what the note says, with its assumption markers applied by
+ * the rule of `withAssumptionPart`. Empty where that changes nothing. Nothing is written; the note gets the same with
+ * the next write the user starts (ADR 0011).
  */
-export const arrivedNote = (text: string, format: NoteFormat): string =>
-  keepForm(text, withAssumptionPart(dropForeignConfirmation(text, format.fields.importHash), format));
+export const shownImportState = (text: string, format: NoteFormat) => shownOf(settled(text, format));
+
+function shownOf({ state, error, result }: ReturnType<typeof settled>): {
+  importState?: ImportState;
+  importError?: string;
+} {
+  if (result.state === state && result.error === error) return {};
+  return { importState: result.state, importError: result.error || undefined };
+}
 
 /**
- * Does the note offer the confirmation? `imported`: the note has an import state (the line and the button are only for
- * those; ADR 0011), `othersRemain`: reasons are left that keep it partial, `stepsHash`: the hash of the steps as shown.
+ * A note from a processor arrives. Only one that carries a confirmation or fingerprint is changed: the fields are
+ * dropped (the plugin trusts them only if it wrote them itself) and, as it is written anyway, the assumption part is
+ * applied. Any other note stays as it is. A note that has just arrived cannot hold a confirmation the plugin wrote; the
+ * rare note that was confirmed before its arrival was announced loses it and is confirmed again (ADR 0011).
  */
-export function confirmOffer(text: string, format: NoteFormat) {
-  const { state, error, info } = settled(text, format);
-  const after = assumptionResult(state, error, { ...info, pending: false });
+export function arrivedNote(text: string, format: NoteFormat): string {
+  const cleaned = dropForeignConfirmation(text, format.fields.importHash);
+  return cleaned === text ? text : keepForm(text, withAssumptionPart(cleaned, format));
+}
+
+/**
+ * What a page reads from a note's assumption part, from one look at it: `info`, `shown` (see `shownImportState`) and
+ * `offer`, the confirmation. `imported`: the note has an import state (the line and the button are only for those;
+ * ADR 0011), `othersRemain`: reasons are left that keep it partial, `stepsHash`: the hash of the steps as shown.
+ * `recipe`: the text already parsed, so that reading a note parses it only once.
+ */
+export function assumptionRead(text: string, format: NoteFormat, recipe?: Recipe) {
+  const parsed = recipe ?? parseRecipe("", text, 0, format.fields);
+  const s = settled(text, format, parsed);
+  const after = assumptionResult(s.state, s.error, { ...s.info, pending: false });
   return {
-    imported: state !== undefined,
-    pending: info.pending,
-    othersRemain: after.state !== undefined && after.state !== "fertig",
-    stepsHash: fingerprints(text, format.fields).steps,
+    info: s.info,
+    shown: shownOf(s),
+    offer: {
+      imported: s.state !== undefined,
+      pending: s.info.pending,
+      othersRemain: after.state !== undefined && after.state !== "fertig",
+      // Only notes with assumed steps show the confirmation.
+      stepsHash: s.info.present ? fingerprints(text, format.fields, parsed).steps : "",
+    },
   };
 }
 

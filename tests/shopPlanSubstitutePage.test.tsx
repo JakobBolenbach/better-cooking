@@ -112,7 +112,9 @@ describe("a substitute is no known price (ADR 0016, A2)", () => {
   it("does not count a store that has only a substitute for an item in 'Prices known for n of m items'", async () => {
     mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
     // Globus is the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so only the salt has a known price
-    expect(g.root.textContent).toContain("Buy at Globus€1.60as of 1 DecPrices known for 1 of 3 items");
+    expect(g.root.textContent).toContain(
+      "Buy at Globusapprox. €1.60 for 1 of 3as of 1 DecPrices known for 1 of 3 items",
+    );
     expect(g.root.textContent?.match(/Prices known for/g)).toHaveLength(1);
   });
 });

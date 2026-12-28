@@ -3757,6 +3757,7 @@ settings:
 }
 .rz-ek-laden-kopf {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -3768,9 +3769,10 @@ settings:
   font-weight: 600;
 }
 .rz-ek-laden-summe {
+  margin-left: auto;
+  text-align: right;
   font-size: 14px;
   font-weight: 600;
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .rz-root .rz-ek-preis {
@@ -6084,8 +6086,14 @@ span.rz-sp-reihe {
   align-items: center;
   padding-inline-start: 0;
 }
-.rz-bon-lesezeile .rz-bon-haken {
-  margin: 0 0 0 16px;
+/* The column of the box "regular price" (#716): a large target like the one of the shopping list; empty on a row that cannot be one. */
+.rz-root .rz-bon-haken-feld {
+  flex: none;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 52px;
+  min-height: 56px;
 }
 .rz-root .rz-bon-lesen {
   --rz-bg: transparent;
@@ -6101,6 +6109,15 @@ span.rz-sp-reihe {
   line-height: 1.35;
   color: var(--k-tinte);
   --rz-pad: 8px 12px 8px 16px;
+}
+.rz-root .rz-bon-haken {
+  --checkbox-size: 22px;
+  width: var(--checkbox-size);
+  height: var(--checkbox-size);
+  margin: 0;
+}
+.rz-root .rz-bon-haken-feld + .rz-bon-lesen {
+  --rz-pad: 8px 12px 8px 0;
 }
 /* The row clips its corners (overflow: hidden), so the focus ring lies inside the row. */
 .rz-root .rz-bon-lesen:focus-visible {
@@ -6216,13 +6233,6 @@ span.rz-sp-reihe {
 }
 .rz-bon-kopf .rz-bon-zelle {
   flex: 1;
-}
-.rz-root .rz-bon-haken {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0 0 9px;
-  accent-color: var(--k-akzent);
 }
 /* The sticky footer of the review (#513): the material of the cooking mode footer (.rz-koch-fuss), pinned to the bottom of the view above the keyboard.
    Its own bottom padding keeps the buttons above the bars of Obsidian (--rz-unten). The page below it keeps no padding of its own except room for the
