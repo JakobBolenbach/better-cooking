@@ -14,18 +14,8 @@ import type { PlanMode } from "./shopPlanUi";
 const leftOutText = (n: number): string =>
   n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
 
-/** The items with a real price in the number: those the plan buys at one, and those counted at the price of another store (ADR 0016, A2). */
-const realPrices = (bought: number, view: PlanView): number =>
-  bought + Object.values(view.standIns).filter((s) => s.source === "elsewhere").length;
-
 /** The full cost of the plan in lines that add up to the top number: the items it buys, the rest it does not buy, extra stores, travel, and the plan total. An "of which" line is a part of the line above it. */
-export function Breakdown({
-  view,
-  totals,
-}: {
-  view: PlanView;
-  totals?: Pick<LineTotals, "known" | "priced" | "open">;
-}) {
+export function Breakdown({ view, totals }: { view: PlanView; totals?: Pick<LineTotals, "real" | "priced" | "open"> }) {
   const b = breakdown(view);
   const lines: { text: string; sub?: boolean }[] = [{ text: tr("shopBreakdownBought", { sum: money(b.items) }) }];
   if (b.itemsEstimated > 0) lines.push({ text: standInText({ estimated: b.itemsEstimated }), sub: true });
@@ -35,7 +25,7 @@ export function Breakdown({
     });
     // In a plan with a full-range store the price not known is an estimate by its nature: a line that says it again adds nothing.
     const estimate = b.restKind === "unknown" && b.restEstimated === b.rest ? 0 : b.restEstimated;
-    const inRest = standInText({ elsewhere: b.restElsewhere, estimated: estimate });
+    const inRest = standInText({ elsewhere: b.restElsewhere, elsewhereAt: b.restElsewhereAt, estimated: estimate });
     if (inRest) lines.push({ text: inRest, sub: true });
   }
   if (b.stores > 0) lines.push({ text: tr("shopPlanTotalStores", { sum: money(b.stores) }) });
@@ -43,7 +33,7 @@ export function Breakdown({
   const n = view.missingLeftOut;
   const noDistance = !view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0;
   // Real prices are counted apart from the estimates in the number (ADR 0016, A2), here only, so it does not compete with the count under the total (#732).
-  const guessed = !!totals && totals.known < totals.priced;
+  const guessed = !!totals && totals.real < totals.priced;
   // Nothing beyond the items: the top total is the whole cost and there is nothing to open.
   if (b.rest === 0 && b.stores === 0 && b.travel === 0 && !noDistance && !guessed) return null;
   return (
@@ -57,9 +47,7 @@ export function Breakdown({
           ))}
           <li class="rz-sp-aufschluss-summe">{tr("shopBreakdownTotal", { sum: money(b.total) })}</li>
         </ul>
-        {totals && (
-          <p class="rz-leise">{tr("shopBreakdownReal", { known: realPrices(totals.known, view), of: totals.open })}</p>
-        )}
+        {totals && <p class="rz-leise">{tr("shopBreakdownReal", { known: totals.real, of: totals.open })}</p>}
         {n > 0 && <p class="rz-leise">{leftOutText(n)}</p>}
         {noDistance && <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>}
       </section>

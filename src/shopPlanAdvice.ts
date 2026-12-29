@@ -8,6 +8,7 @@ import { formatEuro } from "./storesView";
 import { locale, tr } from "./i18n";
 import type { LineTotals, SumCount } from "./shoppingByStore";
 import type { PlanView } from "./shopPlanView";
+import type { ElsewhereAt } from "./shopStandIns";
 import { pickVariant, type VariantView } from "./shopVariants";
 
 /** A plan in which no item has a real price: the plan's stores, and `at` when other stores have prices (then it names its own stores as the ones without). */
@@ -251,7 +252,7 @@ export const headlineCount = (t: LineTotals): string => tr("shopHeadlineCount", 
 
 /**
  * The full cost of the plan in parts, each a subset of its line, in integer cents (rounded once per number, then only added and subtracted). The top total is `total`: the items
- * the plan buys (`items`) plus what it does not buy at a price of its own (counted at a price not known, or at a real price of another store), the extra stores and the travel. Of the items some can be an estimate (`itemsEstimated`); of the rest some is an estimate (`restEstimated`) and some a real price of a store outside this plan
+ * the plan buys (`items`) plus what it does not buy at a price of its own (counted at an estimate, or at the price of another store), the extra stores and the travel. Of the items some can be an estimate (`itemsEstimated`); of the rest some is an estimate (`restEstimated`) and some a real price of a store outside this plan
  * (`restElsewhere`). Before, "of which estimated" held both kinds and could be larger than the rest it sat beside.
  */
 export interface Breakdown {
@@ -263,6 +264,8 @@ export interface Breakdown {
   restKind: "unknown" | "notBought";
   restEstimated: number;
   restElsewhere: number;
+  /** Whose prices `restElsewhere` holds. */
+  restElsewhereAt?: ElsewhereAt;
   stores: number;
   travel: number;
 }
@@ -293,6 +296,7 @@ export function breakdown(view: PlanView): Breakdown {
     restKind: out.restKind,
     restEstimated: n(out.restEstimated),
     restElsewhere: n(out.restElsewhere),
+    ...(view.elsewhereAt ? { restElsewhereAt: view.elsewhereAt } : {}),
     stores: n(out.stores),
     travel: n(out.travel),
   };

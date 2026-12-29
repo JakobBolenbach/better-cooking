@@ -415,10 +415,11 @@ describe("the estimate in the breakdown", () => {
     ]);
   });
   it("names a real price of another store beside the estimate", () => {
-    expect(lines(view({ shown: 5.99, elsewhere: 2, fullRange: true }))).toEqual([
+    const elsewhereAt = { items: 1, stores: ["Penny"] };
+    expect(lines(view({ shown: 5.99, elsewhere: 2, elsewhereAt, fullRange: true }))).toEqual([
       "Items in the plan €3.00",
       "Price unknown €2.99",
-      "of which not in this plan €2.00, of which estimated €0.99",
+      "of which €2.00 at the price of Penny, of which estimated €0.99",
       "Plan total €5.99",
     ]);
   });

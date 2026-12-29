@@ -5,6 +5,7 @@
 import { groupByAisle } from "./aisles";
 import { EPS, cents } from "./money";
 import type { ListItems } from "./shopPlanItems";
+import { elsewhereAt, isOtherStorePrice } from "./shopStandIns";
 import type { LineView, PlanView, StandIn } from "./shopPlanView";
 import type { ShoppingRow } from "./shoppingEdit";
 
@@ -47,13 +48,11 @@ export interface SumParts {
 const part = (list: readonly StandIn[]) => ({ sum: cents(list.reduce((t, a) => t + a.price, 0)), items: list.length });
 
 function addedParts(added: readonly StandIn[]): NonNullable<SumParts["added"]> {
-  const estimated = added.filter((a) => a.source !== "elsewhere");
-  const elsewhere = added.filter((a) => a.source === "elsewhere");
+  const estimated = added.filter((a) => !isOtherStorePrice(a));
+  const elsewhere = added.filter(isOtherStorePrice);
   return {
     ...(estimated.length ? { estimated: part(estimated) } : {}),
-    ...(elsewhere.length
-      ? { elsewhere: { ...part(elsewhere), stores: [...new Set(elsewhere.flatMap((a) => a.from ?? []))] } }
-      : {}),
+    ...(elsewhere.length ? { elsewhere: { ...part(elsewhere), stores: elsewhereAt(elsewhere).stores } } : {}),
   };
 }
 
@@ -70,11 +69,15 @@ function sumParts(lines: readonly LineView[], added: readonly StandIn[], of: num
   };
 }
 
+export interface NoStoreGroup extends SumParts {
+  items: StoreItem[];
+}
+
 export interface ByStore {
   /** The stores of the plan in the plan's order; a store without a row to show is left out. */
   sections: StoreGroup[];
-  /** Only in a plan without any stop (no store buys anything): the rows of the list as they are, in the order of the list. With a stop, an item without a price is a row of a store section. */
-  unpriced: ShoppingRow[];
+  /** The rows of no store, in the order of the list, with their estimates and sum: in a plan without a stop (reference prices only), or where its only stops are visited for items chosen by hand. */
+  noStore: NoStoreGroup;
   /** Items with a price or an estimate and the items that count (water of a recipe, which the plan leaves out on purpose, is neither listed nor counted), for "4 of 12 items"; one item counts once however many rows it is. */
   priced: number;
   open: number;
@@ -107,7 +110,7 @@ export const isEstimate = (l: EstimateFields): boolean =>
     l.parts?.some((p) => p.substitute)
   );
 
-/** A price that is known: a substitute product's price is a guess and does not count as a known price (ADR 0016, A2), the same rule as "Real prices for n of your m items" in the breakdown. */
+/** A line of the plan bought at a known price: a substitute product's price is a guess and does not count (ADR 0016, A2). */
 const isKnownPrice = (l: LineView): boolean =>
   !(l.substitute || (l.parts && l.parts.length > 0 && l.parts.every((p) => p.substitute)));
 
@@ -121,6 +124,8 @@ export interface LineTotals {
   priced: number;
   /** Items with a known price of the plan's own stores: without any, no sentence about savings is true (#690). */
   known: number;
+  /** "Real prices for n of your m items" (ADR 0016, A2): `known` and the items counted at the price of another store (`isOtherStorePrice`). */
+  real: number;
   open: number;
   estimated: boolean;
 }
@@ -130,10 +135,13 @@ export function lineTotals(view: PlanView, items: ReadonlySet<number>, loose = 0
   const by = new Map<number, LineView>();
   for (const st of view.stores)
     if (!st.nothingToBuy) for (const l of st.lines) if (l.item !== undefined && items.has(l.item)) by.set(l.item, l);
+  const known = [...by.values()].filter(isKnownPrice).length;
   return {
     total: view.shown,
     priced: [...items].filter((i) => by.has(i) || view.standIns[i]).length,
-    known: [...by.values()].filter(isKnownPrice).length,
+    known,
+    real:
+      known + [...items].filter((i) => !by.has(i) && view.standIns[i] && isOtherStorePrice(view.standIns[i])).length,
     open: items.size + loose,
     // One definition of an estimate for the mark of a row and for the total: a guess from piece weights, spoons, a substitute or an unchecked match is "ca.".
     estimated: view.estimated > EPS || view.elsewhere > EPS || [...new Set(by.values())].some(isEstimate),
@@ -164,12 +172,12 @@ function slotsByItem(view: Pick<PlanView, "stores">): Map<number, Slot> {
 }
 
 /**
- * The store an item without a price is bought at (#658): a stop of a full-range chain first (it sells the usual items, so a drinks store with more items does not win), then the stop
+ * The store an item without a price is bought at (#658): never a store visited only for the items chosen by hand (#732); else a stop of a full-range chain first (it sells the usual items, so a drinks store with more items does not win), then the stop
  * where the plan buys the most items, the first stop on the route when several tie; unset when the plan has no stop.
  * A store the user chose by hand for the item (`PlanView.pins`, #659) comes first, see `groupByStore`.
  */
 export function mainStore(view: Pick<PlanView, "stores">): string | undefined {
-  const stops = view.stores.filter((st) => !st.nothingToBuy);
+  const stops = view.stores.filter((st) => !st.nothingToBuy && !st.pinOnly);
   const wide = stops.filter((st) => st.fullRange);
   let best: { name: string; n: number } | undefined;
   for (const st of wide.length ? wide : stops) {
@@ -181,7 +189,7 @@ export function mainStore(view: Pick<PlanView, "stores">): string | undefined {
 
 /**
  * The store an item without a price stands in, the one rule of the list and of the plan page (#718): the store the user chose for it (#659) if it is
- * a stop of the plan, else the main store (`mainStore`); unset when the plan has no stop. `item` unset: a row the plan does not know.
+ * a stop of the plan, else the main store (`mainStore`); unset when there is none. `item` unset: a row the plan does not know.
  */
 function unpricedStore(view: Pick<PlanView, "stores" | "pins">): (item?: number) => string | undefined {
   const home = mainStore(view);
@@ -203,7 +211,7 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
   const taken = new Map<string, number>();
   const seen = new Set<number>();
   const placed = new Map<string, StoreItem[]>();
-  const unpriced: ShoppingRow[] = [];
+  const noStore: StoreItem[] = [];
   const openItems = new Set<number>();
   let loose = 0;
   for (const row of rows) {
@@ -216,8 +224,9 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
     const slot = item === undefined ? undefined : slots.get(item);
     if (item === undefined || !slot) {
       const store = storeOf(item);
-      if (store === undefined) unpriced.push(row);
-      else placed.set(store, [...(placed.get(store) ?? []), bareItem(row, item, view, seen)]);
+      const bare = bareItem(row, item, view, seen);
+      if (store === undefined) noStore.push(bare);
+      else placed.set(store, [...(placed.get(store) ?? []), bare]);
       continue;
     }
     const included = seen.has(item);
@@ -229,7 +238,8 @@ export function groupByStore(rows: readonly ShoppingRow[], view: PlanView, items
     return list ? [{ store: st.name, ...sectionSums(list), items: inAisleOrder(list) }] : [];
   });
   const totals = lineTotals(view, openItems, loose);
-  return { sections, unpriced, priced: totals.priced, open: totals.open, totals };
+  const rest = { ...sectionSums(noStore), items: noStore };
+  return { sections, noStore: rest, priced: totals.priced, open: totals.open, totals };
 }
 
 /** A row of an item the plan does not buy, with its estimate; of several rows of the item the first carries the price (`seen`). */

@@ -151,7 +151,16 @@ export function StoreRows(p: {
           </ul>
         </section>
       ))}
-      {p.by.unpriced.length > 0 && <ul class="rz-ek-liste">{p.by.unpriced.map((r) => p.row(r))}</ul>}
+      {p.by.noStore.items.length > 0 && (
+        <section class="rz-ek-gruppe">
+          <Heading sum={p.by.noStore.sum} estimated={p.by.noStore.estimated} count={p.by.noStore.count}>
+            {tr("listNoStore")}
+          </Heading>
+          <ul class="rz-ek-liste">
+            {p.by.noStore.items.map((i) => p.row(i.row, <RowPrice item={i} onOpen={() => p.onPrice("", i)} />, i.item))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

@@ -113,7 +113,7 @@ describe("the real prices counted in the breakdown (ADR 0016, A2)", () => {
       noDistance: [],
       withDistance: 0,
     } as unknown as PlanView;
-    void act(() => render(h(Breakdown, { view, totals: { known: 2, priced: 4, open: 5 } }), root));
+    void act(() => render(h(Breakdown, { view, totals: { real: 3, priced: 4, open: 5 } }), root));
     void act(() => root.querySelector("summary")?.click());
     expect(plain(root.textContent ?? "")).toContain("Real prices for 3 of your 5 items.");
   });

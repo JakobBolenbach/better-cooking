@@ -88,7 +88,7 @@ describe("groupByStore", () => {
     const milch = g.sections.flatMap((s) => s.items).find((i) => i.row.name === "Milch")!;
     expect(milch.line!.price).toBe(0.99);
     expect(milch.included).toBe(false);
-    expect(g.unpriced).toEqual([]);
+    expect(g.noStore.items).toEqual([]);
     const caviar = g.sections.flatMap((s) => s.items).find((i) => i.row.name === "Kaviar")!;
     expect(caviar.line).toBeUndefined();
     expect([g.priced, g.open]).toEqual([2, 3]);
@@ -123,10 +123,10 @@ describe("groupByStore", () => {
   it("gives an empty list nothing", () => {
     expect(group([], v, rowItems(listItems("")))).toEqual({
       sections: [],
-      unpriced: [],
+      noStore: { items: [] },
       priced: 0,
       open: 0,
-      totals: { total: v.shown, priced: 0, known: 0, open: 0, estimated: v.estimated > 0 },
+      totals: { total: v.shown, priced: 0, known: 0, real: 0, open: 0, estimated: v.estimated > 0 },
     });
   });
 
@@ -136,20 +136,20 @@ describe("groupByStore", () => {
     const milk = g.sections.flatMap((s) => s.items).filter((i) => i.row.name.startsWith("Milch"));
     expect(milk.map((i) => i.included)).toEqual([false, true]);
     expect(milk[0].line).toBe(milk[1].line);
-    expect(g.unpriced).toEqual([]);
+    expect(g.noStore.items).toEqual([]);
     // three rows, two items: one item counts once however many rows it is (the plan page counts items too)
     expect([g.priced, g.open]).toEqual([2, 2]);
   });
 
   it("matches a row the plan merged under another name (parts of eggs)", () => {
     const g = by("- [ ] 2 Eigelb · Creme\n- [ ] 4 Eier\n");
-    expect(g.unpriced).toEqual([]);
+    expect(g.noStore.items).toEqual([]);
     expect(g.sections.flatMap((s) => s.items).map((i) => i.included)).toEqual([false, true]);
   });
 
   it("neither lists nor counts water of a recipe, which the plan leaves out on purpose", () => {
     const g = by("- [ ] 1 l Milch\n- [ ] 500 ml Wasser · Suppe\n");
-    expect(g.unpriced).toEqual([]);
+    expect(g.noStore.items).toEqual([]);
     expect([g.priced, g.open]).toEqual([1, 1]);
   });
 
@@ -190,7 +190,7 @@ describe("groupByStore", () => {
       const g = by(text, HEAD + row("Lidl", "1.80", "per kg"));
       expect(of(g, "500 g")[0].line!.price).toBe(0.9);
       expect(of(g, "Dosen").every((i) => !i.line)).toBe(true);
-      expect(g.unpriced).toEqual([]);
+      expect(g.noStore.items).toEqual([]);
       const can = g.sections.flatMap((s) => s.items).find((i) => i.row.raw.includes("Dosen"))!;
       expect(can.line).toBeUndefined();
     });
@@ -251,7 +251,7 @@ describe("an item without a price (#658)", () => {
 
   it("puts such rows into the main store's section without a price and without a section of their own", () => {
     const g = groupByStore(rowsOf(list), v, list);
-    expect(g.unpriced).toEqual([]);
+    expect(g.noStore.items).toEqual([]);
     const main = of(g, mainStore(v)!);
     const bare = main.items.filter((i) => !i.line).map((i) => i.row.name);
     expect(bare.sort()).toEqual(["Kaviar", "Safran"]);
@@ -300,7 +300,7 @@ describe("an item without a price (#658)", () => {
     const pinned = plan(list, note);
     expect(Object.values(pinned.pins).sort()).toEqual([other, "Lidl"].sort());
     const g = groupByStore(rowsOf(list), pinned, list);
-    expect(g.unpriced).toEqual([]);
+    expect(g.noStore.items).toEqual([]);
     expect(of(g, other).items.some((i) => i.row.name === "Kaviar" && !i.line)).toBe(true);
     expect(of(g, mainStore(pinned)!).items.some((i) => i.row.name === "Kaviar")).toBe(other === mainStore(pinned));
     // Milch costs 0.99 at Aldi and 1.40 at Lidl: the row is at Lidl with Lidl's price
@@ -325,7 +325,7 @@ describe("an item without a price (#658)", () => {
     const none = plan("- [ ] Kaviar\n- [ ] Safran\n");
     const g = groupByStore(rowsOf("- [ ] Kaviar\n- [ ] Safran\n"), none, "- [ ] Kaviar\n- [ ] Safran\n");
     expect(g.sections).toEqual([]);
-    expect(names(g.unpriced)).toEqual(["Kaviar", "Safran"]);
+    expect(names(g.noStore.items.map((i) => i.row))).toEqual(["Kaviar", "Safran"]);
   });
 });
 

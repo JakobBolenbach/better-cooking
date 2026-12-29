@@ -9,7 +9,7 @@ export { lineView, type LineView, type PartView } from "./shopPlanLineView";
 import type { PlanInput } from "./shopPlanItems";
 import type { PlanStore, ShopPlan, ShopResult } from "./shopPlan";
 import { boughtEstimates, estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
-import { standInPrices, type StandIn } from "./shopStandIns";
+import { standInPrices, type ElsewhereAt, type StandIn } from "./shopStandIns";
 export type { StandIn } from "./shopStandIns";
 import { resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
@@ -75,6 +75,8 @@ export interface PlanView {
   boughtEstimated: number;
   /** The part of `shown` that is a real price of a store outside this plan ("davon nicht in diesem Plan"). */
   elsewhere: number;
+  /** Whose prices `elsewhere` holds (#732); unset when it holds none. */
+  elsewhereAt?: ElsewhereAt;
   /** How many items the plan does not buy that `shown` leaves out: those with no price at all. */
   missingLeftOut: number;
   /** A store of the plan is of a full-range chain: the items not priced there are bought there at a price not known (P4 of 07.12.2026), the page says so. */
@@ -163,13 +165,18 @@ function storeStop(st: PlanStore, route: RouteView | null, input: PlanInput): Pa
  */
 function totalsOf(
   plan: ShopPlan,
-): Pick<PlanView, "total" | "shown" | "estimated" | "boughtEstimated" | "elsewhere" | "missingLeftOut" | "fullRange"> {
+): Pick<
+  PlanView,
+  "total" | "shown" | "estimated" | "boughtEstimated" | "elsewhere" | "elsewhereAt" | "missingLeftOut" | "fullRange"
+> {
+  const { elsewhere, at } = standIns(plan);
   return {
     total: plan.total,
     shown: plan.ranking,
     estimated: estimatedIn(plan),
     boughtEstimated: boughtEstimates(plan),
-    elsewhere: standIns(plan).elsewhere,
+    elsewhere,
+    ...(at ? { elsewhereAt: at } : {}),
     missingLeftOut: plan.missing.filter((m) => !m.counted).length,
     ...(plan.fullRange ? { fullRange: true as const } : {}),
   };

@@ -84,8 +84,7 @@ export function autoOf(view: PlanView, item: number): { store: string; noPrice?:
   const at = view.stores.find((s) => !s.nothingToBuy && s.lines.some((l) => l.item === item));
   if (at) return { store: at.name };
   const home = mainStore(view);
-  // A store visited only for the items chosen by hand is not where the list puts an item without a price: say nothing.
-  return home && !view.stores.find((st) => st.name === home)?.pinOnly ? { store: home, noPrice: true } : undefined;
+  return home ? { store: home, noPrice: true } : undefined;
 }
 
 /**
@@ -97,7 +96,7 @@ export function noPriceNote(view: PlanView, item: number): string {
   const store = view.pins[item] ?? autoOf(view, item)?.store;
   const standIn = view.standIns[item];
   const nowhere = !standIn && !!m && !m.elsewhere && !m.substitute && m.why?.kind === "none";
-  const counted = standIn && { ...standInWords(standIn), from: standIn.from };
+  const counted = standIn && { ...standIn, ...standInWords(standIn) };
   return sheetNoPrice(view, item, store, nowhere, counted);
 }
 

@@ -12,6 +12,7 @@ import { EPS, cents } from "./money";
 import { roadKmShown } from "./geoRoute";
 import type { ShopPlan } from "./shopPlanTypes";
 import { isEstimate } from "./shoppingByStore";
+import { elsewhereAt, isOtherStorePrice, standInSource, type ElsewhereAt } from "./shopStandIns";
 
 export interface PlanVariant {
   /** The number of stores of the plan. */
@@ -19,8 +20,10 @@ export interface PlanVariant {
   plan: ShopPlan;
   /** The number of the variant: what the plan buys plus the stand-ins of the items it cannot buy (the ranking of the plan), travel and store costs the user set included. */
   total: number;
-  /** The part of `total` that is a real price of a store outside this plan (the cheapest any store has for an item the plan cannot buy), "davon nicht in diesem Plan"; absent when nothing. */
+  /** The part of `total` that is the price of a store outside this plan (`standInSource`), "davon mit Preis bei Kaufland"; absent when nothing. */
   elsewhere?: number;
+  /** Whose prices `elsewhere` holds, and for how many items. */
+  elsewhereAt?: ElsewhereAt;
   /** The part of `total` that is an estimate (a reference price, a substitute product's price or a price from a piece weight, a density or a conversion, whether the plan buys the item or only counts it), "davon geschätzt"; absent when nothing. Never a real price. */
   estimated?: number;
   /** An estimate is part of the number, by the one rule of `isEstimate` (the amount `estimated` alone misses a line such as a pack count that could not be checked): the number reads "ca.". */
@@ -52,18 +55,21 @@ const worthShowing = (a: ShopPlan, b: ShopPlan | null): boolean =>
   !b || unbought(a) < unbought(b) || (unbought(a) === unbought(b) && a.ranking < b.ranking - EPS);
 
 /**
- * The two parts of `ranking - total`, in cents, by the kind of each missing item's normal value (`MissingItem.counted`, P4 of 07.12.2026): those counted at real prices of
- * stores ("davon nicht in diesem Plan"), and those counted at an estimate (a reference or substitute price, store prices that rest on a conversion, or, in a plan with
- * a store of a full-range chain, the usual price).
+ * The two parts of `ranking - total`, in cents, by `standInSource` (#732): the prices of other stores ("davon mit Preis bei Kaufland", with the stores and
+ * the number of items in `at`) and the estimates (reference price, substitute product, usual price, a converted price).
  */
-export function standIns(p: ShopPlan): { elsewhere: number; estimated: number } {
-  // In a plan with a store of a full-range chain an item counted at its usual price (the median) is bought there at a price not known: an estimate.
-  // A real price of another store that is no usual price (an offer, ADR 0016 choice 4) stays "davon nicht in diesem Plan" there too.
-  const usualHere = (m: ShopPlan["missing"][number]) => !!p.fullRange && !!m.counted?.middle;
-  const sum = (kind: string) =>
-    cents(p.missing.reduce((t, m) => t + (m.counted?.kind === kind && !usualHere(m) ? m.counted.price : 0), 0));
-  const elsewhere = sum("real");
-  return { elsewhere, estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)) };
+export function standIns(p: ShopPlan): { elsewhere: number; estimated: number; at?: ElsewhereAt } {
+  const other = p.missing.flatMap((m) => {
+    if (!m.counted) return [];
+    const found = standInSource(m, p.fullRange);
+    return isOtherStorePrice(found) ? [{ price: m.counted.price, from: found.from }] : [];
+  });
+  const elsewhere = cents(other.reduce((t, a) => t + a.price, 0));
+  return {
+    elsewhere,
+    estimated: Math.max(0, cents(p.ranking - p.total - elsewhere)),
+    ...(other.length ? { at: elsewhereAt(other) } : {}),
+  };
 }
 
 /**
@@ -100,13 +106,13 @@ export function variantList(byStoreCount: readonly (ShopPlan | null)[]): PlanVar
   byStoreCount.forEach((p, i) => {
     if (!p || !worthShowing(p, top)) return;
     top = p;
-    const { elsewhere } = standIns(p);
+    const { elsewhere, at } = standIns(p);
     const estimated = estimatedIn(p);
     kept.push({
       stores: i + 1,
       plan: p,
       total: p.ranking,
-      ...(elsewhere > EPS ? { elsewhere } : {}),
+      ...(elsewhere > EPS ? { elsewhere, elsewhereAt: at } : {}),
       ...(estimated > EPS ? { estimated } : {}),
       // A price of a store outside the plan is a guess for this plan too (#732), so the number reads "ca." like the total under it.
       ...(estimated > EPS || elsewhere > EPS || p.stores.some((st) => st.items.some(isEstimate))

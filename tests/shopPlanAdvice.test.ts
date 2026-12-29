@@ -186,7 +186,7 @@ describe("the one total is the plan total, as on the plan line of the list", () 
   it("is the number that ranks the variants, with 'ca.' only for an estimate, and the count of items with a known price under it", () => {
     const v = view(SAVES_LITTLE);
     const t = lineTotals(v, new Set([0, 1, 2]));
-    expect(t).toEqual({ total: v.shown, priced: 3, known: 3, open: 3, estimated: false });
+    expect(t).toEqual({ total: v.shown, priced: 3, known: 3, real: 3, open: 3, estimated: false });
     expect(headlineText(t)).toBe("€3.00");
     expect(headlineCount(t)).toBe("3 of 3 items with a price");
     expect(headlineText({ ...t, estimated: true })).toBe("approx. €3.00");

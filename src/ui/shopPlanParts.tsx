@@ -3,7 +3,8 @@
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
-import { namesUsual } from "../shopStandIns";
+import { namesUsual, type ElsewhereAt } from "../shopStandIns";
+import { joinNames } from "../shopPlanAdvice";
 import { todayIso } from "../parse";
 import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView } from "../shopPlanView";
 import { Disclosure } from "./disclosure";
@@ -142,14 +143,20 @@ export function LineBody({ l }: { l: LineView }) {
   );
 }
 
-/** "davon nicht in diesem Plan 1,00 €, davon geschätzt 5,88 €": the two parts of a number that are not bought here, named as the owner confirmed them (ADR 0016, A2); the total and the button use it alike. */
-export const standInText = (p: { elsewhere?: number; estimated?: number }): string =>
+/** "davon 1,09 € mit Preis bei Kaufland, davon geschätzt 5,88 €": the two parts of a number that are not bought here (ADR 0016, A2; #732); the breakdown and the button use it alike. */
+export const standInText = (p: { elsewhere?: number; elsewhereAt?: ElsewhereAt; estimated?: number }): string =>
   [
-    p.elsewhere ? tr("shopVariantElsewhere", { sum: money(p.elsewhere) }) : "",
+    p.elsewhere ? elsewhereText(p.elsewhere, p.elsewhereAt) : "",
     p.estimated ? tr("shopVariantEstimated", { sum: money(p.estimated) }) : "",
   ]
     .filter(Boolean)
     .join(", ");
+
+const elsewhereText = (sum: number, at: ElsewhereAt = { items: 1, stores: [] }): string =>
+  tr(at.items === 1 ? "shopVariantElsewhereOne" : "shopVariantElsewhereMany", {
+    sum: money(sum),
+    stores: joinNames(at.stores),
+  });
 
 const KIND: Record<string, Key> = {
   weight: "shopPlanKindWeight",

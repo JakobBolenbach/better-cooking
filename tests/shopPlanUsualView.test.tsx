@@ -97,7 +97,8 @@ describe("a plan of hand stores", () => {
       [2, 2, false],
     ]);
     expect(v.missing).toEqual([{ name: "Brot", index: 1, usual: 2, elsewhere: { store: "C", price: 1 } }]);
-    expect([v.shown, v.elsewhere]).toEqual([3, 2]);
+    // the usual price is an estimate, not the price of another store (#732)
+    expect([v.shown, v.elsewhere, v.estimated]).toEqual([3, 0, 2]);
     expect(text(v)).toBe(
       "Nicht in diesem Plan (1)Brot: woanders am günstigsten 1,00 € bei C, gezählt mit dem üblichen Preis 2,00 €",
     );
@@ -112,7 +113,7 @@ describe("a plan of hand stores", () => {
     );
     expect(v.fullRange).toBeUndefined();
     expect(v.missing.find((m) => m.name === "Olivenöl")?.elsewhere).toBeTruthy();
-    expect(v.standIns[1]).toMatchObject({ source: "elsewhere", from: "Markt" });
+    expect(v.standIns[1]).toMatchObject({ source: "elsewhere", from: "Markt", converted: true });
     expect([v.shown, v.estimated, v.elsewhere, v.missingLeftOut]).toEqual([4, 3, 0, 0]);
   });
 });

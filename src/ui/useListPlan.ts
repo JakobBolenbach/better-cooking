@@ -99,8 +99,8 @@ export function useListPlan(kit: ListPlanKit | undefined, text: string, open: re
   return useMemo(() => {
     if (!snap || !items || empty || !view || nothingPriced(view)) return null;
     const all = groupByStore(open, view, items);
-    // A plan that buys nothing for these rows (reference prices only, everything checked off) has no store to list.
-    if (all.sections.length === 0) return null;
+    // Nothing to show for these rows (everything priced is checked off); a plan of reference prices alone has no store and is shown (#732).
+    if (all.sections.length === 0 && all.noStore.sum === undefined) return null;
     // The plan line describes the plan the list keeps (its stores, total and items), so it stays while rows are checked off.
     const summary = planSummary(view, snap.list.items.length);
     return { id, numbering: snap.text, view, items, all, summary };

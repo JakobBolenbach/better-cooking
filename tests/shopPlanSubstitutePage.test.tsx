@@ -96,7 +96,7 @@ describe("a substitute in a store the selected variant does not use", () => {
     expect(missing).not.toContain("no price yet");
     // the number of the button is the one in the big line, the 1,50 is the estimate named once, there is no hint about missing prices
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("approx. €4.50");
-    expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without 1 item");
+    expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without a price");
     expect(q("[data-reference]")).toBeNull();
   });
   it("shows the counted estimate, not a second one from the reference chain: the substitute of 1,50 in Globus, a reference price of 2,00", async () => {
