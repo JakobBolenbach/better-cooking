@@ -4,32 +4,22 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { installDomPolyfill } from "../dev/domPolyfill";
-import { coverWhileShown, drawerOverNote, mayCover, onScreen, removeNativeChromeCovers } from "../src/nativeCover";
+import { COVERING_ATTR } from "../src/bottomInset";
+import {
+  allowNativeRoom,
+  coverWhileShown,
+  drawerOverNote,
+  mayCover,
+  onScreen,
+  shownAtOpen,
+  removeNativeChromeCovers,
+} from "../src/nativeCover";
 import { CardScreen } from "../src/ui/cardScreen";
 import { CookingMode } from "../src/ui/cookingMode";
 import type { Card } from "../src/cardsNote";
 import type { CardsApi } from "../src/ui/cardsUi";
 import type { RecipeView } from "../src/types";
-
-/** The observers of the fake, one per covered layer; `show` reports how much of the layer is on screen. */
-let observers: Fake[] = [];
-class Fake {
-  target: Element | undefined;
-  constructor(private report: IntersectionObserverCallback) {
-    observers.push(this);
-  }
-  observe(el: Element) {
-    this.target = el;
-  }
-  disconnect() {
-    this.target = undefined;
-  }
-  show(ratio: number) {
-    if (!this.target) return;
-    const entry = { isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry;
-    this.report([entry], this as unknown as IntersectionObserver);
-  }
-}
+import { FakeObserver, observers } from "./fakeObserver";
 
 /** What Obsidian looks at: direct children of the body with a non-empty data-covers-native-chrome. */
 const covers = () => Array.from(document.body.children).filter((el) => (el as HTMLElement).dataset.coversNativeChrome);
@@ -38,9 +28,10 @@ beforeAll(() => {
   installDomPolyfill();
 });
 beforeEach(() => {
-  observers = [];
+  observers.length = 0;
+  allowNativeRoom(true);
   document.body.classList.add("has-native-chrome"); // Obsidian's own class while the native interface shows
-  vi.stubGlobal("IntersectionObserver", Fake);
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
 });
 afterEach(() => {
   removeNativeChromeCovers();
@@ -66,6 +57,18 @@ describe("mayCover", () => {
     expect(mayCover({ shown: false, native: true, drawerOpen: false })).toBe(false);
     expect(mayCover({ shown: true, native: false, drawerOpen: false })).toBe(false);
     expect(mayCover({ shown: true, native: true, drawerOpen: true })).toBe(false);
+  });
+});
+
+describe("shownAtOpen", () => {
+  const screen = { width: 390, height: 844 };
+  const full = { left: 0, right: 390, top: 0, bottom: 844 };
+  it("counts a rendered layer of which at least half lies in the window", () => {
+    expect(shownAtOpen(full, screen, true)).toBe(true);
+    expect(shownAtOpen({ ...full, top: 24, bottom: 868 }, screen, true)).toBe(true); // sliding in
+    expect(shownAtOpen({ ...full, left: -300, right: 90 }, screen, true)).toBe(false); // beside the window
+    expect(shownAtOpen(full, screen, false)).toBe(false); // hidden
+    expect(shownAtOpen({ left: 0, right: 0, top: 0, bottom: 0 }, screen, true)).toBe(false);
   });
 });
 
@@ -265,14 +268,34 @@ describe("the layers", () => {
     ],
   ] as const;
 
+  it.each(cases)("%s: covers from the first frame, before any report of the observer", async (_, node) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      right: 390,
+      top: 0,
+      bottom: 844,
+    } as DOMRect);
+    const root = document.body.appendChild(document.createElement("div"));
+    root.className = "rz-root";
+    render(node(), root); // no act(): what is there when the commit ends, before effects of after the paint
+    expect(covers()).toHaveLength(1);
+    expect(root.hasAttribute(COVERING_ATTR)).toBe(true);
+    await act(() => render(null, root));
+    expect(covers()).toHaveLength(0);
+    vi.restoreAllMocks();
+  });
+
   it.each(cases)("%s: marker while open, gone after unmounting", async (_, node) => {
     const root = document.body.appendChild(document.createElement("div"));
+    root.className = "rz-root";
     await act(() => render(node(), root));
     expect(observers).toHaveLength(1);
     expect(observers[0].target).toBe(root.firstElementChild);
     observers[0].show(1);
     expect(covers()).toHaveLength(1);
+    expect(document.querySelectorAll(`[${COVERING_ATTR}]`)).toHaveLength(2); // the layer and the view
     await act(() => render(null, root));
     expect(covers()).toHaveLength(0);
+    expect(document.querySelectorAll(`[${COVERING_ATTR}]`)).toHaveLength(0);
   });
 });

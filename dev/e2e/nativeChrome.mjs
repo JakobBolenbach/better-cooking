@@ -3,119 +3,32 @@
 // (body class and variables), puts boxes where the native views take the taps and checks that no control of the plugin
 // meets one. The sizes of the boxes are assumptions (bottom bar 28 px above the edge, 56 px high); not a device test.
 // Landscape has its own variables and boxes (a notched phone: nothing at the top, 47 px at the sides, 21 px at the bottom).
-// env(safe-area-inset-*) cannot be set here, so the plugin measures no insets at the sides in this round.
+// env(safe-area-inset-*) cannot be set here: only the covering view, which reads Obsidian's variables, sees safe areas.
 // It also checks the marker that hides the native views over cooking mode and the full-screen card (#714), by the rule
 // read in Obsidian 1.16.2: a direct child of body with data-covers-native-chrome hides what its rectangle meets.
-// The clearances are still checked with the boxes there, for an Obsidian that no longer reads the attribute.
+// While that marker is there the native views are hidden, so the layer takes their room (#730): its head and foot sit at
+// the safe areas, not clear of the boxes, which are hidden meanwhile. The boxes show and count again as soon as the
+// marker goes (drawer class, closed layer).
+import {
+  checkClear,
+  checkCover,
+  checkFirstFrame,
+  checkRestored,
+  checkRoom,
+  checkUncovered,
+  FALLBACK,
+  FALLBACK_UNTEN,
+  LANDSCAPE,
+  simulate,
+  UNTEN,
+  watchFirstFrame,
+} from "./nativeChecks.mjs";
 import { BON, recipesFor } from "./pages.mjs";
 
-const BODY_CLASS = "has-native-chrome";
-const BOX_CLASS = "bc-e2e-native";
 const BARCODE_CARD = "Strichcode Muster";
-const VARS = {
-  "--safe-area-inset-top": "47px",
-  "--safe-area-inset-bottom": "34px",
-  "--native-header-top": "47px",
-  "--native-button-size": "44px",
-  "--native-toolbar-clearance": "84px",
-};
-/** [left | null, right | null, top | null, bottom | null, width | null, height] in px of the screen. */
-const BOXES = [
-  [16, null, 47, null, 44, 44], // back
-  [null, 16, 47, null, 88, 44], // more
-  [28, 28, null, 28, null, 56], // bottom bar
-];
-const LANDSCAPE = {
-  vars: {
-    "--safe-area-inset-top": "0px",
-    "--safe-area-inset-bottom": "21px",
-    "--native-header-top": "0px",
-    "--native-button-size": "44px",
-    "--native-toolbar-clearance": "71px",
-  },
-  boxes: [
-    [63, null, 0, null, 44, 44], // back
-    [null, 63, 0, null, 88, 44], // more
-    [75, 75, null, 21, null, 50], // bottom bar
-  ],
-};
-/** The class without the variable: the plugin takes 76 px, so the box of the bar reaches that far and no further. */
-const FALLBACK_BOXES = [...BOXES.slice(0, 2), [28, 28, null, 20, null, 56]];
-const FALLBACK_UNTEN = "84px"; // 76 px and the gap of 8 px, for a view that ends at the bottom of the screen
-
-const PORTRAIT = { vars: VARS, boxes: BOXES };
-const FALLBACK = { vars: { ...VARS, "--native-toolbar-clearance": null }, boxes: FALLBACK_BOXES };
-
-async function simulate(page, on, { vars, boxes } = PORTRAIT) {
-  await page.evaluate(
-    ({ on, cls, box, vars, boxes }) => {
-      const body = document.body;
-      body.classList.toggle(cls, on);
-      document.querySelectorAll(`.${box}`).forEach((el) => el.remove());
-      for (const [k, v] of Object.entries(vars)) {
-        if (v !== null && on) body.style.setProperty(k, v);
-        else body.style.removeProperty(k);
-      }
-      const px = (v) => (v === null ? "auto" : `${v}px`);
-      for (const [left, right, top, bottom, width, height] of on ? boxes : []) {
-        const el = body.appendChild(document.createElement("div"));
-        el.className = box;
-        Object.assign(el.style, { position: "fixed", zIndex: "99999", borderRadius: "999px" });
-        Object.assign(el.style, { background: "rgba(120, 60, 200, 0.45)", height: px(height), width: px(width) });
-        Object.assign(el.style, { left: px(left), right: px(right), top: px(top), bottom: px(bottom) });
-      }
-      app.workspace.trigger("resize"); // the view measures its insets again
-    },
-    { on, cls: BODY_CLASS, box: BOX_CLASS, vars, boxes },
-  );
-  await page.waitForTimeout(600);
-}
-
-/** Every element of `sel` lies inside the window, meets none of the boxes and is what a tap in its middle hits. */
-async function checkClear({ page, problems, tag }, sel) {
-  const found = await page.evaluate(
-    ({ sel, box }) => {
-      const boxes = [...document.querySelectorAll(`.${box}`)].map((b) => b.getBoundingClientRect());
-      const rect = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(",");
-      const els = [...document.querySelectorAll(sel)].filter((el) => el.getBoundingClientRect().height > 0);
-      const bad = els.flatMap((el) => {
-        const r = el.getBoundingClientRect();
-        const hit = boxes.find((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
-        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        if (hit) return [`${rect(r)} meets the native box ${rect(hit)}`];
-        if (r.top < 0 || r.bottom > innerHeight) return [`${rect(r)} leaves the window`];
-        return at && el.contains(at) ? [] : [`${rect(r)} is covered by ${at?.className}`];
-      });
-      return { count: els.length, bad, rects: els.map((el) => rect(el.getBoundingClientRect())) };
-    },
-    { sel, box: BOX_CLASS },
-  );
-  console.log(`${tag}: ${sel}: ${found.rects.join(" | ")}`);
-  if (!found.count) problems.push(`${tag}: ${sel} is missing`);
-  for (const b of found.bad) problems.push(`${tag}: ${sel} ${b}`);
-}
-
-/** `open`: exactly one marker, and its rectangle meets every native box; otherwise no marker is left. */
-async function checkCover({ page, problems, tag }, what, open) {
-  await page.waitForTimeout(400);
-  const found = await page.evaluate((box) => {
-    const markers = [...document.body.children].filter((el) => el.dataset.coversNativeChrome);
-    const boxes = [...document.querySelectorAll(`.${box}`)];
-    const meets = (b) =>
-      markers.some((m) => {
-        const r = b.getBoundingClientRect();
-        const [x, y, w, h] = [m.offsetLeft, m.offsetTop, m.offsetWidth, m.offsetHeight];
-        return r.left < x + w && r.right > x && r.top < y + h && r.bottom > y;
-      });
-    return { markers: markers.length, boxes: boxes.length, met: boxes.filter(meets).length };
-  }, BOX_CLASS);
-  console.log(`${tag}: ${what}: ${found.markers} marker(s), ${found.met} of ${found.boxes} native boxes met`);
-  if (found.markers !== (open ? 1 : 0)) problems.push(`${tag}: ${what}: ${found.markers} markers on the body`);
-  if (open && found.met !== found.boxes) problems.push(`${tag}: ${what}: the marker misses a native box`);
-}
 
 /** Another tab in front of an open layer, or a sidebar beside it: the native views are back, and hidden again after. */
-async function checkOtherTab(ctx, what) {
+async function checkOtherTab(ctx, what, layer) {
   const { page } = ctx;
   await page.evaluate(async () => {
     window.bcBefore = app.workspace.activeLeaf;
@@ -128,27 +41,28 @@ async function checkOtherTab(ctx, what) {
     app.workspace.setActiveLeaf(window.bcBefore, { focus: true });
   });
   await checkCover(ctx, `${what}, back`, true);
+  await checkRoom(ctx, layer);
   await page.evaluate(() => app.workspace.leftSplit.expand());
   await page.waitForTimeout(800); // the drawer slides in and pushes the view aside
   await checkCover(ctx, `${what}, sidebar open`, false);
   await page.evaluate(() => app.workspace.leftSplit.collapse());
   await page.waitForTimeout(800);
   await checkCover(ctx, `${what}, sidebar closed`, true);
-  // A drawer shown as its own web view moves nothing in the page: only Obsidian's class tells.
-  const drawerClass = (on) =>
-    page.evaluate((v) => app.workspace.containerEl.classList.toggle("is-primary-sidedock-open", v), on);
-  await drawerClass(true);
-  await checkCover(ctx, `${what}, drawer class alone`, false);
-  await drawerClass(false);
-  await checkCover(ctx, `${what}, drawer class gone`, true);
+  await checkRoom(ctx, layer);
 }
 
+/** A small phone has no notch, so nothing at the sides. */
+const SMALL_LANDSCAPE = {
+  ...LANDSCAPE,
+  vars: { ...LANDSCAPE.vars, "--safe-area-inset-left": "0px", "--safe-area-inset-right": "0px" },
+};
+
 /** Turns the emulated phone, with the native interface of that orientation, runs `check` and turns it back. */
-async function inLandscape({ page }, check, size = { width: 844, height: 390 }) {
+async function inLandscape({ page }, check, size = { width: 844, height: 390 }, native = LANDSCAPE) {
   const portrait = page.viewportSize() ?? { width: 390, height: 844 };
   try {
     await page.setViewportSize(size);
-    await simulate(page, true, LANDSCAPE);
+    await simulate(page, true, native);
     await check();
   } finally {
     await page.setViewportSize(portrait);
@@ -209,23 +123,26 @@ async function openCard({ page, view }, button) {
 async function cardScreen(ctx) {
   const { page, shot, open } = ctx;
   await open({ page: "cards" });
+  await watchFirstFrame(page, ctx.view, ".rz-kk-voll");
   await openCard(ctx, (cards) => cards.first());
+  await checkFirstFrame(ctx, "full card");
   await shot("cards-qr-full");
   await checkCover(ctx, "full card", true);
-  await checkClear(ctx, ".rz-kk-voll-zu");
-  await checkClear(ctx, ".rz-kk-voll-knopf");
+  const card = { head: [".rz-kk-voll-zu"], foot: [".rz-kk-voll-knopf"] };
+  await checkRoom(ctx, card);
+  // A drawer shown as its own web view moves nothing in the page: only Obsidian's class tells.
+  await checkUncovered(ctx, "full card", [".rz-kk-voll-zu", ".rz-kk-voll-knopf"]);
   // Turned to landscape (#715): the header stands beside the code, the cross and the switch stay clear.
   await inLandscape(ctx, async () => {
     await shot("cards-qr-full-landscape");
-    await checkClear(ctx, ".rz-kk-voll-zu");
-    await checkClear(ctx, ".rz-kk-voll-knopf");
+    await checkRoom(ctx, card);
   });
-  await page.keyboard.press("Escape");
+  await page.locator(".rz-kk-voll-zu").click();
   await addBarcodeCard(ctx);
   await openCard(ctx, (cards) => cards.filter({ hasText: BARCODE_CARD }));
   await inLandscape(ctx, async () => {
     await shot("cards-barcode-full-landscape");
-    await checkClear(ctx, ".rz-kk-voll-zu");
+    await checkRoom(ctx, { head: card.head });
     await checkBarcode(ctx);
   });
   // A very short landscape (a small phone): the code still keeps off the header.
@@ -233,18 +150,21 @@ async function cardScreen(ctx) {
     ctx,
     async () => {
       await shot("cards-barcode-full-landscape-small");
-      await checkClear(ctx, ".rz-kk-voll-zu");
+      await checkRoom(ctx, { head: card.head });
       await checkBarcode(ctx);
     },
     { width: 568, height: 320 },
+    SMALL_LANDSCAPE,
   );
   await page.keyboard.press("Escape");
   await checkCover(ctx, "full card closed", false);
+  await checkRestored(ctx);
 }
 
-async function cookingFooter(ctx, recipe) {
+async function cookingFooter(ctx, recipe, unten = UNTEN) {
   const { page, view, shot, open } = ctx;
   await open({ recipe });
+  await watchFirstFrame(page, view, ".rz-koch");
   await page
     .locator(`${view} button`)
     .filter({ hasText: /^(Cook|Kochen)$/ })
@@ -252,12 +172,26 @@ async function cookingFooter(ctx, recipe) {
     .click();
   await page.locator(".rz-koch-fuss").waitFor({ state: "visible", timeout: 5000 });
   await page.waitForTimeout(600); // cooking mode slides up
+  await checkFirstFrame(ctx, "cooking mode");
   await shot("cooking");
   await checkCover(ctx, "cooking mode", true);
-  await checkClear(ctx, ".rz-koch-fuss button");
-  await checkOtherTab(ctx, "cooking mode");
+  const koch = {
+    head: [".rz-koch-kopftext", ".rz-koch-kopf .rz-symbol", ".rz-koch-kopf .rz-knopf"],
+    foot: [".rz-koch-fuss button"],
+  };
+  await checkRoom(ctx, koch);
+  const moving = [".rz-koch-kopf .rz-symbol", ".rz-koch-fuss button"];
+  await checkUncovered(ctx, "cooking mode", [".rz-koch-fuss button"], unten, moving);
+  await inLandscape(ctx, async () => {
+    await shot("cooking-landscape");
+    await checkRoom(ctx, koch);
+  });
+  // The turn has put the portrait variables back; the fallback round wants its own again.
+  if (unten === FALLBACK_UNTEN) await simulate(page, true, FALLBACK);
+  await checkOtherTab(ctx, "cooking mode", koch);
   await page.locator(`${view} .rz-koch-kopf .rz-symbol`).click();
   await checkCover(ctx, "cooking mode closed", false);
+  await checkRestored(ctx, unten);
 }
 
 /** A pasted bon up to the review; it is discarded, so nothing is saved and the next round starts clean. */
@@ -295,7 +229,7 @@ async function fallbackRound(ctx, recipe) {
   if (found.variable) problems.push(`${tag}: fallback: the variable is still set (${found.variable})`);
   if (found.unten !== FALLBACK_UNTEN)
     problems.push(`${tag}: fallback: --rz-unten is ${found.unten}, expected ${FALLBACK_UNTEN}`);
-  await cookingFooter({ ...ctx, shot: (name) => ctx.shot(`fallback-${name}`) }, recipe);
+  await cookingFooter({ ...ctx, shot: (name) => ctx.shot(`fallback-${name}`) }, recipe, FALLBACK_UNTEN);
 }
 
 /** Runs in the emulated phone, once per theme. `ctx`: { page, view, out, lang, problems, pluginId }. */
