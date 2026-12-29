@@ -40,8 +40,21 @@ export interface SumParts {
   estimated?: boolean;
   /** Set where an item of the store has no price at all: what the heading says it counts (#718). */
   count?: SumCount;
-  /** The part of the sum that is for items the plan does not buy, and how many they are. */
-  added?: { sum: number; items: number };
+  /** The parts of the sum that are for items the plan does not buy: the estimates, and the real prices of other stores (named, never called an estimate). */
+  added?: { estimated?: { sum: number; items: number }; elsewhere?: { sum: number; items: number; stores: string[] } };
+}
+
+const part = (list: readonly StandIn[]) => ({ sum: cents(list.reduce((t, a) => t + a.price, 0)), items: list.length });
+
+function addedParts(added: readonly StandIn[]): NonNullable<SumParts["added"]> {
+  const estimated = added.filter((a) => a.source !== "elsewhere");
+  const elsewhere = added.filter((a) => a.source === "elsewhere");
+  return {
+    ...(estimated.length ? { estimated: part(estimated) } : {}),
+    ...(elsewhere.length
+      ? { elsewhere: { ...part(elsewhere), stores: [...new Set(elsewhere.flatMap((a) => a.from ?? []))] } }
+      : {}),
+  };
 }
 
 /** `lines` are the lines of the store (one item each), `added` the stand-ins of its other items, `of` the number of its items. */
@@ -53,7 +66,7 @@ function sumParts(lines: readonly LineView[], added: readonly StandIn[], of: num
     sum: cents(lines.reduce((t, l) => t + l.price, extra)),
     estimated: added.length > 0 || lines.some(isEstimate),
     ...(priced < of ? { count: { priced, of } } : {}),
-    ...(added.length ? { added: { sum: cents(extra), items: added.length } } : {}),
+    ...(added.length ? { added: addedParts(added) } : {}),
   };
 }
 
@@ -94,7 +107,7 @@ export const isEstimate = (l: EstimateFields): boolean =>
     l.parts?.some((p) => p.substitute)
   );
 
-/** A price that is known: a substitute product's price is a guess and does not count as a known price (ADR 0016, A2), the same rule as "Prices known for n of m items". */
+/** A price that is known: a substitute product's price is a guess and does not count as a known price (ADR 0016, A2), the same rule as "Real prices for n of your m items" in the breakdown. */
 const isKnownPrice = (l: LineView): boolean =>
   !(l.substitute || (l.parts && l.parts.length > 0 && l.parts.every((p) => p.substitute)));
 

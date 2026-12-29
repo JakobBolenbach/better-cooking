@@ -108,14 +108,15 @@ describe("a substitute in a store the selected variant does not use", () => {
   });
 });
 
-describe("a substitute is no known price (ADR 0016, A2)", () => {
-  it("does not count a store that has only a substitute for an item in 'Prices known for n of m items'", async () => {
+describe("a substitute is no real price (ADR 0016, A2)", () => {
+  it("counts only the real prices in the breakdown, and no second count stands under the store", async () => {
     mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
-    // Globus is the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so only the salt has a known price
+    // Globus is the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so only the salt has a real price of the plan
     expect(g.root.textContent).toContain(
-      "Buy at Globusapprox. €4.60as of 1 DecIncludes an estimated €3.00 for 1 item without a price at this store.Prices known for 1 of 3 items",
+      "Buy at Globusapprox. €4.60as of 1 DecIncludes an estimated €3.00 for 1 item.",
     );
-    expect(g.root.textContent?.match(/Prices known for/g)).toHaveLength(1);
+    expect(g.root.textContent).not.toContain("Prices known for");
+    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("Real prices for 1 of your 3 items.");
   });
 });
 

@@ -11,7 +11,7 @@ import type { PlanStore, ShopPlan, ShopResult } from "./shopPlan";
 import { boughtEstimates, estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
 import { standInPrices, type StandIn } from "./shopStandIns";
 export type { StandIn } from "./shopStandIns";
-import { isSubstitutePrice, resolveSettings, type ShopSettings } from "./shopPrices";
+import { resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
 import { ownYesFor, storePricesOf, type StorePrice } from "./shopPlanStorePrices";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
@@ -44,8 +44,6 @@ export interface StoreView {
   chain?: string;
   /** The prices of the chain are those of this other market, the route goes to the stop above. */
   priceMarket?: string;
-  /** For how many of the list's items the store has a usable price; only when fetched prices are in use ("prices known for 12 of 30 items"). */
-  known?: { known: number; of: number };
   lines: LineView[];
   sum: number;
   nothingToBuy: boolean;
@@ -142,17 +140,6 @@ const storesWith = (input: PlanInput, test: (f: PlanInput["fetched"][string]) =>
     })
     .map((st) => st.name);
 
-/** For how many items a store has a usable price today (only when some store has a fetched-prices note). */
-function known(id: string, input: PlanInput, prices: Prices): { known?: StoreView["known"] } {
-  if (Object.keys(input.fetched).length === 0) return {};
-  // A substitute product is an estimate (ADR 0016, A2): it never counts as a price that is known.
-  const n = input.items.filter((it) => {
-    const p = prices(it).get(id);
-    return p !== undefined && !isSubstitutePrice(p);
-  }).length;
-  return { known: { known: n, of: input.items.length } };
-}
-
 /** The market the chain's prices are from, when the route goes to a different stop of it: the one chosen for this plan (a plan without a tour takes the chain's own). */
 const marketOf = (st: PlanStore, input: PlanInput, tour: boolean): { priceMarket?: string } => {
   const m = tour ? st.priceMarket : input.stores.find((s) => s.id === st.id)?.priceMarket;
@@ -203,7 +190,6 @@ function storeView(st: PlanStore, c: StoreCtx): StoreView {
   return {
     name: st.name,
     ...storeStop(st, c.route, input),
-    ...known(st.id, input, c.prices),
     ...marketOf(st, input, c.tour),
     lines: st.items.map((l) => ({
       ...lineView(l),

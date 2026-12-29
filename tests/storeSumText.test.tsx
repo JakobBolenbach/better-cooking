@@ -63,6 +63,23 @@ describe("the sum of a store on the plan page", () => {
     expect(heads([store("A", [line(0)])], {}, 2, standIns)).toEqual(["approx. €1.50"]);
   });
 
+  it("says apart what is estimated and what is the price of another store, and never “without a price” for either", () => {
+    setLanguage("en");
+    const root = document.createElement("div");
+    const standIns: PlanView["standIns"] = {
+      1: { price: 0.5, source: "reference", from: "Aldi Nord" },
+      2: { price: 2, source: "elsewhere", from: "Kaufland" },
+      3: { price: 1, source: "elsewhere", from: "REWE" },
+    };
+    const view = { stores: [store("A", [line(0)])], pins: {}, standIns, itemNames: ["x0", "x1", "x2", "x3"] };
+    void act(() => render(h(StoreSections, { view }), root));
+    const notes = [...root.querySelectorAll(".rz-ek-laden-stand")].map((p) => plain(p.textContent ?? ""));
+    expect(notes).toEqual([
+      "Includes an estimated €0.50 for 1 item.",
+      "Includes €3.00 for 2 items at prices of Kaufland and REWE.",
+    ]);
+  });
+
   it("says “approx.” for a complete sum that holds an estimate, and not for one that holds none", () => {
     const guess = { estimatedPieces: 2 } as Partial<Line>;
     expect(heads([store("A", [line(0, guess)]), store("B", [line(1)])], {}, 2)).toEqual(["approx. €1.00", "€1.00"]);

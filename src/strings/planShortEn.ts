@@ -37,6 +37,7 @@ export const planShortEn: Record<keyof typeof planShortDe, string> = {
   shopGoList: "Go to the list by store",
   shopOptions: "Other options",
   shopBreakdown: "How the price adds up",
+  shopBreakdownReal: "Real prices for {known} of your {of} items.",
   shopBreakdownBought: "Items in the plan {sum}",
   shopFoldMissing: "{label} ({n})",
   shopFoldNotes: "Notes ({n})",

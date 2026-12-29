@@ -246,7 +246,7 @@ export const sumText = (sum: number, estimated: boolean, count?: SumCount): stri
 /** "ca. 11,36 €": the plan total (the number that ranks the variants), "ca." only when an estimate is in it; the same as the list's plan line. */
 export const headlineText = (t: LineTotals): string => sumText(t.total, t.estimated);
 
-/** "5 von 6 Artikeln mit Preis": the count under the total, items with a known price (like "Prices known for n of m items"). */
+/** "5 von 6 Artikeln mit Preis": the count under the total, items with a price, real or estimated (#732). */
 export const headlineCount = (t: LineTotals): string => tr("shopHeadlineCount", { priced: t.priced, of: t.open });
 
 /**

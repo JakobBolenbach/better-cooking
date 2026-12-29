@@ -165,7 +165,7 @@ describe("matching and the rows a note gives", () => {
     const view = planView(runPlan(i, req), i, req);
     const line = view?.stores.find((s) => s.name === "Aldi Nord")?.lines[0];
     expect(line).toMatchObject({ product: "Gemüsezwiebeln", price: 1.99 });
-    expect(view?.stores[0].known).toEqual({ known: 1, of: 1 });
+    expect(Object.keys(view?.storePrices[0] ?? {})).toEqual(["Aldi Nord"]);
   });
   it("gives a row without a readable size a price per pack of one", () => {
     const rows = rowsOf(
@@ -279,7 +279,7 @@ describe("one key, two needs (fresh and tinned)", () => {
         ["Tomaten", 1.5],
       ].sort(),
     );
-    expect(view?.stores.find((s) => s.name === "Aldi Nord")?.known).toEqual({ known: 2, of: 2 });
+    expect(Object.values(view?.storePrices ?? {}).map((s) => Object.keys(s))).toEqual([["Aldi Nord"], ["Aldi Nord"]]);
   });
 });
 

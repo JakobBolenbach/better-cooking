@@ -15,7 +15,13 @@ const leftOutText = (n: number): string =>
   n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
 
 /** The full cost of the plan in lines that add up to the top number: the items it buys, the rest it does not buy, extra stores, travel, and the plan total. An "of which" line is a part of the line above it. */
-export function Breakdown({ view }: { view: PlanView }) {
+export function Breakdown({
+  view,
+  totals,
+}: {
+  view: PlanView;
+  totals?: Pick<LineTotals, "known" | "priced" | "open">;
+}) {
   const b = breakdown(view);
   const lines: { text: string; sub?: boolean }[] = [{ text: tr("shopBreakdownBought", { sum: money(b.items) }) }];
   if (b.itemsEstimated > 0) lines.push({ text: standInText({ estimated: b.itemsEstimated }), sub: true });
@@ -32,8 +38,10 @@ export function Breakdown({ view }: { view: PlanView }) {
   if (b.travel > 0) lines.push({ text: tr("shopPlanTotalTravel", { sum: money(b.travel) }) });
   const n = view.missingLeftOut;
   const noDistance = !view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0;
+  // Real prices are counted apart from the estimates in the number (ADR 0016, A2), here only, so it does not compete with the count under the total (#732).
+  const guessed = !!totals && totals.known < totals.priced;
   // Nothing beyond the items: the top total is the whole cost and there is nothing to open.
-  if (b.rest === 0 && b.stores === 0 && b.travel === 0 && !noDistance) return null;
+  if (b.rest === 0 && b.stores === 0 && b.travel === 0 && !noDistance && !guessed) return null;
   return (
     <Disclosure class="rz-sp-woraus" closedLabel={tr("shopBreakdown")} openLabel={tr("shopBreakdown")}>
       <section class="rz-sp-gesamt">
@@ -45,6 +53,7 @@ export function Breakdown({ view }: { view: PlanView }) {
           ))}
           <li class="rz-sp-aufschluss-summe">{tr("shopBreakdownTotal", { sum: money(b.total) })}</li>
         </ul>
+        {totals && <p class="rz-leise">{tr("shopBreakdownReal", { known: totals.known, of: totals.open })}</p>}
         {n > 0 && <p class="rz-leise">{leftOutText(n)}</p>}
         {noDistance && <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>}
       </section>
@@ -78,7 +87,7 @@ export function Recommendation(p: {
         <p class="rz-leise rz-sp-anzahl">{headlineCount(p.totals)}</p>
       </div>
       {p.extra}
-      <Breakdown view={p.view} />
+      <Breakdown view={p.view} totals={p.totals} />
       {p.onList && (
         <button
           type="button"

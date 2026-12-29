@@ -2,7 +2,7 @@
 // the small mark "Offer", as on the shopping list by store). A tap on a row opens the price sheet (src/ui/priceSheet.tsx) with the
 // details and "Buy at". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
-import { sumText } from "../shopPlanAdvice";
+import { joinNames, sumText } from "../shopPlanAdvice";
 import { oldestSeenOf, storeSums, type SumParts } from "../shoppingByStore";
 import type { LineView, PlanView, StoreView } from "../shopPlanView";
 import { mark, priceText } from "./shoppingByStore";
@@ -48,11 +48,21 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
   );
 }
 
-/** Under the heading of a store: the part of its sum that is for items the plan lists further down, without a price of this store (#732). */
-const addedText = ({ sum, items }: NonNullable<SumParts["added"]>): string =>
-  items === 1
-    ? tr("shopPlanStandInOne", { sum: money(sum) })
-    : tr("shopPlanStandInMany", { sum: money(sum), n: items });
+/** Under the heading of a store: the parts of its sum for items the plan lists further down, estimates apart from prices of other stores (#732). */
+function addedTexts({ estimated, elsewhere }: NonNullable<SumParts["added"]>): string[] {
+  const out: string[] = [];
+  if (estimated)
+    out.push(
+      estimated.items === 1
+        ? tr("shopPlanStandInOne", { sum: money(estimated.sum) })
+        : tr("shopPlanStandInMany", { sum: money(estimated.sum), n: estimated.items }),
+    );
+  if (elsewhere) {
+    const p = { sum: money(elsewhere.sum), n: elsewhere.items, stores: joinNames(elsewhere.stores) };
+    out.push(tr(elsewhere.items === 1 ? "shopPlanOtherOne" : "shopPlanOtherMany", p));
+  }
+  return out;
+}
 
 type SectionProps = { onOpen?: OpenLine; onFix?: FixStore };
 
@@ -77,7 +87,12 @@ function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: Sto
         )}
       </div>
       {seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(seen) })}</p>}
-      {sum?.added && <p class="rz-leise rz-ek-laden-stand">{addedText(sum.added)}</p>}
+      {sum?.added &&
+        addedTexts(sum.added).map((text) => (
+          <p key={text} class="rz-leise rz-ek-laden-stand">
+            {text}
+          </p>
+        ))}
       {store.stop && (
         <p class="rz-leise rz-sp-halt">
           {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
@@ -98,9 +113,6 @@ function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: Sto
             </>
           )}
         </p>
-      )}
-      {store.known && (
-        <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
       )}
       {store.nothingToBuy ? (
         <p class="rz-leise">{tr("shopPlanNothingHere")}</p>
