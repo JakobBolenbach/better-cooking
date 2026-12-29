@@ -185,7 +185,7 @@ describe("a reference price and a real one", () => {
     const req = { today: TODAY, mode: "atMost" as const, settings: { maxStores: 1 } };
     const v = planView(runPlan(i, req), i, req)!;
     expect(v.stores.map((s) => s.name)).toEqual(["Shop A"]);
-    expect(v.missing).toEqual([{ name: "Mehl", index: 2, elsewhere: { store: "Shop B", price: 1.29 } }]);
+    expect(v.missing).toEqual([{ name: "Mehl", index: 2, usual: 1.29, elsewhere: { store: "Shop B", price: 1.29 } }]);
     expect(v.reference).toBeNull();
   });
   it("counts as the stand-in of a missing item in the ranking, none without it (no flat 2 EUR); coverage is not changed", () => {

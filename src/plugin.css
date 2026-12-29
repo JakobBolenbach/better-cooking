@@ -3820,6 +3820,10 @@ settings:
   color: var(--k-tinte);
   overflow-wrap: anywhere;
 }
+.rz-root .rz-ek-planzeile-teil {
+  display: inline-block;
+  max-width: 100%;
+}
 .rz-ek-planzeile > span {
   flex: 1;
   min-width: 0;
@@ -4856,10 +4860,6 @@ settings:
   align-items: baseline;
   gap: 12px;
   padding: 4px 0;
-}
-.rz-sp-bekannt {
-  margin: 0 0 6px;
-  font-size: 13px;
 }
 /* "Buy at" in the price sheet (#659, #673): a quiet list of buttons, 44 px high; the one chosen has a tick and the accent tint, so colour is not the only sign. The sheet is a column with
    the gap of the scale between its parts; the label of the group is the group step of the type scale. */

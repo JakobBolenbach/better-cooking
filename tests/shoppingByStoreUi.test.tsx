@@ -234,6 +234,22 @@ describe("the list by store", () => {
     expect(text()).toContain("Done (1)");
   });
 
+  it("shows a plan of reference prices alone: its rows with their prices under 'No store', and the sum (#732)", async () => {
+    mount({
+      stores: "# Stores\n\n## Lidl\n- Distance: 2 km\n",
+      catalogs: { "aldi-nord": CATALOG },
+      text: "# Shopping list\n\n- [ ] 1 l Milch\n- [ ] Kaviar\n",
+    });
+    expect(planLine()!.textContent).toBe("Plan: no store · approx. €0.95 · 1 of 2 with a price");
+    await click([...g.root.querySelectorAll("button")].find((b) => b.textContent === "By store"));
+    const section = g.root.querySelector(".rz-ek-gruppe:not(.rz-ek-erledigt)")!;
+    expect(section.querySelector("h2")?.textContent).toBe("No store");
+    expect(section.querySelector(".rz-ek-laden-summe")?.textContent).toBe("approx. €0.95 for 1 of 2");
+    expect(section.querySelector(".rz-ek-preis")?.textContent).toBe("≈ €0.95reference price (Aldi Nord)");
+    await click(section.querySelector(".rz-ek-preis"));
+    expect(text()).toContain("Counted with: reference price (Aldi Nord), ≈ €0.95.");
+  });
+
   it("remembers the choice like the other sorts", async () => {
     const s = store();
     mount({ sortStore: s.api });

@@ -96,7 +96,7 @@ describe("a substitute in a store the selected variant does not use", () => {
     expect(missing).not.toContain("no price yet");
     // the number of the button is the one in the big line, the 1,50 is the estimate named once, there is no hint about missing prices
     expect(q(".rz-sp-gesamt-summe")?.textContent).toBe("approx. €4.50");
-    expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without 1 item");
+    expect(q(".rz-sp-gesamt")?.textContent).not.toContain("without a price");
     expect(q("[data-reference]")).toBeNull();
   });
   it("shows the counted estimate, not a second one from the reference chain: the substitute of 1,50 in Globus, a reference price of 2,00", async () => {
@@ -108,14 +108,15 @@ describe("a substitute in a store the selected variant does not use", () => {
   });
 });
 
-describe("a substitute is no known price (ADR 0016, A2)", () => {
-  it("does not count a store that has only a substitute for an item in 'Prices known for n of m items'", async () => {
+describe("a substitute is no real price (ADR 0016, A2)", () => {
+  it("counts only the real prices in the breakdown, and no second count stands under the store", async () => {
     mount({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
-    // Globus is the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so only the salt has a known price
+    // Globus is the plan and buys the Magerquark by substitute: that is covered, but the price is a guess, so only the salt has a real price of the plan
     expect(g.root.textContent).toContain(
-      "Buy at Globusapprox. €1.60 for 1 of 3as of 1 DecPrices known for 1 of 3 items",
+      "Buy at Globusapprox. €4.60as of 1 DecIncludes an estimated €3.00 for 1 item.",
     );
-    expect(g.root.textContent?.match(/Prices known for/g)).toHaveLength(1);
+    expect(g.root.textContent).not.toContain("Prices known for");
+    expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("Real prices for 1 of your 3 items.");
   });
 });
 
@@ -162,7 +163,7 @@ describe("a substitute that the plan itself buys", () => {
 });
 
 describe("the plan page and the shopping list say the same number and count (#647)", () => {
-  // One definition (`lineTotals`): the plan total (ADR 0016 rule 3), and how many items have a known price (a substitute product's price is a guess, ADR 0016 A2).
+  // One definition (`lineTotals`): the plan total (ADR 0016 rule 3), and how many items are in it (with a price or an estimate, #732).
   const both = (catalogs: Record<string, string>, shopping: string) => {
     const Both = (p: { page: "shopPlan" | "shopping" }) => {
       const ui = useShoppingUi();
@@ -189,10 +190,10 @@ describe("the plan page and the shopping list say the same number and count (#64
     const line = q(".rz-ek-planzeile")?.textContent ?? "";
     return { top, line };
   };
-  it("the same, with a substitute that counts as an estimate but not as a known price", () => {
+  it("the same, with a substitute and a usual price: both are estimates inside the number (#732)", () => {
     const { top, line } = both({ globus: note("globus", "Globus", 1.5) }, WITH_SALT);
-    expect(top).toBe("approx. €4.60 · 1 of 3 items with a price");
-    expect(line).toBe("Plan: Globus · approx. €4.60 · 1 of 3 with a price");
+    expect(top).toBe("approx. €4.60 · 3 of 3 items with a price");
+    expect(line).toBe("Plan: Globus · approx. €4.60 · 3 of 3 with a price");
   });
   it("the same without any estimate", () => {
     const { top, line } = both({}, LIST);

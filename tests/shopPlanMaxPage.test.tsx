@@ -341,14 +341,14 @@ describe("stores used but without prices for the list (#719)", () => {
     mount(ENDED, 4);
     await open();
     expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
-      "3 of 6 stores have prices for your list. EDEKA, Globus: offers ended. Markt: no prices entered.",
+      "3 of 6 stores have prices for your list. The offers at EDEKA and Globus have ended. No prices are entered for Markt yet.",
     );
     void act(() => render(null, g.root));
     setLanguage("de");
     mount(ENDED, 4);
     await click(g.root.querySelector(".rz-sp-optionen > summary"));
     expect(g.root.querySelector("[data-max-cover]")?.textContent).toBe(
-      "3 von 6 Läden haben Preise für deine Liste. EDEKA, Globus: Angebote vorbei. Markt: keine Preise eingetragen.",
+      "3 von 6 Läden haben Preise für deine Liste. Bei EDEKA und Globus sind die Angebote vorbei. Für Markt sind noch keine Preise eingetragen.",
     );
   });
 });

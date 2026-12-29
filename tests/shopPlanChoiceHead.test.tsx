@@ -41,7 +41,7 @@ const text = (sel: string): string => box.querySelector(sel)?.textContent ?? "";
 describe("the owner's case: an item chosen at a store without prices, other stores with prices", () => {
   it("says in the head that the plan's store has no prices and why the store is in it, and does not claim that one store suffices", () => {
     const o = OWNER();
-    expect(o.totals.priced).toBe(0);
+    expect(o.totals.known).toBe(0);
     mount(<Head page={o} onEdit={async () => true} />);
     expect(text(".rz-sp-satz")).toBe("No prices at Far, the plan estimates there.");
     expect(text(".rz-sp-satz")).not.toMatch(/enough|save/);

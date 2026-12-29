@@ -3,11 +3,10 @@
 // src/ui/shopPlanPage.tsx (Preact).
 import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { shortDay } from "../fetchBar";
-import { language, tr, type Key } from "../i18n";
+import { tr } from "../i18n";
 import { maxNotice, pinnedCount } from "../shopMaxNotice";
 import type { PlanView } from "../shopPlanView";
-import type { CoverWhy, StoreCover } from "../shopStoreCover";
+import { coverText, type StoreCover } from "../shopStoreCover";
 import type { PlanMode, ShopPlanUi } from "./shopPlanUi";
 import { Stepper } from "./stepper";
 
@@ -62,35 +61,6 @@ export function useMaxWrite(
 }
 
 const stores = (n: number): string => tr(n === 1 ? "shopMaxOne" : "shopMaxMany", { n });
-
-const WHY: Record<CoverWhy, Key> = {
-  ended: "shopCoverEnded",
-  coming: "shopCoverComing",
-  notFetched: "shopCoverNotFetched",
-  noPrices: "shopCoverNoPrices",
-  offersOnly: "shopCoverOffersOnly",
-  damaged: "shopCoverDamaged",
-  blocked: "shopCoverBlocked",
-  paused: "shopCoverPaused",
-  noMatch: "shopCoverNoMatch",
-};
-
-function headText({ total, priced }: StoreCover): string {
-  if (total === 0) return tr("shopCoverNone");
-  if (total === 1) return tr(priced ? "shopCoverOnlyOne" : "shopCoverOnlyNone");
-  if (priced === total) return tr("shopCoverAll", { n: total });
-  const key = priced === 0 ? "shopCoverZero" : priced === 1 ? "shopCoverFirst" : "shopCoverSome";
-  return tr(key, { n: total, k: priced });
-}
-
-/** "2 of 4 stores have prices for your list. Penny, Lidl: offers ended." One short paragraph: two lines on a phone in the usual case. */
-function coverText(cover: StoreCover): string {
-  const reasons = cover.without.map((w) => {
-    const date = w.from ? shortDay(w.from, language()) : "";
-    return `${w.names.join(", ")}: ${tr(WHY[w.why], { date })}.`;
-  });
-  return [headText(cover), ...reasons].join(" ");
-}
 
 /**
  * "At most 3 stores" with arrows: the stored value, from 1 up to `top`, the number of stores the user uses (the plan visits no more of them than have prices for the list). At `top` the arrow up is

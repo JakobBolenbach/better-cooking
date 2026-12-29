@@ -36,6 +36,7 @@ export const planShortDe = {
   shopGoList: "Zur Liste nach Laden",
   shopOptions: "Andere Varianten",
   shopBreakdown: "So setzt sich der Preis zusammen",
+  shopBreakdownReal: "Echte Preise für {known} deiner {of} Artikel.",
   shopBreakdownBought: "Artikel im Plan {sum}",
   shopFoldMissing: "{label} ({n})",
   shopFoldNotes: "Hinweise ({n})",
