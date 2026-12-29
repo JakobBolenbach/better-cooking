@@ -152,17 +152,70 @@ export async function checkRestored({ page, view, problems, tag }, unten = UNTEN
     problems.push(`${tag}: clearances not restored (${JSON.stringify(found)}, expected --rz-unten ${unten})`);
 }
 
-/** Obsidian's class of an open drawer alone: the layer stays visible, and nothing is covered. */
-export const drawerClass = (page, on) =>
-  page.evaluate((v) => app.workspace.containerEl.classList.toggle("is-primary-sidedock-open", v), on);
+/** Sets or takes the drawer class and records, frame by frame, where the first element of each of `selectors` is. */
+const framesOfChange = (page, on, selectors) =>
+  page.evaluate(
+    async ({ on, selectors, box }) => {
+      const read = () => {
+        const safe = parseFloat(getComputedStyle(document.body).getPropertyValue("--safe-area-inset-top")) || 0;
+        const boxes = [...document.querySelectorAll(`.${box}`)].filter(
+          (b) => getComputedStyle(b).visibility !== "hidden",
+        );
+        return selectors.map((sel) => {
+          const el = document.querySelector(sel);
+          const r = el.getBoundingClientRect();
+          let opacity = 1;
+          for (let at = el; at; at = at.parentElement) opacity *= parseFloat(getComputedStyle(at).opacity);
+          const meets = boxes.some((b) => {
+            const o = b.getBoundingClientRect();
+            return r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top;
+          });
+          const taps = getComputedStyle(el).pointerEvents !== "none";
+          return { sel, top: r.top, safe, opacity, taps, meets };
+        });
+      };
+      const frames = [read()];
+      app.workspace.containerEl.classList.toggle("is-primary-sidedock-open", on);
+      const until = performance.now() + 600;
+      while (performance.now() < until) {
+        await new Promise((done) => requestAnimationFrame(done));
+        frames.push(read());
+      }
+      return frames;
+    },
+    { on, selectors, box: BOX_CLASS },
+  );
 
-/** The layer on screen without the marker: the controls of `selectors` keep clear of the native boxes. */
-export async function checkUncovered(ctx, what, selectors, unten) {
-  await drawerClass(ctx.page, true);
+/** A change while the layer is on screen is one step: in every frame each control is at its old or at its new place,
+ *  never in between, never under the status bar, never visible under a native box, and takes no tap while invisible. */
+async function checkChange({ page, problems, tag }, what, on, selectors) {
+  const frames = await framesOfChange(page, on, selectors);
+  const found = selectors.flatMap((sel, i) => {
+    const seen = frames.map((f) => f[i]);
+    const [from, to] = [seen[0].top, seen.at(-1).top];
+    const between = seen.filter((s) => Math.abs(s.top - from) > 3 && Math.abs(s.top - to) > 3);
+    const count = (bad) => seen.filter(bad).length;
+    return [
+      [between.length, `between ${Math.round(from)} and ${Math.round(to)} px`],
+      [count((s) => s.top < s.safe - 1), "under the status bar"],
+      [count((s) => s.meets && s.opacity > 0.05), "visible under a native button"],
+      [count((s) => s.opacity < 0.05 && s.taps), "invisible and taking taps"],
+    ]
+      .filter(([n]) => n)
+      .map(([n, text]) => `${sel} ${text} in ${n} frames`);
+  });
+  console.log(`${tag}: ${what}: ${frames.length} frames: ${found.length ? found.join("; ") : "one step"}`);
+  for (const b of found) problems.push(`${tag}: ${what}: ${b}`);
+}
+
+/** The layer on screen without the marker: the controls of `selectors` keep clear of the native boxes. The first
+ *  element of each of `moving` (default: `selectors`) is followed through both changes. */
+export async function checkUncovered(ctx, what, selectors, unten, moving = selectors) {
+  await checkChange(ctx, `${what}, uncovering`, true, moving);
   await checkCover(ctx, `${what}, drawer class alone`, false);
   await checkRestored(ctx, unten);
   for (const sel of selectors) await checkClear(ctx, sel);
-  await drawerClass(ctx.page, false);
+  await checkChange(ctx, `${what}, covering`, false, moving);
   await checkCover(ctx, `${what}, drawer class gone`, true);
 }
 

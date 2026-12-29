@@ -28,7 +28,7 @@ import { BON, recipesFor } from "./pages.mjs";
 const BARCODE_CARD = "Strichcode Muster";
 
 /** Another tab in front of an open layer, or a sidebar beside it: the native views are back, and hidden again after. */
-async function checkOtherTab(ctx, what) {
+async function checkOtherTab(ctx, what, layer) {
   const { page } = ctx;
   await page.evaluate(async () => {
     window.bcBefore = app.workspace.activeLeaf;
@@ -41,12 +41,14 @@ async function checkOtherTab(ctx, what) {
     app.workspace.setActiveLeaf(window.bcBefore, { focus: true });
   });
   await checkCover(ctx, `${what}, back`, true);
+  await checkRoom(ctx, layer);
   await page.evaluate(() => app.workspace.leftSplit.expand());
   await page.waitForTimeout(800); // the drawer slides in and pushes the view aside
   await checkCover(ctx, `${what}, sidebar open`, false);
   await page.evaluate(() => app.workspace.leftSplit.collapse());
   await page.waitForTimeout(800);
   await checkCover(ctx, `${what}, sidebar closed`, true);
+  await checkRoom(ctx, layer);
 }
 
 /** A small phone has no notch, so nothing at the sides. */
@@ -178,14 +180,15 @@ async function cookingFooter(ctx, recipe, unten = UNTEN) {
     foot: [".rz-koch-fuss button"],
   };
   await checkRoom(ctx, koch);
-  await checkUncovered(ctx, "cooking mode", [".rz-koch-fuss button"], unten);
+  const moving = [".rz-koch-kopf .rz-symbol", ".rz-koch-fuss button"];
+  await checkUncovered(ctx, "cooking mode", [".rz-koch-fuss button"], unten, moving);
   await inLandscape(ctx, async () => {
     await shot("cooking-landscape");
     await checkRoom(ctx, koch);
   });
   // The turn has put the portrait variables back; the fallback round wants its own again.
   if (unten === FALLBACK_UNTEN) await simulate(page, true, FALLBACK);
-  await checkOtherTab(ctx, "cooking mode");
+  await checkOtherTab(ctx, "cooking mode", koch);
   await page.locator(`${view} .rz-koch-kopf .rz-symbol`).click();
   await checkCover(ctx, "cooking mode closed", false);
   await checkRestored(ctx, unten);
