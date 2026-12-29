@@ -146,7 +146,7 @@ describe("confirming on the recipe page", () => {
     expect(r).toMatchObject({ importState: "fertig", importError: undefined });
     expect(s.text(NOTE)).toContain(CONFIRM_FIELDS.de);
     expect(s.text(NOTE)).toContain("(Annahme: Menge fehlt)");
-    expect(notices).toEqual(["Annahmen bestätigt."]);
+    expect(notices).toEqual(["Ergänzte Schritte bestätigt."]);
     expect(actions).toHaveLength(1);
     actions[0].run();
     await new Promise((r) => setTimeout(r, 0));

@@ -39,7 +39,7 @@ describe("How video reading works", () => {
     setLanguage("de");
     await mount("video");
     expect(title()).toBe("So liest die KI Videos");
-    expect(g.text()).toContain("Annahmen stimmen");
+    expect(g.text()).toContain("Stimmt so");
   });
 
   it("no other category has the entry", async () => {

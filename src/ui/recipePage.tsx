@@ -30,7 +30,7 @@ export function RecipePage(p: {
   onRating: (n: number | null) => void;
   onMade: () => void;
   onUndoMade: () => void;
-  /** "Assumptions are right" (ADR 0011); unset where the host cannot write. */
+  /** "That's right" (ADR 0011); unset where the host cannot write. */
   onConfirmAssumptions?: () => Promise<unknown>;
   onAttempt: () => void;
   onShop: (factor: number, skip: string[]) => void;

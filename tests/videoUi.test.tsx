@@ -29,19 +29,19 @@ const button = (label: string) =>
 
 describe("the assumption line", () => {
   const a = { assumed: 1, total: 3, confirmed: false, others: false, stepsHash: "h" };
-  it("says n of m steps are assumptions and offers the button", async () => {
+  it("says how many steps the import added and offers the button", async () => {
     const onConfirm = vi.fn(() => Promise.resolve(true));
     await act(() => void render(<AssumptionLine a={a} busy={false} onConfirm={onConfirm} />, root));
-    expect(root.textContent).toContain("1 of 3 steps are assumptions.");
-    await act(() => button("Assumptions are right")!.click());
+    expect(root.textContent).toContain("The import added 1 of 3 steps. It is marked in the recipe.");
+    await act(() => button("That's right")!.click());
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
   it("the button waits while an improvement runs and is absent where the host cannot write", async () => {
     await act(() => void render(<AssumptionLine a={a} busy onConfirm={() => Promise.resolve(true)} />, root));
-    expect(button("Assumptions are right")!.disabled).toBe(true);
+    expect(button("That's right")!.disabled).toBe(true);
     await act(() => void render(<AssumptionLine a={a} busy={false} />, root));
-    expect(button("Assumptions are right")).toBeUndefined();
+    expect(button("That's right")).toBeUndefined();
   });
 
   it("says when other reasons keep the recipe partial", async () => {
@@ -63,15 +63,15 @@ describe("the assumption line", () => {
           root,
         ),
     );
-    expect(root.textContent).toContain("Assumptions confirmed.");
+    expect(root.textContent).toContain("Added steps confirmed.");
     expect(root.querySelector("button")).toBeNull();
   });
 
   it("German", async () => {
     setLanguage("de");
     await act(() => void render(<AssumptionLine a={a} busy={false} onConfirm={() => Promise.resolve(true)} />, root));
-    expect(root.textContent).toContain("1 von 3 Schritten sind Annahmen.");
-    expect(button("Annahmen stimmen")).toBeDefined();
+    expect(root.textContent).toContain("1 von 3 Schritten hat der Import ergänzt. Er ist im Rezept markiert.");
+    expect(button("Stimmt so")).toBeDefined();
   });
 });
 
@@ -97,33 +97,75 @@ describe("the recipe page header", () => {
   it("shows nothing about assumptions when there are none", async () => {
     await show(view());
     expect(root.querySelector(".rz-annahmen")).toBeNull();
-    expect(button("Assumptions are right")).toBeUndefined();
+    expect(button("That's right")).toBeUndefined();
   });
 
-  it("the sentence and the button are in the warning box, once", async () => {
+  const calm = () => root.querySelector("div.rz-hinweis.rz-annahmen")!;
+  const labels = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.textContent);
+
+  it("only added steps: one calm box with the sentence and both buttons, no warning", async () => {
     await show(view(A, "1 von 3 Schritten angenommen."), ok);
-    expect(root.querySelectorAll(".rz-hinweis-warn")).toHaveLength(1);
-    expect(box().textContent).toContain("1 of 3 steps are assumptions.");
-    expect(box().querySelector("button")?.textContent).toBe("Assumptions are right");
-    // The stored sentence is not shown a second time, the line below is gone.
-    expect(root.textContent).not.toContain("1 von 3 Schritten angenommen.");
-    expect(root.querySelector(".rz-annahmen")).toBeNull();
+    expect(root.querySelector(".rz-hinweis-warn")).toBeNull();
+    expect(root.querySelectorAll(".rz-hinweis")).toHaveLength(1);
+    expect(calm().textContent).toContain("The import added 1 of 3 steps. It is marked in the recipe.");
+    expect(labels(calm())).toEqual(["Show", "That's right"]);
+    expect(root.textContent).not.toContain("angenommen");
   });
 
-  it("other reasons stay in the box text, the stored sentence of the plugin goes", async () => {
+  it("the accessible names say what the buttons do and start with the label", async () => {
+    await show(view(A), ok);
+    const names = [...calm().querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["Show the first added step", "That's right: confirm the added steps"]);
+  });
+
+  it("other reasons too: it stays one warning box that holds the reasons, the sentence and both buttons", async () => {
     await show(view({ ...A, others: true }, "Zutaten fehlen 1 von 3 Schritten angenommen."), ok);
-    expect(box().textContent).toContain("Zutaten fehlen 1 of 3 steps are assumptions.");
+    expect(root.querySelectorAll(".rz-hinweis")).toHaveLength(1);
+    expect(box().textContent).toContain("Zutaten fehlen");
+    expect(box().textContent).toContain("The import added 1 of 3 steps.");
+    expect(labels(box())).toEqual(["Show", "That's right"]);
     expect(box().textContent).not.toContain("angenommen");
+  });
+
+  it("Show scrolls to the first marked step of the page and moves the focus there", async () => {
+    const r = {
+      ...view(A),
+      steps: [{ text: "Mix." }, { text: "Bake. (Assumption: no time)" }, { text: "Cool. (Assumption)" }],
+    };
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    await act(
+      () =>
+        void render(
+          <div class="rz-detail">
+            <RecipeHero r={r} faktor={1} onOpen={() => undefined} />
+            <ol class="rz-schritte">
+              {r.steps.map((s) => (
+                <li class="rz-schritt">{s.text}</li>
+              ))}
+            </ol>
+          </div>,
+          root,
+        ),
+    );
+    await act(() => button("Show")!.click());
+    const second = root.querySelectorAll("li")[1];
+    expect(scrolled).toEqual([second]);
+    expect(document.activeElement).toBe(second);
+    second.blur();
+    expect(second.hasAttribute("tabindex")).toBe(false);
   });
 
   it("confirmed: the box keeps only the other reasons and a quiet note follows", async () => {
     await show(view({ ...A, confirmed: true, others: true }, "Zutaten fehlen"), ok);
     expect(box().textContent).toContain("Zutaten fehlen");
     expect(box().querySelector("button")).toBeNull();
-    expect(root.querySelector(".rz-annahmen")?.textContent).toBe("Assumptions confirmed.");
+    expect(root.querySelector(".rz-annahmen")?.textContent).toBe("Added steps confirmed.");
   });
 
-  it("a note that says fertig meanwhile still offers the button, outside a box", async () => {
+  it("a note that says fertig meanwhile still offers the button, in the calm box", async () => {
     const r = { ...view(A), importState: "fertig" };
     await show(r, ok);
     expect(root.querySelector(".rz-hinweis-warn")).toBeNull();
@@ -137,7 +179,7 @@ describe("the recipe page header", () => {
       { improveCard: { proposal: "p", viewable: true } },
     ]) {
       await show({ ...view(A), ...extra }, ok);
-      expect(button("Assumptions are right")!.disabled).toBe(true);
+      expect(button("That's right")!.disabled).toBe(true);
       expect(root.textContent).toContain("The improvement is running or waits for you");
     }
   });
@@ -145,13 +187,13 @@ describe("the recipe page header", () => {
   it("the button is locked while the write is on its way", async () => {
     let done: (v: boolean) => void = () => undefined;
     await show(view(A), () => new Promise<boolean>((r) => (done = r)));
-    await act(() => button("Assumptions are right")!.click());
-    expect(button("Assumptions are right")!.disabled).toBe(true);
+    await act(() => button("That's right")!.click());
+    expect(button("That's right")!.disabled).toBe(true);
     await act(async () => {
       done(true);
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(button("Assumptions are right")!.disabled).toBe(false);
+    expect(button("That's right")!.disabled).toBe(false);
   });
 });
 
@@ -214,7 +256,7 @@ const CHECKLIST: Record<Lang, [string, RegExp][]> = {
     ["without domains", /Domains not allowed/],
     ["without Gemini", /No Gemini key/],
     ["where the result shows up", /recipe page, as a proposal.*applied at once.*undo it.*waits.*new recipe/],
-    ["how to confirm", /Assumptions are right/],
+    ["how to confirm", /tap “That's right”/],
   ],
   de: [
     ["what the routine does", /lädt es herunter\. Eine KI sieht es sich an/],
@@ -229,7 +271,7 @@ const CHECKLIST: Record<Lang, [string, RegExp][]> = {
     ["without domains", /Domains nicht erlaubt/],
     ["without Gemini", /Kein Gemini-Schlüssel/],
     ["where the result shows up", /Rezeptseite, als Vorschlag.*sofort übernommen.*rückgängig.*wartet.*neues Rezept/],
-    ["how to confirm", /Annahmen stimmen/],
+    ["how to confirm", /auf „Stimmt so“/],
   ],
 };
 

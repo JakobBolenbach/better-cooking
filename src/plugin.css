@@ -5132,6 +5132,31 @@ span.rz-sp-reihe {
 .rz-annahmen {
   margin: 8px 0;
 }
+/* Sentence above "Show" and "That's right"; both wrap on a phone. */
+.rz-annahmen-inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rz-annahmen-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rz-root .rz-annahmen-knoepfe .rz-knopf {
+  min-height: 44px;
+}
+/* The step "Show" leads to: below the sticky bar, and ringed while it has the focus. */
+.rz-schritt {
+  scroll-margin-top: 72px;
+}
+.rz-root .rz-schritt[tabindex]:focus {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
 
 /* ---------- Loyalty cards (issue #238, ADR 0012) ---------- */
 .rz-kk {

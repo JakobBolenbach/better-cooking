@@ -109,6 +109,10 @@ export function assumptionInfo(
   };
 }
 
+/** The index of the first step with an assumption marker, -1 without one: where "Show" on the recipe page leads. */
+export const firstAssumedStep = (steps: { text: string }[]): number =>
+  steps.findIndex((s) => readMarkers(s.text).assumed);
+
 /** The value a confirmation writes: the steps hash of the current text, `"v1;steps:0p7a"`. */
 export const confirmationFieldValue = (text: string, format: NoteFormat): string =>
   formatHash({ steps: fingerprints(text, format.fields).steps });

@@ -14,7 +14,8 @@ import { ImproveFailedLine } from "./improveFailedLine";
 import { shownError } from "../improveOffer";
 import { processorName } from "../processor";
 import type { SyncRun } from "../importSync";
-import { AssumptionButton, AssumptionLine, assumptionsText } from "./assumptionLine";
+import { AssumptionActions, AssumptionLine, assumptionsText } from "./assumptionLine";
+import { firstAssumedStep } from "../assumptionState";
 import { readWayKey, wayOfNote } from "../readWay";
 import { creditParts } from "../coverCredit";
 
@@ -31,7 +32,7 @@ export function RecipeHero(p: {
   onFailed?: { retry: () => Promise<void>; close: () => void };
   /** "Improve with …" next to the line that says how the recipe was read (#171). */
   improveNow?: { processor: "claude" | "github"; onClick: () => void };
-  /** "Assumptions are right" (ADR 0011). */
+  /** "That's right" (ADR 0011). */
   onConfirmAssumptions?: () => Promise<unknown>;
 }) {
   const { r } = p;
@@ -39,8 +40,11 @@ export function RecipeHero(p: {
   const way = wayOfNote(r);
   const box = !r.improving && !r.improveCard && !!r.importState && r.importState !== "fertig";
   const pending = !!r.assumptions && !r.assumptions.confirmed;
-  // The reasons of others, then the plugin's sentence from the markers as they are now (not the stored one).
-  const reasons = [shownError(r), pending ? assumptionsText(r.assumptions!) : undefined].filter(Boolean).join(" ");
+  // The reasons of others. The plugin's own sentence is not in it: the page says it from the markers as they are now.
+  const reasons = shownError(r);
+  // Added steps alone are no warning: a calm box. With other reasons they share the warning box (one box per page).
+  const calm = pending && (!box || (!r.assumptions!.others && !reasons));
+  const step = pending ? firstAssumedStep(r.steps) : -1;
   // Not while an improvement runs or a proposal waits for a look: the proposal may replace the steps.
   const assumptionsBusy = !!r.improving || r.importState === "offen" || !!r.improvement || !!r.improveCard;
   return (
@@ -122,23 +126,25 @@ export function RecipeHero(p: {
           <ImproveFailedLine failed={r.improveFailed} onRetry={p.onFailed.retry} onClose={p.onFailed.close} />
         )}
         {r.improving && <ImprovingLine improving={r.improving} onSyncNow={p.onSyncNow} />}
-        {box && (
-          <p class="rz-hinweis rz-hinweis-warn">
+        {box && !calm && (
+          <div class="rz-hinweis rz-hinweis-warn">
             <Icon n="warnung" large={16} />
-            <span>
-              {tr("importState", { state: importStateLabel(r.importState) })}
-              {reasons ? `: ${reasons}` : ""}
+            <div class="rz-annahmen-inhalt">
+              <span>
+                {tr("importState", { state: importStateLabel(r.importState) })}
+                {reasons ? `: ${reasons}` : ""}
+              </span>
               {pending && (
                 <>
-                  {" "}
-                  <AssumptionButton busy={assumptionsBusy} onConfirm={p.onConfirmAssumptions} />
+                  <span>{assumptionsText(r.assumptions!)}</span>
+                  <AssumptionActions busy={assumptionsBusy} onConfirm={p.onConfirmAssumptions} step={step} />
                 </>
               )}
-            </span>
-          </p>
+            </div>
+          </div>
         )}
-        {r.assumptions && (r.assumptions.confirmed || !box) && (
-          <AssumptionLine a={r.assumptions} busy={assumptionsBusy} onConfirm={p.onConfirmAssumptions} />
+        {r.assumptions && (r.assumptions.confirmed || calm) && (
+          <AssumptionLine a={r.assumptions} busy={assumptionsBusy} onConfirm={p.onConfirmAssumptions} step={step} />
         )}
         {p.improve && <ImproveBanner onView={p.improve.onClick} other={p.improve.other} />}
         {r.findings && (
