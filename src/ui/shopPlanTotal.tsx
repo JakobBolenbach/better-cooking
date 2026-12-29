@@ -14,6 +14,10 @@ import type { PlanMode } from "./shopPlanUi";
 const leftOutText = (n: number): string =>
   n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
 
+/** The items with a real price in the number: those the plan buys at one, and those counted at the price of another store (ADR 0016, A2). */
+const realPrices = (bought: number, view: PlanView): number =>
+  bought + Object.values(view.standIns).filter((s) => s.source === "elsewhere").length;
+
 /** The full cost of the plan in lines that add up to the top number: the items it buys, the rest it does not buy, extra stores, travel, and the plan total. An "of which" line is a part of the line above it. */
 export function Breakdown({
   view,
@@ -53,7 +57,9 @@ export function Breakdown({
           ))}
           <li class="rz-sp-aufschluss-summe">{tr("shopBreakdownTotal", { sum: money(b.total) })}</li>
         </ul>
-        {totals && <p class="rz-leise">{tr("shopBreakdownReal", { known: totals.known, of: totals.open })}</p>}
+        {totals && (
+          <p class="rz-leise">{tr("shopBreakdownReal", { known: realPrices(totals.known, view), of: totals.open })}</p>
+        )}
         {n > 0 && <p class="rz-leise">{leftOutText(n)}</p>}
         {noDistance && <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>}
       </section>

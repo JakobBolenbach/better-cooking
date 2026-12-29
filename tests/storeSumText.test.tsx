@@ -7,6 +7,7 @@ import { setLanguage } from "../src/i18n";
 import { sumText } from "../src/shopPlanAdvice";
 import type { PlanView, StoreView } from "../src/shopPlanView";
 import { StoreSections } from "../src/ui/shopPlanStores";
+import { Breakdown } from "../src/ui/shopPlanTotal";
 
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
 
@@ -87,5 +88,33 @@ describe("the sum of a store on the plan page", () => {
 
   it("shows no sum for a store with unpriced items only, not zero", () => {
     expect(heads([store("A", [])], { 0: "A" }, 1)).toEqual([null]);
+  });
+});
+
+describe("the real prices counted in the breakdown (ADR 0016, A2)", () => {
+  it("counts the price of another store as a real one, an estimate not", () => {
+    setLanguage("en");
+    const root = document.createElement("div");
+    const view = {
+      standIns: {
+        2: { price: 1, source: "elsewhere", from: "Kaufland" },
+        3: { price: 1, source: "reference", from: "Aldi Nord" },
+      },
+      shown: 4,
+      total: 2,
+      priceSum: 2,
+      estimated: 1,
+      boughtEstimated: 0,
+      elsewhere: 1,
+      storeCost: 0,
+      travelCost: 0,
+      travelCounted: true,
+      missingLeftOut: 0,
+      noDistance: [],
+      withDistance: 0,
+    } as unknown as PlanView;
+    void act(() => render(h(Breakdown, { view, totals: { known: 2, priced: 4, open: 5 } }), root));
+    void act(() => root.querySelector("summary")?.click());
+    expect(plain(root.textContent ?? "")).toContain("Real prices for 3 of your 5 items.");
   });
 });
