@@ -8,174 +8,21 @@
 // read in Obsidian 1.16.2: a direct child of body with data-covers-native-chrome hides what its rectangle meets.
 // While that marker is there the native views are hidden, so the layer takes their room (#730): its head and foot sit at
 // the safe areas, not clear of the boxes. The boxes count again as soon as the marker goes (drawer class, closed layer).
+import {
+  checkClear,
+  checkCover,
+  checkRestored,
+  checkRoom,
+  checkUncovered,
+  FALLBACK,
+  FALLBACK_UNTEN,
+  LANDSCAPE,
+  simulate,
+  UNTEN,
+} from "./nativeChecks.mjs";
 import { BON, recipesFor } from "./pages.mjs";
 
-const BODY_CLASS = "has-native-chrome";
-const BOX_CLASS = "bc-e2e-native";
 const BARCODE_CARD = "Strichcode Muster";
-const VARS = {
-  "--safe-area-inset-top": "47px",
-  "--safe-area-inset-bottom": "34px",
-  "--native-header-top": "47px",
-  "--native-button-size": "44px",
-  "--native-toolbar-clearance": "84px",
-};
-/** [left | null, right | null, top | null, bottom | null, width | null, height] in px of the screen. */
-const BOXES = [
-  [16, null, 47, null, 44, 44], // back
-  [null, 16, 47, null, 88, 44], // more
-  [28, 28, null, 28, null, 56], // bottom bar
-];
-const LANDSCAPE = {
-  vars: {
-    "--safe-area-inset-top": "0px",
-    "--safe-area-inset-bottom": "21px",
-    "--native-header-top": "0px",
-    "--native-button-size": "44px",
-    "--native-toolbar-clearance": "71px",
-  },
-  boxes: [
-    [63, null, 0, null, 44, 44], // back
-    [null, 63, 0, null, 88, 44], // more
-    [75, 75, null, 21, null, 50], // bottom bar
-  ],
-};
-/** The class without the variable: the plugin takes 76 px, so the box of the bar reaches that far and no further. */
-const FALLBACK_BOXES = [...BOXES.slice(0, 2), [28, 28, null, 20, null, 56]];
-const FALLBACK_UNTEN = "84px";
-const UNTEN = "92px"; // the reported 84 px and the gap // 76 px and the gap of 8 px, for a view that ends at the bottom of the screen
-
-const PORTRAIT = { vars: VARS, boxes: BOXES };
-const FALLBACK = { vars: { ...VARS, "--native-toolbar-clearance": null }, boxes: FALLBACK_BOXES };
-
-async function simulate(page, on, { vars, boxes } = PORTRAIT) {
-  await page.evaluate(
-    ({ on, cls, box, vars, boxes }) => {
-      const body = document.body;
-      body.classList.toggle(cls, on);
-      document.querySelectorAll(`.${box}`).forEach((el) => el.remove());
-      for (const [k, v] of Object.entries(vars)) {
-        if (v !== null && on) body.style.setProperty(k, v);
-        else body.style.removeProperty(k);
-      }
-      const px = (v) => (v === null ? "auto" : `${v}px`);
-      for (const [left, right, top, bottom, width, height] of on ? boxes : []) {
-        const el = body.appendChild(document.createElement("div"));
-        el.className = box;
-        Object.assign(el.style, { position: "fixed", zIndex: "99999", borderRadius: "999px" });
-        Object.assign(el.style, { background: "rgba(120, 60, 200, 0.45)", height: px(height), width: px(width) });
-        Object.assign(el.style, { left: px(left), right: px(right), top: px(top), bottom: px(bottom) });
-      }
-      app.workspace.trigger("resize"); // the view measures its insets again
-    },
-    { on, cls: BODY_CLASS, box: BOX_CLASS, vars, boxes },
-  );
-  await page.waitForTimeout(600);
-}
-
-/** Every element of `sel` lies inside the window, meets none of the boxes and is what a tap in its middle hits. */
-async function checkClear({ page, problems, tag }, sel) {
-  const found = await page.evaluate(
-    ({ sel, box }) => {
-      const boxes = [...document.querySelectorAll(`.${box}`)].map((b) => b.getBoundingClientRect());
-      const rect = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(",");
-      const els = [...document.querySelectorAll(sel)].filter((el) => el.getBoundingClientRect().height > 0);
-      const bad = els.flatMap((el) => {
-        const r = el.getBoundingClientRect();
-        const hit = boxes.find((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
-        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        if (hit) return [`${rect(r)} meets the native box ${rect(hit)}`];
-        if (r.top < 0 || r.bottom > innerHeight) return [`${rect(r)} leaves the window`];
-        return at && el.contains(at) ? [] : [`${rect(r)} is covered by ${at?.className}`];
-      });
-      return { count: els.length, bad, rects: els.map((el) => rect(el.getBoundingClientRect())) };
-    },
-    { sel, box: BOX_CLASS },
-  );
-  console.log(`${tag}: ${sel}: ${found.rects.join(" | ")}`);
-  if (!found.count) problems.push(`${tag}: ${sel} is missing`);
-  for (const b of found.bad) problems.push(`${tag}: ${sel} ${b}`);
-}
-
-/** While covering (#730): each element of `head` starts and each of `foot` ends within 20 px of the safe area, so none
- *  of the room of the native views stays empty, and a tap in its middle hits it. */
-async function checkRoom({ page, problems, tag }, { head = [], foot = [] }) {
-  const found = await page.evaluate(
-    ({ head, foot, box }) => {
-      const safe = (side) =>
-        parseFloat(getComputedStyle(document.body).getPropertyValue(`--safe-area-inset-${side}`)) || 0;
-      const check = (sel, gap, least) => {
-        const els = [...document.querySelectorAll(sel)].filter((el) => el.getBoundingClientRect().height > 0);
-        if (!els.length) return [`${sel} is missing`];
-        return els.flatMap((el) => {
-          const r = el.getBoundingClientRect();
-          const free = Math.round(gap(r));
-          const hits = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          const at = hits.find((h) => !h.classList.contains(box));
-          if (free < least || free > least + 20) return [`${sel}: ${free} px from the edge, safe area ${least} px`];
-          return at && el.contains(at) ? [] : [`${sel} is covered by ${at?.className}`];
-        });
-      };
-      return [
-        ...head.flatMap((sel) => check(sel, (r) => r.top, safe("top"))),
-        ...foot.flatMap((sel) => check(sel, (r) => innerHeight - r.bottom, safe("bottom"))),
-      ];
-    },
-    { head, foot, box: BOX_CLASS },
-  );
-  console.log(
-    `${tag}: room: ${[...head, ...foot].join(", ")}: ${found.length ? found.join("; ") : "at the safe areas"}`,
-  );
-  for (const b of found) problems.push(`${tag}: ${b}`);
-}
-
-/** Not covering: the view has its old place and its clearance at the bottom again, and no mark is left. */
-async function checkRestored({ page, view, problems, tag }, unten = UNTEN) {
-  const found = await page.evaluate((v) => {
-    const root = document.querySelector(`${v} .rz-root`);
-    return {
-      marks: document.querySelectorAll("[data-rz-covering]").length,
-      top: parseFloat(getComputedStyle(root).marginTop),
-      unten: root.style.getPropertyValue("--rz-unten"),
-    };
-  }, view);
-  console.log(`${tag}: restored: ${JSON.stringify(found)}`);
-  if (found.marks || !(found.top > 0) || found.unten !== unten)
-    problems.push(`${tag}: clearances not restored (${JSON.stringify(found)}, expected --rz-unten ${unten})`);
-}
-
-/** Obsidian's class of an open drawer alone: the layer stays visible, and nothing is covered. */
-const drawerClass = (page, on) =>
-  page.evaluate((v) => app.workspace.containerEl.classList.toggle("is-primary-sidedock-open", v), on);
-
-/** The layer on screen without the marker: the controls of `selectors` keep clear of the native boxes. */
-async function checkUncovered(ctx, what, selectors, unten) {
-  await drawerClass(ctx.page, true);
-  await checkCover(ctx, `${what}, drawer class alone`, false);
-  await checkRestored(ctx, unten);
-  for (const sel of selectors) await checkClear(ctx, sel);
-  await drawerClass(ctx.page, false);
-  await checkCover(ctx, `${what}, drawer class gone`, true);
-}
-
-/** `open`: exactly one marker, and its rectangle meets every native box; otherwise no marker is left. */
-async function checkCover({ page, problems, tag }, what, open) {
-  await page.waitForTimeout(400);
-  const found = await page.evaluate((box) => {
-    const markers = [...document.body.children].filter((el) => el.dataset.coversNativeChrome);
-    const boxes = [...document.querySelectorAll(`.${box}`)];
-    const meets = (b) =>
-      markers.some((m) => {
-        const r = b.getBoundingClientRect();
-        const [x, y, w, h] = [m.offsetLeft, m.offsetTop, m.offsetWidth, m.offsetHeight];
-        return r.left < x + w && r.right > x && r.top < y + h && r.bottom > y;
-      });
-    return { markers: markers.length, boxes: boxes.length, met: boxes.filter(meets).length };
-  }, BOX_CLASS);
-  console.log(`${tag}: ${what}: ${found.markers} marker(s), ${found.met} of ${found.boxes} native boxes met`);
-  if (found.markers !== (open ? 1 : 0)) problems.push(`${tag}: ${what}: ${found.markers} markers on the body`);
-  if (open && found.met !== found.boxes) problems.push(`${tag}: ${what}: the marker misses a native box`);
-}
 
 /** Another tab in front of an open layer, or a sidebar beside it: the native views are back, and hidden again after. */
 async function checkOtherTab(ctx, what) {
