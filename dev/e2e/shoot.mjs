@@ -7,6 +7,7 @@ import { checkPickersInPopout } from "./receiptPicker.mjs";
 import { checkReceiptDrop } from "./receiptDrop.mjs";
 import { checkReceiptImage } from "./receiptImage.mjs";
 import { checkSelectColors } from "./selectColors.mjs";
+import { checkAssumedSteps } from "./assumedSteps.mjs";
 import { checkAiRemoveInTab } from "./aiRemoveAsk.mjs";
 import { sidewaysOverflow } from "./overflow.mjs";
 import { checkNativeChrome } from "./nativeChrome.mjs";
@@ -252,6 +253,13 @@ export async function shoot({ port, outDir, lang, runDir }) {
     problems.push(`select box colors: ${e.message}`);
   }
   await page.evaluate(() => app.changeTheme("moonstone"));
+  // Steps the import added: "Show" and "That's right" on the recipe page (#733).
+  const added = (tag) =>
+    checkAssumedSteps({ page, view: VIEW, out, tag, lang, problems, pluginId: ID }).catch((e) => {
+      console.error(`added steps (${tag}): ${e.message}`);
+      problems.push(`added steps (${tag}): ${e.message}`);
+    });
+  await added("desktop-light");
   await round(page, out, "desktop-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));
   await round(page, out, "desktop-dark", lang, problems);
@@ -269,8 +277,10 @@ export async function shoot({ port, outDir, lang, runDir }) {
   if (!mobile.isMobile) problems.push("mobile emulation did not switch on");
   console.log("mobile", JSON.stringify(mobile));
   await page.waitForTimeout(1500);
+  await added("phone-light");
   await round(page, out, "phone-light", lang, problems);
   await page.evaluate(() => app.changeTheme("obsidian"));
+  await added("phone-dark");
   await round(page, out, "phone-dark", lang, problems);
   const native = { page, view: VIEW, out, lang, problems, pluginId: ID };
   await checkNativeChrome(native, "native-dark");

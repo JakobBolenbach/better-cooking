@@ -3,6 +3,7 @@ import {
   assumptionInfo,
   assumptionResult,
   assumptionSentence,
+  firstAssumedStep,
   confirmationFieldValue,
   dropForeignConfirmation,
   hasAssumptionSentence,
@@ -287,5 +288,22 @@ describe("readers that disagree", () => {
     const odd = ok.replace("\n---\n# Pizza", "\n--- \n# Pizza");
     expect(readersAgree(odd)).toBe(false);
     expect(assumptionInfo(odd, DE).confirmed).toBe(false);
+  });
+});
+
+describe("firstAssumedStep", () => {
+  it("finds the first step with an assumption marker, legacy marker and reason included", () => {
+    const steps = [
+      { text: "Knead. (Video 0:05)" },
+      { text: "Bake. (Assumption: no time)" },
+      { text: "Cool. (Annahme)" },
+    ];
+    expect(firstAssumedStep(steps)).toBe(1);
+    expect(firstAssumedStep([{ text: "Cool. (Annahme)" }])).toBe(0);
+  });
+
+  it("is -1 without a marked step", () => {
+    expect(firstAssumedStep([])).toBe(-1);
+    expect(firstAssumedStep([{ text: "Knead." }])).toBe(-1);
   });
 });

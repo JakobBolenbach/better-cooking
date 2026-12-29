@@ -7,6 +7,7 @@ import { JobCard, syncProp } from "./jobs";
 import { FailureCard } from "./failureCard";
 import { OrphanCard, type ImproveHost, type ReviewTarget } from "./improveBanner";
 import type { JobActions } from "./jobActions";
+import { onlyAssumedSteps } from "../assumptionView";
 import { Image, type List, StatusBadge, Stars, importStateLabel } from "./shared";
 import { timeShort } from "../timeShort";
 import { Icon } from "./icons";
@@ -231,7 +232,13 @@ export function Card({ r, hits, onClick }: { r: RecipeView; hits?: Hit; onClick:
               {tr("improvingBadge")}
             </span>
           )}
-          {!r.improving && r.importState && r.importState !== "fertig" && (
+          {!r.improving && onlyAssumedSteps(r) && (
+            <span class="rz-marke rz-marke-ergaenzt">
+              <Icon n="funken" large={13} />
+              {tr("assumptionsBadge")}
+            </span>
+          )}
+          {!r.improving && !onlyAssumedSteps(r) && r.importState && r.importState !== "fertig" && (
             <span class="rz-marke rz-marke-import">
               <Icon n="warnung" large={13} />
               {tr("importState", { state: importStateLabel(r.importState) })}

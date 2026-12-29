@@ -1,4 +1,4 @@
-// "Assumptions are right" on the recipe page (ADR 0011) inside Obsidian: one compare-and-set write inside
+// "That's right" (confirm the added steps) on the recipe page (ADR 0011) inside Obsidian: one compare-and-set write inside
 // `vault.process` (the pure rules are in src/assumptionWrite.ts) that refuses while an improvement runs for the note,
 // and Undo that takes it back only while the note is exactly what the write made. Tested in
 // tests/assumptionService.test.ts with a fake vault.
