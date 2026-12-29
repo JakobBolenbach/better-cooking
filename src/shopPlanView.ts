@@ -222,11 +222,7 @@ function totalParts(result: ShopResult, plan: ShopPlan, input: PlanInput, req: V
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
   const variants = variantChoices(result.byStoreCount, plan);
-  const buttons = variants.length > 0;
-  // The usual price is named only where the total counts it: in a plan with a full-range store, or beside the buttons (P4 of 07.12.2026).
-  const missing = missingViews(plan, input, req.today, s, refs).map(({ usual, ...m }) =>
-    usual !== undefined && (plan.fullRange || buttons) ? { ...m, usual } : m,
-  );
+  const missing = missingViews(plan, input, req.today, s, refs);
   return { refs, refLines, variants, missing, totals: totalsOf(plan) };
 }
 
@@ -257,7 +253,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   return {
     itemNames: input.items.map((it) => it.name),
     pins,
-    standIns: standInPrices(plan.missing, refs),
+    standIns: standInPrices(plan.missing, refs, plan.fullRange),
     ...(choice ? { choice } : {}),
     storePrices: storePricesOf(input, prices),
     otherStores: otherStoresOf(input.stores, plan.stores),

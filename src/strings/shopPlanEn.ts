@@ -115,6 +115,7 @@ export const shopPlanEn: Record<keyof typeof shopPlanDe, string> = {
   shopPlanKnown: "Prices known for {known} of {total} items",
   shopPlanDamaged: "Prices for {stores} are damaged, “Fetch prices” rewrites them.",
   shopPlanAiNo: "AI: poor match",
+  shopSheetCounted: "Counted with: {source}, {price}.",
   shopPlanSubstitute: "Substitute: {product}, estimated",
   shopPlanSrcHead: "What the plan searched",
   shopPlanSrcIntro: "When a price is missing, the source can be the reason. This is what the plan read per chain:",

@@ -73,7 +73,10 @@ describe("a plan of a full-range chain", () => {
       [idOf("Hofladen"), idOf("Lidl")],
     );
     expect(v.fullRange).toBeUndefined();
-    expect(v.missing).toEqual([{ name: "Brot", index: 1, elsewhere: { store: "Aldi", price: 2 } }]);
+    expect(v.missing).toEqual([{ name: "Brot", index: 1, usual: 2, elsewhere: { store: "Aldi", price: 2 } }]);
+    // one price only: the usual price is that price, so the store is named, on the line and on the row
+    expect(text(v)).toContain("Aldi");
+    expect(v.standIns[1]).toEqual({ price: 2, source: "elsewhere", from: "Aldi" });
     expect([v.shown, v.missingLeftOut]).toEqual([3, 0]);
   });
 });
@@ -100,7 +103,7 @@ describe("a plan of hand stores", () => {
     );
   });
 
-  it("counts a converted price of another store as an estimate in the mode Only these stores, and does not name a usual price there (#732)", () => {
+  it("counts a converted price of another store as an estimate in the mode Only these stores, and names the store that has it (#732)", () => {
     const v = view(
       "## Hofladen\n\n## Markt\n",
       [row("Hofladen", "Milch", "1", "1 l"), row("Markt", "Olivenöl", "3", "500 ml")],
@@ -109,7 +112,7 @@ describe("a plan of hand stores", () => {
     );
     expect(v.fullRange).toBeUndefined();
     expect(v.missing.find((m) => m.name === "Olivenöl")?.elsewhere).toBeTruthy();
-    expect(v.missing.find((m) => m.name === "Olivenöl")?.usual).toBeUndefined();
+    expect(v.standIns[1]).toMatchObject({ source: "elsewhere", from: "Markt" });
     expect([v.shown, v.estimated, v.elsewhere, v.missingLeftOut]).toEqual([4, 3, 0, 0]);
   });
 });

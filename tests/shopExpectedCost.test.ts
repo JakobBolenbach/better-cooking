@@ -5,6 +5,9 @@ import { formatCatalog } from "../src/priceCatalogWrite";
 import { listItems, planInput, runPlan } from "../src/shopPlanItems";
 import { planView } from "../src/shopPlanView";
 import { readShoppingRows } from "../src/shoppingEdit";
+import { setLanguage } from "../src/i18n";
+import { noPriceNote } from "../src/ui/buyAt";
+import { missingText } from "../src/ui/shopPlanParts";
 import { groupByStore, planSummary, rowItems, storeSums } from "../src/shoppingByStore";
 
 const TODAY = "2026-12-02";
@@ -118,8 +121,78 @@ describe("the expected cost (#732)", () => {
   it("shows on the chip of the shown variant the number of the plan", () => {
     const s = setup({ max: 2, rows: "| Lidl | Eier |  | 3.20 | 10 |  |  | 2026-11-30 | manual |\n" });
     const shown = s.view.variants.find((v) => v.selected);
-    if (shown) expect(shown.total).toBe(s.view.shown);
+    expect(shown?.total).toBe(s.view.shown);
     expect(s.view.variants.length).toBeGreaterThan(1);
     expect(s.view.variants.every((v) => v.approx)).toBe(true);
+  });
+});
+
+describe("the one exception to D9 (ADR 0016, choice 4)", () => {
+  // Lidl has nothing but an offer on flour, with no regular price anywhere: a reference price gives it something to compare with.
+  const only = `# Stores
+
+## Aldi
+- Distance: 3 km
+
+## Lidl
+- Distance: 2 km
+
+## Prices
+
+| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Aldi | Milch |  | 1.40 | 1 l |  |  | 2026-11-30 | manual |
+| Lidl | Mehl |  | 0.50 | 1 kg | 2026-11-30 | 2026-12-06 | 2026-11-30 | manual |
+`;
+  const stops = (reference: boolean) => {
+    const input = planInput("- [ ] 1 l Milch\n- [ ] 1 kg Mehl\n", only, {
+      catalogs: reference ? { "aldi-nord": REFERENCE } : {},
+      today: TODAY,
+    });
+    const req = { today: TODAY, mode: "atMost" as const, settings: { perStoreCost: 0, perKm: 0, minSaving: 0 } };
+    const view = planView(runPlan(input, req), input, req)!;
+    return view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name);
+  };
+
+  it("lets an offer without a comparison price change the stores once a reference price gives it one", () => {
+    expect(stops(false)).toEqual(["Aldi"]);
+    expect(stops(true)).toEqual(["Lidl"]);
+  });
+});
+
+describe("the usual price where only hand stores are planned", () => {
+  const hand = `# Stores
+
+## Hofladen
+
+## Kiosk
+
+## Markt
+
+## Prices
+
+| Store | Item | Brand | Price | Amount | From | Until | Seen | Source |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hofladen | Milch |  | 1.40 | 1 l |  |  | 2026-11-30 | manual |
+| Kiosk | Eier |  | 2.00 | 10 |  |  | 2026-11-30 | manual |
+| Markt | Eier |  | 4.00 | 10 |  |  | 2026-11-30 | manual |
+`;
+  it("is named in the missing line, the row and the sheet with the amount the total counts", () => {
+    setLanguage("en");
+    const list = "- [ ] 1 l Milch\n- [ ] 10 Eier\n";
+    const input = planInput(list, hand, { catalogs: {}, today: TODAY });
+    const req = {
+      today: TODAY,
+      mode: "chosen" as const,
+      chosen: input.stores.filter((s) => s.name === "Hofladen").map((s) => s.id),
+      settings: { perStoreCost: 0, perKm: 0, minSaving: 0 },
+    };
+    const view = planView(runPlan(input, req), input, req)!;
+    expect([view.fullRange, view.variants.length]).toEqual([undefined, 0]);
+    const eier = view.missing.find((m) => m.name === "Eier")!;
+    expect(view.standIns[eier.index]).toEqual({ price: 3, source: "usual", from: undefined });
+    expect(view.shown).toBeCloseTo(4.4, 2);
+    expect(missingText(eier)).toContain("€3.00");
+    expect(noPriceNote(view, eier.index)).toContain("Counted with: usual price, approx. €3.00.");
   });
 });

@@ -45,7 +45,7 @@ export const priceText = (l: LineView): string => priceWords(l.price, isEstimate
 export const mark = (l: LineView): string => (l.offer ? tr("shopPlanOffer") : "");
 
 /** The estimate of an item the plan does not buy (#732): a reference price reads as on the plan page ("≈ 1,29 €", "Richtpreis (Aldi Nord)"), another one "ca." with its source. */
-function standInWords(s: StandIn): { text: string; small: string } {
+export function standInWords(s: StandIn): { text: string; small: string } {
   if (s.source === "reference")
     return { text: tr("shopRefPrice", { sum: money(s.price) }), small: tr("shopRefSource", { chain: s.from ?? "" }) };
   const small =
@@ -71,7 +71,7 @@ function RowPrice(p: { item: StoreItem; onOpen: () => void }) {
     <button
       type="button"
       class="rz-ek-preis"
-      aria-label={tr("listPriceDetails", { item: row.name, price: text })}
+      aria-label={tr("listPriceDetails", { item: row.name, price: small ? `${text}, ${small}` : text })}
       onClick={p.onOpen}
     >
       <span>{text}</span>

@@ -217,13 +217,23 @@ export function cheapestOther(
 /**
  * What the sheet of an item without a price at the plan's store says: where the plan buys it and has no price, the cheapest price of another store, and why the store is in the plan when a
  * choice by hand did it (not in the sheet of an item chosen there itself: the user knows). Without a store of the plan: that no store of it has a price, or that none is known at all.
+ * `counted` is the estimate the row shows and the sums hold (#732), named with its source.
  */
-export function sheetNoPrice(view: PlanView, item: number, store: string | undefined, nowhere: boolean): string {
+export function sheetNoPrice(
+  view: PlanView,
+  item: number,
+  store: string | undefined,
+  nowhere: boolean,
+  counted?: { text: string; small: string; from?: string },
+): string {
   const best = cheapestOther(view, item, store);
   const parts: string[] = [];
   if (store) parts.push(tr("shopSheetNoPriceAt", { store }));
   else parts.push(tr(nowhere && !best ? "listSheetNoPriceAnywhere" : "listSheetNoPriceText"));
-  if (best) parts.push(tr("shopSheetCheapest", { store: best.store, price: formatEuro(best.price, locale()) }));
+  if (counted) parts.push(tr("shopSheetCounted", { source: counted.small, price: counted.text }));
+  // The estimate may be that very price: it is said once.
+  if (best && best.store !== counted?.from)
+    parts.push(tr("shopSheetCheapest", { store: best.store, price: formatEuro(best.price, locale()) }));
   const why = store ? view.choice?.reasons.find((r) => r.store === store) : undefined;
   if (why && !why.items.some((i) => i.item === item)) parts.push(reasonText(why));
   return parts.join(" ");

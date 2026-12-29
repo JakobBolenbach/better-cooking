@@ -114,6 +114,7 @@ export const shopPlanDe = {
   shopPlanStandInMany: "Darin {sum} geschätzt für {n} Artikel ohne Preis in diesem Laden.",
   shopPlanKnown: "Preise bekannt für {known} von {total} Artikeln",
   shopPlanDamaged: "Die Preise für {stores} sind beschädigt, „Preise holen“ schreibt sie neu.",
+  shopSheetCounted: "Gezählt mit: {source}, {price}.",
   shopPlanSubstitute: "Ersatz: {product}, geschätzt",
   shopPlanAiNo: "KI: eher nicht passend",
   shopPlanSrcHead: "Was der Plan gesucht hat",

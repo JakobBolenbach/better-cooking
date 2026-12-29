@@ -1,9 +1,9 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): what a plan line says (facts and parts of a mixed buy, shown in the price sheet since #647; the fact that a product choice of the user in the Stores note applies, #673), the items
 // without a price and the notes, both folded. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
-import { EPS } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
+import { namesUsual } from "../shopStandIns";
 import { todayIso } from "../parse";
 import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView } from "../shopPlanView";
 import { Disclosure } from "./disclosure";
@@ -177,14 +177,15 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
 
 export function missingText(m: MissingView, fullRange?: boolean): string {
   if (m.why?.kind === "pinned") return tr("shopPlanMissingPinned", { item: m.name, store: m.why.store });
-  if (m.usual !== undefined && fullRange) return tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) });
-  if (m.usual !== undefined && m.elsewhere && Math.abs(m.usual - m.elsewhere.price) > EPS)
-    return tr("shopPlanMissingElsewhereUsual", {
-      item: m.name,
-      price: money(m.elsewhere.price),
-      store: m.elsewhere.store,
-      usual: money(m.usual),
-    });
+  if (m.usual !== undefined && namesUsual(m.usual, m.elsewhere?.price, fullRange))
+    return fullRange || !m.elsewhere
+      ? tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) })
+      : tr("shopPlanMissingElsewhereUsual", {
+          item: m.name,
+          price: money(m.elsewhere.price),
+          store: m.elsewhere.store,
+          usual: money(m.usual),
+        });
   if (m.substitute)
     return tr("shopPlanMissingSubstitute", {
       item: m.name,

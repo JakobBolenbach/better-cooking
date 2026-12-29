@@ -231,7 +231,7 @@ describe("a plan without any real price", () => {
 describe("the sheet of an item without a price at the plan's store", () => {
   it("names the store and the cheapest other store; no reason in the sheet of the chosen item itself", () => {
     const { view } = page([...PRICES, row("Near", "Knoblauch", 0.5)], [["Knoblauch", "Far"]]);
-    expect(noPriceNote(view, 2)).toBe("No price at Far. Near would have €0.50.");
+    expect(noPriceNote(view, 2)).toBe("No price at Far. Counted with: price at Near, approx. €0.50.");
   });
   it("adds why the store is in the plan for another item, and no 'no price is known' beside 'No price at …'", () => {
     const { view } = page(

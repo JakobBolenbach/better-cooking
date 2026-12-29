@@ -10,6 +10,7 @@ import type { StorePrice } from "../shopPlanStorePrices";
 import { isEstimate, mainStore } from "../shoppingByStore";
 import { wouldExceed } from "../shopMaxNotice";
 import { sheetNoPrice } from "../shopPlanChoice";
+import { standInWords } from "./shoppingByStore";
 
 /** Where the focus goes after a choice: found in the page once the plan is drawn again. */
 export type FindFocus = (doc: Document) => HTMLElement | null;
@@ -89,12 +90,15 @@ export function autoOf(view: PlanView, item: number): { store: string; noPrice?:
 
 /**
  * What the sheet of an item without a line says (#690): where the plan buys it and has no price ("No price at Penny."), the cheapest price of another store, and why the store is in the
- * plan when a choice by hand did it; "no price is known" when no store has one at all.
+ * plan when a choice by hand did it; the estimate of the row with its source (#732); "no price is known" when there is none at all.
  */
 export function noPriceNote(view: PlanView, item: number): string {
   const m = view.missing.find((x) => x.index === item);
   const store = view.pins[item] ?? autoOf(view, item)?.store;
-  return sheetNoPrice(view, item, store, !!m && !m.elsewhere && !m.substitute && m.why?.kind === "none");
+  const standIn = view.standIns[item];
+  const nowhere = !standIn && !!m && !m.elsewhere && !m.substitute && m.why?.kind === "none";
+  const counted = standIn && { ...standInWords(standIn), from: standIn.from };
+  return sheetNoPrice(view, item, store, nowhere, counted);
 }
 
 /** The item's price per store as the sheet shows it: the lookup's usable price, and for a store whose line carries the item the price of that line, so the sheet and the row say the same ("ca." included). */

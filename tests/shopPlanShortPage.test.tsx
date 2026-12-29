@@ -533,7 +533,9 @@ describe("the store of an item chosen by hand (#659)", () => {
     const sheet = q(".rz-fenster")!;
     expect(sheet.textContent).toContain("Mehl");
     // Penny and Kaufland price flour: the sheet does not claim that no price is known
-    expect(sheet.textContent).toContain("No price at Lidl. Penny would have €1.00.");
+    expect(sheet.textContent).toContain(
+      "No price at Lidl. Counted with: usual price, approx. €1.25. Penny would have €1.00.",
+    );
     expect(sheet.textContent).not.toContain("No price is known");
     expect(checkedRows(sheet)).toEqual(["Lidl"]);
     await click(radioRow(sheet, "Automatic"));
