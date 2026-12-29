@@ -1,23 +1,18 @@
 // Header of the recipe page: image, category, language switch, title, description, key facts, source and hints.
-import { scaledResult } from "../quantities";
 import type { RecipeView } from "../types";
-import { Image, Inline, importStateLabel } from "./shared";
-import { timeShort } from "../timeShort";
+import { Inline, importStateLabel } from "./shared";
 import { Icon } from "./icons";
 import { LanguageSwitch } from "./recipeToolbar";
-import { hostOf } from "../source";
 import { tr } from "../i18n";
 import { findingsText } from "../importCheck";
 import { ImproveBanner } from "./improveBanner";
 import { ImprovingLine } from "./improvingLine";
 import { ImproveFailedLine } from "./improveFailedLine";
 import { shownError } from "../improveOffer";
-import { processorName } from "../processor";
 import type { SyncRun } from "../importSync";
+import { HeroFacts, HeroImage, HeroSource } from "./heroParts";
 import { AssumptionActions, AssumptionLine, assumptionsText } from "./assumptionLine";
 import { firstAssumedStep } from "../assumptionState";
-import { readWayKey, wayOfNote } from "../readWay";
-import { creditParts } from "../coverCredit";
 
 export function RecipeHero(p: {
   r: RecipeView;
@@ -36,8 +31,6 @@ export function RecipeHero(p: {
   onConfirmAssumptions?: () => Promise<unknown>;
 }) {
   const { r } = p;
-  const host = r.source ? hostOf(r.source) : undefined;
-  const way = wayOfNote(r);
   const box = !r.improving && !r.improveCard && !!r.importState && r.importState !== "fertig";
   const pending = !!r.assumptions && !r.assumptions.confirmed;
   // The reasons of others. The plugin's own sentence is not in it: the page says it from the markers as they are now.
@@ -49,22 +42,7 @@ export function RecipeHero(p: {
   const assumptionsBusy = !!r.improving || r.importState === "offen" || !!r.improvement || !!r.improveCard;
   return (
     <header class="rz-held">
-      <div class="rz-held-bild">
-        <Image src={r.imageSrc} alt={r.title} />
-        {r.coverCredit && r.imageSrc && (
-          <p class="rz-bildnachweis">
-            {creditParts(r.coverCredit).map((c) =>
-              c.href ? (
-                <a href={c.href} target="_blank" rel="noopener">
-                  {c.text}
-                </a>
-              ) : (
-                c.text
-              ),
-            )}
-          </p>
-        )}
-      </div>
+      <HeroImage r={r} />
       <div class="rz-held-text">
         {r.category && <span class="rz-oberzeile">{r.category}</span>}
         {p.languages && <LanguageSwitch r={r} languages={p.languages} onOpen={p.onOpen} />}
@@ -76,52 +54,8 @@ export function RecipeHero(p: {
             <Inline text={r.description} />
           </p>
         )}
-        <ul class="rz-fakten">
-          {r.timeTotal && (
-            <li>
-              <Icon n="uhr" />
-              <span>
-                <b>{timeShort(r.timeTotal)}</b> {tr("total")}
-              </span>
-            </li>
-          )}
-          {r.timeActive && (
-            <li>
-              <Icon n="besteck" />
-              <span>
-                <b>{timeShort(r.timeActive)}</b> {tr("active")}
-              </span>
-            </li>
-          )}
-          {r.result && (
-            <li>
-              <Icon n="personen" />
-              <span>
-                <b>{scaledResult(r.result, r.servings, p.faktor)}</b>
-              </span>
-            </li>
-          )}
-        </ul>
-        {(r.author || r.source || way) && (
-          <p class="rz-quelle">
-            {r.author && <span>{r.author}</span>}
-            {r.source && (
-              <a href={r.source} target="_blank" rel="noopener">
-                <Icon n="extern" large={14} />
-                {host ?? tr("source")}
-              </a>
-            )}
-            {way && (
-              <span class="rz-weg">{tr(r.translationOf && way === "ai" ? "readTranslated" : readWayKey(way))}</span>
-            )}
-            {way && p.improveNow && (
-              <button type="button" class="rz-knopf rz-knopf-klein" onClick={p.improveNow.onClick}>
-                <Icon n="funken" large={14} />
-                {tr("improveNowMenu", { processor: processorName(p.improveNow.processor) })}
-              </button>
-            )}
-          </p>
-        )}
+        <HeroFacts r={r} faktor={p.faktor} />
+        <HeroSource r={r} improveNow={p.improveNow} />
         {r.improveFailed && !r.improving && p.onFailed && (
           <ImproveFailedLine failed={r.improveFailed} onRetry={p.onFailed.retry} onClose={p.onFailed.close} />
         )}
