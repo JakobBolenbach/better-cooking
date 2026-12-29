@@ -51,6 +51,7 @@ export const cardsEn: Record<keyof typeof cardsDe, string> = {
   cardShowPhoto: "Show photo",
   cardShowBarcode: "Show barcode",
   cardClose: "Close card",
+  cardZoomReset: "Reset zoom",
   cardEmptyShow: "This card has neither a number nor a photo.",
   cardBadEmpty: "No number is entered.",
   cardBadDigits: "An EAN has digits only.",

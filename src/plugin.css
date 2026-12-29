@@ -5327,7 +5327,19 @@ span.rz-sp-reihe {
   color: #000;
   overflow-wrap: anywhere;
 }
-.rz-root .rz-kk-voll-zu {
+/* The cross, and left of it the place of the reset of the zoom (#731): kept wherever there is something to zoom, so that
+   nothing moves when the button appears, and the button never lies over the zoomed content. */
+.rz-kk-voll-tasten {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.rz-kk-voll-ganz-platz {
+  width: var(--rz-kk-kopf);
+  height: var(--rz-kk-kopf);
+}
+.rz-root .rz-kk-voll-zu,
+.rz-root .rz-kk-voll-ganz {
   flex: none;
   display: grid;
   place-items: center;
@@ -5350,6 +5362,24 @@ span.rz-sp-reihe {
   gap: 20px;
   text-align: center;
   container-type: size; /* the QR code takes its limit from the height that header and footer leave */
+}
+/* Zoom (#731): the fingers belong to the zoom, so that a pinch starts even when one finger moves before the other lands.
+   Only where the middle has something to scroll (data-rollt, a very short screen) a finger still scrolls it. Zoomed
+   (data-gezoomt) the fingers move the content, which is cut off at the edges of the middle. Both: src/ui/cardZoomer.ts. */
+.rz-kk-voll-mitte.zoombar {
+  touch-action: none;
+}
+.rz-kk-voll-mitte.zoombar[data-rollt] {
+  touch-action: pan-x pan-y;
+}
+.rz-kk-voll-mitte.zoombar[data-gezoomt] {
+  touch-action: none;
+  overflow: hidden;
+  cursor: grab;
+}
+/* The place of a scroll bar stays, or the content would change its size when zooming starts. */
+.rz-kk-voll-mitte.zoombar[data-gezoomt][data-rollt] {
+  scrollbar-gutter: stable;
 }
 .rz-kk-voll-code {
   display: block;
@@ -5383,6 +5413,34 @@ span.rz-sp-reihe {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+/* Zoomed, a long press moves the photo; unzoomed it opens the menu of the system as before. */
+.rz-kk-voll-mitte[data-gezoomt] .rz-kk-voll-foto {
+  -webkit-touch-callout: none;
+}
+/* The box around the photo is what the zoom moves (#731). Once the photo is measured the box has the size it is shown
+   in; before, the box is not there. */
+.rz-kk-voll-rahmen {
+  display: contents;
+}
+.rz-kk-voll-rahmen.gemessen {
+  display: block;
+  position: relative;
+  flex: none;
+}
+.gemessen .rz-kk-voll-foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A portrait photo on a phone or tablet held sideways: the box has the size it takes turned, the photo inside is turned
+   (which way: src/ui/cardCode.tsx). */
+.rz-kk-voll-gedreht .rz-kk-voll-foto {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  max-height: none;
 }
 .rz-root .rz-kk-voll-text {
   margin: 0;
@@ -5427,7 +5485,7 @@ span.rz-sp-reihe {
 }
 .quer .rz-kk-voll-kopf {
   grid-area: 1 / 2;
-  flex-direction: column-reverse; /* the cross on top, in the corner */
+  flex-direction: column-reverse; /* the buttons on top, the cross in the corner */
   justify-content: flex-end;
   align-items: flex-end;
   min-height: 0; /* no clipping here: it would cut the focus ring of the cross; the name clips itself */
@@ -5439,6 +5497,10 @@ span.rz-sp-reihe {
   min-height: 0;
   overflow: hidden;
   text-align: right;
+  /* the column is narrow: a long word is hyphenated by the language of the page, not split at any letter ("Hochkantfo|to") */
+  overflow-wrap: break-word;
+  hyphens: auto;
+  -webkit-hyphens: auto;
 }
 .quer .rz-kk-voll-fuss {
   grid-area: 2 / 2;

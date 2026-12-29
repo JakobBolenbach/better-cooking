@@ -549,7 +549,12 @@ const receiptsApi = previewReceipts({
   ai: previewReceiptAi(Number(q.get("kis")) || 0, q.has("kinur"), q.get("kibild")),
 });
 const receiptHistoryApi = previewReceiptHistory({ mode: q.get("verlauf") });
-const cardsApi = previewCards({ mode: q.get("karten"), english, render: () => renderPreview() });
+const cardsApi = previewCards({
+  mode: q.get("karten"),
+  english,
+  mobile: q.has("mobil"),
+  render: () => renderPreview(),
+});
 const settings = previewSettings({
   existing: q.has("bestehend"),
   render: () => renderPreview(),

@@ -2,7 +2,15 @@
 // src/cardSize.ts. Without a measurement (no layout, as in tests) the style sheet alone sizes the code.
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { headerBeside, PHONE_LANDSCAPE, type Code, type Content, type Screen } from "../cardSize";
+import {
+  headerBeside,
+  PHONE_LANDSCAPE,
+  turnDegrees,
+  type Box,
+  type Code,
+  type Content,
+  type Screen,
+} from "../cardSize";
 
 export type Measured = Omit<Code, "modules">;
 
@@ -57,6 +65,38 @@ export function useCardSize(): { ref: RefObject<SVGSVGElement>; space: Measured 
     return follow([code.parentElement, code.nextElementSibling], () => setSpace(measure(code)));
   }, []);
   return { ref, space };
+}
+
+interface Middle {
+  box: Box | null;
+  /** Whether the full screen is wider than high. Not the middle: its shape follows the place of the header. */
+  landscape: boolean;
+  /** How a portrait photo is turned there. */
+  turn: 90 | -90;
+}
+
+/** The free area in the middle of the screen `middle`, and the orientation of the screen. */
+export function useMiddle(middle: RefObject<HTMLElement>): Middle {
+  const [found, setFound] = useState<Middle>({ box: null, landscape: false, turn: -90 });
+  useLayoutEffect(() => {
+    const el = middle.current;
+    if (!el) return;
+    const orientation = windowOf(el).screen?.orientation;
+    const read = () => {
+      const box = el.clientWidth ? { width: el.clientWidth, height: el.clientHeight } : null;
+      const full = el.parentElement;
+      const landscape = !!full && full.clientWidth > full.clientHeight;
+      setFound({ box, landscape, turn: turnDegrees(orientation?.angle) });
+    };
+    const stop = follow([el], read);
+    // From one landscape straight into the other no size changes.
+    orientation?.addEventListener?.("change", read);
+    return () => {
+      stop?.();
+      orientation?.removeEventListener?.("change", read);
+    };
+  }, [middle]);
+  return found;
 }
 
 /** Whether the header stands beside `content`; null: not known yet (a photo that is still loading), so it does not. */

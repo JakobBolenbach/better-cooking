@@ -166,6 +166,7 @@ function listProps({ v, s, p }: Ctx) {
       onPhotoDrop: (target: string) => p.cards.dropPhoto(target),
       photoUrl: (target: string) => p.cards.photoUrl(target),
       onOpenNote: () => void p.cards.openNote(),
+      mobile: Platform.isMobile,
     },
     receiptHistory: {
       heads: (progress, live) => p.receiptHistory.heads(progress, live),

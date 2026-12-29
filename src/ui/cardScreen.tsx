@@ -2,11 +2,11 @@
 // clear text under it, or the photo, or "open the app". The colors are fixed (black on white) whatever the theme, because a scanner
 // needs the contrast. A number that does not fit the type is shown large at once, with a small line saying why. Esc closes
 // (src/ui/appKeyboard.ts); Tab stays inside and the focus goes back to the card that was tapped. Part of the UI from
-// src/ui/cardsPage.tsx, without Obsidian.
+// src/ui/cardsPage.tsx, without Obsidian. Code and photo can be zoomed (src/ui/useCardZoom.ts, #731).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { barcodeGeometry, type BarcodeModel } from "../barcode";
-import { BAR_MODULES, barSize, LAYOUT_VARS, qrSize, type Content } from "../cardSize";
-import { qrGeometry, type QrModel } from "../qrModel";
+import { LAYOUT_VARS, photoContent, pictureFit, type Box, type Content } from "../cardSize";
+import { barModules, Bars, Photo, QrCode } from "./cardCode";
+import { qrGeometry } from "../qrModel";
 import { hasBoth, showCard, type CardProblem } from "../cardShow";
 import type { Card } from "../cardsNote";
 import { tr, type Key } from "../i18n";
@@ -14,7 +14,8 @@ import type { CardsApi } from "./cardsUi";
 import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
 import { useCoverNativeChrome } from "./useCoverNativeChrome";
 import { Icon } from "./icons";
-import { useCardSize, useHeaderBeside } from "./useCardSize";
+import { useCardZoom } from "./useCardZoom";
+import { useHeaderBeside, useMiddle } from "./useCardSize";
 
 const REASON: Record<CardProblem, Key> = {
   "qr-long": "cardBadQrLong",
@@ -26,62 +27,12 @@ const REASON: Record<CardProblem, Key> = {
 };
 export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
-/** Modules across, quiet zones included. */
-const barModules = (m: BarcodeModel) => barcodeGeometry(m).width;
-
-/** What stands in the middle, for the place of the header; null while the size of a photo is not known. */
-function contentOf(view: ReturnType<typeof showCard>, picture: Picture | null): Content | null {
+/** What stands in the middle, for the place of the header. */
+function contentOf(view: ReturnType<typeof showCard>, picture: Box | null, turned: boolean): Content {
   if (view.kind === "barcode") return { kind: "barcode", modules: barModules(view.model) };
   if (view.kind === "qr") return { kind: "qr", modules: qrGeometry(view.model).width };
-  if (view.kind === "photo" && picture) return { kind: "photo", ...picture };
+  if (view.kind === "photo") return photoContent(picture, turned);
   return { kind: "text" };
-}
-type Picture = { width: number; height: number };
-
-/** The barcode as an SVG element (no markup string), black bars on white with the quiet zone the symbology needs. */
-function Bars(p: { model: BarcodeModel; label: string }) {
-  const { ref, space } = useCardSize();
-  const modules = barModules(p.model);
-  const size = space && barSize({ ...space, modules });
-  const height = size ? size.bar / size.module : BAR_MODULES;
-  const { path } = barcodeGeometry(p.model, 0, height);
-  return (
-    <svg
-      ref={ref}
-      class="rz-kk-voll-code"
-      viewBox={`0 0 ${modules} ${height}`}
-      style={size ? { width: `${modules * size.module}px`, height: `${size.bar}px`, maxHeight: "none" } : undefined}
-      role="img"
-      aria-label={p.label}
-      shape-rendering="crispEdges"
-    >
-      <title>{p.label}</title>
-      <rect width={modules} height={height} fill="#fff" />
-      <path d={path} fill="#000" />
-    </svg>
-  );
-}
-
-/** The QR code as an SVG element: black modules on white with the quiet zone of four modules, square, as large as the screen allows. */
-function QrCode(p: { model: QrModel; label: string }) {
-  const { ref, space } = useCardSize();
-  const { width, path } = qrGeometry(p.model);
-  const side = space && width * qrSize({ ...space, modules: width });
-  return (
-    <svg
-      ref={ref}
-      class="rz-kk-voll-qr"
-      viewBox={`0 0 ${width} ${width}`}
-      style={side ? { width: `${side}px` } : undefined}
-      role="img"
-      aria-label={p.label}
-      shape-rendering="crispEdges"
-    >
-      <title>{p.label}</title>
-      <rect width={width} height={width} fill="#fff" />
-      <path d={path} fill="#000" />
-    </svg>
-  );
 }
 
 export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }) {
@@ -97,8 +48,19 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
   }, []);
   const view = showCard(p.card, { photo });
   const url = view.kind === "photo" ? p.api.photoUrl(view.photo) : null;
-  const [picture, setPicture] = useState<Picture | null>(null);
-  const beside = useHeaderBeside(root, contentOf(view, picture));
+  // The size belongs to its picture: a changed one is measured anew.
+  const [loaded, setLoaded] = useState<{ url: string; size: Box } | null>(null);
+  const picture = loaded && loaded.url === url ? loaded.size : null;
+  const middle = useRef<HTMLDivElement>(null);
+  const space = useMiddle(middle);
+  // A computer screen cannot be turned: there a portrait photo stays upright.
+  const sideways = p.api.mobile === true && space.landscape;
+  const turned = !!picture && !!space.box && pictureFit(picture, space.box, sideways).turned;
+  const beside = useHeaderBeside(root, contentOf(view, picture, turned));
+  const zoomable = view.kind === "barcode" || view.kind === "qr" || (view.kind === "photo" && !!url);
+  // Another card, number or photo, or a photo that is turned now or the other way, starts unzoomed.
+  const shown = [p.card.name, p.card.type, p.card.number, view.kind, url, turned && space.turn];
+  const zoom = useCardZoom(root, middle, JSON.stringify(shown));
   return (
     <div
       class={beside ? "rz-kk-voll quer" : "rz-kk-voll"}
@@ -111,11 +73,21 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
     >
       <header class="rz-kk-voll-kopf">
         <h2 class="rz-kk-voll-name">{p.card.name}</h2>
-        <button type="button" class="rz-kk-voll-zu" ref={close} aria-label={tr("cardClose")} onClick={p.onClose}>
-          <Icon n="x" large={26} />
-        </button>
+        <div class="rz-kk-voll-tasten">
+          {zoomable &&
+            (zoom.zoomed ? (
+              <button type="button" class="rz-kk-voll-ganz" aria-label={tr("cardZoomReset")} onClick={zoom.reset}>
+                <Icon n="zurueck" large={26} />
+              </button>
+            ) : (
+              <span class="rz-kk-voll-ganz-platz" />
+            ))}
+          <button type="button" class="rz-kk-voll-zu" ref={close} aria-label={tr("cardClose")} onClick={p.onClose}>
+            <Icon n="x" large={26} />
+          </button>
+        </div>
       </header>
-      <div class="rz-kk-voll-mitte">
+      <div class={zoomable ? "rz-kk-voll-mitte zoombar" : "rz-kk-voll-mitte"} ref={middle}>
         {view.kind === "barcode" && (
           <>
             <Bars model={view.model} label={p.card.name} />
@@ -126,14 +98,13 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
         {view.kind === "number" && <p class="rz-kk-voll-nummer gross">{view.number}</p>}
         {view.kind === "photo" &&
           (url ? (
-            <img
-              class="rz-kk-voll-foto"
+            <Photo
               src={url}
               alt={p.card.name}
-              onLoad={(e) => {
-                const img = e.target as HTMLImageElement;
-                setPicture({ width: img.naturalWidth, height: img.naturalHeight });
-              }}
+              picture={picture}
+              {...space}
+              landscape={sideways}
+              onSize={(size) => setLoaded({ url, size })}
             />
           ) : (
             <p class="rz-kk-voll-text">{tr("cardPhotoMissing")}</p>

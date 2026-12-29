@@ -14,16 +14,14 @@ import {
   type Size,
   type TileKey,
 } from "./geo";
+import type { Point } from "./gestures";
+
+export type { Point };
 
 export interface MapView {
   center: LatLng;
   /** Fractional while two fingers pinch; a whole number at rest. */
   zoom: number;
-}
-
-export interface Point {
-  x: number;
-  y: number;
 }
 
 /** Screen position (pixels from the top left of the map box) of a coordinate. */

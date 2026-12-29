@@ -1,7 +1,8 @@
 // How large a barcode or QR code is drawn on the full screen of a card (#715), and whether the name and the cross may
 // stand beside it. On a phone in landscape one module is a whole number of device pixels where that is not smaller than
 // before, so the bar edges are crisp; elsewhere the code fills the space as before. The quiet zones are part of the module
-// count. No DOM; src/ui/useCardSize.ts measures. Tested in tests/cardSize.test.ts.
+// count. It also fits the photo of a card, turned where the screen is in landscape, and keeps a zoomed barcode even (#731).
+// No DOM; src/ui/useCardSize.ts measures. Tested in tests/cardSize.test.ts and tests/cardZoom.test.ts.
 
 /** A phone in landscape: the height is scarce. */
 export const PHONE_LANDSCAPE = "(orientation: landscape) and (max-height: 500px)";
@@ -71,6 +72,22 @@ function barBefore(s: Screen, modules: number): number {
   return Math.max(0, Math.min(width, (stacked(s) - UNDER_PX) / BAR_MODULES));
 }
 
+/** As the style sheet shows a picture: inside the box, never larger than itself. */
+const fitScale = (size: Box, box: Box): number => Math.min(1, box.width / size.width, box.height / size.height);
+
+/** The sides of a picture as it stands on the screen. */
+const shownSize = (picture: Box, turned: boolean): Box =>
+  turned ? { width: picture.height, height: picture.width } : { width: picture.width, height: picture.height };
+
+/** A bank card: what a photo of a card is expected to look like until its own size is known. */
+const CARD_SHAPE: Box = { width: 856, height: 540 };
+
+/** What a photo asks of the place of the header. */
+export const photoContent = (picture: Box | null, turned: boolean): Content => ({
+  kind: "photo",
+  ...(picture ? shownSize(picture, turned) : CARD_SHAPE),
+});
+
 /**
  * Whether the header of a phone in landscape may stand beside the code: only where its column makes nothing smaller than
  * it is with the header above. Words stay below the header: they would only wrap more.
@@ -84,8 +101,7 @@ export function headerBeside(screen: Screen, content: Content): boolean {
       return side(narrowed(screen), screen.height) >= side(screen.width, stacked(screen));
     }
     case "photo": {
-      // As the style sheet shows it: inside the box, never larger than the picture itself.
-      const scale = (width: number, height: number) => Math.min(1, width / content.width, height / content.height);
+      const scale = (width: number, height: number) => fitScale(content, { width, height });
       return scale(narrowed(screen), screen.height) >= scale(screen.width, stacked(screen));
     }
     case "text":
@@ -93,11 +109,38 @@ export function headerBeside(screen: Screen, content: Content): boolean {
   }
 }
 
+/**
+ * The size the photo of a card takes in `box` (#731): where the screen is in landscape a portrait photo is turned by 90
+ * degrees so it uses the long side.
+ */
+export function pictureFit(picture: Box, box: Box, landscape: boolean): Box & { turned: boolean } {
+  const turned = landscape && picture.height > picture.width;
+  const shown = shownSize(picture, turned);
+  const scale = fitScale(shown, box);
+  return { turned, width: shown.width * scale, height: shown.height * scale };
+}
+
+/**
+ * Degrees a portrait photo is turned by, from `screen.orientation.angle`: it stands as it does on the upright phone, its
+ * top towards the top of the phone. At 90 the top of the phone is on the left, at 270 on the right; where the angle is
+ * unknown or names neither (a tablet whose natural way is sideways), to the left.
+ */
+export const turnDegrees = (angle: number | undefined): 90 | -90 => (angle === 270 ? 90 : -90);
+
 /** Down to whole device pixels where that is not smaller than `floor`, else `size` as it is. */
 const snap = (size: number, floor: number, dpr: number): number => {
   const device = Math.floor(size * dpr + 1e-6);
   return device >= MIN_DEVICE_PX && device / dpr >= floor - 1e-6 ? device / dpr : size;
 };
+
+/**
+ * The zoom of a barcode nearest to `scale` at which a module is a whole number of device pixels (`devicePx`: its width
+ * unzoomed), so that equal bars stay equally wide (#715, #731). Within 1 and `max`; 1 is the unzoomed code as it is.
+ */
+export function wholeModuleScale(scale: number, devicePx: number, max: number): number {
+  const whole = Math.min(Math.round(scale * devicePx), Math.floor(max * devicePx + 1e-6));
+  return Math.max(1, whole / devicePx);
+}
 
 /** The height for the code: the room, or `min` as far as the middle of the screen has it. */
 const atLeast = (c: Code, min: number): number => Math.max(c.room.height, Math.min(min, c.middle), 0);
