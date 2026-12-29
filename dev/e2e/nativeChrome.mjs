@@ -7,10 +7,12 @@
 // It also checks the marker that hides the native views over cooking mode and the full-screen card (#714), by the rule
 // read in Obsidian 1.16.2: a direct child of body with data-covers-native-chrome hides what its rectangle meets.
 // While that marker is there the native views are hidden, so the layer takes their room (#730): its head and foot sit at
-// the safe areas, not clear of the boxes. The boxes count again as soon as the marker goes (drawer class, closed layer).
+// the safe areas, not clear of the boxes, which are hidden meanwhile. The boxes show and count again as soon as the
+// marker goes (drawer class, closed layer).
 import {
   checkClear,
   checkCover,
+  checkFirstFrame,
   checkRestored,
   checkRoom,
   checkUncovered,
@@ -19,6 +21,7 @@ import {
   LANDSCAPE,
   simulate,
   UNTEN,
+  watchFirstFrame,
 } from "./nativeChecks.mjs";
 import { BON, recipesFor } from "./pages.mjs";
 
@@ -118,7 +121,9 @@ async function openCard({ page, view }, button) {
 async function cardScreen(ctx) {
   const { page, shot, open } = ctx;
   await open({ page: "cards" });
+  await watchFirstFrame(page, ctx.view, ".rz-kk-voll");
   await openCard(ctx, (cards) => cards.first());
+  await checkFirstFrame(ctx, "full card");
   await shot("cards-qr-full");
   await checkCover(ctx, "full card", true);
   const card = { head: [".rz-kk-voll-zu"], foot: [".rz-kk-voll-knopf"] };
@@ -130,7 +135,7 @@ async function cardScreen(ctx) {
     await shot("cards-qr-full-landscape");
     await checkRoom(ctx, card);
   });
-  await page.keyboard.press("Escape");
+  await page.locator(".rz-kk-voll-zu").click();
   await addBarcodeCard(ctx);
   await openCard(ctx, (cards) => cards.filter({ hasText: BARCODE_CARD }));
   await inLandscape(ctx, async () => {
@@ -157,6 +162,7 @@ async function cardScreen(ctx) {
 async function cookingFooter(ctx, recipe, unten = UNTEN) {
   const { page, view, shot, open } = ctx;
   await open({ recipe });
+  await watchFirstFrame(page, view, ".rz-koch");
   await page
     .locator(`${view} button`)
     .filter({ hasText: /^(Cook|Kochen)$/ })
@@ -164,6 +170,7 @@ async function cookingFooter(ctx, recipe, unten = UNTEN) {
     .click();
   await page.locator(".rz-koch-fuss").waitFor({ state: "visible", timeout: 5000 });
   await page.waitForTimeout(600); // cooking mode slides up
+  await checkFirstFrame(ctx, "cooking mode");
   await shot("cooking");
   await checkCover(ctx, "cooking mode", true);
   const koch = {
@@ -179,8 +186,7 @@ async function cookingFooter(ctx, recipe, unten = UNTEN) {
   // The turn has put the portrait variables back; the fallback round wants its own again.
   if (unten === FALLBACK_UNTEN) await simulate(page, true, FALLBACK);
   await checkOtherTab(ctx, "cooking mode");
-  // The cross lies under a simulated box here (a phone hides the view), so the click goes to the button itself.
-  await page.locator(`${view} .rz-koch-kopf .rz-symbol`).dispatchEvent("click");
+  await page.locator(`${view} .rz-koch-kopf .rz-symbol`).click();
   await checkCover(ctx, "cooking mode closed", false);
   await checkRestored(ctx, unten);
 }

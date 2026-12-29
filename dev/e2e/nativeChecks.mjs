@@ -35,7 +35,7 @@ export const LANDSCAPE = {
 /** The class without the variable: the plugin takes 76 px, so the box of the bar reaches that far and no further. */
 const FALLBACK_BOXES = [...BOXES.slice(0, 2), [28, 28, null, 20, null, 56]];
 export const FALLBACK_UNTEN = "84px";
-export const UNTEN = "92px"; // the reported 84 px and the gap // 76 px and the gap of 8 px, for a view that ends at the bottom of the screen
+export const UNTEN = "92px"; // the reported 84 px and the gap of 8 px, for a view that ends at the bottom of the screen
 
 export const PORTRAIT = { vars: VARS, boxes: BOXES };
 export const FALLBACK = { vars: { ...VARS, "--native-toolbar-clearance": null }, boxes: FALLBACK_BOXES };
@@ -46,6 +46,12 @@ export async function simulate(page, on, { vars, boxes } = PORTRAIT) {
       const body = document.body;
       body.classList.toggle(cls, on);
       document.querySelectorAll(`.${box}`).forEach((el) => el.remove());
+      // As Obsidian does (and dev/mobil-nachbau.css): no native view shows while the marker is on the body.
+      if (!document.getElementById(box)) {
+        const style = document.head.appendChild(document.createElement("style"));
+        style.id = box;
+        style.textContent = `body:has(> [data-covers-native-chrome]) > .${box} { visibility: hidden; }`;
+      }
       for (const [k, v] of Object.entries(vars)) {
         if (v !== null && on) body.style.setProperty(k, v);
         else body.style.removeProperty(k);
@@ -94,7 +100,7 @@ export async function checkClear({ page, problems, tag }, sel) {
  *  middle hits each. The strip under the status bar has Obsidian's background, and the bottom is not faded out. */
 export async function checkRoom({ page, view, problems, tag }, { head = [], foot = [] }) {
   const found = await page.evaluate(
-    ({ head, foot, box, view }) => {
+    ({ head, foot, view }) => {
       const safe = (side) =>
         parseFloat(getComputedStyle(document.body).getPropertyValue(`--safe-area-inset-${side}`)) || 0;
       const check = (sel, gap, least) => {
@@ -103,8 +109,7 @@ export async function checkRoom({ page, view, problems, tag }, { head = [], foot
         return els.flatMap((el) => {
           const r = el.getBoundingClientRect();
           const free = Math.round(gap(r));
-          const hits = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          const at = hits.find((h) => !h.classList.contains(box));
+          const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           if (free < least || free > least + 20) return [`${sel}: ${free} px from the edge, safe area ${least} px`];
           if (r.left < safe("left") || innerWidth - r.right < safe("right"))
             return [`${sel}: ${Math.round(r.left)} to ${Math.round(r.right)} px reaches into a side safe area`];
@@ -124,7 +129,7 @@ export async function checkRoom({ page, view, problems, tag }, { head = [], foot
         ...foot.flatMap((sel) => check(sel, (r) => innerHeight - r.bottom, safe("bottom"))),
       ];
     },
-    { head, foot, box: BOX_CLASS, view },
+    { head, foot, view },
   );
   console.log(
     `${tag}: room: ${[...head, ...foot].join(", ")}: ${found.length ? found.join("; ") : "at the safe areas"}`,
@@ -178,4 +183,32 @@ export async function checkCover({ page, problems, tag }, what, open) {
   console.log(`${tag}: ${what}: ${found.markers} marker(s), ${found.met} of ${found.boxes} native boxes met`);
   if (found.markers !== (open ? 1 : 0)) problems.push(`${tag}: ${what}: ${found.markers} markers on the body`);
   if (open && found.met !== found.boxes) problems.push(`${tag}: ${what}: the marker misses a native box`);
+}
+
+/** Records, at the moment `sel` first appears, whether its view covers already: no frame shows the old place. */
+export async function watchFirstFrame(page, view, sel) {
+  await page.evaluate(
+    ({ view, sel }) => {
+      window.bcFirst = null;
+      const root = document.querySelector(`${view} .rz-root`);
+      const seen = new MutationObserver(() => {
+        if (!root.querySelector(sel)) return;
+        seen.disconnect();
+        window.bcFirst = {
+          covering: root.hasAttribute("data-rz-covering"),
+          top: getComputedStyle(root).marginTop,
+          gliding: root.getAnimations().length,
+        };
+      });
+      seen.observe(root, { childList: true, subtree: true });
+    },
+    { view, sel },
+  );
+}
+
+export async function checkFirstFrame({ page, problems, tag }, what) {
+  const first = await page.evaluate(() => window.bcFirst);
+  console.log(`${tag}: ${what}: first frame: ${JSON.stringify(first)}`);
+  if (!first?.covering || first.top !== "0px" || first.gliding)
+    problems.push(`${tag}: ${what} is not in its place from the first frame (${JSON.stringify(first)})`);
 }
