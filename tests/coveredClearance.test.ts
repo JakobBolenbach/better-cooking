@@ -153,4 +153,24 @@ describe("the mark on the layer and the view", () => {
     observers[0].show(1);
     expect(oben()).toBe("40px");
   });
+
+  it("keeps the safe areas of env() while a native sheet sets Obsidian's variable at the top to 0", () => {
+    env = { top: 47, bottom: 34 };
+    obsidians = { top: 0, bottom: 34 };
+    document.body.classList.add("is-native-sheet");
+    const { layer, oben } = make();
+    coverWhileShown(layer());
+    expect(oben()).toBe("47px");
+  });
+
+  it("watches the style of the document only where the room is taken", async () => {
+    const watched = vi.spyOn(MutationObserver.prototype, "observe");
+    const styles = () => watched.mock.calls.filter(([, o]) => o?.attributeFilter?.includes("style")).length;
+    allowNativeRoom(false);
+    coverWhileShown(make().layer());
+    expect(styles()).toBe(0);
+    allowNativeRoom(true);
+    coverWhileShown(make().layer());
+    expect(styles()).toBe(1);
+  });
 });

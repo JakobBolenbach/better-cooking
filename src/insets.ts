@@ -48,7 +48,9 @@ function readSafe(el: HTMLElement): Safe {
     c = { probe: (el.parentElement ?? el.ownerDocument.body).createDiv({ cls: "rz-sicher-probe" }) };
     cache.set(el, c);
   }
-  const obsidians = el.hasAttribute(COVERING_ATTR);
+  // A native sheet sets --safe-area-inset-top to 0 for itself (body.is-native-sheet): env() then.
+  const sheet = el.ownerDocument.body.classList.contains("is-native-sheet");
+  const obsidians = el.hasAttribute(COVERING_ATTR) && !sheet;
   if (c.probe.classList.contains(OBSIDIAN_CLASS) !== obsidians) {
     c.probe.classList.toggle(OBSIDIAN_CLASS, obsidians);
     c.safe = undefined;

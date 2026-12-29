@@ -134,7 +134,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
   for (const el of [doc.body, doc.querySelector(".workspace"), ...doc.querySelectorAll(DRAWERS)]) {
     if (el) classes.observe(el, { attributes: true, attributeFilter: ["class"] });
   }
-  const safeAreas = view ? followSafeAreas(win, view) : undefined;
+  const safeAreas = room && view ? followSafeAreas(win, view) : undefined;
   const stop = () => {
     safeAreas?.disconnect();
     seen.disconnect();
