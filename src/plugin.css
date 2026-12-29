@@ -3759,6 +3759,9 @@ settings:
   color: var(--k-tinte);
   overflow-wrap: anywhere;
 }
+.rz-ek-planzeile-teil {
+  white-space: nowrap;
+}
 .rz-ek-planzeile > span {
   flex: 1;
   min-width: 0;

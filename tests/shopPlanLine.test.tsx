@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // The plan line of the list (#732): it says what its sum holds beyond the store sums, and it wraps only between its parts. Self-written data.
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
@@ -59,4 +60,8 @@ describe("the plan line", () => {
       "inkl. 5,20 € Fahrt",
     ]);
   });
+});
+
+it("has the style that keeps a part together", () => {
+  expect(readFileSync("src/plugin.css", "utf8")).toMatch(/\.rz-ek-planzeile-teil \{\s*white-space: nowrap;/);
 });
