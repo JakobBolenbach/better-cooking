@@ -21,6 +21,8 @@ export interface CardsApi {
   /** The address to show a photo from; null if the link is no image of the vault. */
   photoUrl: (target: string) => string | null;
   onOpenNote: () => void;
+  /** The device is a phone or tablet (Platform.isMobile): only there a portrait photo is turned on a screen in landscape. */
+  mobile?: boolean;
   /** Reads a QR code out of a picked picture (default: src/qrPixels.ts; tests and the preview may give their own). */
   readQr?: (file: Blob) => Promise<QrRead>;
 }

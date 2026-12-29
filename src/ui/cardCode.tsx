@@ -56,9 +56,10 @@ export function QrCode(p: { model: QrModel; label: string }) {
 }
 
 /**
- * The photo; a portrait one is turned by 90 degrees to the left where the screen is in landscape (`box`: the free area).
- * The elements stay the same turned or not, so that the picture loads once. It is not shown before its size is known
- * where it may have to be turned.
+ * The photo; a portrait one is turned by 90 degrees (`turn`) where `landscape` (a phone or tablet held sideways), `box` is
+ * the free area. The zoom always moves the box around the picture, which stays the same element turned or not: so the
+ * picture loads once and no zoom is left on an element that stops being the zoomed one. It is not shown before its size is
+ * known where it may have to be turned.
  */
 export function Photo(p: {
   src: string;
@@ -66,20 +67,23 @@ export function Photo(p: {
   picture: Box | null;
   box: Box | null;
   landscape: boolean;
+  turn: 90 | -90;
   onSize: (size: Box) => void;
 }) {
   const fit = p.picture && p.box ? pictureFit(p.picture, p.box, p.landscape) : null;
-  const turned = fit?.turned ? fit : null;
   const hidden = p.landscape && !p.picture;
   const px = (width: number, height: number) => ({ width: `${width}px`, height: `${height}px` });
+  const turned = fit?.turned
+    ? { ...px(fit.height, fit.width), transform: `translate(-50%, -50%) rotate(${p.turn}deg)` }
+    : undefined;
   return (
     <div
-      class={turned ? "rz-kk-voll-gedreht rz-kk-voll-zoom" : "rz-kk-voll-rahmen"}
-      style={turned ? px(turned.width, turned.height) : undefined}
+      class={`rz-kk-voll-rahmen rz-kk-voll-zoom${fit ? " gemessen" : ""}${turned ? " rz-kk-voll-gedreht" : ""}`}
+      style={fit ? px(fit.width, fit.height) : undefined}
     >
       <img
-        class={turned ? "rz-kk-voll-foto" : "rz-kk-voll-foto rz-kk-voll-zoom"}
-        style={turned ? px(turned.height, turned.width) : hidden ? { visibility: "hidden" } : undefined}
+        class="rz-kk-voll-foto"
+        style={turned ?? (hidden ? { visibility: "hidden" } : undefined)}
         src={p.src}
         alt={p.alt}
         draggable={false}

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { act } from "preact/test-utils";
 import { h, render } from "preact";
-import { headerBeside, photoContent } from "../src/cardSize";
+import { headerBeside, photoContent, turnDegrees } from "../src/cardSize";
 import { Photo } from "../src/ui/cardCode";
 import { useGuide } from "./setupHarness";
 
@@ -28,7 +28,10 @@ describe("the picture of a card", () => {
     const show = (picture: { width: number; height: number } | null) =>
       act(() => {
         const box = { width: 700, height: 300 };
-        render(h(Photo, { src: "p.png", alt: "Shop", picture, box, landscape: true, onSize: () => 0 }), g.root);
+        render(
+          h(Photo, { src: "p.png", alt: "Shop", picture, box, landscape: true, turn: -90, onSize: () => 0 }),
+          g.root,
+        );
       });
     await show(null);
     const img = q("img")!;
@@ -36,6 +39,18 @@ describe("the picture of a card", () => {
     await show({ width: 600, height: 900 });
     expect(q("img")).toBe(img);
     expect(q(".rz-kk-voll-gedreht.rz-kk-voll-zoom")).not.toBeNull();
+    expect(img.style.transform).toBe("translate(-50%, -50%) rotate(-90deg)");
     expect(img.style.visibility).toBe("");
+  });
+});
+
+describe("turnDegrees", () => {
+  it("turns to the left after the usual turn, to the right when the phone is turned the other way", () => {
+    expect(turnDegrees(90)).toBe(-90);
+    expect(turnDegrees(270)).toBe(90);
+  });
+
+  it("turns to the left where the angle is unknown or names no sideways phone", () => {
+    for (const angle of [undefined, 0, 180]) expect(turnDegrees(angle)).toBe(-90);
   });
 });

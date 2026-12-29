@@ -48,13 +48,19 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
   }, []);
   const view = showCard(p.card, { photo });
   const url = view.kind === "photo" ? p.api.photoUrl(view.photo) : null;
-  const [picture, setPicture] = useState<Box | null>(null);
+  // The size belongs to its picture: a changed one is measured anew.
+  const [loaded, setLoaded] = useState<{ url: string; size: Box } | null>(null);
+  const picture = loaded && loaded.url === url ? loaded.size : null;
   const middle = useRef<HTMLDivElement>(null);
   const space = useMiddle(middle);
-  const turned = !!picture && !!space.box && pictureFit(picture, space.box, space.landscape).turned;
+  // A computer screen cannot be turned: there a portrait photo stays upright.
+  const sideways = p.api.mobile === true && space.landscape;
+  const turned = !!picture && !!space.box && pictureFit(picture, space.box, sideways).turned;
   const beside = useHeaderBeside(root, contentOf(view, picture, turned));
   const zoomable = view.kind === "barcode" || view.kind === "qr" || (view.kind === "photo" && !!url);
-  const zoom = useCardZoom(root, middle, `${p.card.name}|${view.kind}|${turned}`);
+  // Another card, number or photo, or a photo that is turned now or the other way, starts unzoomed.
+  const shown = [p.card.name, p.card.type, p.card.number, view.kind, url, turned && space.turn];
+  const zoom = useCardZoom(root, middle, JSON.stringify(shown));
   return (
     <div
       class={beside ? "rz-kk-voll quer" : "rz-kk-voll"}
@@ -92,7 +98,14 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
         {view.kind === "number" && <p class="rz-kk-voll-nummer gross">{view.number}</p>}
         {view.kind === "photo" &&
           (url ? (
-            <Photo src={url} alt={p.card.name} picture={picture} {...space} onSize={setPicture} />
+            <Photo
+              src={url}
+              alt={p.card.name}
+              picture={picture}
+              {...space}
+              landscape={sideways}
+              onSize={(size) => setLoaded({ url, size })}
+            />
           ) : (
             <p class="rz-kk-voll-text">{tr("cardPhotoMissing")}</p>
           ))}

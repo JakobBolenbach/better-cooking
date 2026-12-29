@@ -120,6 +120,13 @@ export function pictureFit(picture: Box, box: Box, landscape: boolean): Box & { 
   return { turned, width: shown.width * scale, height: shown.height * scale };
 }
 
+/**
+ * Degrees a portrait photo is turned by, from `screen.orientation.angle`: it stands as it does on the upright phone, its
+ * top towards the top of the phone. At 90 the top of the phone is on the left, at 270 on the right; where the angle is
+ * unknown or names neither (a tablet whose natural way is sideways), to the left.
+ */
+export const turnDegrees = (angle: number | undefined): 90 | -90 => (angle === 270 ? 90 : -90);
+
 /** Down to whole device pixels where that is not smaller than `floor`, else `size` as it is. */
 const snap = (size: number, floor: number, dpr: number): number => {
   const device = Math.floor(size * dpr + 1e-6);

@@ -5331,22 +5331,29 @@ span.rz-sp-reihe {
 .rz-kk-voll-mitte[data-gezoomt] .rz-kk-voll-foto {
   -webkit-touch-callout: none;
 }
+/* The box around the photo is what the zoom moves (#731). Once the photo is measured the box has the size it is shown
+   in; before, the box is not there. */
 .rz-kk-voll-rahmen {
   display: contents;
 }
-/* A portrait photo on a screen in landscape (#731): the box has the size it takes turned, the photo inside is turned to the
-   left, so its top points where the top of an upright phone points after the usual turn. */
-.rz-kk-voll-gedreht {
+.rz-kk-voll-rahmen.gemessen {
+  display: block;
   position: relative;
   flex: none;
 }
+.gemessen .rz-kk-voll-foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A portrait photo on a phone or tablet held sideways: the box has the size it takes turned, the photo inside is turned
+   (which way: src/ui/cardCode.tsx). */
 .rz-kk-voll-gedreht .rz-kk-voll-foto {
   position: absolute;
   top: 50%;
   left: 50%;
   max-width: none;
   max-height: none;
-  transform: translate(-50%, -50%) rotate(-90deg);
 }
 .rz-root .rz-kk-voll-text {
   margin: 0;
