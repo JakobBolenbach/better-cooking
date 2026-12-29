@@ -1,7 +1,8 @@
 // The shopping list by store (#646): the plan line at the top, a section per store of the plan with its subtotal and the open rows in the order of the walk,
 // the price at the right of a row (only "Offer" under it). An item the plan does not buy is a row of the store where the plan buys most, with its estimate if it has one. Display only; the grouping is src/shoppingByStore.ts and the plan is the one of the page
 // "Shopping plan". Part of the UI from src/ui/shoppingPage.tsx (Preact).
-import type { ComponentChildren, JSX } from "preact";
+import { Fragment, type ComponentChildren, type JSX } from "preact";
+import { cents } from "../money";
 import {
   isEstimate,
   oldestSeen,
@@ -17,18 +18,38 @@ import { Icon } from "./icons";
 import { money, shortDate } from "./shopPlanParts";
 import { sumText } from "../shopPlanAdvice";
 
-/** "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln" with a chevron; opens the page "Shopping plan". */
+/** What the sum of the plan line holds beyond the store sums: travel, the cost of extra stores or both, as one amount; "" for neither. */
+function beyondItems({ travel, extraStores }: PlanSummary): string {
+  if (!travel && !extraStores) return "";
+  const key = !extraStores ? "listPlanLineTravel" : !travel ? "listPlanLineStores" : "listPlanLineBoth";
+  return tr(key, { sum: money(cents(travel + extraStores)) });
+}
+
+/**
+ * "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln · inkl. 2,10 € Fahrt" with a chevron; opens the page "Shopping plan". It wraps between its
+ * parts only: the stores may break, a sum or a count stays in one piece.
+ */
 export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
   const { summary: s } = p;
-  const line = tr("listPlanLine", {
+  const main = tr("listPlanLine", {
     stores: s.stores.join(" + "),
     sum: sumText(s.total, s.estimated),
     priced: s.priced,
     open: s.open,
   });
+  const line = [main, beyondItems(s)].filter(Boolean).join(" · ");
+  const [stores, ...parts] = line.split(" · ");
   return (
     <button type="button" class="rz-ek-planzeile" aria-label={tr("listPlanLineLabel", { line })} onClick={p.onOpen}>
-      <span>{line}</span>
+      <span>
+        {stores} ·
+        {parts.map((t, i) => (
+          <Fragment key={i}>
+            {" "}
+            <span class="rz-ek-planzeile-teil">{i < parts.length - 1 ? `${t} ·` : t}</span>
+          </Fragment>
+        ))}
+      </span>
       <Icon n="rechts" large={18} />
     </button>
   );

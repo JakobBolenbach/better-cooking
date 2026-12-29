@@ -279,6 +279,9 @@ export interface PlanSummary {
   open: number;
   /** A line the sum holds is an estimate: the line says "ca." */
   estimated: boolean;
+  /** What the sum holds beyond the items, so the store sums add up to it: travel and the user's cost per extra store (0: none). */
+  travel: number;
+  extraStores: number;
 }
 
 export function planSummary(view: PlanView, itemCount: number): PlanSummary {
@@ -286,6 +289,8 @@ export function planSummary(view: PlanView, itemCount: number): PlanSummary {
   return {
     stores: view.stores.filter((s) => !s.nothingToBuy).map((s) => s.name),
     ...lineTotals(view, all),
+    travel: view.travelCounted && view.travelCost > 0 ? view.travelCost : 0,
+    extraStores: view.storeCost > 0 ? view.storeCost : 0,
   };
 }
 

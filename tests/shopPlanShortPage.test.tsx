@@ -169,7 +169,9 @@ describe("one number on the plan page, the pressed variant and the list", () => 
     expect(count).toBe("3 of 3 items with a price");
     void act(() => render(null, g.root));
     mount({ minSaving: 0, storeCost: 0.2, page: "shopping" });
-    expect(q(".rz-ek-planzeile")?.textContent).toBe("Plan: Penny + Kaufland · €2.70 · 3 of 3 with a price");
+    expect(q(".rz-ek-planzeile")?.textContent).toBe(
+      "Plan: Penny + Kaufland · €2.70 · 3 of 3 with a price · incl. €0.20 for extra stores",
+    );
   });
 });
 
