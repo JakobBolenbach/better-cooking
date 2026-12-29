@@ -1,6 +1,6 @@
 // Obsidian plugin "Better Cooking": its own view of the recipe folder (setting) with overview, search, recipe page,
 // cooking mode and import by link. Docs: docs/architecture.md
-import { Notice, Platform, Plugin, addIcon, getLanguage } from "obsidian";
+import { Notice, Platform, Plugin, addIcon, getLanguage, requireApiVersion } from "obsidian";
 import { ICON, ICON_SVG, BetterCookingView, VIEW_TYPE } from "./view";
 import { SelfReload } from "./development";
 import { DEFAULTS, type Settings } from "./settings";
@@ -26,7 +26,8 @@ import { createMover } from "./moveWiring";
 import { openMoveDialog } from "./moveNotesView";
 import { offerMove } from "./moveOfferService";
 import { CardsService } from "./cardsService";
-import { removeNativeChromeCovers } from "./nativeCover";
+import { roomChecked } from "./bottomInset";
+import { allowNativeRoom, removeNativeChromeCovers } from "./nativeCover";
 import { Refetcher } from "./refetchService";
 import { rememberCoverUrl } from "./coverMemory";
 import { RecipeDeleter } from "./deleteService";
@@ -180,6 +181,7 @@ export default class BetterCookingPlugin extends Plugin {
   settingsSync = new SettingsSync(this.settingsViews.io());
 
   async onload() {
+    allowNativeRoom(roomChecked(requireApiVersion));
     const saved: unknown = await this.loadData();
     // New installations write notes like the interface language; existing ones keep their stored value (migrateSettings).
     this.settings = { ...DEFAULTS, ...migrateSettings(saved) };
