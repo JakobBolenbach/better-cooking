@@ -6,6 +6,8 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { AssumptionLine } from "../src/ui/assumptionLine";
 import { RecipeHero } from "../src/ui/recipeHero";
+import { RecipePage } from "../src/ui/recipePage";
+import { Card } from "../src/ui/overview";
 import { ImportModal } from "../src/ui/jobs";
 import { VideoHelpPage } from "../src/ui/videoHelp";
 import { VIDEO_HELP } from "../src/videoHelp";
@@ -100,6 +102,18 @@ describe("the recipe page header", () => {
     expect(button("That's right")).toBeUndefined();
   });
 
+  const page = (r: RecipeView) => {
+    const nothing = () => undefined;
+    const props = {
+      r,
+      faktor: 1,
+      serving: undefined,
+      checked: new Set<string>(),
+      onOpen: nothing,
+      onConfirmAssumptions: ok,
+    } as unknown as Parameters<typeof RecipePage>[0];
+    return act(() => void render(<RecipePage {...props} />, root));
+  };
   const calm = () => root.querySelector("div.rz-hinweis.rz-annahmen")!;
   const labels = (el: Element) => [...el.querySelectorAll("button")].map((b) => b.textContent);
 
@@ -112,10 +126,10 @@ describe("the recipe page header", () => {
     expect(root.textContent).not.toContain("angenommen");
   });
 
-  it("the accessible names say what the buttons do and start with the label", async () => {
+  it("the accessible names say what the buttons do, as full phrases", async () => {
     await show(view(A), ok);
     const names = [...calm().querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual(["Show the first added step", "That's right: confirm the added steps"]);
+    expect(names).toEqual(["Show the first added step", "Confirm the added steps"]);
   });
 
   it("other reasons too: it stays one warning box that holds the reasons, the sentence and both buttons", async () => {
@@ -127,35 +141,88 @@ describe("the recipe page header", () => {
     expect(box().textContent).not.toContain("angenommen");
   });
 
-  it("Show scrolls to the first marked step of the page and moves the focus there", async () => {
+  it("Show scrolls to the first marked step of the real recipe page and moves the focus there", async () => {
     const r = {
       ...view(A),
       steps: [{ text: "Mix." }, { text: "Bake. (Assumption: no time)" }, { text: "Cool. (Assumption)" }],
     };
     const scrolled: Element[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) {
+    const proto = Element.prototype as { scrollIntoView?: () => void };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) {
       scrolled.push(this);
     };
-    await act(
-      () =>
-        void render(
-          <div class="rz-detail">
-            <RecipeHero r={r} faktor={1} onOpen={() => undefined} />
-            <ol class="rz-schritte">
-              {r.steps.map((s) => (
-                <li class="rz-schritt">{s.text}</li>
-              ))}
-            </ol>
-          </div>,
-          root,
-        ),
-    );
-    await act(() => button("Show")!.click());
-    const second = root.querySelectorAll("li")[1];
-    expect(scrolled).toEqual([second]);
-    expect(document.activeElement).toBe(second);
-    second.blur();
-    expect(second.hasAttribute("tabindex")).toBe(false);
+    try {
+      await page(r);
+      await act(() => button("Show")!.click());
+      const second = root.querySelectorAll<HTMLElement>(".rz-schritte > .rz-schritt")[1];
+      expect(scrolled).toEqual([second]);
+      expect(document.activeElement).toBe(second);
+      // A tap anywhere ends the ring: on a phone a tap on plain text takes no focus away by itself.
+      await act(() => void document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+      expect(document.activeElement).not.toBe(second);
+      expect(second.hasAttribute("tabindex")).toBe(false);
+    } finally {
+      proto.scrollIntoView = before;
+    }
+  });
+
+  it("a failed import or an unknown state keeps its own box and words", async () => {
+    for (const [importState, words] of [
+      ["fehler", "failed"],
+      ["kaputt", "kaputt"],
+    ]) {
+      await show({ ...view(A), importState }, ok);
+      expect(root.querySelectorAll(".rz-hinweis")).toHaveLength(1);
+      expect(box().textContent).toContain(words);
+      expect(box().textContent).toContain("The import added 1 of 3 steps.");
+    }
+  });
+
+  it("at most one box while an improvement runs or a proposal waits: the quiet line, as before", async () => {
+    for (const extra of [
+      { improving: { job: { processor: "claude" } as never } },
+      { improvement: "ready" as const },
+      { improveCard: { proposal: "p", viewable: true } },
+    ]) {
+      const r = { ...view(A), ...extra };
+      await act(
+        () =>
+          void render(
+            <RecipeHero
+              r={r}
+              faktor={1}
+              onOpen={() => undefined}
+              improve={"improving" in extra ? undefined : {}}
+              onConfirmAssumptions={ok}
+            />,
+            root,
+          ),
+      );
+      expect([...root.querySelectorAll(".rz-hinweis")].map((b) => b.className)).toHaveLength(1);
+      const quiet = root.querySelector(".rz-annahmen")!;
+      expect(quiet.classList.contains("rz-leise")).toBe(true);
+      expect(quiet.textContent).toContain("The import added 1 of 3 steps.");
+      expect(labels(quiet)).toEqual(["Show", "That's right"]);
+    }
+  });
+
+  it("after That's right the focus is on the confirmed line", async () => {
+    const confirm = async () => {
+      await show({ ...view({ ...A, confirmed: true }), importState: "fertig" }, ok);
+      return true;
+    };
+    await show(view(A), confirm);
+    await act(async () => {
+      button("That's right")!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.activeElement?.textContent).toBe("Added steps confirmed.");
+  });
+
+  it("a confirmed note that is merely opened does not take the focus", async () => {
+    await show({ ...view({ ...A, confirmed: true }), importState: "fertig" }, ok);
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("confirmed: the box keeps only the other reasons and a quiet note follows", async () => {
@@ -194,6 +261,35 @@ describe("the recipe page header", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(button("That's right")!.disabled).toBe(false);
+  });
+});
+
+describe("the card in the overview", () => {
+  const A = { assumed: 1, total: 3, confirmed: false, others: false, stepsHash: "h" };
+  const card = async (more: Partial<RecipeView>) => {
+    const r: RecipeView = {
+      ...parseRecipe("R/P.md", "---\ntyp: rezept\n---\n# Pizza\n", 1),
+      imageSrcs: [],
+      importState: "teilweise",
+      importError: "1 of 3 steps assumed.",
+      assumptions: A,
+      ...more,
+    };
+    await act(() => void render(<Card r={r} onClick={() => undefined} />, root));
+    return root.querySelector(".rz-karte-marken")!;
+  };
+
+  it("only added steps: a calm badge, no warning and no partial import", async () => {
+    const badges = await card({});
+    expect(badges.querySelector(".rz-marke-ergaenzt")!.textContent).toBe("Steps added");
+    expect(badges.querySelector(".rz-marke-import")).toBeNull();
+    expect(root.textContent).not.toContain("partial");
+  });
+
+  it("another reason or a failed import keeps the warning badge", async () => {
+    expect((await card({ assumptions: { ...A, others: true } })).textContent).toContain("Import partial");
+    expect((await card({ importState: "fehler" })).textContent).toContain("Import failed");
+    expect(root.querySelector(".rz-marke-ergaenzt")).toBeNull();
   });
 });
 

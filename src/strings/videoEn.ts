@@ -34,7 +34,7 @@ export const videoEn: Record<keyof typeof videoDe, string> = {
     "Usually on the recipe page, as a proposal for the recipe the plugin wrote first. On the device that started the import it is applied at once if you changed nothing by hand, and you can undo it. Otherwise it waits until you have looked at it and applied it. If the plugin could not read the post at all, the result arrives as a new recipe.",
   videoHelpConfirmH: "Confirming added steps",
   videoHelpConfirm:
-    "Each step ends with (Video 0:12) if it was seen or heard in the video, or with (Assumption: why) if the import added it. A recipe with added steps stays “partial”. On the recipe page, “Show” jumps to the first added step. If the steps are fine, tap “That's right”. The marks stay in the text. You can undo it.",
+    "Each step ends with (Video 0:12) if it was seen or heard in the video, or with (Assumption: why) if the import added it. Until you confirm them, the recipe carries the mark “Steps added” in the overview. On the recipe page, “Show” jumps to the first added step. If the steps are fine, tap “That's right”. The marks stay in the text. You can undo it.",
   videoHelpImportLine: "The AI can watch the video.",
   videoHelpImportLink: "How video reading works",
   assumptionsLine: "The import added {n} of {m} steps. They are marked in the recipe.",
@@ -43,7 +43,8 @@ export const videoEn: Record<keyof typeof videoDe, string> = {
   assumptionsShowName: "Show the first added step",
   assumptionsOthers: "The recipe stays “partial” for other reasons.",
   assumptionsConfirm: "That's right",
-  assumptionsConfirmName: "That's right: confirm the added steps",
+  assumptionsConfirmName: "Confirm the added steps",
+  assumptionsBadge: "Steps added",
   assumptionsConfirmed: "Added steps confirmed.",
   assumptionsNotConfirmed: "The added steps could not be confirmed. The note changed or is being improved.",
   assumptionsChanged: "The steps changed. Please look at them again.",

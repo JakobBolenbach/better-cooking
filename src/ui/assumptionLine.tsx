@@ -1,7 +1,6 @@
-// The steps the import added (assumed steps, ADR 0011) on the recipe page: a calm box with the sentence "The import
-// added n of m steps", "Show" (to the first marked step) and "That's right" (confirms); once confirmed, a quiet note.
-// The markers stay in the steps. With other reasons for a partial import the sentence and the buttons sit in that
-// warning box instead (src/ui/recipeHero.tsx).
+// The steps the import added (assumed steps, ADR 0011) on the recipe page: the sentence "The import added n of m steps",
+// "Show" (to the first marked step) and "That's right" (confirms), in a calm box or as a quiet line; once confirmed, a
+// quiet note. The markers stay in the steps. Which of these shows is decided in src/assumptionView.ts.
 import { useState } from "preact/hooks";
 import type { RecipeView } from "../types";
 import { tr } from "../i18n";
@@ -13,14 +12,24 @@ type Assumptions = NonNullable<RecipeView["assumptions"]>;
 export const assumptionsText = (a: Assumptions): string =>
   tr(a.assumed === 1 ? "assumptionsLineOne" : "assumptionsLine", { n: a.assumed, m: a.total });
 
-/** Scrolls the recipe page to its step `index` and moves the focus there; the step is focusable only while it has it. */
+/**
+ * Scrolls the recipe page to its step `index` and moves the focus there. The step is focusable only while it has the
+ * focus; the next tap or click anywhere takes it away, so the ring does not stay on a phone.
+ */
 function showStep(from: HTMLElement, index: number) {
-  const step = from.closest(".rz-detail")?.querySelectorAll<HTMLElement>(".rz-schritte > .rz-schritt")[index];
+  const step = from.closest(".rz-detail")?.querySelector<HTMLElement>(`.rz-schritt[data-schritt="${index}"]`);
   if (!step) return;
+  const doc = step.ownerDocument;
+  const leave = () => step.blur();
+  const left = () => {
+    step.removeAttribute("tabindex");
+    doc.removeEventListener("pointerdown", leave, true);
+  };
   step.tabIndex = -1;
-  step.addEventListener("blur", () => step.removeAttribute("tabindex"), { once: true });
+  step.addEventListener("blur", left, { once: true });
   step.focus({ preventScroll: true });
   step.scrollIntoView({ block: "start" });
+  doc.addEventListener("pointerdown", leave, true);
 }
 
 interface Actions {
@@ -72,13 +81,20 @@ export function AssumptionActions(p: Actions) {
   );
 }
 
-/** The calm box while the added steps wait for a look, or the quiet note once confirmed. */
-export function AssumptionLine(p: Actions & { a: Assumptions }) {
+/** The calm box or, beside another box, the quiet line while the added steps wait for a look; the note once confirmed. */
+export function AssumptionLine(
+  p: Actions & { a: Assumptions; quiet?: boolean; confirmedRef?: (el: HTMLElement | null) => void },
+) {
   const { a } = p;
-  if (a.confirmed) return <p class="rz-leise rz-annahmen">{tr("assumptionsConfirmed")}</p>;
+  if (a.confirmed)
+    return (
+      <p class="rz-leise rz-annahmen" tabIndex={-1} ref={p.confirmedRef}>
+        {tr("assumptionsConfirmed")}
+      </p>
+    );
   return (
-    <div class="rz-hinweis rz-annahmen">
-      <Icon n="funken" large={16} />
+    <div class={p.quiet ? "rz-leise rz-annahmen" : "rz-hinweis rz-annahmen"}>
+      {!p.quiet && <Icon n="funken" large={16} />}
       <div class="rz-annahmen-inhalt">
         <span>
           {assumptionsText(a)}

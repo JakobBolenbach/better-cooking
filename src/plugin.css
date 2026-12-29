@@ -1384,8 +1384,14 @@ settings:
 .rz-karte-marken .rz-marke {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
-.rz-karte-marken .rz-marke-import {
+.rz-karte-marken .rz-marke-import,
+.rz-karte-marken .rz-marke-ergaenzt {
   margin-left: auto;
+}
+/* Only added steps: something to look at, no warning. */
+.rz-marke-ergaenzt {
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
 }
 /* "Tried and tested" on a card: a check in a green circle, no text. */
 .rz-karte-marken .rz-marke-bewaehrt {

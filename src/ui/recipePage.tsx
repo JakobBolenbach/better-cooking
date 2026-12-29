@@ -182,7 +182,7 @@ export function RecipePage(p: {
             {r.steps.length ? (
               <ol class="rz-schritte">
                 {r.steps.map((s, i) => (
-                  <li key={i} class="rz-schritt">
+                  <li key={i} class="rz-schritt" data-schritt={i}>
                     <span class="rz-schritt-nr" aria-hidden="true">
                       {i + 1}
                     </span>
