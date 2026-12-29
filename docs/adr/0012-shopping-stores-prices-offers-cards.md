@@ -1188,3 +1188,15 @@ After a test of 1.4.1-beta.5 the owner asked why the maximum could not be set ab
 - **Which stores the line counts:** the stores in use, and any other candidate the plan has prices for. A store chosen by hand that the plan visits counts as having prices when something with a price is bought there, and is left out of the line when not: it is never said to have none.
 
 Superseded: in the amendment of 21.12.2026 (#691) the stepper's upper end at the number of stores the plan could visit, the value shown as that number, and the lines "kommen für deine Liste in Frage".
+
+## Amended 29.12.2026 (#732): the expected cost (addendum to D9)
+
+After a test of 1.4.1-beta.6 the owner asked what the shopping will cost: the list by store said "for N of M" and showed no reference prices. The rules below are the Engineer's choice, for the owner to confirm.
+
+### Engineer choices
+
+- **One number, the expected cost.** Every sum the user reads as the cost of the shopping holds the real prices and the estimates (reference price, substitute, usual price, another store's price), and reads "ca." when an estimate is in it: the heading of each store on the list by store and on the plan page, the list's plan line, the total of the plan page and the number on each variant button. It is the number that orders the variants (ADR 0016), so no button contradicts the total.
+- **Also without variant buttons** (for example "Only these stores") the price of another store is in the total for an item the plan does not buy. Before, it was left out there.
+- **A count leaves out only items with no price at all.** "for N of M" and "N of M with a price" count an item with an estimate as being in the number. "Prices known for n of m items" still counts real prices of that store only (ADR 0016, A2).
+- **The row of an item the plan does not buy** stands in the store chosen by hand for it, else in the main store, and shows its estimate with its source. Travel and store costs belong to no store.
+- **The choice and ranking of stores and variants do not change.** A reference price is the same amount in every plan that does not buy the item (ADR 0016), so it never tips the choice. This is display only.

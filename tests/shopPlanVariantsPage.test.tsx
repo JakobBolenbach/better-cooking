@@ -91,11 +91,11 @@ describe("the number of a plan that cannot buy everything", () => {
     // the same two parts as on the pressed button stand under the one total, so the total and the number it is made of read alike
     expect(g.root.querySelector(".rz-sp-gesamt .rz-sp-davon")?.textContent).toBe("of which not in this plan €1.00");
     const total = () => g.root.querySelector(".rz-sp-gesamt-summe")?.textContent;
-    expect(total()).toBe("€2.20");
+    expect(total()).toBe("approx. €2.20");
     await click(buttons()[0]);
     // the top number is the plan total, the number on the pressed button (the one that orders the variants and "saves" is made of)
-    expect(total()).toBe("€2.20");
-    expect(buttons()[0].textContent).toContain("€2.20");
+    expect(total()).toBe("approx. €2.20");
+    expect(buttons()[0].textContent).toContain("approx. €2.20");
     expect(g.root.querySelector(".rz-sp-gesamt")?.textContent).toContain("Items in the plan €1.20");
     // named on the pressed button and under the total (one line, no second total)
     expect(g.root.querySelector(".rz-sp-gesamt .rz-sp-davon")?.textContent).toBe("of which not in this plan €1.00");
@@ -123,7 +123,7 @@ describe("the number of a plan that cannot buy everything", () => {
     expect(gesamt).toContain("of which not in this plan €1.00");
     expect(gesamt).toContain("without 1 item that has no price");
   });
-  it("leaves the real price of another store out of the total in the mode Only these stores, where the plan has no counterpart (one total on the page)", async () => {
+  it("counts the price of a store the user took off in the expected cost, in the mode Only these stores too (#732)", async () => {
     setLanguage("en");
     mount(`# Stores\n\n## Wochenmarkt\n\n## Hofladen\n\n${TWO}\n`, undefined, { shopMaxStores: 2 });
     await click(buttons()[0]);
@@ -132,14 +132,14 @@ describe("the number of a plan that cannot buy everything", () => {
     );
     expect(only).toBeDefined();
     await click(only);
-    // leave Hofladen out: its Mehl is then a real price of a store the user took off, not a number to compare
+    // leave Hofladen out: its Mehl still costs money, so its price there is the guess for it
     const rewe = [...g.root.querySelectorAll<HTMLInputElement>(".rz-sp-wahl input")].find((i) =>
       /Hofladen/i.test(i.parentElement?.textContent ?? ""),
     );
     await click(rewe);
     expect(g.root.querySelectorAll(".rz-sp-wahl input:checked")).toHaveLength(1);
-    expect(g.root.querySelector(".rz-sp-gesamt .rz-sp-davon")).toBeNull();
-    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("€2.00");
+    expect(g.root.querySelector(".rz-sp-gesamt .rz-sp-davon")?.textContent).toBe("of which not in this plan €0.70");
+    expect(g.root.querySelector(".rz-sp-gesamt-summe")?.textContent).toBe("approx. €2.70");
   });
 });
 
@@ -169,7 +169,7 @@ describe("variants on the page", () => {
     expect(variantHead({ ...v, total: 32.14, estimated: 1, approx: true })).toBe("2 stores: approx. €32.14");
     // one rule for "ca." on the button, the top number and the list's plan line (`sumText`)
     for (const estimated of [false, true]) {
-      const t = { total: 32.14, priced: 1, open: 1, estimated };
+      const t = { total: 32.14, priced: 1, known: 1, open: 1, estimated };
       expect(
         variantHead({ ...v, total: 32.14, ...(estimated ? { estimated: 0.5, approx: true as const } : {}) }),
       ).toContain(headlineText(t));

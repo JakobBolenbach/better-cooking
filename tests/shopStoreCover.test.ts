@@ -1,6 +1,7 @@
 // How many of the stores the user uses have prices for the list right now, and why the others do not (#719). Self-written data.
-import { describe, expect, it } from "vitest";
-import { storeCover, stepperTop, type CoverInput } from "../src/shopStoreCover";
+import { afterAll, describe, expect, it } from "vitest";
+import { coverText, storeCover, stepperTop, type CoverInput, type CoverWhy } from "../src/shopStoreCover";
+import { setLanguage } from "../src/i18n";
 import { planShopping } from "../src/shopPlan";
 import { planInput } from "../src/shopPlanItems";
 import type { ChainSources } from "../src/shopPlanSources";
@@ -184,5 +185,71 @@ describe("the planner says which stores price the list", () => {
     const r = plan([row("a", { item: "brot" }), row("b", { from: "2026-12-14", until: "2026-12-19" })]);
     expect(r.priced).toEqual(["a"]);
     expect(r.offerOnly).toEqual(["b"]);
+  });
+});
+
+describe("the sentences under the maximum (#732)", () => {
+  const WHYS: [CoverWhy, string, string][] = [
+    ["ended", "Bei Penny und Lidl sind die Angebote vorbei.", "The offers at Penny and Lidl have ended."],
+    ["coming", "Bei Penny und Lidl gibt es neue Angebote ab 04.01.", "New offers at Penny and Lidl start on 4 Jan."],
+    [
+      "notFetched",
+      "Für Penny und Lidl sind noch keine Preise geholt.",
+      "No prices are fetched for Penny and Lidl yet.",
+    ],
+    [
+      "noPrices",
+      "Für Penny und Lidl sind noch keine Preise eingetragen.",
+      "No prices are entered for Penny and Lidl yet.",
+    ],
+    [
+      "offersOnly",
+      "Bei Penny und Lidl gibt es nur Angebote ohne Vergleichspreis.",
+      "There are only offers without a comparison price at Penny and Lidl.",
+    ],
+    [
+      "damaged",
+      "Die Preisnotizen von Penny und Lidl sind nicht lesbar.",
+      "The price notes of Penny and Lidl can't be read.",
+    ],
+    ["blocked", "Bei Penny und Lidl geht der Abruf hier nicht.", "Fetching does not work here for Penny and Lidl."],
+    ["paused", "Für Penny und Lidl ist der Abruf pausiert.", "Fetching is paused for Penny and Lidl."],
+    [
+      "noMatch",
+      "Bei Penny und Lidl gibt es nichts von deiner Liste.",
+      "There is nothing from your list at Penny and Lidl.",
+    ],
+  ];
+  const say = (why: CoverWhy, names: string[], lang: "de" | "en"): string => {
+    setLanguage(lang);
+    const from = why === "coming" ? { from: "2027-01-04" } : {};
+    const text = coverText({ total: 3, priced: 1, without: [{ why, names, ...from }] });
+    return text.slice(text.indexOf(".") + 2);
+  };
+  afterAll(() => setLanguage("en"));
+
+  it.each(WHYS)("says %s as a plain sentence in both languages", (why, de, en) => {
+    expect(say(why, ["Penny", "Lidl"], "de")).toBe(de);
+    expect(say(why, ["Penny", "Lidl"], "en")).toBe(en);
+  });
+
+  it("speaks of one price note for one store", () => {
+    expect(say("damaged", ["REWE"], "de")).toBe("Die Preisnotiz von REWE ist nicht lesbar.");
+    expect(say("damaged", ["REWE"], "en")).toBe("The price note of REWE can't be read.");
+  });
+
+  it("joins three names and puts one sentence after the other", () => {
+    setLanguage("de");
+    const text = coverText({
+      total: 5,
+      priced: 1,
+      without: [
+        { why: "noMatch", names: ["Penny", "Lidl", "Fristo"] },
+        { why: "ended", names: ["REWE"] },
+      ],
+    });
+    expect(text).toBe(
+      "1 von 5 Läden hat Preise für deine Liste. Bei Penny, Lidl und Fristo gibt es nichts von deiner Liste. Bei REWE sind die Angebote vorbei.",
+    );
   });
 });

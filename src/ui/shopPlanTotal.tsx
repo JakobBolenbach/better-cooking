@@ -10,11 +10,9 @@ import { Disclosure } from "./disclosure";
 import { money, standInText } from "./shopPlanParts";
 import type { PlanMode } from "./shopPlanUi";
 
-/** What the total leaves out: beside variant buttons only items without any price (the others are in the number), else every item the plan does not buy that the number does not hold. */
-function leftOutText(n: number, buttons: boolean): string {
-  if (buttons) return n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
-  return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
-}
+/** What the total leaves out: the items without any price (#732; every other item is in the number). */
+const leftOutText = (n: number): string =>
+  n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
 
 /** The full cost of the plan in lines that add up to the top number: the items it buys, the rest it does not buy, extra stores, travel, and the plan total. An "of which" line is a part of the line above it. */
 export function Breakdown({ view }: { view: PlanView }) {
@@ -47,7 +45,7 @@ export function Breakdown({ view }: { view: PlanView }) {
           ))}
           <li class="rz-sp-aufschluss-summe">{tr("shopBreakdownTotal", { sum: money(b.total) })}</li>
         </ul>
-        {n > 0 && <p class="rz-leise">{leftOutText(n, view.variants.length > 0)}</p>}
+        {n > 0 && <p class="rz-leise">{leftOutText(n)}</p>}
         {noDistance && <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>}
       </section>
     </Disclosure>

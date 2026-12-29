@@ -126,7 +126,7 @@ describe("groupByStore", () => {
       unpriced: [],
       priced: 0,
       open: 0,
-      totals: { total: v.shown, priced: 0, open: 0, estimated: v.estimated > 0 },
+      totals: { total: v.shown, priced: 0, known: 0, open: 0, estimated: v.estimated > 0 },
     });
   });
 
@@ -264,10 +264,11 @@ describe("an item without a price (#658)", () => {
     expect(g.sections.filter((s) => s !== main).map((s) => s.count)).toEqual([undefined]);
   });
 
-  it("counts the same items per store as the plan page, substitutes not counted as known (#718)", () => {
+  it("counts the same items per store as the plan page, a substitute counted as priced (#718, #732)", () => {
     const sums = storeSums(v);
     const g = groupByStore(rowsOf(list), v, list);
-    for (const s of g.sections) expect({ estimated: s.estimated, count: s.count }).toMatchObject(sums.get(s.store)!);
+    for (const s of g.sections)
+      expect({ sum: s.sum, estimated: s.estimated, count: s.count }).toMatchObject(sums.get(s.store)!);
     const main = v.stores.find((x) => x.name === mainStore(v))!;
     const guessed: PlanView = {
       ...v,
@@ -277,9 +278,9 @@ describe("an item without a price (#658)", () => {
     };
     const after = groupByStore(rowsOf(list), guessed, list).sections.find((s) => s.store === main.name)!;
     const of = g.sections.find((s) => s.store === main.name)!.count?.of ?? main.lines.length;
-    expect(after.count).toEqual({ priced: main.lines.length - 1, of });
+    expect(after.count).toEqual({ priced: main.lines.length, of });
     expect(after.estimated).toBe(true);
-    expect(storeSums(guessed).get(main.name)).toEqual({ estimated: true, count: after.count });
+    expect(storeSums(guessed).get(main.name)).toEqual({ sum: after.sum, estimated: true, count: after.count });
   });
 
   it("counts an item once however many rows it is, an unpriced one too (#718)", () => {

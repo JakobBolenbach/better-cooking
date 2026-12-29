@@ -90,7 +90,7 @@ export function planAdvice(
   view: PlanView,
   mode: "atMost" | "chosen",
   /** The count under the total: with it, a plan without any real price says so instead of how many stores suffice. */
-  totals?: Pick<LineTotals, "priced" | "open">,
+  totals?: Pick<LineTotals, "known" | "open">,
 ): PlanAdvice | null {
   const stores = storeNames(view);
   if (stores.length === 0) return null;
@@ -99,7 +99,7 @@ export function planAdvice(
   const lines = reasoned(view);
   const named = pinned.filter((n) => !lines.has(n));
   const none: NoPrices | undefined =
-    totals && totals.open > 0 && totals.priced === 0
+    totals && totals.open > 0 && totals.known === 0
       ? { stores, ...(anyPrice(view) ? { at: true as const } : {}) }
       : undefined;
   const np = none ? { noPrices: none } : {};

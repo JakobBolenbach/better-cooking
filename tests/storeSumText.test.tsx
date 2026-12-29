@@ -5,7 +5,7 @@ import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { setLanguage } from "../src/i18n";
 import { sumText } from "../src/shopPlanAdvice";
-import type { StoreView } from "../src/shopPlanView";
+import type { PlanView, StoreView } from "../src/shopPlanView";
 import { StoreSections } from "../src/ui/shopPlanStores";
 
 const plain = (s: string) => s.replace(/\u00a0/g, " ");
@@ -33,10 +33,15 @@ describe("the sum of a store on the plan page", () => {
     sum: lines.length,
     lines,
   });
-  const heads = (stores: StoreView[], pins: Record<number, string>, items: number) => {
+  const heads = (
+    stores: StoreView[],
+    pins: Record<number, string>,
+    items: number,
+    standIns: PlanView["standIns"] = {},
+  ) => {
     setLanguage("en");
     const root = document.createElement("div");
-    const view = { stores, pins, itemNames: Array.from({ length: items }, (_, i) => `x${i}`) };
+    const view = { stores, pins, standIns, itemNames: Array.from({ length: items }, (_, i) => `x${i}`) };
     void act(() => render(h(StoreSections, { view }), root));
     return [...root.querySelectorAll(".rz-ek-laden-kopf")].map(
       (k) => k.querySelector(".rz-ek-laden-summe")?.textContent ?? null,
@@ -49,8 +54,13 @@ describe("the sum of a store on the plan page", () => {
     expect(heads(stores, { 3: "B" }, 5)).toEqual(["approx. €2.00 for 2 of 3", "approx. €1.00 for 1 of 2"]);
   });
 
-  it("does not count a substitute price as a known price", () => {
-    expect(heads([store("A", [line(0), line(1, { substitute: true })])], {}, 2)).toEqual(["approx. €2.00 for 1 of 2"]);
+  it("counts a substitute price as a price: only an item without any leaves the sum partial (#732)", () => {
+    expect(heads([store("A", [line(0), line(1, { substitute: true })])], {}, 2)).toEqual(["approx. €2.00"]);
+  });
+
+  it("adds the estimate of an item the plan does not buy to the store where it stands (#732)", () => {
+    const standIns = { 1: { price: 0.5, source: "reference", from: "Aldi Nord" } } as const;
+    expect(heads([store("A", [line(0)])], {}, 2, standIns)).toEqual(["approx. €1.50"]);
   });
 
   it("says “approx.” for a complete sum that holds an estimate, and not for one that holds none", () => {

@@ -6,7 +6,7 @@ import { sumText } from "../shopPlanAdvice";
 import { oldestSeenOf, storeSums, type SumParts } from "../shoppingByStore";
 import type { LineView, PlanView, StoreView } from "../shopPlanView";
 import { mark, priceText } from "./shoppingByStore";
-import { shortDate } from "./shopPlanParts";
+import { money, shortDate } from "./shopPlanParts";
 import { legText } from "./shopPlanRoute";
 
 /** "Fix it" of a store that is not on the route: the Stores page at the row of its chain. */
@@ -48,6 +48,12 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
   );
 }
 
+/** Under the heading of a store: the part of its sum that is for items the plan lists further down, without a price of this store (#732). */
+const addedText = ({ sum, items }: NonNullable<SumParts["added"]>): string =>
+  items === 1
+    ? tr("shopPlanStandInOne", { sum: money(sum) })
+    : tr("shopPlanStandInMany", { sum: money(sum), n: items });
+
 type SectionProps = { onOpen?: OpenLine; onFix?: FixStore };
 
 function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: StoreView; sum?: SumParts }) {
@@ -66,11 +72,12 @@ function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: Sto
             ? tr("shopPlanBuyAtN", { n: store.n, store: store.name })
             : tr("shopPlanBuyAt", { store: store.name })}
         </h2>
-        {store.lines.length > 0 && !store.nothingToBuy && (
-          <span class="rz-ek-laden-summe">{sumText(store.sum, !!sum?.estimated, sum?.count)}</span>
+        {sum?.sum !== undefined && !store.nothingToBuy && (
+          <span class="rz-ek-laden-summe">{sumText(sum.sum, !!sum.estimated, sum.count)}</span>
         )}
       </div>
       {seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(seen) })}</p>}
+      {sum?.added && <p class="rz-leise rz-ek-laden-stand">{addedText(sum.added)}</p>}
       {store.stop && (
         <p class="rz-leise rz-sp-halt">
           {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
@@ -114,7 +121,7 @@ function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: Sto
 export function StoreSections({
   view,
   ...p
-}: SectionProps & { view: Pick<PlanView, "stores" | "pins" | "itemNames"> }) {
+}: SectionProps & { view: Pick<PlanView, "stores" | "pins" | "itemNames" | "standIns"> }) {
   const sums = storeSums(view);
   return (
     <>

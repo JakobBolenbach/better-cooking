@@ -238,14 +238,14 @@ describe("an offer without a comparison price on the page with one total (#432, 
   ];
   const caviar = "| B | Kaviar |  | 0.5 | 1 | 2026-11-30 | 2026-12-06 | 2026-11-30 | flyer |";
 
-  it("stays out of the one total of the plan and is listed as not bought", () => {
+  it("is counted in the expected cost and is listed as not bought (#732)", () => {
     const v = page([...milk, caviar]);
     expect(v.stores.map((s) => s.name)).toEqual(["A"]);
     expect(v.variants).toEqual([]);
-    expect(v.shown).toBe(v.total);
+    expect([v.total, v.shown, v.elsewhere]).toEqual([1, 1.5, 0.5]);
     expect(v.estimated).toBe(0);
     expect(v.missing.map((m) => m.name)).toEqual(["Kaviar"]);
-    expect(v.missingLeftOut).toBe(1);
+    expect(v.missingLeftOut).toBe(0);
   });
   it("beside variant buttons the shown number is the ranking and the offer stands as not in this plan", () => {
     // Milch cheaper at A (1) than B (2), Wein only at C: {A} leaves Wein out, {A,C} buys it; the offer is only at B.
