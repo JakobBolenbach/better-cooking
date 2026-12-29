@@ -34,6 +34,9 @@ export const BAR_SELECTOR = ".mobile-navbar, .status-bar";
  * Obsidian's own stylesheet uses counts. A reported 0 counts as 0; what Obsidian sets when it hides the bar is unverified.
  */
 export const NATIVE_CHROME_CLASS = "has-native-chrome";
+/** Set on a layer and its view while that layer hides the native views (src/nativeCover.ts, #730). An attribute,
+ *  because a render may write the class of a layer anew. */
+export const COVERING_ATTR = "data-rz-covering";
 export const NATIVE_TOOLBAR_VAR = "--native-toolbar-clearance";
 const NATIVE_TOOLBAR_FALLBACK = 76;
 
@@ -90,11 +93,21 @@ export function bottomClearance(a: {
   viewportHeight: number;
   safe: number;
   visual?: Visual;
+  /** The native views are hidden over the view (#730): no bar takes room, only the safe area. */
+  covering?: boolean;
 }): Clearance {
   const tastatur = a.visual ? keyboardOverlap(a.view, a.visual, a.viewportHeight) : 0;
   if (tastatur > 0) return { unten: 0, tastatur };
-  const bar = bottomInset(a.view, a.bars);
+  const bar = a.covering ? 0 : bottomInset(a.view, a.bars);
   return { unten: Math.max(bar, safeOverlap(a.viewportHeight - a.view.bottom, a.safe)), tastatur: 0 };
+}
+
+/**
+ * `--rz-oben`: the safe area (notch) inside the view while the native views are hidden over it, where the view takes
+ * the room of Obsidian's header and reaches the top of the screen (#730). Otherwise the header lies above the view.
+ */
+export function topClearance(view: Box, safe: number, covering: boolean): number {
+  return covering ? safeOverlap(view.top, safe) : 0;
 }
 
 /**

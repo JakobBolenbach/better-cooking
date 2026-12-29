@@ -18,6 +18,11 @@ body.mobil-nachbau {
   top: calc(var(--sim-top) + var(--sim-kopf));
   height: auto;
 }
+/* While the plugin hides the native views, its view takes the header's room (#730), as src/plugin.css does in Obsidian. */
+.mobil-nachbau .workspace-leaf-content:has(.rz-root[data-rz-covering]) {
+  top: 0;
+  z-index: 101;
+}
 .mobil-nachbau #root {
   height: 100%;
 }
@@ -63,6 +68,10 @@ body.mobil-nachbau {
   z-index: 160;
   border-radius: 999px;
   background: rgba(60, 60, 67, 0.55);
+}
+/* As Obsidian does: no native view while the plugin covers them (#714). */
+body.mobil-nachbau:has(> .rz-native-cover) .sim-nativ {
+  display: none;
 }
 .sim-nativ-zurueck,
 .sim-nativ-mehr {

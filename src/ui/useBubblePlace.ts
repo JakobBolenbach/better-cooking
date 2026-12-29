@@ -40,7 +40,7 @@ function measure(root: HTMLElement, cooking: boolean) {
   // The sticky footer of a receipt review (.rz-bon-fuss) is kept clear the same way, when it is there.
   const extra = footer ? Math.max(0, footer - unten) : cooking ? px(root, "--rz-koch-fuss") : 0;
   const insets: Insets = {
-    top: 0,
+    top: px(root, "--rz-oben"),
     right: px(root, "--rz-rechts"),
     bottom: Math.max(unten, px(root, "--rz-tastatur")) + extra,
     left: px(root, "--rz-links"),

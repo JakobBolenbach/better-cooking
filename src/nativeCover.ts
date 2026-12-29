@@ -1,8 +1,10 @@
 // Obsidian mobile 1.16 draws its header buttons and bottom bar as native views above the page. It hides those that
 // meet a direct child of body with `data-covers-native-chrome` (its image viewer and slides do this). Internal and
-// undocumented (#714): if it goes away, the buttons show again and the clearances of src/insets.ts still apply.
+// undocumented (#714): if Obsidian stops reading it, the buttons show again. While the marker exists, the layer and its
+// view carry COVERING_ATTR and the view takes their room (#730); the page cannot tell whether Obsidian read the marker.
 // No Obsidian import: also used by the preview.
-import { NATIVE_CHROME_CLASS } from "./bottomInset";
+import { COVERING_ATTR, NATIVE_CHROME_CLASS } from "./bottomInset";
+import { applyInsets } from "./insets";
 
 /** Obsidian reads it as `dataset.coversNativeChrome`; the value must not be empty. */
 const COVER_ATTR = "data-covers-native-chrome";
@@ -37,6 +39,16 @@ export function drawerOverNote(doc: Document): boolean {
   );
 }
 
+/** Says on the layer and on its view whether it covers, and measures the view anew when the view's answer changes. */
+function mark(layer: HTMLElement, view: HTMLElement | null, covering: boolean): void {
+  layer.toggleAttribute(COVERING_ATTR, covering);
+  if (!view) return;
+  const any = covering || !!view.querySelector(`[${COVERING_ATTR}]`);
+  if (view.hasAttribute(COVERING_ATTR) === any) return;
+  view.toggleAttribute(COVERING_ATTR, any);
+  applyInsets(view);
+}
+
 /**
  * Covers the native chrome while `layer` is on screen, the native interface shows and no drawer is open over the
  * note; returns what ends it. Obsidian
@@ -48,6 +60,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
   const doc = layer.ownerDocument;
   const win = doc.defaultView ?? window;
   if (!win.IntersectionObserver) return () => undefined; // never cover what may be out of sight
+  const view = layer.closest<HTMLElement>(".rz-root"); // now: an unmounted layer has no view any more
   let shown = false;
   let marker: HTMLElement | undefined;
   const update = () => {
@@ -58,6 +71,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
       marker?.remove();
       marker = undefined;
     }
+    mark(layer, view, !!marker);
   };
   const seen = new win.IntersectionObserver(
     (entries) => {

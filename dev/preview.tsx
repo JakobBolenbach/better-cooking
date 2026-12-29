@@ -843,8 +843,10 @@ if (q.has("mobil") || q.has("statusleiste")) {
   const mobile = q.has("mobil");
   if (mobile) {
     activeDocument.body.classList.add("mobil-nachbau", "is-mobile");
-    for (const [k, v] of Object.entries({ top, bottom, left, right }))
+    for (const [k, v] of Object.entries({ top, bottom, left, right })) {
       activeDocument.body.style.setProperty(`--sim-${k}`, `${v}px`);
+      activeDocument.body.style.setProperty(`--safe-area-inset-${k}`, `${v}px`); // as Obsidian names them
+    }
     if (q.has("nativ")) {
       activeDocument.body.classList.add("has-native-chrome");
       activeDocument.body.style.setProperty("--native-toolbar-clearance", "84px");
@@ -883,7 +885,7 @@ if (q.has("mobil") || q.has("statusleiste")) {
   const measure = () => {
     keys.style.display = typing() ? "grid" : "none";
     applyInsets(root, {
-      safe: mobile ? { bottom, left, right } : { bottom: 0, left: 0, right: 0 },
+      safe: mobile ? { top, bottom, left, right } : { bottom: 0, left: 0, right: 0 },
       visual: { top: 0, height: window.innerHeight - (typing() ? keys.offsetHeight : 0) },
     });
   };
