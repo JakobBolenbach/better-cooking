@@ -4,6 +4,8 @@ const BOX_CLASS = "bc-e2e-native";
 const VARS = {
   "--safe-area-inset-top": "47px",
   "--safe-area-inset-bottom": "34px",
+  "--safe-area-inset-left": null, // set in landscape, taken away again
+  "--safe-area-inset-right": null,
   "--native-header-top": "47px",
   "--native-button-size": "44px",
   "--native-toolbar-clearance": "84px",
@@ -18,6 +20,8 @@ export const LANDSCAPE = {
   vars: {
     "--safe-area-inset-top": "0px",
     "--safe-area-inset-bottom": "21px",
+    "--safe-area-inset-left": "47px",
+    "--safe-area-inset-right": "47px",
     "--native-header-top": "0px",
     "--native-button-size": "44px",
     "--native-toolbar-clearance": "71px",
@@ -86,10 +90,11 @@ export async function checkClear({ page, problems, tag }, sel) {
 }
 
 /** While covering (#730): each element of `head` starts and each of `foot` ends within 20 px of the safe area, so none
- *  of the room of the native views stays empty, and a tap in its middle hits it. */
-export async function checkRoom({ page, problems, tag }, { head = [], foot = [] }) {
+ *  of the room of the native views stays empty; all of them keep clear of the safe areas at the sides, and a tap in the
+ *  middle hits each. The strip under the status bar has Obsidian's background, and the bottom is not faded out. */
+export async function checkRoom({ page, view, problems, tag }, { head = [], foot = [] }) {
   const found = await page.evaluate(
-    ({ head, foot, box }) => {
+    ({ head, foot, box, view }) => {
       const safe = (side) =>
         parseFloat(getComputedStyle(document.body).getPropertyValue(`--safe-area-inset-${side}`)) || 0;
       const check = (sel, gap, least) => {
@@ -101,15 +106,25 @@ export async function checkRoom({ page, problems, tag }, { head = [], foot = [] 
           const hits = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           const at = hits.find((h) => !h.classList.contains(box));
           if (free < least || free > least + 20) return [`${sel}: ${free} px from the edge, safe area ${least} px`];
+          if (r.left < safe("left") || innerWidth - r.right < safe("right"))
+            return [`${sel}: ${Math.round(r.left)} to ${Math.round(r.right)} px reaches into a side safe area`];
           return at && el.contains(at) ? [] : [`${sel} is covered by ${at?.className}`];
         });
       };
+      const root = document.querySelector(`${view} .rz-root`);
+      const strip = getComputedStyle(root, "::before");
+      const main = root.closest(".mod-root");
+      const look = [];
+      if (safe("top") && parseFloat(strip.height) !== safe("top"))
+        look.push(`the strip under the status bar is ${strip.height}`);
+      if (main && getComputedStyle(main).maskImage !== "none") look.push("the bottom of the view is faded out");
       return [
+        ...look,
         ...head.flatMap((sel) => check(sel, (r) => r.top, safe("top"))),
         ...foot.flatMap((sel) => check(sel, (r) => innerHeight - r.bottom, safe("bottom"))),
       ];
     },
-    { head, foot, box: BOX_CLASS },
+    { head, foot, box: BOX_CLASS, view },
   );
   console.log(
     `${tag}: room: ${[...head, ...foot].join(", ")}: ${found.length ? found.join("; ") : "at the safe areas"}`,

@@ -152,6 +152,25 @@ settings:
   margin-top: 0;
   z-index: 2;
 }
+/* The text of the phone's status bar follows Obsidian's theme, not the plugin's colors: the strip under it keeps
+   Obsidian's background, over every layer of the view (card, cooking mode, dialogs). */
+.workspace-leaf-content[data-type="rezepte-view"] .view-content.rz-root.rz-root[data-rz-covering]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--rz-oben);
+  z-index: 1000;
+  background: var(--background-primary);
+  pointer-events: none;
+}
+/* Obsidian fades the bottom of a phone's main area under its bar (.is-phone.is-floating-nav .mod-root). While the bar
+   is hidden, the fade would lie over the buttons at the foot. */
+.is-phone .workspace .mod-root:has(.rz-root[data-rz-covering]) {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
 
 .rz-root {
   --rz-oben: 0px; /* safe area at the top, only while the view reaches under it (src/insets.ts) */
@@ -2300,6 +2319,10 @@ settings:
   align-items: center;
   gap: 10px;
   padding: calc(10px + var(--rz-oben)) 14px 10px;
+}
+/* With the room of the hidden views (#730) the cross stays at the top edge, however many lines stand beside it. */
+.rz-root[data-rz-covering] .rz-koch-kopf {
+  align-items: flex-start;
 }
 .rz-koch-kopftext {
   flex: 1;

@@ -3,7 +3,7 @@
 // (body class and variables), puts boxes where the native views take the taps and checks that no control of the plugin
 // meets one. The sizes of the boxes are assumptions (bottom bar 28 px above the edge, 56 px high); not a device test.
 // Landscape has its own variables and boxes (a notched phone: nothing at the top, 47 px at the sides, 21 px at the bottom).
-// env(safe-area-inset-*) cannot be set here, so the plugin measures no insets at the sides in this round.
+// env(safe-area-inset-*) cannot be set here: only the covering view, which reads Obsidian's variables, sees safe areas.
 // It also checks the marker that hides the native views over cooking mode and the full-screen card (#714), by the rule
 // read in Obsidian 1.16.2: a direct child of body with data-covers-native-chrome hides what its rectangle meets.
 // While that marker is there the native views are hidden, so the layer takes their room (#730): its head and foot sit at
@@ -46,12 +46,18 @@ async function checkOtherTab(ctx, what) {
   await checkCover(ctx, `${what}, sidebar closed`, true);
 }
 
+/** A small phone has no notch, so nothing at the sides. */
+const SMALL_LANDSCAPE = {
+  ...LANDSCAPE,
+  vars: { ...LANDSCAPE.vars, "--safe-area-inset-left": "0px", "--safe-area-inset-right": "0px" },
+};
+
 /** Turns the emulated phone, with the native interface of that orientation, runs `check` and turns it back. */
-async function inLandscape({ page }, check, size = { width: 844, height: 390 }) {
+async function inLandscape({ page }, check, size = { width: 844, height: 390 }, native = LANDSCAPE) {
   const portrait = page.viewportSize() ?? { width: 390, height: 844 };
   try {
     await page.setViewportSize(size);
-    await simulate(page, true, LANDSCAPE);
+    await simulate(page, true, native);
     await check();
   } finally {
     await page.setViewportSize(portrait);
@@ -141,6 +147,7 @@ async function cardScreen(ctx) {
       await checkBarcode(ctx);
     },
     { width: 568, height: 320 },
+    SMALL_LANDSCAPE,
   );
   await page.keyboard.press("Escape");
   await checkCover(ctx, "full card closed", false);
@@ -159,7 +166,10 @@ async function cookingFooter(ctx, recipe, unten = UNTEN) {
   await page.waitForTimeout(600); // cooking mode slides up
   await shot("cooking");
   await checkCover(ctx, "cooking mode", true);
-  const koch = { head: [".rz-koch-kopftext"], foot: [".rz-koch-fuss button"] };
+  const koch = {
+    head: [".rz-koch-kopftext", ".rz-koch-kopf .rz-symbol", ".rz-koch-kopf .rz-knopf"],
+    foot: [".rz-koch-fuss button"],
+  };
   await checkRoom(ctx, koch);
   await checkUncovered(ctx, "cooking mode", [".rz-koch-fuss button"], unten);
   await inLandscape(ctx, async () => {
