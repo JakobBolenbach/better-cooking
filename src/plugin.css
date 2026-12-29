@@ -146,7 +146,49 @@ settings:
   padding: 0;
 }
 
+/* While the native buttons of Obsidian mobile are hidden over the view (#730, src/nativeCover.ts), the view takes the
+   room of Obsidian's header and lies over its title; src/insets.ts keeps only the safe areas free then. */
+.workspace-leaf-content[data-type="rezepte-view"] .view-content.rz-root.rz-root[data-rz-covering] {
+  margin-top: 0;
+  z-index: 2;
+}
+/* The text of the phone's status bar follows Obsidian's theme, not the plugin's colors: the strip under it keeps
+   Obsidian's background, over every layer of the view (card, cooking mode, dialogs). */
+.workspace-leaf-content[data-type="rezepte-view"] .view-content.rz-root.rz-root[data-rz-covering]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--rz-oben);
+  z-index: 1000;
+  background: var(--background-primary);
+  pointer-events: none;
+}
+/* Obsidian hides its buttons a moment after the marker arrives (30 ms, then its app): the head and the foot of a
+   covering layer fade in after that, so the close cross never shows under the button that is about to go. What does
+   not show yet takes no taps. */
+.rz-root[data-rz-covering] :is(.rz-koch-kopf, .rz-koch-fuss, .rz-kk-voll-kopf, .rz-kk-voll-fuss) {
+  animation: rz-nach-knoepfen 0.1s 0.15s backwards;
+}
+@keyframes rz-nach-knoepfen {
+  0% {
+    opacity: 0;
+    pointer-events: none;
+  }
+  99% {
+    pointer-events: none;
+  }
+}
+/* Obsidian fades the bottom of a phone's main area under its bar (.is-phone.is-floating-nav .mod-root). While the bar
+   is hidden, the fade would lie over the buttons at the foot. */
+.is-phone .workspace .mod-root:has(.rz-root[data-rz-covering]) {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .rz-root {
+  --rz-oben: 0px; /* safe area at the top, only while the view reaches under it (src/insets.ts) */
   /* Bottom clearance for bars, home indicator and keyboard; src/insets.ts measures and overwrites both (max, not sum). */
   --rz-unten: env(safe-area-inset-bottom, 0px);
   --rz-tastatur: 0px;
@@ -2297,7 +2339,11 @@ settings:
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
+  padding: calc(10px + var(--rz-oben)) 14px 10px;
+}
+/* With the room of the hidden views (#730) the cross stays at the top edge, however many lines stand beside it. */
+.rz-root[data-rz-covering] .rz-koch-kopf {
+  align-items: flex-start;
 }
 .rz-koch-kopftext {
   flex: 1;
@@ -3059,7 +3105,16 @@ settings:
   visibility: hidden;
   pointer-events: none;
   height: 0;
-  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  /* Obsidian's variables hold env(), or what its app reports where env() has nothing */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+}
+/* While the view covers the native views (#730): Obsidian's own values, which its Android app writes at run time. */
+.rz-sicher-probe.rz-sicher-obsidian {
+  padding: var(--safe-area-inset-top, env(safe-area-inset-top, 0px))
+    var(--safe-area-inset-right, env(safe-area-inset-right, 0px))
+    var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+    var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 
 /* Marker on the body (src/nativeCover.ts, #714): Obsidian hides the native buttons that meet its rectangle. */
@@ -5252,7 +5307,8 @@ span.rz-sp-reihe {
   z-index: 60;
   display: flex;
   flex-direction: column;
-  padding: 16px max(16px, var(--rz-rechts)) max(16px, var(--rz-unten)) max(16px, var(--rz-links));
+  padding: max(16px, calc(var(--rz-oben) + 8px)) max(16px, var(--rz-rechts)) max(16px, var(--rz-unten))
+    max(16px, var(--rz-links));
   /* --rz-unten is measured (src/insets.ts): the bar of Obsidian mobile lies over this layer, and the toggle sits at its foot */
   background: #fff;
   color: #000;
