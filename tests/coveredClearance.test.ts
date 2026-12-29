@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // While the native buttons of Obsidian mobile are hidden, the view takes their room (#730).
+import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { installDomPolyfill } from "../dev/domPolyfill";
 import { bottomClearance, COVERING_ATTR, roomChecked, topClearance } from "../src/bottomInset";
@@ -31,6 +32,14 @@ describe("clearances while covering", () => {
   ])("takes the room only in an Obsidian whose code was read: %s %s", (version, expected) => {
     const at = (v: string) => version.localeCompare(v, undefined, { numeric: true }) >= 0; // as requireApiVersion
     expect(roomChecked(at)).toBe(expected);
+  });
+});
+
+describe("the version lock and the pinned Obsidian of pnpm e2e", () => {
+  it("reads the code of the pinned version: raising it needs a new look at app.js and a wider roomChecked", () => {
+    const pinned = /OBSIDIAN_VERSION = "([\d.]+)"/.exec(readFileSync("dev/e2e/obsidian.mjs", "utf8"))?.[1];
+    expect(pinned).toBeDefined();
+    expect(roomChecked((v) => pinned!.localeCompare(v, undefined, { numeric: true }) >= 0)).toBe(true);
   });
 });
 
