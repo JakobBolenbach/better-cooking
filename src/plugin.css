@@ -165,6 +165,16 @@ settings:
   background: var(--background-primary);
   pointer-events: none;
 }
+/* Obsidian hides its buttons a moment after the marker arrives (30 ms, then its app): the head and the foot of a
+   covering layer fade in after that, so the close cross never shows under the button that is about to go. */
+.rz-root[data-rz-covering] :is(.rz-koch-kopf, .rz-koch-fuss, .rz-kk-voll-kopf, .rz-kk-voll-fuss) {
+  animation: rz-nach-knoepfen 0.1s 0.15s backwards;
+}
+@keyframes rz-nach-knoepfen {
+  from {
+    opacity: 0;
+  }
+}
 /* Obsidian fades the bottom of a phone's main area under its bar (.is-phone.is-floating-nav .mod-root). While the bar
    is hidden, the fade would lie over the buttons at the foot. */
 .is-phone .workspace .mod-root:has(.rz-root[data-rz-covering]) {

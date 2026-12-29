@@ -87,7 +87,7 @@ describe("the mark on the layer and the view", () => {
     const { root, layer } = make();
     const el = layer();
     const stop = coverWhileShown(el);
-    expect(marked()).toBe(0);
+    expect(marked()).toBe(2); // at once: the layer is on screen, no report is waited for
     observers[0].show(1);
     expect(el.hasAttribute(COVERING_ATTR)).toBe(true);
     expect(root.hasAttribute(COVERING_ATTR)).toBe(true);
@@ -140,8 +140,8 @@ describe("the mark on the layer and the view", () => {
 
   it("reads the safe areas anew each time it covers, and when Obsidian writes them on the document (Android)", async () => {
     const { layer, oben } = make();
-    coverWhileShown(layer());
     obsidians = { top: 0, bottom: 0 }; // not written yet
+    coverWhileShown(layer());
     observers[0].show(1);
     expect(oben()).toBe("0px");
     obsidians = { top: 30, bottom: 0 };

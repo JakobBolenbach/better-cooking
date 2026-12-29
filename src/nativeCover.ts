@@ -4,7 +4,8 @@
 // view carry COVERING_ATTR and the view takes their room (#730). The page cannot tell whether Obsidian read the marker,
 // so this happens only in a checked version (allowNativeRoom).
 // No Obsidian import: also used by the preview.
-import { COVERING_ATTR, NATIVE_CHROME_CLASS } from "./bottomInset";
+import { COVERING_ATTR, NATIVE_CHROME_CLASS, type Box } from "./bottomInset";
+import { glide } from "./coverMotion";
 import { applyInsets, resetSafe } from "./insets";
 
 /** Obsidian reads it as `dataset.coversNativeChrome`; the value must not be empty. */
@@ -34,6 +35,19 @@ export function onScreen(e: Pick<IntersectionObserverEntry, "isIntersecting" | "
   return e.isIntersecting && e.intersectionRatio >= SHOWN;
 }
 
+/** The same answer before the first report of the observer, so that a layer is in its place from its first frame. */
+export function shownAtOpen(r: Box, screen: { width: number; height: number }, rendered: boolean): boolean {
+  const width = Math.min(r.right, screen.width) - Math.max(r.left, 0);
+  const height = Math.min(r.bottom, screen.height) - Math.max(r.top, 0);
+  const area = (r.right - r.left) * (r.bottom - r.top);
+  return rendered && area > 0 && width > 0 && height > 0 && (width * height) / area >= SHOWN;
+}
+
+function shownNow(layer: HTMLElement, win: Window): boolean {
+  const rendered = layer.checkVisibility?.({ checkVisibilityCSS: true }) ?? true;
+  return shownAtOpen(layer.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight }, rendered);
+}
+
 /** `native`: Obsidian shows its native interface (it sets the body class exactly then; never on an iPad, 1.16.2). */
 export function mayCover(at: { shown: boolean; native: boolean; drawerOpen: boolean }): boolean {
   return at.shown && at.native && !at.drawerOpen;
@@ -53,25 +67,30 @@ function remeasure(view: HTMLElement): void {
 }
 
 /** Obsidian's Android app writes the safe areas on the document element at run time, without an event. */
-function followSafeAreas(win: Window & typeof globalThis, view: HTMLElement | null): MutationObserver {
+function followSafeAreas(win: Window & typeof globalThis, view: HTMLElement): MutationObserver {
   const written = new win.MutationObserver(() => {
-    if (view?.hasAttribute(COVERING_ATTR)) remeasure(view);
+    if (view.hasAttribute(COVERING_ATTR)) remeasure(view);
   });
-  written.observe(view?.ownerDocument.documentElement ?? win.document.documentElement, {
+  written.observe(view.ownerDocument.documentElement, {
     attributes: true,
     attributeFilter: ["style"],
   });
   return written;
 }
 
-/** Says on the layer and on its view whether it covers, and measures the view anew when the view's answer changes. */
-function mark(layer: HTMLElement, view: HTMLElement | null, covering: boolean): void {
+/** Says on the layer and on its view whether it covers, and measures the view anew when the view's answer changes.
+ *  `later`: the layer is on screen already, so the change glides. */
+function mark(layer: HTMLElement, view: HTMLElement | null, covering: boolean, later: boolean): void {
   layer.toggleAttribute(COVERING_ATTR, covering);
   if (!view) return;
   const any = covering || !!view.querySelector(`[${COVERING_ATTR}]`);
   if (view.hasAttribute(COVERING_ATTR) === any) return;
-  view.toggleAttribute(COVERING_ATTR, any);
-  remeasure(view);
+  const change = () => {
+    view.toggleAttribute(COVERING_ATTR, any);
+    remeasure(view);
+  };
+  if (later) glide(view, change);
+  else change();
 }
 
 /**
@@ -88,7 +107,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
   const view = layer.closest<HTMLElement>(".rz-root"); // now: an unmounted layer has no view any more
   let shown = false;
   let marker: HTMLElement | undefined;
-  const update = () => {
+  const update = (later = true) => {
     const native = doc.body.classList.contains(NATIVE_CHROME_CLASS);
     if (mayCover({ shown, native, drawerOpen: drawerOverNote(doc) })) {
       marker ??= doc.body.createDiv({ cls: COVER_CLASS, attr: { [COVER_ATTR]: "true" } });
@@ -96,7 +115,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
       marker?.remove();
       marker = undefined;
     }
-    mark(layer, view, room && !!marker);
+    mark(layer, view, room && !!marker, later);
   };
   const seen = new win.IntersectionObserver(
     (entries) => {
@@ -111,21 +130,23 @@ export function coverWhileShown(layer: HTMLElement): () => void {
   // own observer of the drawers' classes posts to the native views at once, and a browser runs it before this one
   // (observers answer in the order of their creation). That is harmless only because open() changes no class of the
   // drawer itself (read in 1.16.2); everything else of Obsidian looks later (debounced).
-  const classes = new win.MutationObserver(update);
+  const classes = new win.MutationObserver(() => update());
   for (const el of [doc.body, doc.querySelector(".workspace"), ...doc.querySelectorAll(DRAWERS)]) {
     if (el) classes.observe(el, { attributes: true, attributeFilter: ["class"] });
   }
-  const safeAreas = followSafeAreas(win, view);
+  const safeAreas = view ? followSafeAreas(win, view) : undefined;
   const stop = () => {
-    safeAreas.disconnect();
+    safeAreas?.disconnect();
     seen.disconnect();
     classes.disconnect();
     shown = false;
-    update();
+    update(false); // the layer goes: what is under it appears in its place
     open.delete(stop);
   };
   open.add(stop);
   seen.observe(layer);
+  shown = shownNow(layer, win);
+  update(false);
   return stop;
 }
 

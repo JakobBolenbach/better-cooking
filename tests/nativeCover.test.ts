@@ -11,6 +11,7 @@ import {
   drawerOverNote,
   mayCover,
   onScreen,
+  shownAtOpen,
   removeNativeChromeCovers,
 } from "../src/nativeCover";
 import { CardScreen } from "../src/ui/cardScreen";
@@ -56,6 +57,18 @@ describe("mayCover", () => {
     expect(mayCover({ shown: false, native: true, drawerOpen: false })).toBe(false);
     expect(mayCover({ shown: true, native: false, drawerOpen: false })).toBe(false);
     expect(mayCover({ shown: true, native: true, drawerOpen: true })).toBe(false);
+  });
+});
+
+describe("shownAtOpen", () => {
+  const screen = { width: 390, height: 844 };
+  const full = { left: 0, right: 390, top: 0, bottom: 844 };
+  it("counts a rendered layer of which at least half lies in the window", () => {
+    expect(shownAtOpen(full, screen, true)).toBe(true);
+    expect(shownAtOpen({ ...full, top: 24, bottom: 868 }, screen, true)).toBe(true); // sliding in
+    expect(shownAtOpen({ ...full, left: -300, right: 90 }, screen, true)).toBe(false); // beside the window
+    expect(shownAtOpen(full, screen, false)).toBe(false); // hidden
+    expect(shownAtOpen({ left: 0, right: 0, top: 0, bottom: 0 }, screen, true)).toBe(false);
   });
 });
 
@@ -254,6 +267,23 @@ describe("the layers", () => {
         }),
     ],
   ] as const;
+
+  it.each(cases)("%s: covers from the first frame, before any report of the observer", async (_, node) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      right: 390,
+      top: 0,
+      bottom: 844,
+    } as DOMRect);
+    const root = document.body.appendChild(document.createElement("div"));
+    root.className = "rz-root";
+    render(node(), root); // no act(): what is there when the commit ends, before effects of after the paint
+    expect(covers()).toHaveLength(1);
+    expect(root.hasAttribute(COVERING_ATTR)).toBe(true);
+    await act(() => render(null, root));
+    expect(covers()).toHaveLength(0);
+    vi.restoreAllMocks();
+  });
 
   it.each(cases)("%s: marker while open, gone after unmounting", async (_, node) => {
     const root = document.body.appendChild(document.createElement("div"));
