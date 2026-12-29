@@ -22,6 +22,9 @@ import {
 import { capture, dist, mid, takeTouch, type Point } from "../gestures";
 import { zoomer, type Zoomer } from "./cardZoomer";
 
+/** The wheel rests: its next turn measures again. */
+const WHEEL_REST_MS = 150;
+
 const fingersOf = ([a, b]: Point[]): Fingers => ({ mid: mid(a, b), distance: dist(a, b) });
 
 const pressOf = (zoom: Zoomer, e: PointerEvent): Press => ({ ...zoom.local(e), time: e.timeStamp });
@@ -62,7 +65,7 @@ function pointers(middle: HTMLElement, zoom: Zoomer): () => void {
       down.clear();
       zoom.drop();
     }
-    if (e.button > 0 || down.size >= 2) return;
+    if (e.button > 0 || down.size >= 2 || !zoom.zoomable()) return;
     zoom.hold();
     down.set(e.pointerId, zoom.local(e));
     // A tap on the number selects it; the finger still counts for a pinch.
@@ -107,8 +110,15 @@ function pointers(middle: HTMLElement, zoom: Zoomer): () => void {
 function inputs(root: HTMLElement, middle: HTMLElement, zoom: Zoomer): () => void {
   // What the wheel has asked for so far, and the zoom that came of it: a barcode takes steps, a trackpad sends less.
   let asked: { scale: number; z: ZoomState } | null = null;
+  const win = middle.ownerDocument.defaultView ?? window;
+  let rest = 0;
   const wheel = (e: WheelEvent) => {
-    const frame = e.ctrlKey ? zoom.frame() : null;
+    if (!e.ctrlKey || !zoom.zoomable()) return;
+    // Measured once for a run of wheel events: a trackpad sends one with every frame.
+    zoom.hold();
+    win.clearTimeout(rest);
+    rest = win.setTimeout(zoom.drop, WHEEL_REST_MS);
+    const frame = zoom.frame();
     if (!frame) return;
     e.preventDefault();
     const z = zoom.get();
@@ -124,13 +134,14 @@ function inputs(root: HTMLElement, middle: HTMLElement, zoom: Zoomer): () => voi
     zoom.set(next);
   };
   const touch = (e: TouchEvent) => {
-    if (zoom.zoomed() || e.touches.length >= 2) takeTouch(e);
+    if (zoom.zoomed() || (e.touches.length >= 2 && zoom.zoomable())) takeTouch(e);
   };
   middle.addEventListener("wheel", wheel, { passive: false });
   middle.addEventListener("touchstart", touch, { passive: true });
   middle.addEventListener("touchmove", touch, { passive: false });
   root.addEventListener("keydown", key);
   return () => {
+    win.clearTimeout(rest);
     middle.removeEventListener("wheel", wheel);
     middle.removeEventListener("touchstart", touch);
     middle.removeEventListener("touchmove", touch);
@@ -172,7 +183,10 @@ export function useCardZoom(root: Layer, middle: Layer, key: string) {
       for (const stop of off) stop();
     };
   }, []);
-  useLayoutEffect(() => current.current?.set(NO_ZOOM), [key]);
+  useLayoutEffect(() => {
+    current.current?.drop();
+    current.current?.set(NO_ZOOM);
+  }, [key]);
   // The content changes its size without the middle doing so (a loaded photo, a measured code).
   useEffect(() => current.current?.overflow());
   return { zoomed, reset: () => current.current?.set(NO_ZOOM) };

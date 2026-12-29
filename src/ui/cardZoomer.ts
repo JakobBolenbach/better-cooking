@@ -1,19 +1,21 @@
 // Measures and draws the zoom of the full screen of a card (#731): the element `.rz-kk-voll-zoom` inside `middle` is moved
 // with a 2D transform (an SVG stays sharp) and cut off above the number. `middle` is marked with data-gezoomt while zoomed
 // and with data-rollt while it has something to scroll. The geometry is measured once for a gesture and reused until the
-// fingers are up. The rules are in src/cardZoom.ts.
+// fingers are up or the wheel rests. The rules are in src/cardZoom.ts.
 import { clipBottom, NO_ZOOM, type ZoomFrame, type ZoomState } from "../cardZoom";
 import { localPoint, type Point } from "../gestures";
 
 export interface Zoomer {
   zoomed: () => boolean;
+  /** Whether there is something to zoom in the middle. */
+  zoomable: () => boolean;
   get: () => ZoomState;
   /** null without anything to zoom. */
   frame: () => ZoomFrame | null;
   set: (z: ZoomState) => void;
   /** A position in the window, from the top left corner of the middle. */
   local: (e: { clientX: number; clientY: number }) => Point;
-  /** A finger is down: keep the geometry until `drop`. */
+  /** A finger is down or the wheel turns: keep the geometry until `drop`. */
   hold: () => void;
   drop: () => void;
   /** Whether the middle has something to scroll; asked only unzoomed, a zoomed element would count. */
@@ -47,6 +49,8 @@ export function zoomer(root: HTMLElement, middle: HTMLElement, changed: (zoomed:
   let z = NO_ZOOM;
   let held = false;
   let kept: ZoomFrame | null = null;
+  /** Where the middle stands in the window, kept like the frame. */
+  let origin: Point | null = null;
   const target = () => middle.querySelector<HTMLElement | SVGElement>(".rz-kk-voll-zoom");
   const frame = () => {
     const el = target();
@@ -58,6 +62,7 @@ export function zoomer(root: HTMLElement, middle: HTMLElement, changed: (zoomed:
   };
   return {
     zoomed: () => z.scale > 1,
+    zoomable: () => !!target(),
     get: () => z,
     frame,
     set: (next) => {
@@ -72,11 +77,16 @@ export function zoomer(root: HTMLElement, middle: HTMLElement, changed: (zoomed:
         root.querySelector<HTMLElement>(".rz-kk-voll-zu")?.focus({ preventScroll: true });
       changed(on);
     },
-    local: (e) => localPoint(middle, e),
+    local: (e) => {
+      if (!held) return localPoint(middle, e);
+      origin ??= localPoint(middle, { clientX: 0, clientY: 0 });
+      return { x: e.clientX + origin.x, y: e.clientY + origin.y };
+    },
     hold: () => void (held = true),
     drop: () => {
       held = false;
       kept = null;
+      origin = null;
     },
     overflow: () => {
       if (z.scale > 1) return;
