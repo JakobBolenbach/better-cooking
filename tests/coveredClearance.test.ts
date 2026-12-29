@@ -2,21 +2,9 @@
 // While the native buttons of Obsidian mobile are hidden, the view takes their room (#730).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { installDomPolyfill } from "../dev/domPolyfill";
-import { bottomClearance, COVERING_ATTR, topClearance } from "../src/bottomInset";
-import { coverWhileShown, removeNativeChromeCovers } from "../src/nativeCover";
-
-let observers: Fake[] = [];
-class Fake {
-  constructor(private report: IntersectionObserverCallback) {
-    observers.push(this);
-  }
-  observe() {}
-  disconnect() {}
-  show(ratio: number) {
-    const entry = { isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry;
-    this.report([entry], this as unknown as IntersectionObserver);
-  }
-}
+import { bottomClearance, COVERING_ATTR, roomChecked, topClearance } from "../src/bottomInset";
+import { allowNativeRoom, coverWhileShown, removeNativeChromeCovers } from "../src/nativeCover";
+import { FakeObserver, observers } from "./fakeObserver";
 
 const view = { left: 0, right: 390, top: 0, bottom: 844 };
 const nativeBar = { left: 0, right: 390, top: 760, bottom: 844 };
@@ -33,21 +21,55 @@ describe("clearances while covering", () => {
     expect(topClearance({ ...view, top: 99 }, 47, true)).toBe(0); // a header that still takes room
     expect(topClearance(view, 47, false)).toBe(0);
   });
+
+  it.each([
+    ["1.15.1", false],
+    ["1.16.1", false],
+    ["1.16.2", true],
+    ["1.16.9", true],
+    ["1.17.0", false],
+  ])("takes the room only in an Obsidian whose code was read: %s %s", (version, expected) => {
+    const at = (v: string) => version.localeCompare(v, undefined, { numeric: true }) >= 0; // as requireApiVersion
+    expect(roomChecked(at)).toBe(expected);
+  });
 });
+
+/** What the hidden probe of src/insets.ts resolves to; jsdom works out neither env() nor var(). */
+let env = { top: 0, bottom: 34 };
+let obsidians = { top: 47, bottom: 34 };
 
 describe("the mark on the layer and the view", () => {
   beforeAll(() => {
     installDomPolyfill();
   });
   beforeEach(() => {
-    observers = [];
+    observers.length = 0;
+    env = { top: 0, bottom: 34 };
+    obsidians = { top: 47, bottom: 34 };
+    allowNativeRoom(true);
     document.body.classList.add("has-native-chrome");
-    vi.stubGlobal("IntersectionObserver", Fake);
+    document.body.style.setProperty("--native-toolbar-clearance", "84px");
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    vi.stubGlobal("innerHeight", 844);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      ...view,
+      width: 390,
+      height: 844,
+    } as DOMRect);
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
+      if (!el.classList.contains("rz-sicher-probe")) return real(el);
+      const safe = el.classList.contains("rz-sicher-obsidian") ? obsidians : env;
+      return { paddingTop: `${safe.top}px`, paddingBottom: `${safe.bottom}px` } as CSSStyleDeclaration;
+    });
   });
   afterEach(() => {
     removeNativeChromeCovers();
     document.body.replaceChildren();
     document.body.className = "";
+    document.body.removeAttribute("style");
+    document.documentElement.removeAttribute("style");
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -55,7 +77,9 @@ describe("the mark on the layer and the view", () => {
     const root = document.body.appendChild(document.createElement("div"));
     root.className = "rz-root";
     const layer = () => root.appendChild(document.createElement("div"));
-    return { root, layer };
+    const unten = () => root.style.getPropertyValue("--rz-unten");
+    const oben = () => root.style.getPropertyValue("--rz-oben");
+    return { root, layer, unten, oben };
   };
   const marked = () => document.querySelectorAll(`[${COVERING_ATTR}]`).length;
 
@@ -80,6 +104,16 @@ describe("the mark on the layer and the view", () => {
     expect(marked()).toBe(0);
   });
 
+  it("stays away in an Obsidian that was not checked, although the marker is on the body", () => {
+    allowNativeRoom(false);
+    const { layer, unten } = make();
+    coverWhileShown(layer());
+    observers[0].show(1);
+    expect(document.querySelector("[data-covers-native-chrome]")).not.toBeNull();
+    expect(marked()).toBe(0);
+    expect(unten()).toBe("");
+  });
+
   it("stays on the view while a second layer covers, and leaves with plugin unload", () => {
     const { root, layer } = make();
     const first = layer();
@@ -88,7 +122,7 @@ describe("the mark on the layer and the view", () => {
     coverWhileShown(second);
     observers[0].show(1);
     observers[1].show(1);
-    first.remove(); // Preact removes the node before the effect ends
+    first.remove(); // a layer that is gone from the view before its cover ends
     stopFirst();
     expect(root.hasAttribute(COVERING_ATTR)).toBe(true);
     removeNativeChromeCovers();
@@ -96,11 +130,27 @@ describe("the mark on the layer and the view", () => {
   });
 
   it("measures the view again when the mark comes and goes", () => {
-    const { root, layer } = make();
+    const { layer, unten, oben } = make();
     const stop = coverWhileShown(layer());
     observers[0].show(1);
-    expect(root.style.getPropertyValue("--rz-unten")).toBe("0px");
+    expect([oben(), unten()]).toEqual(["47px", "34px"]); // Obsidian's variables, no room for the bar
     stop();
-    expect(root.style.getPropertyValue("--rz-unten")).not.toBe("");
+    expect([oben(), unten()]).toEqual(["0px", "92px"]);
+  });
+
+  it("reads the safe areas anew each time it covers, and when Obsidian writes them on the document (Android)", async () => {
+    const { layer, oben } = make();
+    coverWhileShown(layer());
+    obsidians = { top: 0, bottom: 0 }; // not written yet
+    observers[0].show(1);
+    expect(oben()).toBe("0px");
+    obsidians = { top: 30, bottom: 0 };
+    document.documentElement.style.setProperty("--safe-area-inset-top", "30px");
+    await Promise.resolve();
+    expect(oben()).toBe("30px");
+    observers[0].show(0);
+    obsidians = { top: 40, bottom: 0 };
+    observers[0].show(1);
+    expect(oben()).toBe("40px");
   });
 });

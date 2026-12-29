@@ -31,6 +31,8 @@ export interface InsetOverrides {
 
 // The safe areas only change with the orientation, so they are read once per view and again after `resetSafe`.
 const cache = new WeakMap<HTMLElement, { probe: HTMLElement; safe?: Safe }>();
+/** The probe then reads Obsidian's --safe-area-inset-* instead of env() (src/plugin.css): only while covering (#730). */
+const OBSIDIAN_CLASS = "rz-sicher-obsidian";
 
 /** Forget the cached safe areas (window resized, orientation changed). */
 export function resetSafe(el: HTMLElement): void {
@@ -38,13 +40,18 @@ export function resetSafe(el: HTMLElement): void {
   if (c) c.safe = undefined;
 }
 
-/** The safe areas in px (--safe-area-inset-* of Obsidian, else env(safe-area-inset-*)), read through a hidden element that stays next to the view (not inside it, where the
- *  UI render would remove it). */
+/** The safe areas in px (env(safe-area-inset-*); --safe-area-inset-* of Obsidian while covering), read through a hidden
+ *  element that stays next to the view (not inside it, where the UI render would remove it). */
 function readSafe(el: HTMLElement): Safe {
   let c = cache.get(el);
   if (!c) {
     c = { probe: (el.parentElement ?? el.ownerDocument.body).createDiv({ cls: "rz-sicher-probe" }) };
     cache.set(el, c);
+  }
+  const obsidians = el.hasAttribute(COVERING_ATTR);
+  if (c.probe.classList.contains(OBSIDIAN_CLASS) !== obsidians) {
+    c.probe.classList.toggle(OBSIDIAN_CLASS, obsidians);
+    c.safe = undefined;
   }
   if (c.safe) return c.safe;
   if (!c.probe.isConnected) (el.parentElement ?? el.ownerDocument.body).appendChild(c.probe);

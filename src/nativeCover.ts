@@ -1,10 +1,11 @@
 // Obsidian mobile 1.16 draws its header buttons and bottom bar as native views above the page. It hides those that
 // meet a direct child of body with `data-covers-native-chrome` (its image viewer and slides do this). Internal and
 // undocumented (#714): if Obsidian stops reading it, the buttons show again. While the marker exists, the layer and its
-// view carry COVERING_ATTR and the view takes their room (#730); the page cannot tell whether Obsidian read the marker.
+// view carry COVERING_ATTR and the view takes their room (#730). The page cannot tell whether Obsidian read the marker,
+// so this happens only in a checked version (allowNativeRoom).
 // No Obsidian import: also used by the preview.
 import { COVERING_ATTR, NATIVE_CHROME_CLASS } from "./bottomInset";
-import { applyInsets } from "./insets";
+import { applyInsets, resetSafe } from "./insets";
 
 /** Obsidian reads it as `dataset.coversNativeChrome`; the value must not be empty. */
 const COVER_ATTR = "data-covers-native-chrome";
@@ -21,6 +22,13 @@ const SIDES = ["primary", "secondary"];
 const DRAWERS = ".workspace-drawer";
 
 const open = new Set<() => void>();
+
+let room = false;
+
+/** Whether a covering layer may take the room of the native views (main.ts: roomChecked). Off until said. */
+export function allowNativeRoom(allowed: boolean): void {
+  room = allowed;
+}
 
 export function onScreen(e: Pick<IntersectionObserverEntry, "isIntersecting" | "intersectionRatio">): boolean {
   return e.isIntersecting && e.intersectionRatio >= SHOWN;
@@ -39,6 +47,23 @@ export function drawerOverNote(doc: Document): boolean {
   );
 }
 
+function remeasure(view: HTMLElement): void {
+  resetSafe(view);
+  applyInsets(view);
+}
+
+/** Obsidian's Android app writes the safe areas on the document element at run time, without an event. */
+function followSafeAreas(win: Window & typeof globalThis, view: HTMLElement | null): MutationObserver {
+  const written = new win.MutationObserver(() => {
+    if (view?.hasAttribute(COVERING_ATTR)) remeasure(view);
+  });
+  written.observe(view?.ownerDocument.documentElement ?? win.document.documentElement, {
+    attributes: true,
+    attributeFilter: ["style"],
+  });
+  return written;
+}
+
 /** Says on the layer and on its view whether it covers, and measures the view anew when the view's answer changes. */
 function mark(layer: HTMLElement, view: HTMLElement | null, covering: boolean): void {
   layer.toggleAttribute(COVERING_ATTR, covering);
@@ -46,7 +71,7 @@ function mark(layer: HTMLElement, view: HTMLElement | null, covering: boolean): 
   const any = covering || !!view.querySelector(`[${COVERING_ATTR}]`);
   if (view.hasAttribute(COVERING_ATTR) === any) return;
   view.toggleAttribute(COVERING_ATTR, any);
-  applyInsets(view);
+  remeasure(view);
 }
 
 /**
@@ -71,7 +96,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
       marker?.remove();
       marker = undefined;
     }
-    mark(layer, view, !!marker);
+    mark(layer, view, room && !!marker);
   };
   const seen = new win.IntersectionObserver(
     (entries) => {
@@ -90,7 +115,9 @@ export function coverWhileShown(layer: HTMLElement): () => void {
   for (const el of [doc.body, doc.querySelector(".workspace"), ...doc.querySelectorAll(DRAWERS)]) {
     if (el) classes.observe(el, { attributes: true, attributeFilter: ["class"] });
   }
+  const safeAreas = followSafeAreas(win, view);
   const stop = () => {
+    safeAreas.disconnect();
     seen.disconnect();
     classes.disconnect();
     shown = false;

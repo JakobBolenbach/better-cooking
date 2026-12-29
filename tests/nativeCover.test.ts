@@ -4,32 +4,21 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { h, render } from "preact";
 import { act } from "preact/test-utils";
 import { installDomPolyfill } from "../dev/domPolyfill";
-import { coverWhileShown, drawerOverNote, mayCover, onScreen, removeNativeChromeCovers } from "../src/nativeCover";
+import { COVERING_ATTR } from "../src/bottomInset";
+import {
+  allowNativeRoom,
+  coverWhileShown,
+  drawerOverNote,
+  mayCover,
+  onScreen,
+  removeNativeChromeCovers,
+} from "../src/nativeCover";
 import { CardScreen } from "../src/ui/cardScreen";
 import { CookingMode } from "../src/ui/cookingMode";
 import type { Card } from "../src/cardsNote";
 import type { CardsApi } from "../src/ui/cardsUi";
 import type { RecipeView } from "../src/types";
-
-/** The observers of the fake, one per covered layer; `show` reports how much of the layer is on screen. */
-let observers: Fake[] = [];
-class Fake {
-  target: Element | undefined;
-  constructor(private report: IntersectionObserverCallback) {
-    observers.push(this);
-  }
-  observe(el: Element) {
-    this.target = el;
-  }
-  disconnect() {
-    this.target = undefined;
-  }
-  show(ratio: number) {
-    if (!this.target) return;
-    const entry = { isIntersecting: ratio > 0, intersectionRatio: ratio } as IntersectionObserverEntry;
-    this.report([entry], this as unknown as IntersectionObserver);
-  }
-}
+import { FakeObserver, observers } from "./fakeObserver";
 
 /** What Obsidian looks at: direct children of the body with a non-empty data-covers-native-chrome. */
 const covers = () => Array.from(document.body.children).filter((el) => (el as HTMLElement).dataset.coversNativeChrome);
@@ -38,9 +27,10 @@ beforeAll(() => {
   installDomPolyfill();
 });
 beforeEach(() => {
-  observers = [];
+  observers.length = 0;
+  allowNativeRoom(true);
   document.body.classList.add("has-native-chrome"); // Obsidian's own class while the native interface shows
-  vi.stubGlobal("IntersectionObserver", Fake);
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
 });
 afterEach(() => {
   removeNativeChromeCovers();
@@ -267,12 +257,15 @@ describe("the layers", () => {
 
   it.each(cases)("%s: marker while open, gone after unmounting", async (_, node) => {
     const root = document.body.appendChild(document.createElement("div"));
+    root.className = "rz-root";
     await act(() => render(node(), root));
     expect(observers).toHaveLength(1);
     expect(observers[0].target).toBe(root.firstElementChild);
     observers[0].show(1);
     expect(covers()).toHaveLength(1);
+    expect(document.querySelectorAll(`[${COVERING_ATTR}]`)).toHaveLength(2); // the layer and the view
     await act(() => render(null, root));
     expect(covers()).toHaveLength(0);
+    expect(document.querySelectorAll(`[${COVERING_ATTR}]`)).toHaveLength(0);
   });
 });
