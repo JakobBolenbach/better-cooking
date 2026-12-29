@@ -2,13 +2,14 @@
 // - pointer events with `setPointerCapture`, once a drag has moved more than a few pixels (a plain tap still reaches the pin under it);
 // - two pointers pinch: the zoom follows the distance, the point between the fingers stays put, and on release the zoom snaps to a whole level;
 // - the wheel zooms one level per notch around the cursor, with a non-passive listener so that the page does not scroll;
-// - touch events stop at the box (`stopPropagation`) and `touchmove` is cancelled, so that Obsidian's sidebar swipe and the back swipe of iOS do
+// - touch events stop at the box (src/gestures.ts) and `touchmove` is cancelled, so that Obsidian's sidebar swipe and the back swipe of iOS do
 //   not start (the box also has `touch-action: none`, src/plugin.css);
 // - positions come from `getBoundingClientRect()` of the box, not from `offsetX`.
 // The pure math is in src/mapView.ts; this file only turns events into calls of it.
 import type { RefObject } from "preact";
 import { useEffect } from "preact/hooks";
-import { panBy, pinchZoom, zoomAt, type MapView, type Point } from "../mapView";
+import { panBy, pinchZoom, zoomAt, type MapView } from "../mapView";
+import { capture, dist, localPoint, mid, release, takeTouch, type Point } from "../gestures";
 import type { Size } from "../geo";
 
 /** Pixels a pointer may move before a press counts as a drag (and not as a tap on a pin). */
@@ -26,31 +27,7 @@ export interface GestureHost {
   set(view: MapView): void;
 }
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-
 type Handler<E extends Event> = (e: E) => void;
-
-const localPoint = (el: HTMLElement, e: { clientX: number; clientY: number }): Point => {
-  const r = el.getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top };
-};
-
-/** Pointer capture can throw when the pointer is gone already; nothing to do then. */
-function capture(el: HTMLElement, id: number): void {
-  try {
-    el.setPointerCapture(id);
-  } catch {
-    /* the pointer is gone already */
-  }
-}
-function release(el: HTMLElement, id: number): void {
-  try {
-    if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
-  } catch {
-    /* nothing to release */
-  }
-}
 
 /** Drag with one pointer, pinch with two (the zoom snaps to a whole level on release). */
 function pointerHandlers(el: HTMLElement, host: GestureHost) {
@@ -160,11 +137,6 @@ export function useMapGestures(host: GestureHost): void {
     const { down, move, up } = pointerHandlers(el, host);
     const wheel = wheelHandler(el, host);
     const key = keyHandler(el, host);
-    const stop = (e: Event) => e.stopPropagation();
-    const stopMove = (e: Event) => {
-      e.stopPropagation();
-      if (e.cancelable) e.preventDefault();
-    };
 
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
@@ -172,9 +144,9 @@ export function useMapGestures(host: GestureHost): void {
     el.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("keydown", key);
-    el.addEventListener("touchstart", stop, { passive: true });
-    el.addEventListener("touchmove", stopMove, { passive: false });
-    el.addEventListener("touchend", stop, { passive: true });
+    el.addEventListener("touchstart", takeTouch, { passive: true });
+    el.addEventListener("touchmove", takeTouch, { passive: false });
+    el.addEventListener("touchend", takeTouch, { passive: true });
     return () => {
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
@@ -182,9 +154,9 @@ export function useMapGestures(host: GestureHost): void {
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("keydown", key);
-      el.removeEventListener("touchstart", stop);
-      el.removeEventListener("touchmove", stopMove);
-      el.removeEventListener("touchend", stop);
+      el.removeEventListener("touchstart", takeTouch);
+      el.removeEventListener("touchmove", takeTouch);
+      el.removeEventListener("touchend", takeTouch);
     };
   }, [host]);
 }

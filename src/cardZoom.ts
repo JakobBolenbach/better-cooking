@@ -2,11 +2,8 @@
 // point under the finger, and the content cannot be moved off screen. No DOM; src/ui/useCardZoom.ts listens and draws.
 // Tested in tests/cardZoom.test.ts.
 import type { Box } from "./cardSize";
+import { dist, type Point } from "./gestures";
 
-export interface Point {
-  x: number;
-  y: number;
-}
 /** The content is drawn moved by x, y (px) and scaled from its top left corner. */
 export interface ZoomState extends Point {
   scale: number;
@@ -93,9 +90,7 @@ export const zoomKeyAllowed = (e: { ctrlKey: boolean; metaKey: boolean; altKey: 
 export const wheelZoom = (z: ZoomState, f: ZoomFrame, at: Point, deltaY: number): ZoomState =>
   zoomAt(z, f, at, z.scale * Math.exp(-deltaY * WHEEL_RATE));
 
-const near = (a: Point, b: Point, px: number) => Math.hypot(a.x - b.x, a.y - b.y) <= px;
-
-export const isTap = (down: Press, up: Press): boolean => near(down, up, TAP_PX) && up.time - down.time <= TAP_MS;
+export const isTap = (down: Press, up: Press): boolean => dist(down, up) <= TAP_PX && up.time - down.time <= TAP_MS;
 
 export const isDoubleTap = (first: Press | null, second: Press): boolean =>
-  !!first && near(first, second, DOUBLE_PX) && second.time - first.time <= DOUBLE_MS;
+  !!first && dist(first, second) <= DOUBLE_PX && second.time - first.time <= DOUBLE_MS;

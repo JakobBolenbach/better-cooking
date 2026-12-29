@@ -15,11 +15,11 @@ import {
   wheelZoom,
   zoomKeyAllowed,
   type Fingers,
-  type Point,
   type Press,
   type ZoomFrame,
   type ZoomState,
 } from "../cardZoom";
+import { capture, dist, localPoint, mid, takeTouch, type Point } from "../gestures";
 
 interface Zoomer {
   zoomed: () => boolean;
@@ -66,17 +66,11 @@ function zoomer(root: HTMLElement, middle: HTMLElement, changed: (zoomed: boolea
         root.querySelector<HTMLElement>(".rz-kk-voll-zu")?.focus({ preventScroll: true });
       changed(on);
     },
-    local: (e) => {
-      const m = middle.getBoundingClientRect();
-      return { x: e.clientX - m.left, y: e.clientY - m.top };
-    },
+    local: (e) => localPoint(middle, e),
   };
 }
 
-const fingersOf = ([a, b]: Point[]): Fingers => ({
-  mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-  distance: Math.hypot(a.x - b.x, a.y - b.y),
-});
+const fingersOf = ([a, b]: Point[]): Fingers => ({ mid: mid(a, b), distance: dist(a, b) });
 
 /** Pinch with two fingers, pan with one while zoomed, double tap. */
 function pointers(middle: HTMLElement, zoom: Zoomer): () => void {
@@ -96,7 +90,7 @@ function pointers(middle: HTMLElement, zoom: Zoomer): () => void {
     press = down.size === 1 ? pressOf(e) : null;
     if (down.size === 2 || zoom.zoomed()) {
       e.preventDefault();
-      for (const id of down.keys()) middle.setPointerCapture?.(id);
+      for (const id of down.keys()) capture(middle, id);
     }
     restart();
   };
@@ -144,9 +138,7 @@ function inputs(root: HTMLElement, middle: HTMLElement, zoom: Zoomer): () => voi
     zoom.set(next);
   };
   const touch = (e: TouchEvent) => {
-    if (!zoom.zoomed() && e.touches.length < 2) return;
-    e.stopPropagation();
-    if (e.type === "touchmove" && e.cancelable) e.preventDefault();
+    if (zoom.zoomed() || e.touches.length >= 2) takeTouch(e);
   };
   middle.addEventListener("wheel", wheel, { passive: false });
   middle.addEventListener("touchstart", touch, { passive: true });
