@@ -13,7 +13,7 @@ const WORDS = {
     why: "Assumption: time not shown",
 
     show: "Show the first added step",
-    confirm: "Confirm the added steps",
+    confirm: "That's right, confirm the added steps",
   },
   de: {
     type: "typ: rezept",
@@ -22,7 +22,7 @@ const WORDS = {
     why: "Annahme: Zeit nicht gezeigt",
 
     show: "Ersten ergänzten Schritt zeigen",
-    confirm: "Ergänzte Schritte bestätigen",
+    confirm: "Stimmt so, ergänzte Schritte bestätigen",
   },
 };
 

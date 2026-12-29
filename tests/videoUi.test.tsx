@@ -34,7 +34,7 @@ describe("the assumption line", () => {
   it("says how many steps the import added and offers the button", async () => {
     const onConfirm = vi.fn(() => Promise.resolve(true));
     await act(() => void render(<AssumptionLine a={a} busy={false} onConfirm={onConfirm} />, root));
-    expect(root.textContent).toContain("The import added 1 of 3 steps. It is marked in the recipe.");
+    expect(root.textContent).toContain("The import added 1 of 3 steps. That step is marked in the recipe.");
     await act(() => button("That's right")!.click());
     expect(onConfirm).toHaveBeenCalledOnce();
   });
@@ -72,7 +72,9 @@ describe("the assumption line", () => {
   it("German", async () => {
     setLanguage("de");
     await act(() => void render(<AssumptionLine a={a} busy={false} onConfirm={() => Promise.resolve(true)} />, root));
-    expect(root.textContent).toContain("1 von 3 Schritten hat der Import ergänzt. Er ist im Rezept markiert.");
+    expect(root.textContent).toContain(
+      "1 von 3 Schritten hat der Import ergänzt. Dieser Schritt ist im Rezept markiert.",
+    );
     expect(button("Stimmt so")).toBeDefined();
   });
 });
@@ -121,7 +123,7 @@ describe("the recipe page header", () => {
     await show(view(A, "1 von 3 Schritten angenommen."), ok);
     expect(root.querySelector(".rz-hinweis-warn")).toBeNull();
     expect(root.querySelectorAll(".rz-hinweis")).toHaveLength(1);
-    expect(calm().textContent).toContain("The import added 1 of 3 steps. It is marked in the recipe.");
+    expect(calm().textContent).toContain("The import added 1 of 3 steps. That step is marked in the recipe.");
     expect(labels(calm())).toEqual(["Show", "That's right"]);
     expect(root.textContent).not.toContain("angenommen");
   });
@@ -129,7 +131,7 @@ describe("the recipe page header", () => {
   it("the accessible names say what the buttons do, as full phrases", async () => {
     await show(view(A), ok);
     const names = [...calm().querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual(["Show the first added step", "Confirm the added steps"]);
+    expect(names).toEqual(["Show the first added step", "That's right, confirm the added steps"]);
   });
 
   it("other reasons too: it stays one warning box that holds the reasons, the sentence and both buttons", async () => {
