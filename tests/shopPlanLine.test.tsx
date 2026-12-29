@@ -51,6 +51,20 @@ describe("the plan line", () => {
     expect(text(summary({ travelCost: 5.2, travelCounted: false }))).not.toContain("incl.");
   });
 
+  it("does not split a store name that holds the separator", () => {
+    setLanguage("de");
+    const s = { ...summary({}), stores: ["Markt · Nord"] };
+    const parts = [...line(s).querySelectorAll(".rz-ek-planzeile-teil")];
+    expect(parts).toHaveLength(2);
+    expect(text(s)).toContain("Plan: Markt · Nord · 14,04 €");
+  });
+
+  it("says that a plan has no store instead of naming none", () => {
+    setLanguage("de");
+    const s = { ...summary({}), stores: [] };
+    expect(text(s)).toBe("Plan: ohne Laden · 14,04 € · 9 von 13 mit Preis");
+  });
+
   it("keeps each part on one line, so it wraps between the parts only", () => {
     setLanguage("de");
     const parts = [...line(summary({ travelCost: 5.2 })).querySelectorAll(".rz-ek-planzeile-teil")];
@@ -62,6 +76,8 @@ describe("the plan line", () => {
   });
 });
 
-it("has the style that keeps a part together", () => {
-  expect(readFileSync("src/plugin.css", "utf8")).toMatch(/\.rz-ek-planzeile-teil \{\s*white-space: nowrap;/);
+it("has the style that moves a part to the next line as a whole and wraps it only when it is wider than the line", () => {
+  expect(readFileSync("src/plugin.css", "utf8")).toMatch(
+    /\.rz-root \.rz-ek-planzeile-teil \{\s*display: inline-block;\s*max-width: 100%;\s*\}/,
+  );
 });

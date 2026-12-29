@@ -2,7 +2,11 @@
 export const listPlanDe = {
   shoppingSortStore: "Nach Laden",
   shoppingSortStoreName: "Nach Laden und Preis",
-  listPlanLine: "Plan: {stores} · {sum} · {priced} von {open} mit Preis",
+  listPlanLine: "Plan: {stores}",
+  listPlanLineNoStore: "Plan: ohne Laden",
+  listPlanLineCount: "{priced} von {open} mit Preis",
+  listNoStore: "Ohne Laden",
+  listStandInReference: "Richtpreis",
   listPlanLineTravel: "inkl. {sum} Fahrt",
   listPlanLineStores: "inkl. {sum} für weitere Läden",
   listPlanLineBoth: "inkl. {sum} Fahrt und weitere Läden",

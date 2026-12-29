@@ -4,7 +4,11 @@ import type { listPlanDe } from "./listPlanDe";
 export const listPlanEn: Record<keyof typeof listPlanDe, string> = {
   shoppingSortStore: "By store",
   shoppingSortStoreName: "By store and price",
-  listPlanLine: "Plan: {stores} · {sum} · {priced} of {open} with a price",
+  listPlanLine: "Plan: {stores}",
+  listPlanLineNoStore: "Plan: no store",
+  listPlanLineCount: "{priced} of {open} with a price",
+  listNoStore: "No store",
+  listStandInReference: "reference price",
   listPlanLineTravel: "incl. {sum} travel",
   listPlanLineStores: "incl. {sum} for extra stores",
   listPlanLineBoth: "incl. {sum} travel and extra stores",

@@ -25,22 +25,30 @@ function beyondItems({ travel, extraStores }: PlanSummary): string {
   return tr(key, { sum: money(cents(travel + extraStores)) });
 }
 
+/** The parts of the plan line: the stores, the sum, the count and what the sum holds beyond the items. */
+function planLineParts(s: PlanSummary): string[] {
+  return [
+    s.stores.length ? tr("listPlanLine", { stores: s.stores.join(" + ") }) : tr("listPlanLineNoStore"),
+    sumText(s.total, s.estimated),
+    tr("listPlanLineCount", { priced: s.priced, open: s.open }),
+    beyondItems(s),
+  ].filter(Boolean);
+}
+
 /**
- * "Plan: Aldi Nord + REWE · 12,40 € für 11 von 16 Artikeln · inkl. 2,10 € Fahrt" with a chevron; opens the page "Shopping plan". It wraps between its
- * parts only: the stores may break, a sum or a count stays in one piece.
+ * "Plan: Aldi Nord + REWE · 12,40 € · 11 von 16 mit Preis · inkl. 2,10 € Fahrt" with a chevron; opens the page "Shopping plan". It wraps between its
+ * parts: the stores may break, a sum or a count only where it is wider than the line.
  */
 export function PlanLine(p: { summary: PlanSummary; onOpen: () => void }) {
-  const { summary: s } = p;
-  const main = tr("listPlanLine", {
-    stores: s.stores.join(" + "),
-    sum: sumText(s.total, s.estimated),
-    priced: s.priced,
-    open: s.open,
-  });
-  const line = [main, beyondItems(s)].filter(Boolean).join(" · ");
-  const [stores, ...parts] = line.split(" · ");
+  const all = planLineParts(p.summary);
+  const [stores, ...parts] = all;
   return (
-    <button type="button" class="rz-ek-planzeile" aria-label={tr("listPlanLineLabel", { line })} onClick={p.onOpen}>
+    <button
+      type="button"
+      class="rz-ek-planzeile"
+      aria-label={tr("listPlanLineLabel", { line: all.join(" · ") })}
+      onClick={p.onOpen}
+    >
       <span>
         {stores} ·
         {parts.map((t, i) => (
@@ -68,7 +76,10 @@ export const mark = (l: LineView): string => (l.offer ? tr("shopPlanOffer") : ""
 /** The estimate of an item the plan does not buy (#732): a reference price reads as on the plan page ("≈ 1,29 €", "Richtpreis (Aldi Nord)"), another one "ca." with its source. */
 export function standInWords(s: StandIn): { text: string; small: string } {
   if (s.source === "reference")
-    return { text: tr("shopRefPrice", { sum: money(s.price) }), small: tr("shopRefSource", { chain: s.from ?? "" }) };
+    return {
+      text: tr("shopRefPrice", { sum: money(s.price) }),
+      small: s.from ? tr("shopRefSource", { chain: s.from }) : tr("listStandInReference"),
+    };
   const small =
     s.source === "usual"
       ? tr("listStandInUsual")
