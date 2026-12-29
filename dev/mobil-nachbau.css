@@ -10,20 +10,26 @@ body.mobil-nachbau {
   --sim-leiste: 64px;
   overflow: hidden;
 }
+/* As in Obsidian: the leaf reaches from the top edge to the bottom, and its content starts below the header by a margin.
+   So the rules of src/plugin.css for the covering view (margin, z-index, status bar strip) apply here unchanged. */
 .mobil-nachbau .workspace-leaf-content {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0; /* the view reaches under the navigation bar, as in Obsidian */
-  top: calc(var(--sim-top) + var(--sim-kopf));
+  position: absolute;
+  inset: 0;
   height: auto;
+  display: flex;
+  flex-direction: column;
 }
 .mobil-nachbau #root {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.mobil-nachbau .view-content {
+  margin-top: calc(var(--sim-top) + var(--sim-kopf));
 }
 .mobil-nachbau .view-header {
   position: fixed;
-  z-index: 100;
+  z-index: 1; /* under the view while it covers (z-index 2) */
   top: 0;
   left: 0;
   right: 0;
@@ -63,6 +69,10 @@ body.mobil-nachbau {
   z-index: 160;
   border-radius: 999px;
   background: rgba(60, 60, 67, 0.55);
+}
+/* As Obsidian does: no native view while the plugin covers them (#714). */
+body.mobil-nachbau:has(> .rz-native-cover) .sim-nativ {
+  display: none;
 }
 .sim-nativ-zurueck,
 .sim-nativ-mehr {

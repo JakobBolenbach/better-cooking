@@ -1,19 +1,22 @@
-// Measures what covers the edges of the plugin view and sets --rz-unten / --rz-tastatur / --rz-links / --rz-rechts
-// on it. Runs in Obsidian (src/view.ts) and in the browser preview (dev/preview.tsx) with the same code.
+// Measures what covers the edges of the plugin view and sets --rz-oben / --rz-unten / --rz-tastatur / --rz-links /
+// --rz-rechts on it. Runs in Obsidian (src/view.ts) and in the browser preview (dev/preview.tsx) with the same code.
 // Logic: src/bottomInset.ts.
 import {
   BAR_SELECTOR,
   bottomClearance,
+  COVERING_ATTR,
   NATIVE_CHROME_CLASS,
   NATIVE_TOOLBAR_VAR,
   nativeToolbarBox,
   safeOverlap,
+  topClearance,
   type Box,
   type Visual,
 } from "./bottomInset";
 import { cssPx, setCssVar } from "./cssProps";
 
 export interface Safe {
+  top?: number;
   bottom: number;
   left: number;
   right: number;
@@ -28,6 +31,8 @@ export interface InsetOverrides {
 
 // The safe areas only change with the orientation, so they are read once per view and again after `resetSafe`.
 const cache = new WeakMap<HTMLElement, { probe: HTMLElement; safe?: Safe }>();
+/** The probe then reads Obsidian's --safe-area-inset-* instead of env() (src/plugin.css): only while covering (#730). */
+const OBSIDIAN_CLASS = "rz-sicher-obsidian";
 
 /** Forget the cached safe areas (window resized, orientation changed). */
 export function resetSafe(el: HTMLElement): void {
@@ -35,18 +40,30 @@ export function resetSafe(el: HTMLElement): void {
   if (c) c.safe = undefined;
 }
 
-/** env(safe-area-inset-*) in px, read through a hidden element that stays next to the view (not inside it, where the
- *  UI render would remove it). */
+/** The safe areas in px (env(safe-area-inset-*); --safe-area-inset-* of Obsidian while covering), read through a hidden
+ *  element that stays next to the view (not inside it, where the UI render would remove it). */
 function readSafe(el: HTMLElement): Safe {
   let c = cache.get(el);
   if (!c) {
     c = { probe: (el.parentElement ?? el.ownerDocument.body).createDiv({ cls: "rz-sicher-probe" }) };
     cache.set(el, c);
   }
+  // A native sheet sets --safe-area-inset-top to 0 for itself (body.is-native-sheet): env() then.
+  const sheet = el.ownerDocument.body.classList.contains("is-native-sheet");
+  const obsidians = el.hasAttribute(COVERING_ATTR) && !sheet;
+  if (c.probe.classList.contains(OBSIDIAN_CLASS) !== obsidians) {
+    c.probe.classList.toggle(OBSIDIAN_CLASS, obsidians);
+    c.safe = undefined;
+  }
   if (c.safe) return c.safe;
   if (!c.probe.isConnected) (el.parentElement ?? el.ownerDocument.body).appendChild(c.probe);
   const style = (el.ownerDocument.defaultView ?? window).getComputedStyle(c.probe);
-  c.safe = { bottom: cssPx(style.paddingBottom), left: cssPx(style.paddingLeft), right: cssPx(style.paddingRight) };
+  c.safe = {
+    top: cssPx(style.paddingTop),
+    bottom: cssPx(style.paddingBottom),
+    left: cssPx(style.paddingLeft),
+    right: cssPx(style.paddingRight),
+  };
   return c.safe;
 }
 
@@ -77,7 +94,9 @@ export function applyInsets(el: HTMLElement, over: InsetOverrides = {}): void {
   const visual = over.visual ?? (vv ? { top: vv.offsetTop, height: vv.height, scale: vv.scale } : undefined);
   const safe = over.safe ?? readSafe(el);
   const view = el.getBoundingClientRect();
-  const c = bottomClearance({ view, bars, viewportHeight: win.innerHeight, safe: safe.bottom, visual });
+  const covering = el.hasAttribute(COVERING_ATTR);
+  const c = bottomClearance({ view, bars, viewportHeight: win.innerHeight, safe: safe.bottom, visual, covering });
+  setCssVar(el, "--rz-oben", `${topClearance(view, safe.top ?? 0, covering)}px`);
   setCssVar(el, "--rz-unten", `${c.unten}px`);
   setCssVar(el, "--rz-tastatur", `${c.tastatur}px`);
   // Landscape: notch and rounded corners at the sides, unless Obsidian already moved the view away from them.
