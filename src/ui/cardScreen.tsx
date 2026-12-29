@@ -4,9 +4,9 @@
 // (src/ui/appKeyboard.ts); Tab stays inside and the focus goes back to the card that was tapped. Part of the UI from
 // src/ui/cardsPage.tsx, without Obsidian.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { barcodeGeometry, type BarcodeModel } from "../barcode";
-import { BAR_MODULES, barSize, LAYOUT_VARS, qrSize, type Content } from "../cardSize";
-import { qrGeometry, type QrModel } from "../qrModel";
+import { LAYOUT_VARS, type Content } from "../cardSize";
+import { barModules, Bars, QrCode } from "./cardCode";
+import { qrGeometry } from "../qrModel";
 import { hasBoth, showCard, type CardProblem } from "../cardShow";
 import type { Card } from "../cardsNote";
 import { tr, type Key } from "../i18n";
@@ -14,7 +14,7 @@ import type { CardsApi } from "./cardsUi";
 import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
 import { useCoverNativeChrome } from "./useCoverNativeChrome";
 import { Icon } from "./icons";
-import { useCardSize, useHeaderBeside } from "./useCardSize";
+import { useHeaderBeside } from "./useCardSize";
 
 const REASON: Record<CardProblem, Key> = {
   "qr-long": "cardBadQrLong",
@@ -26,9 +26,6 @@ const REASON: Record<CardProblem, Key> = {
 };
 export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
-/** Modules across, quiet zones included. */
-const barModules = (m: BarcodeModel) => barcodeGeometry(m).width;
-
 /** What stands in the middle, for the place of the header; null while the size of a photo is not known. */
 function contentOf(view: ReturnType<typeof showCard>, picture: Picture | null): Content | null {
   if (view.kind === "barcode") return { kind: "barcode", modules: barModules(view.model) };
@@ -37,52 +34,6 @@ function contentOf(view: ReturnType<typeof showCard>, picture: Picture | null): 
   return { kind: "text" };
 }
 type Picture = { width: number; height: number };
-
-/** The barcode as an SVG element (no markup string), black bars on white with the quiet zone the symbology needs. */
-function Bars(p: { model: BarcodeModel; label: string }) {
-  const { ref, space } = useCardSize();
-  const modules = barModules(p.model);
-  const size = space && barSize({ ...space, modules });
-  const height = size ? size.bar / size.module : BAR_MODULES;
-  const { path } = barcodeGeometry(p.model, 0, height);
-  return (
-    <svg
-      ref={ref}
-      class="rz-kk-voll-code"
-      viewBox={`0 0 ${modules} ${height}`}
-      style={size ? { width: `${modules * size.module}px`, height: `${size.bar}px`, maxHeight: "none" } : undefined}
-      role="img"
-      aria-label={p.label}
-      shape-rendering="crispEdges"
-    >
-      <title>{p.label}</title>
-      <rect width={modules} height={height} fill="#fff" />
-      <path d={path} fill="#000" />
-    </svg>
-  );
-}
-
-/** The QR code as an SVG element: black modules on white with the quiet zone of four modules, square, as large as the screen allows. */
-function QrCode(p: { model: QrModel; label: string }) {
-  const { ref, space } = useCardSize();
-  const { width, path } = qrGeometry(p.model);
-  const side = space && width * qrSize({ ...space, modules: width });
-  return (
-    <svg
-      ref={ref}
-      class="rz-kk-voll-qr"
-      viewBox={`0 0 ${width} ${width}`}
-      style={side ? { width: `${side}px` } : undefined}
-      role="img"
-      aria-label={p.label}
-      shape-rendering="crispEdges"
-    >
-      <title>{p.label}</title>
-      <rect width={width} height={width} fill="#fff" />
-      <path d={path} fill="#000" />
-    </svg>
-  );
-}
 
 export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }) {
   const [photo, setPhoto] = useState(false);

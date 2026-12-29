@@ -1,0 +1,54 @@
+// The codes on the full screen of a card (#238): barcode and QR code as SVG elements, sized by src/cardSize.ts.
+import { barcodeGeometry, type BarcodeModel } from "../barcode";
+import { BAR_MODULES, barSize, qrSize } from "../cardSize";
+import { qrGeometry, type QrModel } from "../qrModel";
+import { useCardSize } from "./useCardSize";
+
+/** Modules across, quiet zones included. */
+export const barModules = (m: BarcodeModel) => barcodeGeometry(m).width;
+
+/** The barcode as an SVG element (no markup string), black bars on white with the quiet zone the symbology needs. */
+export function Bars(p: { model: BarcodeModel; label: string }) {
+  const { ref, space } = useCardSize();
+  const modules = barModules(p.model);
+  const size = space && barSize({ ...space, modules });
+  const height = size ? size.bar / size.module : BAR_MODULES;
+  const { path } = barcodeGeometry(p.model, 0, height);
+  return (
+    <svg
+      ref={ref}
+      class="rz-kk-voll-code"
+      viewBox={`0 0 ${modules} ${height}`}
+      style={size ? { width: `${modules * size.module}px`, height: `${size.bar}px`, maxHeight: "none" } : undefined}
+      role="img"
+      aria-label={p.label}
+      shape-rendering="crispEdges"
+    >
+      <title>{p.label}</title>
+      <rect width={modules} height={height} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
+
+/** The QR code as an SVG element: black modules on white with the quiet zone of four modules, square, as large as the screen allows. */
+export function QrCode(p: { model: QrModel; label: string }) {
+  const { ref, space } = useCardSize();
+  const { width, path } = qrGeometry(p.model);
+  const side = space && width * qrSize({ ...space, modules: width });
+  return (
+    <svg
+      ref={ref}
+      class="rz-kk-voll-qr"
+      viewBox={`0 0 ${width} ${width}`}
+      style={side ? { width: `${side}px` } : undefined}
+      role="img"
+      aria-label={p.label}
+      shape-rendering="crispEdges"
+    >
+      <title>{p.label}</title>
+      <rect width={width} height={width} fill="#fff" />
+      <path d={path} fill="#000" />
+    </svg>
+  );
+}
