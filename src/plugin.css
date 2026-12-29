@@ -5467,8 +5467,6 @@ span.rz-sp-reihe {
   overflow: hidden;
   text-align: right;
   /* the column is narrow: a long word is hyphenated by the language of the page, not split at any letter ("Hochkantfo|to") */
-  font-size: 17px;
-  line-height: 1.25;
   overflow-wrap: break-word;
   hyphens: auto;
   -webkit-hyphens: auto;
