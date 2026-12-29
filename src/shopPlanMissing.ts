@@ -41,10 +41,7 @@ export interface MissingView {
   substitute?: { store: string; price: number };
   /** Only without `elsewhere` and `substitute`. */
   why?: MissingWhy;
-  /**
-   * The usual price the item is counted at (its normal value, the median of the regular prices, P4 of 07.12.2026), only where the total counts it: in a plan with a
-   * store of a full-range chain (bought there at a price not known) or beside variant buttons (src/shopPlanView.ts drops it otherwise).
-   */
+  /** The usual price the item is counted at (its normal value, the median of the regular prices, P4 of 07.12.2026); the total holds it in every plan (#732). */
   usual?: number;
 }
 export interface HintView {

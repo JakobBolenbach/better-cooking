@@ -17,7 +17,7 @@ export const variantHead = (v: VariantView): string => {
 export const variantDetail = (v: VariantView): string =>
   [
     v.saving !== undefined ? tr("shopVariantSaves", { sum: money(v.saving) }) : "",
-    standInText({ elsewhere: v.elsewhere }),
+    standInText({ elsewhere: v.elsewhere, elsewhereAt: v.elsewhereAt }),
     v.covers ? (v.covers === 1 ? tr("shopVariantCoversOne") : tr("shopVariantCovers", { n: v.covers })) : "",
     v.extraKm === undefined
       ? ""

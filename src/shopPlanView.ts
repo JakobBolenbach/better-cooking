@@ -8,9 +8,10 @@ import { lineView, ownExpired, type LineView } from "./shopPlanLineView";
 export { lineView, type LineView, type PartView } from "./shopPlanLineView";
 import type { PlanInput } from "./shopPlanItems";
 import type { PlanStore, ShopPlan, ShopResult } from "./shopPlan";
-import { cents } from "./money";
 import { boughtEstimates, estimatedIn, standIns, variantChoices, type VariantView } from "./shopVariants";
-import { isSubstitutePrice, resolveSettings, type ShopSettings } from "./shopPrices";
+import { standInPrices, type ElsewhereAt, type StandIn } from "./shopStandIns";
+export type { StandIn } from "./shopStandIns";
+import { resolveSettings, type ShopSettings } from "./shopPrices";
 import { referencePrices, type ReferenceView } from "./shopPlanReference";
 import { ownYesFor, storePricesOf, type StorePrice } from "./shopPlanStorePrices";
 export { lacking, nothingPriced, onlyReference, planEmpty, type PlanEmpty } from "./shopPlanEmpty";
@@ -43,8 +44,6 @@ export interface StoreView {
   chain?: string;
   /** The prices of the chain are those of this other market, the route goes to the stop above. */
   priceMarket?: string;
-  /** For how many of the list's items the store has a usable price; only when fetched prices are in use ("prices known for 12 of 30 items"). */
-  known?: { known: number; of: number };
   lines: LineView[];
   sum: number;
   nothingToBuy: boolean;
@@ -63,18 +62,22 @@ export interface PlanView {
   storePrices: Record<number, Record<string, StorePrice>>;
   /** The used stores the plan does not visit, in the order of the Stores note: what "Buy at" offers after the stops of the plan. */
   otherStores: string[];
+  /** What `shown` holds for each item the plan does not buy, by the item's place (#732, src/shopStandIns.ts). */
+  standIns: Record<number, StandIn>;
   priceSum: number;
   /** What the plan buys plus travel and store costs. */
   total: number;
-  /** The number the page shows as the total: with variant buttons the number of the pressed button (the one that orders the variants and "spart" is made of), else `total` plus the estimate. */
+  /** The number the page shows as the total, the expected cost (#732): the plan total plus the stand-in of every item it does not buy, the number that orders the variants. */
   shown: number;
   /** The part of `shown` that is an estimate ("davon geschätzt"): a reference price, or a substitute product's price whether the plan buys the item or only counts it; never a real price. The total names it, and the button of each variant names its own. */
   estimated: number;
   /** The part of `estimated` that the plan buys at an estimated price (inside `priceSum`); the rest of `estimated` is inside what `shown` holds for the items the plan does not buy (#647: "of which estimated" is no longer one number over two lines). */
   boughtEstimated: number;
-  /** The part of `shown` that is a real price of a store outside this plan ("davon nicht in diesem Plan"): only beside variant buttons (without them such an item stays out of `shown`), else 0. */
+  /** The part of `shown` that is a real price of a store outside this plan ("davon nicht in diesem Plan"). */
   elsewhere: number;
-  /** How many items the plan does not buy that `shown` leaves out, listed or not (a real price of another store without buttons, or no price at all). */
+  /** Whose prices `elsewhere` holds (#732); unset when it holds none. */
+  elsewhereAt?: ElsewhereAt;
+  /** How many items the plan does not buy that `shown` leaves out: those with no price at all. */
   missingLeftOut: number;
   /** A store of the plan is of a full-range chain: the items not priced there are bought there at a price not known (P4 of 07.12.2026), the page says so. */
   fullRange?: true;
@@ -139,17 +142,6 @@ const storesWith = (input: PlanInput, test: (f: PlanInput["fetched"][string]) =>
     })
     .map((st) => st.name);
 
-/** For how many items a store has a usable price today (only when some store has a fetched-prices note). */
-function known(id: string, input: PlanInput, prices: Prices): { known?: StoreView["known"] } {
-  if (Object.keys(input.fetched).length === 0) return {};
-  // A substitute product is an estimate (ADR 0016, A2): it never counts as a price that is known.
-  const n = input.items.filter((it) => {
-    const p = prices(it).get(id);
-    return p !== undefined && !isSubstitutePrice(p);
-  }).length;
-  return { known: { known: n, of: input.items.length } };
-}
-
 /** The market the chain's prices are from, when the route goes to a different stop of it: the one chosen for this plan (a plan without a tour takes the chain's own). */
 const marketOf = (st: PlanStore, input: PlanInput, tour: boolean): { priceMarket?: string } => {
   const m = tour ? st.priceMarket : input.stores.find((s) => s.id === st.id)?.priceMarket;
@@ -167,26 +159,25 @@ function storeStop(st: PlanStore, route: RouteView | null, input: PlanInput): Pa
 }
 
 /**
- * The total and its parts. Beside variant buttons the number of the pressed button (the ranking, which counts every item that has a price somewhere); without them there is
- * nothing to compare, and a price of a store the plan does not use stays out, a converted one too (it is not in "davon geschätzt" either), but an item a full-range store of
- * the plan sells at a price not known counts at its usual price (P4 of 07.12.2026). `missingLeftOut` is what the shown number leaves out.
+ * The total and its parts. The number is the expected cost (#732): what the plan buys, travel and store costs, and the stand-in of every item it does not
+ * buy (a real price of another store, the usual price, a substitute or a reference price), the same number that orders the variants. Only an item with no
+ * price at all is left out (`missingLeftOut`).
  */
 function totalsOf(
   plan: ShopPlan,
-  missing: MissingView[],
-  refCount: number,
-  buttons: boolean,
-): Pick<PlanView, "total" | "shown" | "estimated" | "boughtEstimated" | "elsewhere" | "missingLeftOut" | "fullRange"> {
-  const standIn = standIns(plan);
-  const counted =
-    refCount + missing.filter((m) => m.usual !== undefined || (buttons && m.elsewhere) || m.substitute).length;
+): Pick<
+  PlanView,
+  "total" | "shown" | "estimated" | "boughtEstimated" | "elsewhere" | "elsewhereAt" | "missingLeftOut" | "fullRange"
+> {
+  const { elsewhere, at } = standIns(plan);
   return {
     total: plan.total,
-    shown: buttons ? plan.ranking : cents(plan.total + standIn.estimated - standIn.convertedElsewhere),
-    estimated: cents(estimatedIn(plan) - (buttons ? 0 : standIn.convertedElsewhere)),
+    shown: plan.ranking,
+    estimated: estimatedIn(plan),
     boughtEstimated: boughtEstimates(plan),
-    elsewhere: buttons ? standIn.elsewhere : 0,
-    missingLeftOut: missing.length + refCount - counted,
+    elsewhere,
+    ...(at ? { elsewhereAt: at } : {}),
+    missingLeftOut: plan.missing.filter((m) => !m.counted).length,
     ...(plan.fullRange ? { fullRange: true as const } : {}),
   };
 }
@@ -206,7 +197,6 @@ function storeView(st: PlanStore, c: StoreCtx): StoreView {
   return {
     name: st.name,
     ...storeStop(st, c.route, input),
-    ...known(st.id, input, c.prices),
     ...marketOf(st, input, c.tour),
     lines: st.items.map((l) => ({
       ...lineView(l),
@@ -225,12 +215,8 @@ function totalParts(result: ShopResult, plan: ShopPlan, input: PlanInput, req: V
   const refs = referencePrices(plan.missing, input.items, input.reference ?? [], s, req.today);
   const refLines = [...refs.values()];
   const variants = variantChoices(result.byStoreCount, plan);
-  const buttons = variants.length > 0;
-  // The usual price is named only where the total counts it: in a plan with a full-range store, or beside the buttons (P4 of 07.12.2026).
-  const missing = missingViews(plan, input, req.today, s, refs).map(({ usual, ...m }) =>
-    usual !== undefined && (plan.fullRange || buttons) ? { ...m, usual } : m,
-  );
-  return { refLines, variants, buttons, missing, totals: totalsOf(plan, missing, refLines.length, buttons) };
+  const missing = missingViews(plan, input, req.today, s, refs);
+  return { refs, refLines, variants, missing, totals: totalsOf(plan) };
 }
 
 /** The result for the page; null without a plan (no items). */
@@ -240,7 +226,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   const s = resolveSettings(req.settings);
   const prices = priceLookup(input, s, req);
   const route = result.tour ? routeView(plan, input.home, input.homeText, result.offRoute) : null;
-  const { refLines, variants, missing, totals } = totalParts(result, plan, input, req, s);
+  const { refs, refLines, variants, missing, totals } = totalParts(result, plan, input, req, s);
   const sources = sourcesView(input, missing, req.today, req.reference);
   const pins = pinsOf(input.items, input.stores);
   // The number on top without the choices by hand: the same function builds it for both plans.
@@ -260,6 +246,7 @@ export function planView(result: ShopResult, input: PlanInput, req: ViewRequest)
   return {
     itemNames: input.items.map((it) => it.name),
     pins,
+    standIns: standInPrices(plan.missing, refs, plan.fullRange),
     ...(choice ? { choice } : {}),
     storePrices: storePricesOf(input, prices),
     otherStores: otherStoresOf(input.stores, plan.stores),

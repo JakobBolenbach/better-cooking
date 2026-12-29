@@ -10,14 +10,12 @@ import { Disclosure } from "./disclosure";
 import { money, standInText } from "./shopPlanParts";
 import type { PlanMode } from "./shopPlanUi";
 
-/** What the total leaves out: beside variant buttons only items without any price (the others are in the number), else every item the plan does not buy that the number does not hold. */
-function leftOutText(n: number, buttons: boolean): string {
-  if (buttons) return n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
-  return n === 1 ? tr("shopPlanTotalMissingOne") : tr("shopPlanTotalMissingMany", { n });
-}
+/** What the total leaves out: the items without any price (#732; every other item is in the number). */
+const leftOutText = (n: number): string =>
+  n === 1 ? tr("shopPlanTotalNoPriceOne") : tr("shopPlanTotalNoPriceMany", { n });
 
 /** The full cost of the plan in lines that add up to the top number: the items it buys, the rest it does not buy, extra stores, travel, and the plan total. An "of which" line is a part of the line above it. */
-export function Breakdown({ view }: { view: PlanView }) {
+export function Breakdown({ view, totals }: { view: PlanView; totals?: Pick<LineTotals, "real" | "priced" | "open"> }) {
   const b = breakdown(view);
   const lines: { text: string; sub?: boolean }[] = [{ text: tr("shopBreakdownBought", { sum: money(b.items) }) }];
   if (b.itemsEstimated > 0) lines.push({ text: standInText({ estimated: b.itemsEstimated }), sub: true });
@@ -27,15 +25,17 @@ export function Breakdown({ view }: { view: PlanView }) {
     });
     // In a plan with a full-range store the price not known is an estimate by its nature: a line that says it again adds nothing.
     const estimate = b.restKind === "unknown" && b.restEstimated === b.rest ? 0 : b.restEstimated;
-    const inRest = standInText({ elsewhere: b.restElsewhere, estimated: estimate });
+    const inRest = standInText({ elsewhere: b.restElsewhere, elsewhereAt: b.restElsewhereAt, estimated: estimate });
     if (inRest) lines.push({ text: inRest, sub: true });
   }
   if (b.stores > 0) lines.push({ text: tr("shopPlanTotalStores", { sum: money(b.stores) }) });
   if (b.travel > 0) lines.push({ text: tr("shopPlanTotalTravel", { sum: money(b.travel) }) });
   const n = view.missingLeftOut;
   const noDistance = !view.travelCounted && view.withDistance > 0 && view.noDistance.length > 0;
+  // Real prices are counted apart from the estimates in the number (ADR 0016, A2), here only, so it does not compete with the count under the total (#732).
+  const guessed = !!totals && totals.real < totals.priced;
   // Nothing beyond the items: the top total is the whole cost and there is nothing to open.
-  if (b.rest === 0 && b.stores === 0 && b.travel === 0 && !noDistance) return null;
+  if (b.rest === 0 && b.stores === 0 && b.travel === 0 && !noDistance && !guessed) return null;
   return (
     <Disclosure class="rz-sp-woraus" closedLabel={tr("shopBreakdown")} openLabel={tr("shopBreakdown")}>
       <section class="rz-sp-gesamt">
@@ -47,7 +47,8 @@ export function Breakdown({ view }: { view: PlanView }) {
           ))}
           <li class="rz-sp-aufschluss-summe">{tr("shopBreakdownTotal", { sum: money(b.total) })}</li>
         </ul>
-        {n > 0 && <p class="rz-leise">{leftOutText(n, view.variants.length > 0)}</p>}
+        {totals && <p class="rz-leise">{tr("shopBreakdownReal", { known: totals.real, of: totals.open })}</p>}
+        {n > 0 && <p class="rz-leise">{leftOutText(n)}</p>}
         {noDistance && <p class="rz-leise">{tr("shopPlanNoDistance", { stores: view.noDistance.join(", ") })}</p>}
       </section>
     </Disclosure>
@@ -80,7 +81,7 @@ export function Recommendation(p: {
         <p class="rz-leise rz-sp-anzahl">{headlineCount(p.totals)}</p>
       </div>
       {p.extra}
-      <Breakdown view={p.view} />
+      <Breakdown view={p.view} totals={p.totals} />
       {p.onList && (
         <button
           type="button"

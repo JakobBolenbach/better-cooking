@@ -2,11 +2,11 @@
 // the small mark "Offer", as on the shopping list by store). A tap on a row opens the price sheet (src/ui/priceSheet.tsx) with the
 // details and "Buy at". Display only. Part of the UI from src/ui/shopPlanPage.tsx (Preact).
 import { tr } from "../i18n";
-import { sumText } from "../shopPlanAdvice";
+import { joinNames, sumText } from "../shopPlanAdvice";
 import { oldestSeenOf, storeSums, type SumParts } from "../shoppingByStore";
 import type { LineView, PlanView, StoreView } from "../shopPlanView";
 import { mark, priceText } from "./shoppingByStore";
-import { shortDate } from "./shopPlanParts";
+import { money, shortDate } from "./shopPlanParts";
 import { legText } from "./shopPlanRoute";
 
 /** "Fix it" of a store that is not on the route: the Stores page at the row of its chain. */
@@ -48,6 +48,22 @@ function Row({ line, store, onOpen }: { line: LineView; store: string; onOpen?: 
   );
 }
 
+/** Under the heading of a store: the parts of its sum for items the plan lists further down, estimates apart from prices of other stores (#732). */
+function addedTexts({ estimated, elsewhere }: NonNullable<SumParts["added"]>): string[] {
+  const out: string[] = [];
+  if (estimated)
+    out.push(
+      estimated.items === 1
+        ? tr("shopPlanStandInOne", { sum: money(estimated.sum) })
+        : tr("shopPlanStandInMany", { sum: money(estimated.sum), n: estimated.items }),
+    );
+  if (elsewhere) {
+    const p = { sum: money(elsewhere.sum), n: elsewhere.items, stores: joinNames(elsewhere.stores) };
+    out.push(tr(elsewhere.items === 1 ? "shopPlanOtherOne" : "shopPlanOtherMany", p));
+  }
+  return out;
+}
+
 type SectionProps = { onOpen?: OpenLine; onFix?: FixStore };
 
 function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: StoreView; sum?: SumParts }) {
@@ -66,11 +82,17 @@ function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: Sto
             ? tr("shopPlanBuyAtN", { n: store.n, store: store.name })
             : tr("shopPlanBuyAt", { store: store.name })}
         </h2>
-        {store.lines.length > 0 && !store.nothingToBuy && (
-          <span class="rz-ek-laden-summe">{sumText(store.sum, !!sum?.estimated, sum?.count)}</span>
+        {sum?.sum !== undefined && !store.nothingToBuy && (
+          <span class="rz-ek-laden-summe">{sumText(sum.sum, !!sum.estimated, sum.count)}</span>
         )}
       </div>
       {seen && <p class="rz-leise rz-ek-laden-stand">{tr("listAsOf", { date: shortDate(seen) })}</p>}
+      {sum?.added &&
+        addedTexts(sum.added).map((text) => (
+          <p key={text} class="rz-leise rz-ek-laden-stand">
+            {text}
+          </p>
+        ))}
       {store.stop && (
         <p class="rz-leise rz-sp-halt">
           {[store.stop.name, store.stop.address, store.leg ? legText(store.leg) : ""].filter(Boolean).join(" · ")}
@@ -92,9 +114,6 @@ function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: Sto
           )}
         </p>
       )}
-      {store.known && (
-        <p class="rz-leise rz-sp-bekannt">{tr("shopPlanKnown", { known: store.known.known, total: store.known.of })}</p>
-      )}
       {store.nothingToBuy ? (
         <p class="rz-leise">{tr("shopPlanNothingHere")}</p>
       ) : store.lines.length === 0 ? (
@@ -114,7 +133,7 @@ function StoreSection({ store, sum, onOpen, onFix }: SectionProps & { store: Sto
 export function StoreSections({
   view,
   ...p
-}: SectionProps & { view: Pick<PlanView, "stores" | "pins" | "itemNames"> }) {
+}: SectionProps & { view: Pick<PlanView, "stores" | "pins" | "itemNames" | "standIns"> }) {
   const sums = storeSums(view);
   return (
     <>

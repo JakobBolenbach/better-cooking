@@ -2,6 +2,8 @@
 // that costs in way, and how to take it back; a choice that cannot take effect (the store is not among the stores the planner may use) is shown once as not taking effect. "Because of the
 // choice" means: the store is not in the plan the planner makes without the choices by hand (`withoutChoices`, one more plan run, only when a choice exists). Pure, no Obsidian, no network.
 // Tested in tests/shopPlanChoice.test.ts.
+import { EPS } from "./money";
+import type { StandIn } from "./shopStandIns";
 import { locale, tr } from "./i18n";
 import { formatEuro } from "./storesView";
 import { joinNames } from "./shopPlanAdvice";
@@ -217,13 +219,26 @@ export function cheapestOther(
 /**
  * What the sheet of an item without a price at the plan's store says: where the plan buys it and has no price, the cheapest price of another store, and why the store is in the plan when a
  * choice by hand did it (not in the sheet of an item chosen there itself: the user knows). Without a store of the plan: that no store of it has a price, or that none is known at all.
+ * `counted` is the estimate the row shows and the sums hold (#732), named with its source.
  */
-export function sheetNoPrice(view: PlanView, item: number, store: string | undefined, nowhere: boolean): string {
+export function sheetNoPrice(
+  view: PlanView,
+  item: number,
+  store: string | undefined,
+  nowhere: boolean,
+  counted?: { text: string; small: string; source: StandIn["source"]; price: number; from?: string },
+): string {
   const best = cheapestOther(view, item, store);
   const parts: string[] = [];
   if (store) parts.push(tr("shopSheetNoPriceAt", { store }));
   else parts.push(tr(nowhere && !best ? "listSheetNoPriceAnywhere" : "listSheetNoPriceText"));
-  if (best) parts.push(tr("shopSheetCheapest", { store: best.store, price: formatEuro(best.price, locale()) }));
+  if (counted) parts.push(tr("shopSheetCounted", { source: counted.small, price: counted.text }));
+  // What is counted may be that very price: the store's own, or the usual price of the same amount. It is said once.
+  const said =
+    !!best &&
+    (best.store === counted?.from || (counted?.source === "usual" && Math.abs(best.price - counted.price) <= EPS));
+  if (best && !said)
+    parts.push(tr("shopSheetCheapest", { store: best.store, price: formatEuro(best.price, locale()) }));
   const why = store ? view.choice?.reasons.find((r) => r.store === store) : undefined;
   if (why && !why.items.some((i) => i.item === item)) parts.push(reasonText(why));
   return parts.join(" ");

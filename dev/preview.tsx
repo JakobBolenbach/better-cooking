@@ -192,15 +192,25 @@ if (q.has("bearbeitet"))
     );
   }
 // ?annahmen=1: the first recipe has assumed steps from a video, as it arrives from a processor (the note says "fertig"
-// and is not written; badge, line and button come from the markers, #720); add ?bestaetigt=1 to see it confirmed.
+// and is not written; badge, box and buttons come from the markers, #720). ?annahmen=3 marks three steps;
+// ?andere=1 adds another reason for the partial import; ?bestaetigt=1 shows it confirmed.
 if (q.has("annahmen")) {
   const [path, text] = [...texts.entries()][0] ?? [];
   if (path && text) {
     const word = noteLang === "en" ? "Assumption: oven temperature not shown" : "Annahme: Ofentemperatur nicht gezeigt";
+    const assumed = Number(q.get("annahmen")) || 1;
     let n = 0;
-    const marked = text.replace(/^(\d+\. .+)$/gm, (l) => (n++ < 2 ? `${l} (${n === 1 ? "Video 0:12" : word})` : l));
-    const withState = marked.replace(/^---\n/, `---\n${noteLang === "en" ? "import: done" : "import: fertig"}\n`);
-    texts.set(path, withState);
+    const marked = text.replace(/^(\d+\. .+)$/gm, (l) => {
+      const i = n++;
+      return i > assumed ? l : `${l} (${i === 0 ? "Video 0:12" : word})`;
+    });
+    const state = q.has("andere")
+      ? `${noteLang === "en" ? "import: partial\nimport_error: Too long, cut: ingredients." : "import: teilweise\nimport_fehler: Zu lang, gekürzt: Zutaten."}`
+      : noteLang === "en"
+        ? "import: done"
+        : "import: fertig";
+    const bare = marked.replace(/^(import|import_fehler|import_error):.*\n/gm, "");
+    texts.set(path, bare.replace(/^---\n/, `---\n${state}\n`));
     if (q.has("bestaetigt")) {
       const r = confirmAssumptions(
         texts.get(path)!,
@@ -750,7 +760,7 @@ function renderPreview() {
       onConfirmAssumptions: async (path: string, seen: string) => {
         const r = confirmAssumptions(texts.get(path)!, DEFAULT_FORMAT, seen);
         if (r.ok) texts.set(path, r.text);
-        toast(r.ok ? "Annahmen bestätigt" : "Nicht bestätigt");
+        toast(r.ok ? "Ergänzte Schritte bestätigt" : "Nicht bestätigt");
         renderPreview();
         return r.ok;
       },

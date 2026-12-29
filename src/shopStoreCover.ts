@@ -5,8 +5,11 @@
 
 import { chainOf } from "./chains";
 import { parseDateInput } from "./dates";
+import { shortDay } from "./fetchBar";
+import { language, tr, type Key } from "./i18n";
 import type { ChainSources, PlanSources } from "./shopPlanSources";
 import type { ShopStore } from "./shopPlanTypes";
+import { joinNames } from "./shopPlanAdvice";
 import type { PlanView } from "./shopPlanView";
 import { isoDay, priceUsable, type PriceRow } from "./shopPrices";
 
@@ -105,3 +108,36 @@ export const stepperTop = (
   outOfUse: readonly string[] | undefined,
   candidates: number | undefined,
 ): number => Math.max(stores.filter((s) => !outOfUse?.includes(s.id)).length, candidates ?? 0);
+
+const WHY: Record<CoverWhy, Key> = {
+  ended: "shopCoverEnded",
+  coming: "shopCoverComing",
+  notFetched: "shopCoverNotFetched",
+  noPrices: "shopCoverNoPrices",
+  offersOnly: "shopCoverOffersOnly",
+  damaged: "shopCoverDamaged",
+  blocked: "shopCoverBlocked",
+  paused: "shopCoverPaused",
+  noMatch: "shopCoverNoMatch",
+};
+
+function headText({ total, priced }: StoreCover): string {
+  if (total === 0) return tr("shopCoverNone");
+  if (total === 1) return tr(priced ? "shopCoverOnlyOne" : "shopCoverOnlyNone");
+  if (priced === total) return tr("shopCoverAll", { n: total });
+  const key = priced === 0 ? "shopCoverZero" : priced === 1 ? "shopCoverFirst" : "shopCoverSome";
+  return tr(key, { n: total, k: priced });
+}
+
+/** One plain sentence for the stores of one reason ("Bei Penny und Lidl gibt es nichts von deiner Liste."). */
+function reasonText({ why, from, names }: StoreCover["without"][number]): string {
+  const key = why === "damaged" && names.length > 1 ? "shopCoverDamagedMany" : WHY[why];
+  const date = from ? shortDay(from, language()) : "";
+  // A German date ends with its own dot, so the sentence does not add a second one.
+  return tr(key, { stores: joinNames(names), date }).replace(/\.\.$/, ".");
+}
+
+/** "2 of 4 stores have prices for your list. The offers at Penny and Lidl have ended." One short paragraph: two lines on a phone in the usual case. */
+export function coverText(cover: StoreCover): string {
+  return [headText(cover), ...cover.without.map(reasonText)].join(" ");
+}

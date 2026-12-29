@@ -169,7 +169,7 @@ describe("a plan without any real price", () => {
   const rows = [row("Near", "Milch", 1), row("Near", "Brot", 1), row("Near", "Knoblauch", 0.5)];
   it("says that no store has a price when no store has one, not 'enough' or 'save'", () => {
     const { view } = page(rows);
-    const none = planAdvice({ ...view, storePrices: {} }, "atMost", { priced: 0, open: 3 });
+    const none = planAdvice({ ...view, storePrices: {} }, "atMost", { known: 0, open: 3 });
     expect(none).toMatchObject({ kind: "noprices" });
     expect(adviceText(none as never)).toBe("The plan knows no prices for your list yet and only estimates.");
     setLanguage("de");
@@ -177,7 +177,7 @@ describe("a plan without any real price", () => {
   });
   it("names the plan's stores when other stores have prices (the owner's case), with the reason line under it", () => {
     const { view, totals } = OWNER();
-    expect(totals.priced).toBe(0);
+    expect(totals.known).toBe(0);
     const advice = planAdvice(view, "atMost", totals);
     expect(adviceText(advice as never)).toBe("No prices at Far, the plan estimates there.");
     expect(view.choice?.reasons[0]?.store).toBe("Far");
@@ -206,7 +206,7 @@ describe("a plan without any real price", () => {
   });
   it("keeps the normal sentence when some item has a price", () => {
     const { view } = page(rows);
-    expect(planAdvice(view, "atMost", { priced: 3, open: 3 })?.kind).not.toBe("noprices");
+    expect(planAdvice(view, "atMost", { known: 3, open: 3 })?.kind).not.toBe("noprices");
   });
   it("does not name a store twice: the sentence about too many chosen stores counts them, the reason lines name them", () => {
     const { view } = page(
@@ -231,7 +231,7 @@ describe("a plan without any real price", () => {
 describe("the sheet of an item without a price at the plan's store", () => {
   it("names the store and the cheapest other store; no reason in the sheet of the chosen item itself", () => {
     const { view } = page([...PRICES, row("Near", "Knoblauch", 0.5)], [["Knoblauch", "Far"]]);
-    expect(noPriceNote(view, 2)).toBe("No price at Far. Near would have €0.50.");
+    expect(noPriceNote(view, 2)).toBe("No price at Far. Counted with: price at Near, approx. €0.50.");
   });
   it("adds why the store is in the plan for another item, and no 'no price is known' beside 'No price at …'", () => {
     const { view } = page(

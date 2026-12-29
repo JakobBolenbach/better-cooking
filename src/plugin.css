@@ -1426,8 +1426,14 @@ settings:
 .rz-karte-marken .rz-marke {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
 }
-.rz-karte-marken .rz-marke-import {
+.rz-karte-marken .rz-marke-import,
+.rz-karte-marken .rz-marke-ergaenzt {
   margin-left: auto;
+}
+/* Only added steps: something to look at, no warning. */
+.rz-marke-ergaenzt {
+  background: var(--k-flaeche);
+  color: var(--k-tinte);
 }
 /* "Tried and tested" on a card: a check in a green circle, no text. */
 .rz-karte-marken .rz-marke-bewaehrt {
@@ -3814,6 +3820,10 @@ settings:
   color: var(--k-tinte);
   overflow-wrap: anywhere;
 }
+.rz-root .rz-ek-planzeile-teil {
+  display: inline-block;
+  max-width: 100%;
+}
 .rz-ek-planzeile > span {
   flex: 1;
   min-width: 0;
@@ -4851,10 +4861,6 @@ settings:
   gap: 12px;
   padding: 4px 0;
 }
-.rz-sp-bekannt {
-  margin: 0 0 6px;
-  font-size: 13px;
-}
 /* "Buy at" in the price sheet (#659, #673): a quiet list of buttons, 44 px high; the one chosen has a tick and the accent tint, so colour is not the only sign. The sheet is a column with
    the gap of the scale between its parts; the label of the group is the group step of the type scale. */
 .rz-preis-blatt {
@@ -5186,6 +5192,31 @@ span.rz-sp-reihe {
 }
 .rz-annahmen {
   margin: 8px 0;
+}
+/* Sentence above "Show" and "That's right"; both wrap on a phone. */
+.rz-annahmen-inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rz-annahmen-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rz-root .rz-annahmen-knoepfe .rz-knopf {
+  min-height: 44px;
+}
+/* The step "Show" leads to: below the sticky bar, and ringed while it has the focus. */
+.rz-schritt {
+  scroll-margin-top: 72px;
+}
+.rz-root .rz-schritt[tabindex]:focus {
+  outline: 2px solid var(--k-akzent);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
 /* ---------- Loyalty cards (issue #238, ADR 0012) ---------- */

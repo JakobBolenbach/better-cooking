@@ -169,7 +169,9 @@ describe("one number on the plan page, the pressed variant and the list", () => 
     expect(count).toBe("3 of 3 items with a price");
     void act(() => render(null, g.root));
     mount({ minSaving: 0, storeCost: 0.2, page: "shopping" });
-    expect(q(".rz-ek-planzeile")?.textContent).toBe("Plan: Penny + Kaufland · €2.70 · 3 of 3 with a price");
+    expect(q(".rz-ek-planzeile")?.textContent).toBe(
+      "Plan: Penny + Kaufland · €2.70 · 3 of 3 with a price · incl. €0.20 for extra stores",
+    );
   });
 });
 
@@ -413,10 +415,11 @@ describe("the estimate in the breakdown", () => {
     ]);
   });
   it("names a real price of another store beside the estimate", () => {
-    expect(lines(view({ shown: 5.99, elsewhere: 2, fullRange: true }))).toEqual([
+    const elsewhereAt = { items: 1, stores: ["Penny"] };
+    expect(lines(view({ shown: 5.99, elsewhere: 2, elsewhereAt, fullRange: true }))).toEqual([
       "Items in the plan €3.00",
       "Price unknown €2.99",
-      "of which not in this plan €2.00, of which estimated €0.99",
+      "of which €2.00 at the price of Penny, of which estimated €0.99",
       "Plan total €5.99",
     ]);
   });
@@ -533,7 +536,9 @@ describe("the store of an item chosen by hand (#659)", () => {
     const sheet = q(".rz-fenster")!;
     expect(sheet.textContent).toContain("Mehl");
     // Penny and Kaufland price flour: the sheet does not claim that no price is known
-    expect(sheet.textContent).toContain("No price at Lidl. Penny would have €1.00.");
+    expect(sheet.textContent).toContain(
+      "No price at Lidl. Counted with: usual price, approx. €1.25. Penny would have €1.00.",
+    );
     expect(sheet.textContent).not.toContain("No price is known");
     expect(checkedRows(sheet)).toEqual(["Lidl"]);
     await click(radioRow(sheet, "Automatic"));

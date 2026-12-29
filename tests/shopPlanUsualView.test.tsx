@@ -50,7 +50,7 @@ describe("a plan of a full-range chain", () => {
     );
   });
 
-  it("keeps an offer of another store (no comparison price) out of the estimate and out of the total without buttons", () => {
+  it("keeps an offer of another store (no comparison price) out of the estimate and counts it in the total (#732)", () => {
     setLanguage("en");
     const v = view(
       "## Lidl\n\n## Aldi\n",
@@ -60,8 +60,8 @@ describe("a plan of a full-range chain", () => {
     );
     expect(v.fullRange).toBe(true);
     expect(v.missing).toEqual([{ name: "Kaviar", index: 1, elsewhere: { store: "Aldi", price: 0.5 } }]);
-    // one total that holds what it says: the milk, the caviar named as left out, nothing estimated
-    expect([v.shown, v.estimated, v.elsewhere, v.missingLeftOut]).toEqual([1, 0, 0, 1]);
+    // the expected cost: the milk and the caviar at the price of the other store, nothing estimated, nothing left out
+    expect([v.shown, v.estimated, v.elsewhere, v.missingLeftOut]).toEqual([1.5, 0, 0.5, 0]);
     expect(text(v)).toContain("Kaviar: cheapest elsewhere: €0.50 at Aldi");
   });
 
@@ -73,8 +73,11 @@ describe("a plan of a full-range chain", () => {
       [idOf("Hofladen"), idOf("Lidl")],
     );
     expect(v.fullRange).toBeUndefined();
-    expect(v.missing).toEqual([{ name: "Brot", index: 1, elsewhere: { store: "Aldi", price: 2 } }]);
-    expect([v.shown, v.missingLeftOut]).toEqual([1, 1]);
+    expect(v.missing).toEqual([{ name: "Brot", index: 1, usual: 2, elsewhere: { store: "Aldi", price: 2 } }]);
+    // one price only: the usual price is that price, so the store is named, on the line and on the row
+    expect(text(v)).toContain("Aldi");
+    expect(v.standIns[1]).toEqual({ price: 2, source: "elsewhere", from: "Aldi" });
+    expect([v.shown, v.missingLeftOut]).toEqual([3, 0]);
   });
 });
 
@@ -94,13 +97,14 @@ describe("a plan of hand stores", () => {
       [2, 2, false],
     ]);
     expect(v.missing).toEqual([{ name: "Brot", index: 1, usual: 2, elsewhere: { store: "C", price: 1 } }]);
-    expect([v.shown, v.elsewhere]).toEqual([3, 2]);
+    // the usual price is an estimate, not the price of another store (#732)
+    expect([v.shown, v.elsewhere, v.estimated]).toEqual([3, 0, 2]);
     expect(text(v)).toBe(
       "Nicht in diesem Plan (1)Brot: woanders am günstigsten 1,00 € bei C, gezählt mit dem üblichen Preis 2,00 €",
     );
   });
 
-  it("leaves a converted price of another store out of the total in the mode Only these stores, and does not name a usual price there", () => {
+  it("counts a converted price of another store as an estimate in the mode Only these stores, and names the store that has it (#732)", () => {
     const v = view(
       "## Hofladen\n\n## Markt\n",
       [row("Hofladen", "Milch", "1", "1 l"), row("Markt", "Olivenöl", "3", "500 ml")],
@@ -109,7 +113,7 @@ describe("a plan of hand stores", () => {
     );
     expect(v.fullRange).toBeUndefined();
     expect(v.missing.find((m) => m.name === "Olivenöl")?.elsewhere).toBeTruthy();
-    expect(v.missing.find((m) => m.name === "Olivenöl")?.usual).toBeUndefined();
-    expect([v.shown, v.estimated, v.elsewhere, v.missingLeftOut]).toEqual([1, 0, 0, 1]);
+    expect(v.standIns[1]).toMatchObject({ source: "elsewhere", from: "Markt", converted: true });
+    expect([v.shown, v.estimated, v.elsewhere, v.missingLeftOut]).toEqual([4, 3, 0, 0]);
   });
 });

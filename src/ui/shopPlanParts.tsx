@@ -1,9 +1,10 @@
 // Parts of the page "Shopping plan" (#238, ADR 0012): what a plan line says (facts and parts of a mixed buy, shown in the price sheet since #647; the fact that a product choice of the user in the Stores note applies, #673), the items
 // without a price and the notes, both folded. Display only.
 // Part of the UI from src/ui/shopPlanPage.tsx (Preact).
-import { EPS } from "../money";
 import { formatEuro } from "../storesView";
 import { formatDate, locale, tr, type Key } from "../i18n";
+import { namesUsual, type ElsewhereAt } from "../shopStandIns";
+import { joinNames } from "../shopPlanAdvice";
 import { todayIso } from "../parse";
 import type { HintView, LineView, MissingView, MissingWhy, PartView, PlanView } from "../shopPlanView";
 import { Disclosure } from "./disclosure";
@@ -142,14 +143,20 @@ export function LineBody({ l }: { l: LineView }) {
   );
 }
 
-/** "davon nicht in diesem Plan 1,00 €, davon geschätzt 5,88 €": the two parts of a number that are not bought here, named as the owner confirmed them (ADR 0016, A2); the total and the button use it alike. */
-export const standInText = (p: { elsewhere?: number; estimated?: number }): string =>
+/** "davon 1,09 € mit Preis bei Kaufland, davon geschätzt 5,88 €": the two parts of a number that are not bought here (ADR 0016, A2; #732); the breakdown and the button use it alike. */
+export const standInText = (p: { elsewhere?: number; elsewhereAt?: ElsewhereAt; estimated?: number }): string =>
   [
-    p.elsewhere ? tr("shopVariantElsewhere", { sum: money(p.elsewhere) }) : "",
+    p.elsewhere ? elsewhereText(p.elsewhere, p.elsewhereAt) : "",
     p.estimated ? tr("shopVariantEstimated", { sum: money(p.estimated) }) : "",
   ]
     .filter(Boolean)
     .join(", ");
+
+const elsewhereText = (sum: number, at: ElsewhereAt = { items: 1, stores: [] }): string =>
+  tr(at.items === 1 ? "shopVariantElsewhereOne" : "shopVariantElsewhereMany", {
+    sum: money(sum),
+    stores: joinNames(at.stores),
+  });
 
 const KIND: Record<string, Key> = {
   weight: "shopPlanKindWeight",
@@ -177,14 +184,15 @@ function unitText(item: string, why: Extract<MissingWhy, { kind: "unit" }>): str
 
 export function missingText(m: MissingView, fullRange?: boolean): string {
   if (m.why?.kind === "pinned") return tr("shopPlanMissingPinned", { item: m.name, store: m.why.store });
-  if (m.usual !== undefined && fullRange) return tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) });
-  if (m.usual !== undefined && m.elsewhere && Math.abs(m.usual - m.elsewhere.price) > EPS)
-    return tr("shopPlanMissingElsewhereUsual", {
-      item: m.name,
-      price: money(m.elsewhere.price),
-      store: m.elsewhere.store,
-      usual: money(m.usual),
-    });
+  if (m.usual !== undefined && namesUsual(m.usual, m.elsewhere?.price, fullRange))
+    return fullRange || !m.elsewhere
+      ? tr("shopPlanMissingUsual", { item: m.name, price: money(m.usual) })
+      : tr("shopPlanMissingElsewhereUsual", {
+          item: m.name,
+          price: money(m.elsewhere.price),
+          store: m.elsewhere.store,
+          usual: money(m.usual),
+        });
   if (m.substitute)
     return tr("shopPlanMissingSubstitute", {
       item: m.name,

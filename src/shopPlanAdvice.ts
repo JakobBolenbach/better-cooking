@@ -8,6 +8,7 @@ import { formatEuro } from "./storesView";
 import { locale, tr } from "./i18n";
 import type { LineTotals, SumCount } from "./shoppingByStore";
 import type { PlanView } from "./shopPlanView";
+import type { ElsewhereAt } from "./shopStandIns";
 import { pickVariant, type VariantView } from "./shopVariants";
 
 /** A plan in which no item has a real price: the plan's stores, and `at` when other stores have prices (then it names its own stores as the ones without). */
@@ -90,7 +91,7 @@ export function planAdvice(
   view: PlanView,
   mode: "atMost" | "chosen",
   /** The count under the total: with it, a plan without any real price says so instead of how many stores suffice. */
-  totals?: Pick<LineTotals, "priced" | "open">,
+  totals?: Pick<LineTotals, "known" | "open">,
 ): PlanAdvice | null {
   const stores = storeNames(view);
   if (stores.length === 0) return null;
@@ -99,7 +100,7 @@ export function planAdvice(
   const lines = reasoned(view);
   const named = pinned.filter((n) => !lines.has(n));
   const none: NoPrices | undefined =
-    totals && totals.open > 0 && totals.priced === 0
+    totals && totals.open > 0 && totals.known === 0
       ? { stores, ...(anyPrice(view) ? { at: true as const } : {}) }
       : undefined;
   const np = none ? { noPrices: none } : {};
@@ -246,12 +247,12 @@ export const sumText = (sum: number, estimated: boolean, count?: SumCount): stri
 /** "ca. 11,36 €": the plan total (the number that ranks the variants), "ca." only when an estimate is in it; the same as the list's plan line. */
 export const headlineText = (t: LineTotals): string => sumText(t.total, t.estimated);
 
-/** "5 von 6 Artikeln mit Preis": the count under the total, items with a known price (like "Prices known for n of m items"). */
+/** "5 von 6 Artikeln mit Preis": the count under the total, items with a price, real or estimated (#732). */
 export const headlineCount = (t: LineTotals): string => tr("shopHeadlineCount", { priced: t.priced, of: t.open });
 
 /**
  * The full cost of the plan in parts, each a subset of its line, in integer cents (rounded once per number, then only added and subtracted). The top total is `total`: the items
- * the plan buys (`items`) plus what it does not buy at a price of its own (counted at a price not known, or at a real price of another store), the extra stores and the travel. Of the items some can be an estimate (`itemsEstimated`); of the rest some is an estimate (`restEstimated`) and some a real price of a store outside this plan
+ * the plan buys (`items`) plus what it does not buy at a price of its own (counted at an estimate, or at the price of another store), the extra stores and the travel. Of the items some can be an estimate (`itemsEstimated`); of the rest some is an estimate (`restEstimated`) and some a real price of a store outside this plan
  * (`restElsewhere`). Before, "of which estimated" held both kinds and could be larger than the rest it sat beside.
  */
 export interface Breakdown {
@@ -263,6 +264,8 @@ export interface Breakdown {
   restKind: "unknown" | "notBought";
   restEstimated: number;
   restElsewhere: number;
+  /** Whose prices `restElsewhere` holds. */
+  restElsewhereAt?: ElsewhereAt;
   stores: number;
   travel: number;
 }
@@ -293,6 +296,7 @@ export function breakdown(view: PlanView): Breakdown {
     restKind: out.restKind,
     restEstimated: n(out.restEstimated),
     restElsewhere: n(out.restElsewhere),
+    ...(view.elsewhereAt ? { restElsewhereAt: view.elsewhereAt } : {}),
     stores: n(out.stores),
     travel: n(out.travel),
   };

@@ -300,14 +300,14 @@ describe("page Shopping plan, fetched prices", () => {
   /** A tap on the first row opens the sheet with the line's details and actions. */
   const openRow = () => click(g.root.querySelector("[data-sp-row]"));
 
-  it("plans from a fetched note alone, names the product in the sheet of a row and says for how many items prices are known", async () => {
+  it("plans from a fetched note alone, names the product in the sheet of a row and says for how many items there is a price", async () => {
     mountFetched(NO_PRICES, { "aldi-nord": CATALOG });
     expect(text()).toContain("Buy at Aldi");
     // the row is compact: name and price; the product is in the sheet a tap opens
     expect(g.root.querySelector(".rz-sp-produkt")).toBeNull();
     await openRow();
     expect(g.root.querySelector(".rz-preis-blatt .rz-sp-produkt")?.textContent).toBe("Vollmilch 3,5%");
-    expect(text()).toContain("Prices known for 2 of 3 items");
+    expect(text()).toContain("2 of 3 items with a price");
     expect(text()).toContain("Kaviar: no price yet");
   });
 

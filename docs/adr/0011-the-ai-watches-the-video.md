@@ -72,6 +72,7 @@ The AI watches the video where it can do so reliably and within ADR 0005. Each w
    - An unknown version (`v2;…`) is invalid and never overwritten, as in ADR 0006.
    - A stale field is harmless and is never cleaned up.
 
+- Amendment (29.12.2026, #733): the button "Assumptions are right" is now **That's right** (German **Stimmt so**), joined by **Show**, and the page says "The import added n of m steps". Added steps alone are shown calmly, without a warning, on the recipe page and on the recipe card; the state written to the note stays `teilweise` and the stored sentence keeps its form.
 - Amendment (review of the pure modules, PR #255): a processor-written confirmation is discarded on arrival. When a note or a proposal from a processor arrives, the plugin drops `annahmen_bestaetigt` / `assumptions_confirmed` and `import_hash`; it trusts these two fields only if it wrote them itself.
 - Limitation: for a processor note without `import_hash` (the confirm write does not write one), an edit of the steps in a plain editor invalidates the confirmation and the user confirms again.
 - Contract: `teilweise` from a processor always carries a reason. A `teilweise` without text (an old note) is never lifted by a confirmation; only the plugin's own sentence is removed, and the state becomes `fertig` only if that sentence was there and no other reason remains.
