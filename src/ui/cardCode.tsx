@@ -1,6 +1,7 @@
-// The codes on the full screen of a card (#238): barcode and QR code as SVG elements, sized by src/cardSize.ts.
+// What the full screen of a card draws large (#238): barcode and QR code as SVG elements and the photo, sized by
+// src/cardSize.ts. The class rz-kk-voll-zoom marks what can be zoomed (src/ui/useCardZoom.ts).
 import { barcodeGeometry, type BarcodeModel } from "../barcode";
-import { BAR_MODULES, barSize, qrSize } from "../cardSize";
+import { BAR_MODULES, barSize, pictureFit, qrSize, type Box } from "../cardSize";
 import { qrGeometry, type QrModel } from "../qrModel";
 import { useCardSize } from "./useCardSize";
 
@@ -17,7 +18,7 @@ export function Bars(p: { model: BarcodeModel; label: string }) {
   return (
     <svg
       ref={ref}
-      class="rz-kk-voll-code"
+      class="rz-kk-voll-code rz-kk-voll-zoom"
       viewBox={`0 0 ${modules} ${height}`}
       style={size ? { width: `${modules * size.module}px`, height: `${size.bar}px`, maxHeight: "none" } : undefined}
       role="img"
@@ -39,7 +40,7 @@ export function QrCode(p: { model: QrModel; label: string }) {
   return (
     <svg
       ref={ref}
-      class="rz-kk-voll-qr"
+      class="rz-kk-voll-qr rz-kk-voll-zoom"
       viewBox={`0 0 ${width} ${width}`}
       style={side ? { width: `${side}px` } : undefined}
       role="img"
@@ -50,5 +51,36 @@ export function QrCode(p: { model: QrModel; label: string }) {
       <rect width={width} height={width} fill="#fff" />
       <path d={path} fill="#000" />
     </svg>
+  );
+}
+
+/** The photo; on a phone in landscape a portrait one is turned by 90 degrees to the left (`box`: the free area). */
+export function Photo(p: {
+  src: string;
+  alt: string;
+  picture: Box | null;
+  box: Box | null;
+  phone: boolean;
+  onSize: (size: Box) => void;
+}) {
+  const fit = p.picture && p.box ? pictureFit(p.picture, p.box, p.phone) : null;
+  const img = (cls: string, style?: Record<string, string>) => (
+    <img
+      class={cls}
+      style={style}
+      src={p.src}
+      alt={p.alt}
+      draggable={false}
+      onLoad={(e) => {
+        const el = e.target as HTMLImageElement;
+        p.onSize({ width: el.naturalWidth, height: el.naturalHeight });
+      }}
+    />
+  );
+  if (!fit?.turned) return img("rz-kk-voll-foto rz-kk-voll-zoom");
+  return (
+    <div class="rz-kk-voll-gedreht rz-kk-voll-zoom" style={{ width: `${fit.width}px`, height: `${fit.height}px` }}>
+      {img("rz-kk-voll-foto", { width: `${fit.height}px`, height: `${fit.width}px` })}
+    </div>
   );
 }

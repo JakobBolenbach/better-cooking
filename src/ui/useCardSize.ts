@@ -2,7 +2,7 @@
 // src/cardSize.ts. Without a measurement (no layout, as in tests) the style sheet alone sizes the code.
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { headerBeside, PHONE_LANDSCAPE, type Code, type Content, type Screen } from "../cardSize";
+import { headerBeside, PHONE_LANDSCAPE, type Box, type Code, type Content, type Screen } from "../cardSize";
 
 export type Measured = Omit<Code, "modules">;
 
@@ -57,6 +57,20 @@ export function useCardSize(): { ref: RefObject<SVGSVGElement>; space: Measured 
     return follow([code.parentElement, code.nextElementSibling], () => setSpace(measure(code)));
   }, []);
   return { ref, space };
+}
+
+/** The free area in the middle of the screen `middle`, and whether this is a phone in landscape. */
+export function useMiddle(middle: RefObject<HTMLElement>): { box: Box | null; phone: boolean } {
+  const [found, setFound] = useState<{ box: Box | null; phone: boolean }>({ box: null, phone: false });
+  useLayoutEffect(() => {
+    const el = middle.current;
+    if (!el) return;
+    return follow([el], () => {
+      const box = el.clientWidth ? { width: el.clientWidth, height: el.clientHeight } : null;
+      setFound({ box, phone: isPhone(el) });
+    });
+  }, [middle]);
+  return found;
 }
 
 /** Whether the header stands beside `content`; null: not known yet (a photo that is still loading), so it does not. */

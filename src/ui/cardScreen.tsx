@@ -2,10 +2,10 @@
 // clear text under it, or the photo, or "open the app". The colors are fixed (black on white) whatever the theme, because a scanner
 // needs the contrast. A number that does not fit the type is shown large at once, with a small line saying why. Esc closes
 // (src/ui/appKeyboard.ts); Tab stays inside and the focus goes back to the card that was tapped. Part of the UI from
-// src/ui/cardsPage.tsx, without Obsidian.
+// src/ui/cardsPage.tsx, without Obsidian. Code and photo can be zoomed (src/ui/useCardZoom.ts, #731).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { LAYOUT_VARS, type Content } from "../cardSize";
-import { barModules, Bars, QrCode } from "./cardCode";
+import { LAYOUT_VARS, pictureFit, type Box, type Content } from "../cardSize";
+import { barModules, Bars, Photo, QrCode } from "./cardCode";
 import { qrGeometry } from "../qrModel";
 import { hasBoth, showCard, type CardProblem } from "../cardShow";
 import type { Card } from "../cardsNote";
@@ -14,7 +14,8 @@ import type { CardsApi } from "./cardsUi";
 import { useFocusReturn, useFocusTrap } from "./useFocusReturn";
 import { useCoverNativeChrome } from "./useCoverNativeChrome";
 import { Icon } from "./icons";
-import { useHeaderBeside } from "./useCardSize";
+import { useCardZoom } from "./useCardZoom";
+import { useHeaderBeside, useMiddle } from "./useCardSize";
 
 const REASON: Record<CardProblem, Key> = {
   "qr-long": "cardBadQrLong",
@@ -27,13 +28,13 @@ const REASON: Record<CardProblem, Key> = {
 export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
 /** What stands in the middle, for the place of the header; null while the size of a photo is not known. */
-function contentOf(view: ReturnType<typeof showCard>, picture: Picture | null): Content | null {
+function contentOf(view: ReturnType<typeof showCard>, picture: Box | null, turned: boolean): Content | null {
   if (view.kind === "barcode") return { kind: "barcode", modules: barModules(view.model) };
   if (view.kind === "qr") return { kind: "qr", modules: qrGeometry(view.model).width };
-  if (view.kind === "photo" && picture) return { kind: "photo", ...picture };
+  if (view.kind === "photo" && picture)
+    return { kind: "photo", ...(turned ? { width: picture.height, height: picture.width } : picture) };
   return { kind: "text" };
 }
-type Picture = { width: number; height: number };
 
 export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }) {
   const [photo, setPhoto] = useState(false);
@@ -48,8 +49,13 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
   }, []);
   const view = showCard(p.card, { photo });
   const url = view.kind === "photo" ? p.api.photoUrl(view.photo) : null;
-  const [picture, setPicture] = useState<Picture | null>(null);
-  const beside = useHeaderBeside(root, contentOf(view, picture));
+  const [picture, setPicture] = useState<Box | null>(null);
+  const middle = useRef<HTMLDivElement>(null);
+  const space = useMiddle(middle);
+  const turned = !!picture && !!space.box && pictureFit(picture, space.box, space.phone).turned;
+  const beside = useHeaderBeside(root, contentOf(view, picture, turned));
+  const zoomable = view.kind === "barcode" || view.kind === "qr" || (view.kind === "photo" && !!url);
+  const zoom = useCardZoom(root, middle, `${p.card.name}|${view.kind}|${turned}`);
   return (
     <div
       class={beside ? "rz-kk-voll quer" : "rz-kk-voll"}
@@ -62,11 +68,16 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
     >
       <header class="rz-kk-voll-kopf">
         <h2 class="rz-kk-voll-name">{p.card.name}</h2>
+        {zoom.zoomed && (
+          <button type="button" class="rz-kk-voll-ganz" aria-label={tr("cardZoomReset")} onClick={zoom.reset}>
+            <Icon n="zurueck" large={26} />
+          </button>
+        )}
         <button type="button" class="rz-kk-voll-zu" ref={close} aria-label={tr("cardClose")} onClick={p.onClose}>
           <Icon n="x" large={26} />
         </button>
       </header>
-      <div class="rz-kk-voll-mitte">
+      <div class={zoomable ? "rz-kk-voll-mitte zoombar" : "rz-kk-voll-mitte"} ref={middle}>
         {view.kind === "barcode" && (
           <>
             <Bars model={view.model} label={p.card.name} />
@@ -77,15 +88,7 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
         {view.kind === "number" && <p class="rz-kk-voll-nummer gross">{view.number}</p>}
         {view.kind === "photo" &&
           (url ? (
-            <img
-              class="rz-kk-voll-foto"
-              src={url}
-              alt={p.card.name}
-              onLoad={(e) => {
-                const img = e.target as HTMLImageElement;
-                setPicture({ width: img.naturalWidth, height: img.naturalHeight });
-              }}
-            />
+            <Photo src={url} alt={p.card.name} picture={picture} {...space} onSize={setPicture} />
           ) : (
             <p class="rz-kk-voll-text">{tr("cardPhotoMissing")}</p>
           ))}

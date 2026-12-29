@@ -1,7 +1,8 @@
 // How large a barcode or QR code is drawn on the full screen of a card (#715), and whether the name and the cross may
 // stand beside it. On a phone in landscape one module is a whole number of device pixels where that is not smaller than
 // before, so the bar edges are crisp; elsewhere the code fills the space as before. The quiet zones are part of the module
-// count. No DOM; src/ui/useCardSize.ts measures. Tested in tests/cardSize.test.ts.
+// count. It also fits the photo of a card, turned on a phone in landscape (#731).
+// No DOM; src/ui/useCardSize.ts measures. Tested in tests/cardSize.test.ts and tests/cardZoom.test.ts.
 
 /** A phone in landscape: the height is scarce. */
 export const PHONE_LANDSCAPE = "(orientation: landscape) and (max-height: 500px)";
@@ -91,6 +92,17 @@ export function headerBeside(screen: Screen, content: Content): boolean {
     case "text":
       return false;
   }
+}
+
+/**
+ * The size the photo of a card takes on the screen (#731): on a phone in landscape a portrait photo is turned by 90 degrees so
+ * it uses the long side. Inside the box, never larger than the photo itself.
+ */
+export function pictureFit(picture: Box, box: Box, phoneLandscape: boolean): Box & { turned: boolean } {
+  const turned = phoneLandscape && picture.height > picture.width;
+  const shown = turned ? { width: picture.height, height: picture.width } : picture;
+  const scale = Math.min(1, box.width / shown.width, box.height / shown.height);
+  return { turned, width: shown.width * scale, height: shown.height * scale };
 }
 
 /** Down to whole device pixels where that is not smaller than `floor`, else `size` as it is. */

@@ -49,6 +49,7 @@ export const cardsDe = {
   cardShowPhoto: "Foto zeigen",
   cardShowBarcode: "Strichcode zeigen",
   cardClose: "Karte schließen",
+  cardZoomReset: "Zoom zurücksetzen",
   cardEmptyShow: "Zu dieser Karte gibt es weder Nummer noch Foto.",
   cardBadEmpty: "Es ist keine Nummer eingetragen.",
   cardBadDigits: "Ein EAN besteht nur aus Ziffern.",
