@@ -5273,15 +5273,23 @@ span.rz-sp-reihe {
   text-align: center;
   container-type: size; /* the QR code takes its limit from the height that header and footer leave */
 }
-/* Zoom (#731): unzoomed a finger still scrolls, only the pinch and double tap of the system make way; zoomed
-   (data-gezoomt, src/ui/useCardZoom.ts) the fingers move the content, which is cut off at the edges of the middle. */
+/* Zoom (#731): the fingers belong to the zoom, so that a pinch starts even when one finger moves before the other lands.
+   Only where the middle has something to scroll (data-rollt, a very short screen) a finger still scrolls it. Zoomed
+   (data-gezoomt) the fingers move the content, which is cut off at the edges of the middle. Both: src/ui/cardZoomer.ts. */
 .rz-kk-voll-mitte.zoombar {
+  touch-action: none;
+}
+.rz-kk-voll-mitte.zoombar[data-rollt] {
   touch-action: pan-x pan-y;
 }
 .rz-kk-voll-mitte.zoombar[data-gezoomt] {
   touch-action: none;
   overflow: hidden;
   cursor: grab;
+}
+/* The place of a scroll bar stays, or the content would change its size when zooming starts. */
+.rz-kk-voll-mitte.zoombar[data-gezoomt][data-rollt] {
+  scrollbar-gutter: stable;
 }
 .rz-kk-voll-code {
   display: block;
@@ -5396,8 +5404,13 @@ span.rz-sp-reihe {
 .quer .rz-kk-voll-fuss {
   grid-area: 2 / 2;
 }
+/* Upwards from the last one: the cross keeps the corner, the reset stands below it. */
+.rz-root .quer .rz-kk-voll-zu {
+  order: 2;
+}
 .rz-root .quer .rz-kk-voll-ganz {
   position: static;
+  order: 1;
 }
 .rz-root .quer .rz-kk-voll-knopf {
   width: 100%;

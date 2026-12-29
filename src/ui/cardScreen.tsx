@@ -67,14 +67,14 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
     >
       <header class="rz-kk-voll-kopf">
         <h2 class="rz-kk-voll-name">{p.card.name}</h2>
+        <button type="button" class="rz-kk-voll-zu" ref={close} aria-label={tr("cardClose")} onClick={p.onClose}>
+          <Icon n="x" large={26} />
+        </button>
         {zoom.zoomed && (
           <button type="button" class="rz-kk-voll-ganz" aria-label={tr("cardZoomReset")} onClick={zoom.reset}>
             <Icon n="zurueck" large={26} />
           </button>
         )}
-        <button type="button" class="rz-kk-voll-zu" ref={close} aria-label={tr("cardClose")} onClick={p.onClose}>
-          <Icon n="x" large={26} />
-        </button>
       </header>
       <div class={zoomable ? "rz-kk-voll-mitte zoombar" : "rz-kk-voll-mitte"} ref={middle}>
         {view.kind === "barcode" && (

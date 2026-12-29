@@ -1,7 +1,7 @@
 // How large a barcode or QR code is drawn on the full screen of a card (#715), and whether the name and the cross may
 // stand beside it. On a phone in landscape one module is a whole number of device pixels where that is not smaller than
 // before, so the bar edges are crisp; elsewhere the code fills the space as before. The quiet zones are part of the module
-// count. It also fits the photo of a card, turned where the screen is in landscape (#731).
+// count. It also fits the photo of a card, turned where the screen is in landscape, and keeps a zoomed barcode even (#731).
 // No DOM; src/ui/useCardSize.ts measures. Tested in tests/cardSize.test.ts and tests/cardZoom.test.ts.
 
 /** A phone in landscape: the height is scarce. */
@@ -125,6 +125,15 @@ const snap = (size: number, floor: number, dpr: number): number => {
   const device = Math.floor(size * dpr + 1e-6);
   return device >= MIN_DEVICE_PX && device / dpr >= floor - 1e-6 ? device / dpr : size;
 };
+
+/**
+ * The zoom of a barcode nearest to `scale` at which a module is a whole number of device pixels (`devicePx`: its width
+ * unzoomed), so that equal bars stay equally wide (#715, #731). Within 1 and `max`; 1 is the unzoomed code as it is.
+ */
+export function wholeModuleScale(scale: number, devicePx: number, max: number): number {
+  const whole = Math.min(Math.round(scale * devicePx), Math.floor(max * devicePx + 1e-6));
+  return Math.max(1, whole / devicePx);
+}
 
 /** The height for the code: the room, or `min` as far as the middle of the screen has it. */
 const atLeast = (c: Code, min: number): number => Math.max(c.room.height, Math.min(min, c.middle), 0);

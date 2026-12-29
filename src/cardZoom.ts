@@ -1,7 +1,8 @@
 // Zoom and pan of the code or picture on the full screen of a card (#731): scale 1 to 4, a pinch and a double tap keep the
-// point under the finger, and the content cannot be moved off screen. No DOM; src/ui/useCardZoom.ts listens and draws.
+// point under the finger, and the content cannot be moved off screen. A barcode ends on a scale with even bars. No DOM;
+// src/ui/useCardZoom.ts listens, src/ui/cardZoomer.ts measures and draws.
 // Tested in tests/cardZoom.test.ts.
-import type { Box } from "./cardSize";
+import { wholeModuleScale, type Box } from "./cardSize";
 import { dist, type Point } from "./gestures";
 
 /** The content is drawn moved by x, y (px) and scaled from its top left corner. */
@@ -13,6 +14,8 @@ export interface ZoomFrame {
   view: Box;
   /** The unzoomed content, from the top left corner of the view. */
   content: Box & { left: number; top: number };
+  /** Device pixels per module of a barcode, unzoomed; without it every scale is as good as another. */
+  devicePx?: number;
 }
 export interface Fingers {
   mid: Point;
@@ -61,11 +64,15 @@ export function zoomAt(z: ZoomState, f: ZoomFrame, at: Point, scale: number, by:
   );
 }
 
+/** As zoomAt, on a scale with even bars: where a gesture, a key or the wheel ends. */
+export const zoomTo = (z: ZoomState, f: ZoomFrame, at: Point, scale: number): ZoomState =>
+  zoomAt(z, f, at, f.devicePx ? wholeModuleScale(scale, f.devicePx, MAX_SCALE) : scale);
+
 export const panBy = (z: ZoomState, f: ZoomFrame, dx: number, dy: number): ZoomState =>
   z.scale > 1 ? clampZoom({ scale: z.scale, x: z.x + dx, y: z.y + dy }, f) : NO_ZOOM;
 
 export const doubleTap = (z: ZoomState, f: ZoomFrame, at: Point): ZoomState =>
-  z.scale > 1 ? NO_ZOOM : zoomAt(z, f, at, DOUBLE_TAP_SCALE);
+  z.scale > 1 ? NO_ZOOM : zoomTo(z, f, at, DOUBLE_TAP_SCALE);
 
 /** Two fingers that started at `from` on the zoom `z` and are at `to` now. */
 export function pinch(z: ZoomState, f: ZoomFrame, from: Fingers, to: Fingers): ZoomState {
@@ -78,8 +85,8 @@ const center = ({ view }: ZoomFrame): Point => ({ x: view.width / 2, y: view.hei
 /** + and = zoom in, - out, 0 back; null for every other key. */
 export function keyZoom(z: ZoomState, f: ZoomFrame, key: string): ZoomState | null {
   if (key === "0") return NO_ZOOM;
-  if (key === "+" || key === "=") return zoomAt(z, f, center(f), z.scale * KEY_STEP);
-  if (key === "-") return zoomAt(z, f, center(f), z.scale / KEY_STEP);
+  if (key === "+" || key === "=") return zoomTo(z, f, center(f), z.scale * KEY_STEP);
+  if (key === "-") return zoomTo(z, f, center(f), z.scale / KEY_STEP);
   return null;
 }
 
@@ -87,8 +94,15 @@ export function keyZoom(z: ZoomState, f: ZoomFrame, key: string): ZoomState | nu
 export const zoomKeyAllowed = (e: { ctrlKey: boolean; metaKey: boolean; altKey: boolean }): boolean =>
   !e.ctrlKey && !e.metaKey && !e.altKey;
 
-export const wheelZoom = (z: ZoomState, f: ZoomFrame, at: Point, deltaY: number): ZoomState =>
-  zoomAt(z, f, at, z.scale * Math.exp(-deltaY * WHEEL_RATE));
+/** The scale the wheel asks for from `from`; not yet rounded, so that the small steps of a trackpad add up. */
+export const wheelScale = (from: number, deltaY: number): number =>
+  Math.min(MAX_SCALE, Math.max(1, from * Math.exp(-deltaY * WHEEL_RATE)));
+
+/** Px of the zoomed content, in its own size, that reach below the view: they would lie over the number. */
+export function clipBottom(z: ZoomState, { view, content }: ZoomFrame): number {
+  const over = content.top + z.y + content.height * z.scale - view.height;
+  return Math.max(0, over / z.scale);
+}
 
 export const isTap = (down: Press, up: Press): boolean => dist(down, up) <= TAP_PX && up.time - down.time <= TAP_MS;
 
