@@ -155,14 +155,4 @@ describe("the unzoomed full screen of a card", () => {
     expect(css).toMatch(/\.rz-kk-voll-mitte\.zoombar \{\s*touch-action: none;/);
     expect(css).toMatch(/\.zoombar\[data-rollt\] \{\s*touch-action: pan-x pan-y;/);
   });
-
-  it("has the reset button after the close cross, as it stands on the screen", async () => {
-    await mount();
-    await press("+");
-    expect(q(".rz-kk-voll-zu")!.compareDocumentPosition(reset()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // In landscape the header runs upwards, so the order property keeps the cross on top.
-    const css = readFileSync("src/plugin.css", "utf8");
-    expect(css).toMatch(/\.quer \.rz-kk-voll-zu \{\s*order: 2;/);
-    expect(css).toMatch(/\.quer \.rz-kk-voll-ganz \{\s*position: static;\s*order: 1;/);
-  });
 });

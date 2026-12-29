@@ -5227,7 +5227,6 @@ span.rz-sp-reihe {
   color: #000;
 }
 .rz-kk-voll-kopf {
-  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -5241,6 +5240,17 @@ span.rz-sp-reihe {
   color: #000;
   overflow-wrap: anywhere;
 }
+/* The cross, and left of it the place of the reset of the zoom (#731): kept wherever there is something to zoom, so that
+   nothing moves when the button appears, and the button never lies over the zoomed content. */
+.rz-kk-voll-tasten {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.rz-kk-voll-ganz-platz {
+  width: var(--rz-kk-kopf);
+  height: var(--rz-kk-kopf);
+}
 .rz-root .rz-kk-voll-zu,
 .rz-root .rz-kk-voll-ganz {
   flex: none;
@@ -5252,13 +5262,6 @@ span.rz-sp-reihe {
   --rz-bg: #f0f0f0;
   background: var(--rz-bg);
   color: #000;
-}
-/* The reset of the zoom (#731) hangs below the cross, so that it moves nothing when it appears; above the zoomed code. */
-.rz-root .rz-kk-voll-ganz {
-  position: absolute;
-  z-index: 1;
-  top: calc(100% + 8px);
-  right: 0;
 }
 .rz-kk-voll-mitte {
   flex: 1;
@@ -5388,7 +5391,7 @@ span.rz-sp-reihe {
 }
 .quer .rz-kk-voll-kopf {
   grid-area: 1 / 2;
-  flex-direction: column-reverse; /* the cross on top, in the corner */
+  flex-direction: column-reverse; /* the buttons on top, the cross in the corner */
   justify-content: flex-end;
   align-items: flex-end;
   min-height: 0; /* no clipping here: it would cut the focus ring of the cross; the name clips itself */
@@ -5403,14 +5406,6 @@ span.rz-sp-reihe {
 }
 .quer .rz-kk-voll-fuss {
   grid-area: 2 / 2;
-}
-/* Upwards from the last one: the cross keeps the corner, the reset stands below it. */
-.rz-root .quer .rz-kk-voll-zu {
-  order: 2;
-}
-.rz-root .quer .rz-kk-voll-ganz {
-  position: static;
-  order: 1;
 }
 .rz-root .quer .rz-kk-voll-knopf {
   width: 100%;
