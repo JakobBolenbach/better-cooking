@@ -147,6 +147,20 @@ describe("the mark on the layer and the view", () => {
     expect([oben(), unten()]).toEqual(["0px", "92px"]);
   });
 
+  // A moving view would be measured at a place in between, and Obsidian's buttons are back at once (#730).
+  it("changes in one step while the layer is on screen: nothing moves, the top room is whole at once", () => {
+    const animate = vi.fn(() => ({ cancel: vi.fn() }) as unknown as Animation);
+    HTMLElement.prototype.animate = animate;
+    const { layer, oben } = make();
+    coverWhileShown(layer());
+    observers[0].show(0); // another tab in front
+    expect(oben()).toBe("0px");
+    observers[0].show(1);
+    expect(oben()).toBe("47px");
+    expect(animate).not.toHaveBeenCalled();
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+  });
+
   it("reads the safe areas anew each time it covers, and when Obsidian writes them on the document (Android)", async () => {
     const { layer, oben } = make();
     obsidians = { top: 0, bottom: 0 }; // not written yet

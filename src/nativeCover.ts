@@ -5,7 +5,6 @@
 // so this happens only in a checked version (allowNativeRoom).
 // No Obsidian import: also used by the preview.
 import { COVERING_ATTR, NATIVE_CHROME_CLASS, type Box } from "./bottomInset";
-import { glide } from "./coverMotion";
 import { applyInsets, resetSafe } from "./insets";
 
 /** Obsidian reads it as `dataset.coversNativeChrome`; the value must not be empty. */
@@ -78,19 +77,18 @@ function followSafeAreas(win: Window & typeof globalThis, view: HTMLElement): Mu
   return written;
 }
 
-/** Says on the layer and on its view whether it covers, and measures the view anew when the view's answer changes.
- *  `later`: the layer is on screen already, so the change glides. */
-function mark(layer: HTMLElement, view: HTMLElement | null, covering: boolean, later: boolean): void {
+/**
+ * Says on the layer and on its view whether it covers, and measures the view anew when the view's answer changes.
+ * The new layout stands at once, in one step: Obsidian's buttons are back above the page the moment the marker goes,
+ * so a layer on its way to the new place would lie under them, and it would be measured at a place in between.
+ */
+function mark(layer: HTMLElement, view: HTMLElement | null, covering: boolean): void {
   layer.toggleAttribute(COVERING_ATTR, covering);
   if (!view) return;
   const any = covering || !!view.querySelector(`[${COVERING_ATTR}]`);
   if (view.hasAttribute(COVERING_ATTR) === any) return;
-  const change = () => {
-    view.toggleAttribute(COVERING_ATTR, any);
-    remeasure(view);
-  };
-  if (later) glide(view, change);
-  else change();
+  view.toggleAttribute(COVERING_ATTR, any);
+  remeasure(view);
 }
 
 /**
@@ -107,7 +105,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
   const view = layer.closest<HTMLElement>(".rz-root"); // now: an unmounted layer has no view any more
   let shown = false;
   let marker: HTMLElement | undefined;
-  const update = (later = true) => {
+  const update = () => {
     const native = doc.body.classList.contains(NATIVE_CHROME_CLASS);
     if (mayCover({ shown, native, drawerOpen: drawerOverNote(doc) })) {
       marker ??= doc.body.createDiv({ cls: COVER_CLASS, attr: { [COVER_ATTR]: "true" } });
@@ -115,7 +113,7 @@ export function coverWhileShown(layer: HTMLElement): () => void {
       marker?.remove();
       marker = undefined;
     }
-    mark(layer, view, room && !!marker, later);
+    mark(layer, view, room && !!marker);
   };
   const seen = new win.IntersectionObserver(
     (entries) => {
@@ -140,13 +138,13 @@ export function coverWhileShown(layer: HTMLElement): () => void {
     seen.disconnect();
     classes.disconnect();
     shown = false;
-    update(false); // the layer goes: what is under it appears in its place
+    update();
     open.delete(stop);
   };
   open.add(stop);
   seen.observe(layer);
   shown = shownNow(layer, win);
-  update(false);
+  update();
   return stop;
 }
 
