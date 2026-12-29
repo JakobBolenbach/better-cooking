@@ -4,7 +4,7 @@
 // (src/ui/appKeyboard.ts); Tab stays inside and the focus goes back to the card that was tapped. Part of the UI from
 // src/ui/cardsPage.tsx, without Obsidian. Code and photo can be zoomed (src/ui/useCardZoom.ts, #731).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { LAYOUT_VARS, pictureFit, type Box, type Content } from "../cardSize";
+import { LAYOUT_VARS, photoContent, pictureFit, type Box, type Content } from "../cardSize";
 import { barModules, Bars, Photo, QrCode } from "./cardCode";
 import { qrGeometry } from "../qrModel";
 import { hasBoth, showCard, type CardProblem } from "../cardShow";
@@ -27,12 +27,11 @@ const REASON: Record<CardProblem, Key> = {
 };
 export const reasonText = (r: CardProblem): string => tr(REASON[r]);
 
-/** What stands in the middle, for the place of the header; null while the size of a photo is not known. */
-function contentOf(view: ReturnType<typeof showCard>, picture: Box | null, turned: boolean): Content | null {
+/** What stands in the middle, for the place of the header. */
+function contentOf(view: ReturnType<typeof showCard>, picture: Box | null, turned: boolean): Content {
   if (view.kind === "barcode") return { kind: "barcode", modules: barModules(view.model) };
   if (view.kind === "qr") return { kind: "qr", modules: qrGeometry(view.model).width };
-  if (view.kind === "photo" && picture)
-    return { kind: "photo", ...(turned ? { width: picture.height, height: picture.width } : picture) };
+  if (view.kind === "photo") return photoContent(picture, turned);
   return { kind: "text" };
 }
 
@@ -52,7 +51,7 @@ export function CardScreen(p: { card: Card; api: CardsApi; onClose: () => void }
   const [picture, setPicture] = useState<Box | null>(null);
   const middle = useRef<HTMLDivElement>(null);
   const space = useMiddle(middle);
-  const turned = !!picture && !!space.box && pictureFit(picture, space.box, space.phone).turned;
+  const turned = !!picture && !!space.box && pictureFit(picture, space.box, space.landscape).turned;
   const beside = useHeaderBeside(root, contentOf(view, picture, turned));
   const zoomable = view.kind === "barcode" || view.kind === "qr" || (view.kind === "photo" && !!url);
   const zoom = useCardZoom(root, middle, `${p.card.name}|${view.kind}|${turned}`);

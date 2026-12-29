@@ -5315,9 +5315,15 @@ span.rz-sp-reihe {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+/* Zoomed, a long press moves the photo; unzoomed it opens the menu of the system as before. */
+.rz-kk-voll-mitte[data-gezoomt] .rz-kk-voll-foto {
   -webkit-touch-callout: none;
 }
-/* A portrait photo on a phone in landscape (#731): the box has the size it takes turned, the photo inside is turned to the
+.rz-kk-voll-rahmen {
+  display: contents;
+}
+/* A portrait photo on a screen in landscape (#731): the box has the size it takes turned, the photo inside is turned to the
    left, so its top points where the top of an upright phone points after the usual turn. */
 .rz-kk-voll-gedreht {
   position: relative;

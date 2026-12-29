@@ -59,15 +59,22 @@ export function useCardSize(): { ref: RefObject<SVGSVGElement>; space: Measured 
   return { ref, space };
 }
 
-/** The free area in the middle of the screen `middle`, and whether this is a phone in landscape. */
-export function useMiddle(middle: RefObject<HTMLElement>): { box: Box | null; phone: boolean } {
-  const [found, setFound] = useState<{ box: Box | null; phone: boolean }>({ box: null, phone: false });
+interface Middle {
+  box: Box | null;
+  /** Whether the full screen is wider than high. Not the middle: its shape follows the place of the header. */
+  landscape: boolean;
+}
+
+/** The free area in the middle of the screen `middle`, and the orientation of the screen. */
+export function useMiddle(middle: RefObject<HTMLElement>): Middle {
+  const [found, setFound] = useState<Middle>({ box: null, landscape: false });
   useLayoutEffect(() => {
     const el = middle.current;
     if (!el) return;
     return follow([el], () => {
       const box = el.clientWidth ? { width: el.clientWidth, height: el.clientHeight } : null;
-      setFound({ box, phone: isPhone(el) });
+      const full = el.parentElement;
+      setFound({ box, landscape: !!full && full.clientWidth > full.clientHeight });
     });
   }, [middle]);
   return found;

@@ -1,7 +1,7 @@
 // How large a barcode or QR code is drawn on the full screen of a card (#715), and whether the name and the cross may
 // stand beside it. On a phone in landscape one module is a whole number of device pixels where that is not smaller than
 // before, so the bar edges are crisp; elsewhere the code fills the space as before. The quiet zones are part of the module
-// count. It also fits the photo of a card, turned on a phone in landscape (#731).
+// count. It also fits the photo of a card, turned where the screen is in landscape (#731).
 // No DOM; src/ui/useCardSize.ts measures. Tested in tests/cardSize.test.ts and tests/cardZoom.test.ts.
 
 /** A phone in landscape: the height is scarce. */
@@ -72,6 +72,22 @@ function barBefore(s: Screen, modules: number): number {
   return Math.max(0, Math.min(width, (stacked(s) - UNDER_PX) / BAR_MODULES));
 }
 
+/** As the style sheet shows a picture: inside the box, never larger than itself. */
+const fitScale = (size: Box, box: Box): number => Math.min(1, box.width / size.width, box.height / size.height);
+
+/** The sides of a picture as it stands on the screen. */
+const shownSize = (picture: Box, turned: boolean): Box =>
+  turned ? { width: picture.height, height: picture.width } : { width: picture.width, height: picture.height };
+
+/** A bank card: what a photo of a card is expected to look like until its own size is known. */
+const CARD_SHAPE: Box = { width: 856, height: 540 };
+
+/** What a photo asks of the place of the header. */
+export const photoContent = (picture: Box | null, turned: boolean): Content => ({
+  kind: "photo",
+  ...(picture ? shownSize(picture, turned) : CARD_SHAPE),
+});
+
 /**
  * Whether the header of a phone in landscape may stand beside the code: only where its column makes nothing smaller than
  * it is with the header above. Words stay below the header: they would only wrap more.
@@ -85,8 +101,7 @@ export function headerBeside(screen: Screen, content: Content): boolean {
       return side(narrowed(screen), screen.height) >= side(screen.width, stacked(screen));
     }
     case "photo": {
-      // As the style sheet shows it: inside the box, never larger than the picture itself.
-      const scale = (width: number, height: number) => Math.min(1, width / content.width, height / content.height);
+      const scale = (width: number, height: number) => fitScale(content, { width, height });
       return scale(narrowed(screen), screen.height) >= scale(screen.width, stacked(screen));
     }
     case "text":
@@ -95,13 +110,13 @@ export function headerBeside(screen: Screen, content: Content): boolean {
 }
 
 /**
- * The size the photo of a card takes on the screen (#731): on a phone in landscape a portrait photo is turned by 90 degrees so
- * it uses the long side. Inside the box, never larger than the photo itself.
+ * The size the photo of a card takes in `box` (#731): where the screen is in landscape a portrait photo is turned by 90
+ * degrees so it uses the long side.
  */
-export function pictureFit(picture: Box, box: Box, phoneLandscape: boolean): Box & { turned: boolean } {
-  const turned = phoneLandscape && picture.height > picture.width;
-  const shown = turned ? { width: picture.height, height: picture.width } : picture;
-  const scale = Math.min(1, box.width / shown.width, box.height / shown.height);
+export function pictureFit(picture: Box, box: Box, landscape: boolean): Box & { turned: boolean } {
+  const turned = landscape && picture.height > picture.width;
+  const shown = shownSize(picture, turned);
+  const scale = fitScale(shown, box);
   return { turned, width: shown.width * scale, height: shown.height * scale };
 }
 
