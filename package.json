@@ -44,7 +44,7 @@
   },
   "dependencies": {
     "jsqr": "1.4.0",
-    "minisearch": "7.2.0",
+    "minisearch": "7.3.0",
     "preact": "10.29.8",
     "qrcode-generator": "2.0.4"
   },
